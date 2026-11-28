@@ -239,6 +239,14 @@ def _hole_datei(url: str, ziel: Path, erwartet: str, bytes_soll: int,
             while brocken := antwort.read(BROCKEN):
                 if abbruch is not None and abbruch():
                     raise Abgelehnt("abgebrochen", "m_f_abgebrochen")
+                # Mehr als angekuendigt: sofort aufhoeren, nicht erst am Ende.
+                # Ein falscher Server haette sonst beliebig viel auf die Platte
+                # geschrieben (Gegenpruefung 28.11.2026).
+                if geholt + len(brocken) > bytes_soll:
+                    raise Abgelehnt(
+                        f"{ziel.name}: mehr als {bytes_soll} Bytes.",
+                        "m_f_groesse", datei=ziel.name, ist=geholt + len(brocken),
+                        soll=bytes_soll)
                 fh.write(brocken)
                 h.update(brocken)
                 geholt += len(brocken)

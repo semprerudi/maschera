@@ -2,7 +2,7 @@
     "name": "python-deps",
     "buildsystem": "simple",
     "build-commands": [
-        "pip3 install --no-index --find-links=. --prefix=${FLATPAK_DEST} Flask Jinja2 MarkupSafe PyYAML Pygments QtPy Werkzeug annotated-doc anyio blinker bottle click filelock fsspec gunicorn h11 hf-xet httpcore2 httpx2 huggingface_hub idna itsdangerous markdown-it-py mdurl mpmath networkx numpy olefile packaging proxy_tools pymupdf pywebview regex rich safetensors setuptools shellingham sympy tokenizers torch tqdm transformers truststore typer typing_extensions"
+        "pip3 install --no-index --no-deps --find-links=. --prefix=${FLATPAK_DEST} Flask Jinja2 MarkupSafe PyYAML Pygments QtPy Werkzeug annotated-doc anyio blinker bottle click filelock fsspec h11 hf-xet httpcore2 httpx2 huggingface_hub idna itsdangerous markdown-it-py mdurl mpmath networkx numpy olefile packaging proxy_tools pymupdf pywebview regex rich safetensors setuptools shellingham sympy tokenizers torch tqdm transformers truststore typer typing_extensions"
     ],
     "sources": [
         {
@@ -193,8 +193,8 @@
         },
         {
             "type": "file",
-            "url": "https://files.pythonhosted.org/packages/c7/06/dace3e27af26690cb20bead80dbac42941b0841eb689b8aabbd67dde16f0/pymupdf-1.28.2-cp310-abi3-manylinux_2_28_x86_64.whl",
-            "sha256": "397d6715c1f0df7548a92d0afd8ce370fc48fa47aeefac16be2bc04a16a8227f"
+            "url": "https://files.pythonhosted.org/packages/6e/08/86eee736b37e75bea39286205eb2a8e1c5defad63de7ec86bb6cd8b02a86/pymupdf-2.2-cp311-abi3-manylinux_2_28_x86_64.whl",
+            "sha256": "62f4e616192d86419f94ce59c9de498e5f735c682908488c1305f4acec8b0dc0"
         },
         {
             "type": "file",
@@ -225,11 +225,6 @@
             "type": "file",
             "url": "https://files.pythonhosted.org/packages/f2/cf/77d3e19b7fabd03895caca7857ef51e4c409e0ca6b37ee6e9f7daa50b642/proxy_tools-0.1.0.tar.gz",
             "sha256": "ccb3751f529c047e2d8a58440d86b205303cf0fe8146f784d1cbcd94f0a28010"
-        },
-        {
-            "type": "file",
-            "url": "https://files.pythonhosted.org/packages/fe/85/7522a52e5e2f42faf1a129113ab63e548c42e103e9af395b7bfe65e403e2/gunicorn-26.2.0-py3-none-any.whl",
-            "sha256": "bd249d0b3f7972f7432f0a6b6ff3b3ee2d129f70cd1ff6c09a9dd9e29a2b88e3"
         }
     ]
 }

@@ -140,10 +140,15 @@ ARTEN_DEUTSCH = {"wordlist": "wortliste", "label": "etikett", "regex": "regex"}
 # ein falsch geschriebenes Muster ist eine Fehlerquelle, die man ihm nicht
 # aufhalsen sollte.
 WERTFORMEN = {
-    "digits": r"\d{{{min},{max}}}",
-    "digits_grouped": r"\d[\d.\s'-]{{{min},{max}}}\d",
-    "alphanumeric": r"[A-Za-z0-9][A-Za-z0-9.\-]{{{min},{max}}}",
-    "letter_digits": r"[A-Za-z]{{1,3}}[-.\s]?\d{{{min},{max}}}",
+    # Mit Grenzen: sonst zerschnitt eine laengere Nummer in Stuecke, und
+    # `digits_grouped` griff mit `\s` ueber Zeilenumbrueche (Gegenpruefung
+    # 28.11.2026).
+    "digits": r"(?<!\d){min_digits}(?!\d)",
+    "digits_grouped": r"(?<!\d)\d[\d. \t'-]{{{min},{max}}}\d(?!\d)",
+    "alphanumeric": r"(?<![A-Za-z0-9])[A-Za-z0-9][A-Za-z0-9.\-]{{{min},{max}}}(?![A-Za-z0-9])",
+    # Mit Grenzen und ohne Zeilenumbruch: «FALL123456» wurde sonst vorn und
+    # hinten angeschnitten (Gegenpruefung 28.11.2026).
+    "letter_digits": r"(?<![A-Za-z0-9])[A-Za-z]{{1,3}}[-. \t]?\d{{{min},{max}}}(?![A-Za-z0-9])",
     "to_end_of_line": r"[^\n]{{{min},{max}}}",
 }
 WERTFORMEN_DEUTSCH = {
@@ -192,9 +197,46 @@ class Regel:
     recognizer: Recognizer
 
 
+# Kurze Wiederholungen: daran zeigt sich katastrophales Backtracking, das
+# auf `PROBE` nicht auffiel; `(a+)+b` bestand sie (Gegenpruefung 28.11.2026).
+PROBEN_KURZ = tuple(z * 20 + "!" for z in ("a", "1", " ", "x.", "ab", "-"))
+_GESCHACHTELT = re.compile(r"\((?:[^()\\]|\\.)*[+*](?:[^()\\]|\\.)*\)[+*{]")
+# Wachstumsprobe: jedes Zeichen des Musters, wiederholt, ohne passendes Ende.
+# `(X{1,5})+!`, `(b|bb)+z` und `((b+)c?)+z` bestanden die Proben oben und die
+# statische Pruefung (Gegenpruefung 28.11.2026). Die Laenge waechst in
+# Schritten; sobald die Zeit je Schritt sich vervielfacht oder eine Grenze
+# reisst, ist die Regel abgelehnt, BEVOR die naechste, laengere Probe den
+# Server aufhaelt. `re` laesst sich nicht unterbrechen, deshalb klein anfangen.
+WACHSTUM_LAENGEN = (8, 12, 16, 20, 24)
+WACHSTUM_GRENZE = 0.05
+
+
 def _pruefe_regex(muster: re.Pattern, id: str) -> None:
+    if _GESCHACHTELT.search(muster.pattern):
+        raise Abbruch(
+            f"Regel {id!r}: geschachtelte Quantoren wie (a+)+ koennen bei "
+            f"gewoehnlichem Text minutenlang rechnen. Regel abgelehnt.",
+            schluessel="regel_zu_langsam", id=id, dauer="∞")
+    zeichen = {"a", "1", " ", ".", "-", "x"}
+    zeichen |= {c for c in muster.pattern if c.isalnum() or c in "-_.,:/'@#"}
+    for z in sorted(zeichen)[:60]:
+        for teil in (z, z.lower(), z.upper()):
+            vorher = 0.0
+            for n in WACHSTUM_LAENGEN:
+                t0 = time.perf_counter()
+                muster.search(teil * n + "\x00")
+                t = time.perf_counter() - t0
+                if t > WACHSTUM_GRENZE or (n >= 16 and t > 0.002
+                                           and t > 3 * max(vorher, 1e-6)):
+                    raise Abbruch(
+                        f"Regel {id!r}: das Muster rechnet bei wiederholten "
+                        f"Zeichen exponentiell lange. Regel abgelehnt.",
+                        schluessel="regel_zu_langsam", id=id, dauer="∞")
+                vorher = t
     beginn = time.perf_counter()
     muster.findall(PROBE)
+    for probe in PROBEN_KURZ:
+        muster.findall(probe)
     dauer = time.perf_counter() - beginn
     if dauer > REGEX_BUDGET:
         raise Abbruch(
@@ -203,6 +245,17 @@ def _pruefe_regex(muster: re.Pattern, id: str) -> None:
             f"deutet auf katastrophales Backtracking hin, meist geschachtelte "
             f"Quantoren wie (a+)+. Regel abgelehnt.",
             schluessel="regel_zu_langsam", id=id, dauer=f"{dauer:.2f}")
+
+
+def _nicht_negativ(spec: dict, name: str, vorgabe: int, id: str,
+                   altlasten: set | None) -> int:
+    """Ein Abstand: ganze Zahl ab 0. `window: -10` machte die Regel still
+    wirkungslos (Gegenpruefung 28.11.2026)."""
+    wert = int(_feld(spec, name, vorgabe, altlasten))
+    if wert < 0:
+        raise Abbruch(f"Regel {id!r}: `{name}` darf nicht negativ sein.",
+                      schluessel="regel_feldtyp")
+    return wert
 
 
 def _baue(spec: dict, altlasten: set | None = None) -> Regel:
@@ -218,10 +271,15 @@ def _baue(spec: dict, altlasten: set | None = None) -> Regel:
 
     platzhalter = str(_feld(spec, "placeholder", altlasten=altlasten)
                       or id).strip()
-    if not re.fullmatch(r"[A-Za-z0-9]{2,20}", platzhalter):
+    # Mit einem Buchstaben vorne, wie `PLACEHOLDER_RE` verlangt: `[2026Fall_1]`
+    # wurde vergeben und beim Zurueckwandeln nie erkannt.
+    # Unterstrich erlaubt wie in `PLACEHOLDER_RE`: sonst scheiterte jede Regel
+    # mit `id: fall_nr` ohne eigenen Platzhalter (Gegenpruefung 28.11.2026).
+    if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{1,19}", platzhalter):
         raise Abbruch(
-            f"Regel {id!r}: Platzhalter {platzhalter!r} muss alphanumerisch "
-            f"sein, 2 bis 20 Zeichen. Er landet als [{platzhalter}_1] im Text.",
+            f"Regel {id!r}: Platzhalter {platzhalter!r} muss mit einem "
+            f"Buchstaben beginnen und alphanumerisch sein, 2 bis 20 Zeichen. "
+            f"Er landet als [{platzhalter}_1] im Text.",
             schluessel="regel_platzhalter", id=id, platzhalter=platzhalter)
 
     art = _feld(spec, "type", "label", altlasten)
@@ -258,10 +316,17 @@ def _baue(spec: dict, altlasten: set | None = None) -> Regel:
                 f"Text. «AG», «Wil» und «Au» kommen als Silbe ueberall vor.",
                 schluessel="regel_woerter_kurz", id=id,
                 kurz=", ".join(kurz), min=MIN_WORTLAENGE)
-        # Laengste zuerst, sonst gewinnt das kuerzere Teilwort.
+        # Laengste zuerst, sonst gewinnt das kuerzere Teilwort. Die Grenze nur
+        # dort, wo der Eintrag mit einem Wortzeichen beginnt oder endet: nach
+        # «Dr.» oder «C++» gibt es kein `\b`, und die Regel traf nie
+        # (Gegenpruefung 27.11.2026).
+        def grenzen(w: str) -> str:
+            vorne = r"(?<!\w)" if re.match(r"\w", w) else ""
+            hinten = r"(?!\w)" if re.search(r"\w$", w) else ""
+            return vorne + re.escape(w) + hinten
         alternativen = "|".join(
-            re.escape(w) for w in sorted(woerter, key=len, reverse=True))
-        muster = re.compile(rf"\b(?:{alternativen})\b",
+            grenzen(w) for w in sorted(woerter, key=len, reverse=True))
+        muster = re.compile(rf"(?:{alternativen})",
                             re.IGNORECASE
                             if _feld(spec, "ignore_case", False, altlasten)
                             else 0)
@@ -292,9 +357,31 @@ def _baue(spec: dict, altlasten: set | None = None) -> Regel:
             raise Abbruch(f"Regel {id!r}: min/max unplausibel ({mn}/{mx}).",
                           schluessel="regel_min_max", id=id, min=mn, max=mx)
         # Bei den gruppierten Formen zaehlen die Randziffern separat.
-        if form in ("digits_grouped", "letter_digits"):
+        # Nur bei `digits_grouped`: `letter_digits` hat keine Randziffern, und
+        # aus `min: 2, max: 2` wurde `\d{0,0}` (Gegenpruefung 27.11.2026).
+        min_original = mn
+        if form == "digits_grouped":
             mn, mx = max(0, mn - 2), max(0, mx - 2)
-        muster = re.compile(WERTFORMEN[form].format(min=mn, max=mx))
+        # `alphanumeric` hat ein erstes Zeichen ausserhalb der Wiederholung:
+        # `min: 4` verlangte sonst fuenf (Gegenpruefung 28.11.2026).
+        if form == "alphanumeric":
+            mn, mx = max(0, mn - 1), max(0, mx - 1)
+        quelle = WERTFORMEN[form].format(
+            min=mn, max=mx, min_digits=rf"\d{{{mn},{mx}}}")
+        # `digits_grouped` mit `min: 1`: auch eine einzelne Ziffer. Das Muster
+        # verlangte sonst wegen `\d…\d` mindestens zwei.
+        if form == "digits_grouped" and min_original <= 1:
+            quelle = (rf"(?<!\d)(?:\d[\d. \t'-]{{{mn},{mx}}}\d|\d)(?!\d)")
+        # `to_end_of_line` beginnt beim Etikett selbst: Text VOR dem Etikett auf
+        # derselben Zeile verbrauchte sonst die Laenge, und das Ende des Werts
+        # blieb stehen (Gegenpruefung 28.11.2026).
+        if form == "to_end_of_line":
+            alternativen = "|".join(re.escape(e) for e in
+                                    sorted(etiketten, key=len, reverse=True))
+            # Bis zum Zeilenende, wie der Name sagt: `max` liess sonst das Ende
+            # eines langen Werts im Klartext stehen.
+            quelle = rf"(?i:{alternativen})[ \t:.\-]*[^\n]{{{mn},}}"
+        muster = re.compile(quelle)
         verlangt = True
 
     elif art == "regex":
@@ -303,12 +390,23 @@ def _baue(spec: dict, altlasten: set | None = None) -> Regel:
             raise Abbruch(f"Regel {id!r}: `pattern` fehlt.",
                           schluessel="regel_muster_fehlt", id=id)
         try:
-            muster = re.compile(roh)
+            # `ignore_case` gilt auch hier, nicht nur bei Wortlisten.
+            muster = re.compile(roh, re.IGNORECASE
+                                if _feld(spec, "ignore_case", False, altlasten)
+                                else 0)
         except re.error as fehler:
             # Die Stelle ist uebersetzbar, der Text von `re` nicht.
-            raise Abbruch(f"Regel {id!r}: ungueltiges Muster: {fehler}",
+            raise Abbruch(f"Regel {id!r}: ungueltiges Muster (Stelle {(fehler.pos or 0) + 1}).",
                           schluessel="regel_muster_ungueltig", id=id,
                           stelle=(fehler.pos or 0) + 1)
+        # Ein Muster, das die leere Zeichenkette trifft (`foo|`, `a*`), setzte
+        # an jede Stelle des Textes einen Platzhalter (Gegenpruefung 28.11.2026).
+        if muster.fullmatch("") is not None or any(
+                m.start() == m.end() for probe in ("Hallo Welt 12", PROBE[:200])
+                for m in muster.finditer(probe)):
+            raise Abbruch(f"Regel {id!r}: das Muster trifft auch leeren Text "
+                          f"(etwa ein `|` am Ende oder `*`). Regel abgelehnt.",
+                          schluessel="regel_muster_leer", id=id)
         _pruefe_regex(muster, id)
         etiketten = tuple(str(e)
                           for e in _feld(spec, "labels", [], altlasten)
@@ -330,10 +428,12 @@ def _baue(spec: dict, altlasten: set | None = None) -> Regel:
         anchor_words=tuple(sorted(
             {v for w in etiketten for v in anchor_variants(w)})),
         anchor_required=verlangt,
-        anchor_window=int(_feld(spec, "window", 40, altlasten)),
+        anchor_window=_nicht_negativ(spec, "window", 40, id, altlasten),
         anchor_after=False,
         anchor_same_line=bool(_feld(spec, "same_line", True, altlasten)),
-        anchor_max_distance=_feld(spec, "max_distance", 3, altlasten),
+        anchor_max_distance=None,
+        anchor_max_words=_nicht_negativ(spec, "max_distance", 3, id, altlasten),
+        anchor_not_davor=True,
         anchor_not=tuple(sorted(
             {v for w in _feld(spec, "not_after", (), altlasten)
              for v in anchor_variants(w)})),
@@ -359,16 +459,49 @@ def lade(pfad: str | Path | None = None, pack=None,
     if not pfad.is_file():
         return []
 
+    # Eine Regeldatei aus einem Windows-Editor (cp1252, UTF-16) gab einen
+    # Absturz mit 500 statt einer Absage (Gegenpruefung 28.11.2026).
     try:
-        daten = yaml.safe_load(pfad.read_text(encoding="utf-8")) or {}
+        text = pfad.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        raise Abbruch("Regeldatei ist nicht in UTF-8 gespeichert.",
+                      schluessel="regeln_kein_utf8")
+    # Keine Anker und Verweise (`&a` / `*a`): eine Kette davon blaeht sich beim
+    # Lesen auf, und eine Regeldatei braucht sie nicht (Gegenpruefung 28.11.2026).
+    try:
+        if any(isinstance(e, yaml.AliasEvent) for e in yaml.parse(text)):
+            raise Abbruch("Regeldatei mit YAML-Verweisen (*name) wird nicht "
+                          "gelesen.", schluessel="regeln_alias")
+    except yaml.YAMLError:
+        pass
+    try:
+        daten = yaml.safe_load(text) or {}
     except yaml.YAMLError as fehler:
         # Die Zeile ist uebersetzbar, der Text des YAML-Lesers nicht.
         marke = getattr(fehler, "problem_mark", None)
         zeile = marke.line + 1 if marke is not None else 0
-        raise Abbruch(f"Regeldatei ist kein gueltiges YAML: {fehler}",
+        # Nur die Zeile, nicht der englische Text des YAML-Lesers: der ginge
+        # sonst ueber `begruendet` in die Antwort (Gegenpruefung 28.11.2026).
+        raise Abbruch(f"Regeldatei ist kein gueltiges YAML (Zeile {zeile}).",
                       schluessel="regeln_kein_yaml", zeile=zeile)
+    # Die Wurzel muss ein Objekt mit `rules:` sein. Eine blosse Liste wurde
+    # still als «keine Regeln» gelesen, und `PUT /api/regeln` ueberschrieb so
+    # die bestehende Datei mit nichts (Gegenpruefung 27.11.2026).
+    if not isinstance(daten, dict):
+        raise Abbruch("Regeldatei: oben muss `rules:` stehen, mit den Regeln "
+                      "darunter.", schluessel="regeln_form")
     liste = _feld(daten, "rules", [], altlasten)
-    regeln = [_baue(s, altlasten) for s in liste]
+    if not isinstance(liste, list):
+        raise Abbruch("Regeldatei: unter `rules:` steht keine Liste.",
+                      schluessel="regeln_form")
+    # Ein falscher Feldtyp (`words: 123`) war ein TypeError und ein 500 bei
+    # jedem Maskieren und beim Oeffnen des Editors (Gegenpruefung 28.11.2026).
+    try:
+        regeln = [_baue(s, altlasten) for s in liste]
+    except (TypeError, ValueError, AttributeError):
+        # Ohne den Text der Ausnahme, wie beim YAML-Fehler darueber.
+        raise Abbruch("Regeldatei: ein Feld hat den falschen Typ.",
+                      schluessel="regel_feldtyp")
 
     kennungen = [r.id for r in regeln]
     doppelt = {k for k in kennungen if kennungen.count(k) > 1}
@@ -377,12 +510,28 @@ def lade(pfad: str | Path | None = None, pack=None,
                       schluessel="regeln_doppelt",
                       kennungen=", ".join(sorted(doppelt)))
 
+    # Zwei eigene Regeln mit demselben Platzhalter zaehlen gemeinsam: aus
+    # AlphaWert und BetaWert wurden beide `[Fall_1]`, und das Woerterbuch
+    # behielt nur einen (Gegenpruefung 27.11.2026).
+    # Ohne Ruecksicht auf die Schreibweise: `Fall` und `fall` sehen im Text
+    # verwechselbar aus und fallen beim Zurueckwandeln zusammen
+    # (Gegenpruefung 28.11.2026).
+    platzhalter = [r.platzhalter.lower() for r in regeln]
+    doppelt = {r.platzhalter for r in regeln
+               if platzhalter.count(r.platzhalter.lower()) > 1}
+    if doppelt:
+        raise Abbruch(f"Platzhalter mehrfach vergeben: {sorted(doppelt)}",
+                      schluessel="regel_platzhalter_doppelt",
+                      platzhalter=", ".join(sorted(doppelt)))
+
     # Der Platzhalter-Namensraum darf nicht mit dem Pack kollidieren, sonst
     # zeigt [Name_1] auf zwei verschiedene Werte und die Rueckfuehrung ist
     # kaputt — ein Fehler, den man erst beim Zurueckschreiben bemerkt.
     if pack is not None:
-        belegt = {t.placeholder for t in pack.get_tags() if t.placeholder}
-        kollision = {r.platzhalter for r in regeln} & belegt
+        # Ohne Ruecksicht auf die Schreibweise: `fullname` neben `FULLNAME`
+        # sieht in einem Text gleich aus (Gegenpruefung 28.11.2026).
+        belegt = {t.placeholder.lower() for t in pack.get_tags() if t.placeholder}
+        kollision = {r.platzhalter for r in regeln if r.platzhalter.lower() in belegt}
         if kollision:
             raise Abbruch(
                 f"Platzhalter {sorted(kollision)} sind im Pack bereits "
@@ -399,14 +548,25 @@ def erkenne(text: str, regeln: list[Regel]) -> list[Span]:
     out: list[Span] = []
     for regel in regeln:
         rec = regel.recognizer
+        vergeben: set[int] = set()
         for m in rec.regex.finditer(text):
             start, end = m.start(), m.end()
+            if start == end:
+                continue
             if rec.anchor_words:
                 start = rec.trim_to_anchor(text, start, end)
             if rec.blocked(text, start, end):
                 continue
             if rec.anchor_required and not rec.has_anchor(text, start, end):
                 continue
+            # Zu einem Etikett gehoert EIN Wert: der erste danach. Seit der
+            # Abstand in Woertern zaehlt, griff die Regel sonst auch das Wort
+            # hinter dem Wert («Kunden-Nr. AB12 aktiv»).
+            if rec.anchor_required and rec.anchor_words:
+                etikett = start - (rec.anchor_distance(text, start, end) or 0)
+                if etikett in vergeben:
+                    continue
+                vergeben.add(etikett)
             out.append(Span(regel.tag, start, end, source="benutzer"))
     return out
 

@@ -60,6 +60,18 @@ from pathlib import Path
 # mobile.events.data.microsoft.com). Es kam ungefragt ueber PyMuPDF 2.0 in
 # die Pakete. «Kein Nachladen von aussen» gilt auch fuer Bibliotheken.
 os.environ.setdefault("ORT_DISABLE_TELEMETRY", "1")
+# Dasselbe fuer Hugging Face: das Modell liegt immer lokal. Gemessen fragt
+# `from_pretrained` mit einem lokalen Ordner nicht nach (27.11.2026); die
+# Schalter halten das fest, auch wenn sich die Bibliothek aendert. AppImage
+# und Docker setzen sie schon, Flatpak, Windows und macOS bisher nicht.
+os.environ.setdefault("HF_HUB_OFFLINE", "1")
+os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
+os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
+# Kein Zugriffsprotokoll: der Entwicklungsserver von Werkzeug schrieb jede
+# Anfrage mit Adresse auf stderr. Inhalte standen nie darin, aber MASCHERA
+# protokolliert nicht (Gegenpruefung 28.11.2026).
+import logging as _logging  # noqa: E402
+_logging.getLogger("werkzeug").setLevel(_logging.ERROR)
 
 WURZEL = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(WURZEL))
@@ -85,7 +97,7 @@ from filter_document import Mitschreiber  # noqa: E402
 # hier heraus. `tests/test_fenster.py` Punkt 7 prueft, dass es bei dieser
 # einen Stelle bleibt. In einem Fehlerbericht sagt sie, welcher Stand
 # gemeint ist.
-VERSION = "2.5.0"
+VERSION = "2.5.1"
 
 # Mehr nimmt der Server nicht an. Ein Dokument ist laut Messung 1500 bis 4500
 # Zeichen, aber ein PDF mit eingescannten Beilagen oder ein Word-Dokument mit
@@ -233,7 +245,10 @@ class Zustand:
 # Hinweise, die als Fehlertext taugen, wenn der Text leer bleibt.
 # Gefragt wird der Schluessel, nicht der Satz — ein umformulierter Satz
 # kann die Auswahl nicht aendern.
-LEERER_BEFUND = {"pdf_ohne_text", "docx_leer"}
+# Seit 2.5.1 auch die Mail-Gruende: eine Mail nur mit Bild oder eine .msg nur
+# mit RTF meldete vorher «Der Text ist leer» (Gegenpruefung 28.11.2026).
+LEERER_BEFUND = {"pdf_ohne_text", "docx_leer", "kein_textteil",
+                 "msg_ohne_textrumpf", "kein_rumpf"}
 
 
 def _hinweise_ohne_modell() -> list[dict]:
@@ -246,6 +261,48 @@ def _hinweise_ohne_modell() -> list[dict]:
 # Die Kette einmal durchlaufen und in die Form der API bringen
 # ---------------------------------------------------------------------------
 
+def kurzpfad(pfad) -> str:
+    """Ein Pfad ohne Heimordner und ohne Programmordner, wie im API-Vertrag.
+
+    Antworten nannten den vollen Pfad samt Benutzernamen (Gegenpruefung
+    28.11.2026). `~` statt des Heimordners, relativ statt des Programmordners.
+    """
+    p = Path(str(pfad)).expanduser()
+    wurzel = Path(__file__).resolve().parent.parent
+    try:
+        return str(p.resolve().relative_to(wurzel))
+    except (ValueError, OSError):
+        pass
+    try:
+        return "~/" + str(p.relative_to(Path.home()))
+    except ValueError:
+        return p.name
+
+
+WAHR = ("true", "1", "ja", "yes", "oui", "vrai", "si", "sì", "vero", "on")
+FALSCH = ("false", "0", "nein", "no", "non", "faux", "falso", "off", "")
+
+
+def wahrheitswert(wert, vorgabe: bool = False) -> bool:
+    """Ein Schalter aus JSON oder einem Formular, auch als Text in den vier
+    Sprachen. Was weder wahr noch falsch ist (eine Liste, «faux» frueher,
+    «vielleicht»), gilt als die VORGABE und nicht als `bool`: vorher wurde
+    `["false"]` und «faux» zur Bestaetigung fuer besonders schuetzenswerte
+    Tags (Gegenpruefung 28.11.2026). Die Vorgabe ist jeweils die sichere
+    Seite: `auch_bspd` aus, `regeln` an."""
+    if isinstance(wert, bool):
+        return wert
+    if isinstance(wert, int) and wert in (0, 1):
+        return bool(wert)
+    if isinstance(wert, str):
+        w = wert.strip().lower()
+        if w in WAHR:
+            return True
+        if w in FALSCH:
+            return False
+    return vorgabe
+
+
 def _durchlauf(z: Zustand, text: str, ohne: set[str], woerterbuch: bool,
                regelsatz: list, hinweise: list[dict]) -> dict:
     """Ein Dokument durch die Kette. Erwartet, dass `z.sperre` gehalten wird."""
@@ -257,6 +314,7 @@ def _durchlauf(z: Zustand, text: str, ohne: set[str], woerterbuch: bool,
         actions[tag] = "tag_only"
     budgets = {t.tag: t.budget for t in z.pack.get_tags()}
     bspd = {t.tag: t.bspd for t in z.pack.get_tags()}
+    _STUFE_EINS = {t.tag: t.stage for t in z.pack.get_tags()}
     schwellen = z.pack.get_thresholds()
 
     if z.scorer is not None:
@@ -333,6 +391,20 @@ def _durchlauf(z: Zustand, text: str, ohne: set[str], woerterbuch: bool,
     # zeigt ein Befund auf die falsche Zeile.
     _umbrueche = [i for i, ch in enumerate(text) if ch == "\n"]
 
+    def quelle_von(s) -> str:
+        """Die Herkunft, wie API-Vertrag und Oberflaeche sie nennen.
+
+        Intern heissen eigene Regeln `benutzer` und Pruefziffertreffer `regex`.
+        Die Oberflaeche kennt `rule` und `checksum` und zeigte deshalb weder den
+        gepunkteten Rahmen noch «durch Pruefziffer bestaetigt» (Gegenpruefung
+        27.11.2026). Uebersetzt wird nur hier, an der Grenze nach aussen.
+        """
+        if s.source == "benutzer":
+            return "rule"
+        if s.source == "regex" and _STUFE_EINS.get(s.tag) == 1:
+            return "checksum"
+        return s.source
+
     def zeile_von(pos: int) -> int:
         return bisect.bisect_left(_umbrueche, pos) + 1
 
@@ -352,7 +424,7 @@ def _durchlauf(z: Zustand, text: str, ohne: set[str], woerterbuch: bool,
             # Stellen in 02 hellgrau, damit «erkannt» nicht wie «uebersehen»
             # aussieht.
             "klartext": actions.get(s.tag) == "tag_only",
-            "quelle": s.source,
+            "quelle": quelle_von(s),
             "vertrauen": vertrauen_zu(s),
             "bspd": bool(bspd.get(s.tag, False)),
             "budget": budgets.get(s.tag),
@@ -522,6 +594,55 @@ def baue(z: Zustand) -> Flask:
             f"Proxy gehoert der Name in MASCHERA_WIRT.",
             403, schluessel="wirt_unbekannt", wirt=wirt)
 
+    # -- Fremde Seiten ------------------------------------------------------
+
+    @app.before_request
+    def keine_fremde_seite():
+        """Ein POST oder PUT aus einer fremden Webseite kommt nicht durch.
+
+        Die Wirtspruefung oben haelt DNS-Rebinding ab, aber nicht eine Seite,
+        die im selben Browser offen ist und ein Formular an 127.0.0.1 schickt:
+        ein einfaches Formular braucht keine CORS-Vorabfrage. Lesen kann sie die
+        Antwort nicht, ausloesen schon, etwa «Nach Updates suchen» oder einen
+        langen Lauf, der die Sperre haelt (Gegenpruefung 27.11.2026).
+
+        `Sec-Fetch-Site` setzt der Browser selbst, keine Seite kann es
+        faelschen. Fehlt es (aeltere Webviews), entscheidet `Origin`. Fehlen
+        beide, ist es kein Browser (curl, Skripte), und dafuer gilt die
+        Wirtspruefung.
+        """
+        if request.method in ("GET", "HEAD", "OPTIONS"):
+            return None
+        from urllib.parse import urlsplit
+        herkunft = request.headers.get("Sec-Fetch-Site")
+        if herkunft is not None:
+            if herkunft in ("same-origin", "none"):
+                return None
+        else:
+            ursprung = request.headers.get("Origin")
+            if ursprung is None:
+                return None
+            # Ein kaputter Kopf (`http://[::1:4141`) warf ValueError und gab 500
+            # (Gegenpruefung 28.11.2026). Das Schema wird NICHT verglichen: hinter
+            # einem Proxy kommt die Anfrage als http, die Seite war https.
+            try:
+                if urlsplit(ursprung).netloc == request.host:
+                    return None
+            except ValueError:
+                pass
+        return fehler("Anfrage von einer fremden Webseite abgelehnt.", 403,
+                      schluessel="fremde_seite")
+
+    def json_objekt() -> dict:
+        """Der JSON-Koerper, wenn er ein Objekt ist, sonst ein leeres.
+
+        `get_json() or {}` liess eine Liste `[1]` durch, und `.get()` darauf
+        war ein Absturz mit 500 statt einer Absage mit 400. Mit einem leeren
+        Objekt meldet jeder Endpunkt sein fehlendes Feld selbst.
+        """
+        daten = request.get_json(silent=True)
+        return daten if isinstance(daten, dict) else {}
+
     # -- Sicherheitskopfzeilen --------------------------------------------
 
     # Die zweite Verteidigungslinie: eine Content-Security-Policy.
@@ -546,7 +667,7 @@ def baue(z: Zustand) -> Flask:
         "style-src 'self'",
         "img-src 'self'",
         "font-src 'self'",
-        "connect-src 'self' http://127.0.0.1:* http://localhost:*",
+        "connect-src 'self' http://127.0.0.1:* http://localhost:* http://[::1]:*",
         "object-src 'none'",
         "base-uri 'none'",
         "frame-ancestors 'none'",
@@ -562,6 +683,12 @@ def baue(z: Zustand) -> Flask:
         # Wer aus dem Werkzeug einen KI-Dienst oeffnet, verraet ihm nicht
         # die lokale Adresse, von der er kommt.
         antwort.headers["Referrer-Policy"] = "no-referrer"
+        # Antworten der Schnittstelle tragen Personendaten (Vorlagen,
+        # Regeln, maskierte Texte samt Woerterbuch) und gehoeren in keinen
+        # Zwischenspeicher, weder des Browsers noch eines Proxys
+        # (Gegenpruefung 28.11.2026).
+        if request.path.startswith("/api/"):
+            antwort.headers["Cache-Control"] = "no-store"
         return antwort
 
     # -- Zustand ------------------------------------------------------------
@@ -579,7 +706,7 @@ def baue(z: Zustand) -> Flask:
             "pack": z.pack_name,
             "label_hash": z.pack.get_label_hash(),
             "tags": len(z.pack.get_tags()),
-            "modell": z.modellname,
+            "modell": kurzpfad(z.modellname) if z.modellname else None,
             "ohne_modell": z.ohne_modell,
             # Die Obergrenze gehoert in die Antwort, damit die Hilfe sie NENNEN kann,
             # ohne sie ein zweites Mal zu tragen.
@@ -782,7 +909,7 @@ def baue(z: Zustand) -> Flask:
             if fehlschlag is not None:
                 return fehlschlag
         else:
-            daten = request.get_json(silent=True) or {}
+            daten = json_objekt()
             text = daten.get("text")
             if not isinstance(text, str):
                 return fehler("Feld `text` fehlt oder ist kein Text.",
@@ -792,10 +919,7 @@ def baue(z: Zustand) -> Flask:
             return leer(hinweise)
 
         def flagge(schluessel: str, vorgabe: bool) -> bool:
-            wert = daten.get(schluessel, vorgabe)
-            if isinstance(wert, str):
-                return wert.lower() not in ("false", "0", "nein", "")
-            return bool(wert)
+            return wahrheitswert(daten.get(schluessel, vorgabe), vorgabe)
 
         woerterbuch = flagge("woerterbuch", True)
         regeln_an = flagge("regeln", True)
@@ -804,13 +928,20 @@ def baue(z: Zustand) -> Flask:
         # `ohne` fehlt ganz -> die gespeicherten Vorlieben gelten. Steht es da,
         # auch als leere Liste, gilt genau das und sonst nichts. Sonst waere
         # nicht ausdrueckbar: «diesmal alles maskieren».
+        gespeichert = False
         if "ohne" in daten:
-            roh = daten.get("ohne") or []
+            roh = daten.get("ohne")
             if isinstance(roh, str):
                 roh = [x for x in roh.replace(",", " ").split() if x]
+            # `or []` liess `false`, `0`, `null` und `{}` als leere Liste durch.
+            if not isinstance(roh, list) or any(not isinstance(t, str)
+                                                for t in roh):
+                return fehler("Feld `ohne` ist keine Tagliste.",
+                              schluessel="feld_ohne")
             ohne = set(roh)
         else:
             ohne = vorlieben.lade()
+            gespeichert = True
             if ohne:
                 hinweise.append(hinweis(
                     "vorlieben",
@@ -824,8 +955,14 @@ def baue(z: Zustand) -> Flask:
             return fehler(f"Unbekannte Tags bei `ohne`: {unbekannt}",
                           schluessel="ohne_tags_unbekannt",
                           tags=", ".join(unbekannt))
+        # Gespeicherte Vorlieben sind beim Speichern bestaetigt worden
+        # (`PUT /api/vorlieben` verlangt `auch_bspd`). Hier noch einmal zu fragen,
+        # hiess: wer ein besonders schuetzenswertes Tag dauerhaft auf Klartext
+        # stellte, konnte danach gar nicht mehr maskieren, denn die Oberflaeche
+        # schickt beim Maskieren weder `ohne` noch `auch_bspd` (Gegenpruefung
+        # 28.11.2026). Die Bestaetigung je Lauf gilt fuer ein mitgeschicktes `ohne`.
         try:
-            vorlieben.pruefe(ohne, z.pack, auch_bspd)
+            vorlieben.pruefe(ohne, z.pack, auch_bspd or gespeichert)
         except vorlieben.Abgelehnt as e:
             return abgelehnt(e)
 
@@ -869,13 +1006,14 @@ def baue(z: Zustand) -> Flask:
 
     @app.post("/api/zurueckwandeln")
     def zurueckwandeln():
-        daten = request.get_json(silent=True) or {}
+        daten = json_objekt()
         text = daten.get("text")
         wb = daten.get("woerterbuch")
         if not isinstance(text, str):
             return fehler("Feld `text` fehlt oder ist kein Text.",
                           schluessel="feld_text")
-        if not isinstance(wb, dict):
+        if not isinstance(wb, dict) or any(not isinstance(w, str)
+                                           for w in wb.values()):
             return fehler("Feld `woerterbuch` fehlt oder ist kein Objekt.",
                           schluessel="feld_woerterbuch")
 
@@ -932,7 +1070,7 @@ def baue(z: Zustand) -> Flask:
                 schluessel, werte = e.schluessel, e.werte
             else:
                 schluessel, werte = "regeldatei_fehlerhaft", {}
-            return jsonify({"pfad": str(pfad), "yaml": _lies_roh(pfad),
+            return jsonify({"pfad": kurzpfad(pfad), "yaml": _lies_roh(pfad),
                             "regeln": [],
                             # Nur der eigene Satz; der Text einer fremden
                             # Ausnahme gehoert nicht in die Antwort.
@@ -941,7 +1079,7 @@ def baue(z: Zustand) -> Flask:
                             "fehler_schluessel": schluessel,
                             "fehler_werte": werte})
         return jsonify({
-            "pfad": str(pfad),
+            "pfad": kurzpfad(pfad),
             "yaml": _lies_roh(pfad),
             "regeln": [
                 {"id": r.id, "bezeichnung": r.bezeichnung,
@@ -965,7 +1103,7 @@ def baue(z: Zustand) -> Flask:
 
     @app.put("/api/regeln")
     def regeln_schreiben():
-        daten = request.get_json(silent=True) or {}
+        daten = json_objekt()
         roh = daten.get("yaml")
         if not isinstance(roh, str):
             return fehler("Feld `yaml` fehlt oder ist kein Text.",
@@ -991,7 +1129,7 @@ def baue(z: Zustand) -> Flask:
         pfad.parent.mkdir(parents=True, exist_ok=True)
         pfad.write_text(roh, encoding="utf-8")
         return jsonify({
-            "pfad": str(pfad),
+            "pfad": kurzpfad(pfad),
             "regeln": len(geprueft),
             **warnung(schluessel="regeln_gespeichert",
                       text="Gespeichert. Das Messergebnis ändert sich damit."),
@@ -1016,14 +1154,14 @@ def baue(z: Zustand) -> Flask:
             "klartext": sorted(gesetzt),
             "bspd": sorted(gesetzt & bspd),
             "unbekannt": unbekannt,
-            "pfad": str(vorlieben.PFAD),
+            "pfad": kurzpfad(vorlieben.PFAD),
             **warnung(schluessel="klartext_gelesen",
                       text="Diese Tags bleiben dauerhaft im Klartext."),
         })
 
     @app.put("/api/vorlieben")
     def vorlieben_schreiben():
-        daten = request.get_json(silent=True) or {}
+        daten = json_objekt()
         roh = daten.get("klartext")
         if not isinstance(roh, list) or any(not isinstance(t, str)
                                             for t in roh):
@@ -1037,8 +1175,11 @@ def baue(z: Zustand) -> Flask:
         # hier anders, liesse sich die Wache umgehen, indem man den Tag dauerhaft
         # setzt statt ihn einmal mitzuschicken.
         try:
+            # `wahrheitswert`, nicht `bool`: `bool("false")` ist wahr, und so
+            # liess sich die Bestaetigung mit «false» geben (Gegenpruefung
+            # 27.11.2026). Dieselbe Lesart wie bei `/api/anonymisieren`.
             vorlieben.speichere(set(roh), z.pack,
-                                bool(daten.get("auch_bspd")))
+                                wahrheitswert(daten.get("auch_bspd", False)))
         except vorlieben.Abgelehnt as e:
             return abgelehnt(e)
         except OSError as e:
@@ -1050,7 +1191,7 @@ def baue(z: Zustand) -> Flask:
         return jsonify({
             "klartext": sorted(gesetzt),
             "bspd": sorted(gesetzt & bspd),
-            "pfad": str(vorlieben.PFAD),
+            "pfad": kurzpfad(vorlieben.PFAD),
             **warnung(schluessel="klartext_gespeichert",
                       text="Gespeichert. Diese Tags bleiben dauerhaft im "
                            "Klartext, auch in künftigen Dokumenten."),
@@ -1072,13 +1213,13 @@ def baue(z: Zustand) -> Flask:
     def vorlagen_lesen():
         return jsonify({
             "vorlagen": vorlagen.lade(),
-            "pfad": str(vorlagen.PFAD),
+            "pfad": kurzpfad(vorlagen.PFAD),
             **warnung(schluessel="vorlagen_klartext", text=WARNUNG),
         })
 
     @app.put("/api/vorlagen")
     def vorlagen_schreiben():
-        daten = request.get_json(silent=True) or {}
+        daten = json_objekt()
         try:
             vorlagen.speichere(daten.get("vorlagen"))
         except vorlagen.Abgelehnt as e:
@@ -1088,7 +1229,7 @@ def baue(z: Zustand) -> Flask:
                               schluessel="nicht_gespeichert")
         return jsonify({
             "vorlagen": vorlagen.lade(),
-            "pfad": str(vorlagen.PFAD),
+            "pfad": kurzpfad(vorlagen.PFAD),
             **warnung(schluessel="vorlagen_klartext", text=WARNUNG),
         })
 
@@ -1101,7 +1242,7 @@ def baue(z: Zustand) -> Flask:
     @app.get("/api/einstellungen")
     def einstellungen_lesen():
         return jsonify({**einstellungen.lade(),
-                        "pfad": str(einstellungen.PFAD)})
+                        "pfad": kurzpfad(einstellungen.PFAD)})
 
     @app.put("/api/einstellungen")
     def einstellungen_schreiben():
@@ -1112,7 +1253,7 @@ def baue(z: Zustand) -> Flask:
         except OSError as e:
             return begruendet(e, "Nicht gespeichert",
                               schluessel="nicht_gespeichert")
-        return jsonify({**sauber, "pfad": str(einstellungen.PFAD),
+        return jsonify({**sauber, "pfad": kurzpfad(einstellungen.PFAD),
                         **warnung(schluessel="einstellungen_gespeichert",
                                   text="Gespeichert.")})
 
@@ -1126,8 +1267,11 @@ def baue(z: Zustand) -> Flask:
 
 
 def _lies_roh(pfad: Path) -> str:
+    # `replace`: eine Datei, die nicht UTF-8 ist, kommt zum Bearbeiten in den
+    # Editor statt als 500 (Gegenpruefung 28.11.2026). Gespeichert wird sie
+    # danach als UTF-8.
     try:
-        return pfad.read_text(encoding="utf-8")
+        return pfad.read_text(encoding="utf-8", errors="replace")
     except OSError:
         return ""
 

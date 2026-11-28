@@ -9,7 +9,11 @@
         --command=pip3 run org.kde.Sdk//6.11 \\
         install --dry-run --ignore-installed --report /tmp/pip-report.json \\
         -r requirements-flatpak.txt /tmp/torch/torch-*.whl
-    python3 tools/paket/flatpak_deps.py /tmp/pip-report.json
+    flatpak --filesystem=/tmp --user --devel --share=network \\
+        --command=pip3 run org.kde.Sdk//6.11 \\
+        install --dry-run --ignore-installed --no-deps \\
+        --report /tmp/pip-report-pdf.json -r requirements-pdf.txt
+    python3 tools/paket/flatpak_deps.py /tmp/pip-report.json /tmp/pip-report-pdf.json
 
 Das torch-Rad kommt EINZELN vom CPU-Index und geht als Datei in die
 Aufloesung; alles andere nur von PyPI. Ein Zusatzindex in
@@ -98,8 +102,13 @@ def _selbst_hashen(netz: str) -> str:
     return h.hexdigest()
 
 
-def main(bericht: Path) -> int:
-    daten = json.loads(bericht.read_text(encoding="utf-8"))
+def main(*berichte: Path) -> int:
+    # Mehrere Berichte: der zweite kommt aus `requirements-pdf.txt`, aufgeloest
+    # mit `--no-deps` (PyMuPDF ohne die Zusatzpakete mit onnxruntime, EN-033).
+    daten = {"install": []}
+    for bericht in berichte:
+        daten["install"] += json.loads(
+            bericht.read_text(encoding="utf-8"))["install"]
     quellen: list[dict] = []
     nachgeholt: list[str] = []
     gehasht: list[str] = []
@@ -143,7 +152,10 @@ def main(bericht: Path) -> int:
         "build-commands": [
             # `--no-index` ist der Kern: gebaut wird aus den Dateien, die
             # Flatpak vorher geprueft hat, und aus keiner anderen Quelle.
-            "pip3 install --no-index --find-links=. --prefix=${FLATPAK_DEST} "
+            # `--no-deps`: die Liste ist schon vollstaendig aufgeloest. Ohne
+            # das wollte pip fuer PyMuPDF die Zusatzpakete mit onnxruntime
+            # nachholen, die bewusst fehlen (EN-033, seit 2.5.1).
+            "pip3 install --no-index --no-deps --find-links=. --prefix=${FLATPAK_DEST} "
             + " ".join(sorted(
                 e["metadata"]["name"] for e in daten["install"])),
         ],
@@ -172,6 +184,7 @@ def main(bericht: Path) -> int:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        raise SystemExit(f"Aufruf: {Path(sys.argv[0]).name} <pip-report.json>")
-    raise SystemExit(main(Path(sys.argv[1])))
+    if len(sys.argv) < 2:
+        raise SystemExit(f"Aufruf: {Path(sys.argv[0]).name} <pip-report.json> "
+                         f"[<pip-report-pdf.json>]")
+    raise SystemExit(main(*(Path(a) for a in sys.argv[1:])))

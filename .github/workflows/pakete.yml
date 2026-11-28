@@ -59,6 +59,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r tools/paket/requirements-paket.txt
+          pip install --no-deps -r requirements-pdf.txt
           pip install "pywebview>=6.2.1,<7" pyinstaller
 
       - name: Anzeigeschicht (Messwert fuer MACOS.md Abschnitt 6)
@@ -162,6 +163,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install torch --no-deps --index-url https://download.pytorch.org/whl/cpu
           pip install -r tools/paket/requirements-paket.txt "onnxruntime==1.23.2" onnx onnxscript
+          pip install --no-deps -r requirements-pdf.txt
       - name: Modell holen (Pruefsumme aus packs/ch/modell.json)
         run: |
           python -c "
@@ -204,6 +206,7 @@ jobs:
             --python-version 3.13 --implementation cp -d raeder
           pip install raeder/numpy-*.whl
           pip install -r tools/paket/requirements-macos-intel.txt "pywebview>=6.2.1,<7" pyinstaller
+          pip install --no-deps -r requirements-pdf.txt
           pip freeze > pakete-macos-intel.txt
           python -c "import platform, onnxruntime; print(platform.machine(), 'onnxruntime', onnxruntime.__version__)"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
@@ -298,6 +301,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install torch --no-deps --index-url https://download.pytorch.org/whl/cpu
           pip install -r tools/paket/requirements-paket.txt "pywebview>=6.2.1,<7" pyinstaller pystray pillow
+          pip install --no-deps -r requirements-pdf.txt
           pip freeze > pakete-windows.txt
           python -c "import importlib.metadata as m; print('torch', m.version('torch')); print('werkzeug', m.version('werkzeug'))"
 
@@ -326,9 +330,13 @@ jobs:
       - name: Bauen
         run: python tools/paket/windows_bauen.py
 
-      # Prueft nur, dass der eingefrorene Dienst startet und antwortet.
-      - name: Rauchtest (Messwert, bricht den Lauf nicht ab)
-        continue-on-error: true
+      # Prueft, dass der eingefrorene Dienst startet und antwortet. Im
+      # Release-Lauf (Aufruf aus `release.yml`) haelt ein Fehlschlag das
+      # Release an, sonst bleibt es ein Messwert (Entscheid 28.11.2026; vorher
+      # kam ein Installer, der nicht startete, trotzdem zu den Nutzern).
+      # Scheitert nur der Runner, den Schritt neu starten wie beim Mac.
+      - name: Rauchtest (haelt im Release an)
+        continue-on-error: ${{ github.event_name == 'workflow_dispatch' }}
         run: |
           EXE="dist/windows-bau/dist/MASCHERA/MASCHERA.exe"
           "$EXE" --im-browser > rauchtest.log 2>&1 &

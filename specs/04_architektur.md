@@ -64,8 +64,11 @@ Minimum über alle Token, die sie überschneiden, nicht nur die enthaltenen.
 3. Muster laufen, eigene Regeln kommen gleichrangig dazu.
 4. Ein Modelltreffer auf einem Stufe-1-Tag ohne gültige Prüfsumme fällt weg.
 5. Alle Spannen werden sortiert und der Reihe nach behalten, wenn ihre Stelle frei ist.
-   Sortiert wird nach: Stufe 1 zuerst, alle anderen gleich; dann längere Spanne zuerst;
-   dann Quelle (Muster und Regel vor Modell).
+   Sortiert wird nach: Stufe 1 zuerst, alle anderen gleich; dann die angehängten Tags
+   `JOBTITLE` und `FAMILYROLE` hinter allen anderen (seit 2.5, siehe Kapitel 06); dann
+   längere Spanne zuerst; dann Quelle (Muster und Regel vor Modell). Was nur zum Teil
+   überdeckt ist, behält seinen freien Rest (seit 2.5.1); die angehängten Tags nur neben
+   einem Namen und bei höchstens drei Wörtern.
 
 Die Länge steht vor der Quelle: Sonst schlüge ein kurzer Mustertreffer eine längere,
 richtige Modellspanne, und ein Rest bliebe im Klartext.

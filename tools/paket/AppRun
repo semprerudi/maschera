@@ -14,6 +14,7 @@ export PYTHONDONTWRITEBYTECODE=1
 # fragen — und das waere ein Netzzugriff, den dieses Werkzeug nicht macht.
 export HF_HUB_OFFLINE=1
 export TRANSFORMERS_OFFLINE=1
+export HF_HUB_DISABLE_TELEMETRY=1
 
 # ⚠️ Die Wahl der Qt-Anbindung nicht dem Zufall ueberlassen. `qtpy` nimmt
 # das erste, was es findet; liegen zwei da, entscheidet die Reihenfolge im

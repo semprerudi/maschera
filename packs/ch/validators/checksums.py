@@ -192,7 +192,10 @@ VALIDATORS = {
     "AHVN13": is_valid_ahvn13,
     "GLN": is_valid_gln,
     "UID": is_valid_uid,
-    "IBAN": is_valid_iban,
+    # Alle Laender: ein Modelltreffer `DE89 3704 …` wurde sonst als «Pruefsumme
+    # ungueltig» verworfen und blieb im Klartext (Gegenpruefung 27.11.2026).
+    # Die Modulo-97-Pruefung bleibt die Bedingung.
+    "IBAN": lambda wert: is_valid_iban(wert, countries=()),
     "QR_REFERENCE": is_valid_qr_reference,
     "CREDITCARD": is_valid_creditcard,
 }

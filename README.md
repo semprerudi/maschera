@@ -89,9 +89,9 @@ are here, including the less flattering one.**
 | | practice texts (synthetic) | real documents (gold documents) |
 |---|---|---|
 | Size | 2000 generated texts, 31,168 personal details (gold spans) | 9 real documents, 280 personal details (gold spans) |
-| **Left visible** (leak rate) | **0.16 %**: 426 details missed in whole or in part | **1.27 %**: 6 details missed in whole or in part |
+| **Left visible** (leak rate) | **0.15 %**: 398 details missed in whole or in part | **1.27 %**: 6 details missed in whole or in part |
 | Overall score (micro-F1, 1 = perfect) | 0.900 | 0.757 |
-| Masked too much | 2757 places | 119 places |
+| Masked too much | 2765 places | 119 places |
 | Anyone can recheck it | **yes** | **no** |
 
 The **leak rate** is the share of letters and digits belonging to personal
@@ -107,15 +107,15 @@ numbers with this command:
 python3 tools/mess_synthetisch.py --model runs/ch-v71f --n 2000
 ```
 
-The numbers in the table were measured this way with MASCHERA 2.5.0. The
+The numbers in the table were measured this way with MASCHERA 2.5.1. The
 texts depend on the templates and the generator: if those change, the
 numbers change with them, and the table has to be measured again.
 
 ⚠️ **Most of the practice-text leaks are job titles and family roles.**
 These two kinds of detail are new in 2.5.0, and they are hard on purpose:
 "Lehrer" or "Mutter" is often an ordinary word, and the practice texts
-contain many such words that should stay visible. 379 of the 426 leaks
-are job titles (325) and family roles (54). All other personal details
+contain many such words that should stay visible. 351 of the 398 leaks
+are job titles (317) and family roles (34). All other personal details
 together leak 47 times in 27,322. The figures are therefore not
 comparable to those of the previous model (0.02 %), which knew neither
 kind of detail.
@@ -297,7 +297,7 @@ A ready-made image, about 4.2 GB, the model included:
 
 ```fish
 docker run -d --name maschera -p 127.0.0.1:4141:4141 \
-    ghcr.io/semprerudi/maschera:2.5.0
+    ghcr.io/semprerudi/maschera:2.5.1
 ```
 
 Then open `http://127.0.0.1:4141` in the browser. The server keeps
@@ -343,8 +343,8 @@ signs the image when a version is tagged. Verify those with the tag in the
 identity:
 
 ```fish
-cosign verify ghcr.io/semprerudi/maschera:2.5.0 \
-    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v2.5.0 \
+cosign verify ghcr.io/semprerudi/maschera:2.5.1 \
+    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v2.5.1 \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
@@ -376,11 +376,11 @@ builds. `WINDOWS.md` (German) describes the Windows build as it was run;
 python3 tools/run_tests.py
 ```
 
-32 checks, no dependencies except PyYAML and Flask. No model, no GPU, no
-downloads needed: **31 pass straight away in a fresh clone.**
+34 checks, no dependencies except PyYAML and Flask. No model, no GPU, no
+downloads needed: **29 pass straight away in a fresh clone.**
 
-The 32nd needs the model and says so; two more skip one point each as
-long as the nomenclature has not been built
+Two need the model and say so; three more skip points as long as the
+nomenclature has not been built
 (`python3 packs/ch/nomenclatures/build.py`). Both show up in the output:
 **a skipped check has checked nothing**, and the runner does not count it
 as passed.
@@ -436,7 +436,7 @@ tools/             tools
 
 
 train.py           training (needs torch + GPU)
-tests/             31 test files
+tests/             33 test files
 specs/             full requirements catalog (German)
 ```
 

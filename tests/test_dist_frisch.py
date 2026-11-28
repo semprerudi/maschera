@@ -63,10 +63,10 @@ gebaut = sorted(p for p in DIST.glob("*.json")
 if not gebaut:
     # Kein Fehler: Wer den Pack frisch klont, hat `dist/` noch nicht. Ein
     # Test, der dann rot ist, wird als "geht halt nicht" abgetan.
-    print("   —    dist/ ist leer. Bauen mit:")
+    print("UEBERSPRUNGEN: dist/ ist leer. Bauen mit:")
     print("        python3 packs/ch/nomenclatures/build.py --build")
 elif not FINGER.is_file():
-    print("   —    kein Fingerabdruck. Einmal neu bauen:")
+    print("UEBERSPRUNGEN: kein Fingerabdruck. Einmal neu bauen:")
     print("        python3 packs/ch/nomenclatures/build.py --build")
 else:
     erwartet = json.loads(FINGER.read_text(encoding="utf-8"))["werte"]
@@ -88,7 +88,7 @@ print("\n3. Behoerdennamen ohne Ortsnamen")
 # durch `touch` heilen, ohne dass sich etwas geaendert haette.
 beh = DIST / "behoerden.json"
 if not beh.is_file():
-    print("   —    behoerden.json noch nicht gebaut")
+    print("UEBERSPRUNGEN: behoerden.json noch nicht gebaut")
 else:
     text = beh.read_text(encoding="utf-8")
     # Orte aus der geloeschten `_BEH_ORTE`-Liste, die es dort nie geben darf.
@@ -108,7 +108,7 @@ print("\n4. Vertragen die Werkzeuge, die dist/ durchgehen, den Inhalt?")
 # Dateien pauschal, bricht es mit `KeyError: 'entries'` ab, und weil diese
 # Werkzeuge von Hand aufgerufen werden, saehe es keine andere Pruefung.
 if not gebaut:
-    print("   —    dist/ ist leer")
+    print("UEBERSPRUNGEN: dist/ ist leer")
 else:
     unterstrich = [x.name for x in DIST.glob("*.json")
                    if x.name.startswith("_")]

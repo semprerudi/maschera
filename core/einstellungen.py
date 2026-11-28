@@ -18,6 +18,7 @@ etwas zu bewirken.
 from __future__ import annotations
 
 import json
+import re
 
 from core import hinweise, pfade
 
@@ -173,6 +174,24 @@ def _dienste(roh) -> list[dict]:
             raise Abgelehnt(f"Dienst {name} hat keine Adresse.",
                             schluessel="dienst_ohne_adresse", name=name)
         url = url.strip()
+        # Keine Steuerzeichen in der Adresse: «https://x\r\nX-Kopf: 1» wurde
+        # gespeichert (Gegenpruefung 28.11.2026).
+        if any(ord(c) < 32 or ord(c) == 127 for c in url + name):
+            raise Abgelehnt(f"Dienst {i}: Steuerzeichen in Name oder Adresse.",
+                            schluessel="dienst_adresse_ungueltig", name=name[:60])
+        # Laengen und ein echter Rechnername (Gegenpruefung 28.11.2026):
+        # «https://» allein und ein Name von 5000 Zeichen wurden gespeichert.
+        if len(name) > 60 or len(url) > 2000 or len(str(kennung)) > 40:
+            raise Abgelehnt(f"Dienst {i}: Angabe zu lang.",
+                            schluessel="dienst_zu_lang", nummer=i)
+        from urllib.parse import urlsplit
+        try:
+            rechner = urlsplit(url).hostname
+        except ValueError:
+            rechner = None
+        if url.lower().startswith(ERLAUBTE_SCHEMATA) and not rechner:
+            raise Abgelehnt(f"Dienst {name}: Adresse ohne Rechnernamen.",
+                            schluessel="dienst_adresse_ungueltig", name=name[:60])
         if not url.lower().startswith(ERLAUBTE_SCHEMATA):
             raise Abgelehnt(
                 f"Dienst {name}: nur https:// oder http://, "
@@ -197,12 +216,19 @@ def pruefe(roh) -> dict:
     if not isinstance(adresse, str) or not adresse.strip():
         raise Abgelehnt("Feld `adresse` fehlt oder ist leer.",
                         schluessel="adresse_fehlt")
+    # Nur Zeichen eines Rechnernamens oder einer IP-Adresse; vorher wurde
+    # «not an ip\n--flag» gespeichert (Gegenpruefung 28.11.2026).
+    if len(adresse) <= 255 and not re.fullmatch(r"[A-Za-z0-9.:\-\[\]]+", adresse.strip()):
+        raise Abgelehnt("Adresse enthaelt Zeichen, die in keinem Rechnernamen "
+                        "vorkommen.", schluessel="adresse_ungueltig")
     if len(adresse) > 255:
         raise Abgelehnt("Adresse laenger als 255 Zeichen.",
                         schluessel="adresse_zu_lang", hoechstens=255)
 
     port = roh.get("port", VORGABE["port"])
-    if isinstance(port, str) and port.strip().isdigit():
+    # `isascii`: «²» ist fuer `isdigit` eine Ziffer und fuer `int` keine,
+    # das gab einen Absturz statt einer Absage (Gegenpruefung 28.11.2026).
+    if isinstance(port, str) and port.strip().isascii() and port.strip().isdigit():
         port = int(port)
     if not isinstance(port, int) or isinstance(port, bool) \
             or not 1 <= port <= 65535:
@@ -215,15 +241,20 @@ def pruefe(roh) -> dict:
                         schluessel="fenster_kein_wahrheitswert")
 
     groesse = roh.get("schriftgroesse", VORGABE["schriftgroesse"])
-    if isinstance(groesse, str) and groesse.strip().isdigit():
+    if isinstance(groesse, str) and groesse.strip().isascii() \
+            and groesse.strip().isdigit():
         groesse = int(groesse)
-    if groesse not in GROESSEN:
+    # Nur ganze Zahlen: `100.0 in GROESSEN` ist wahr, und so wurde eine
+    # Fliesskommazahl gespeichert.
+    if not isinstance(groesse, int) or isinstance(groesse, bool) \
+            or groesse not in GROESSEN:
         raise Abgelehnt(f"Schriftgroesse nicht in {GROESSEN}: {groesse!r}",
                         schluessel="schriftgroesse_unbekannt", wert=repr(groesse),
                         moeglich=", ".join(str(g) for g in GROESSEN))
 
     schrift = roh.get("schriftart", VORGABE["schriftart"])
-    schrift = ABGELOESTE_SCHRIFTEN.get(schrift, schrift)
+    if isinstance(schrift, str):
+        schrift = ABGELOESTE_SCHRIFTEN.get(schrift, schrift)
     if schrift not in SCHRIFTEN:
         raise Abgelehnt(f"Schriftart nicht in {SCHRIFTEN}: {schrift!r}",
                         schluessel="schriftart_unbekannt", wert=repr(schrift),

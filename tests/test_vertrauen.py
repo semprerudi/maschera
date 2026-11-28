@@ -143,6 +143,18 @@ check("scorer.vertrauen_zu(s)" in bericht,
       "filter_document.py ruft Mitschreiber.vertrauen_zu nicht auf")
 print("   OK   eine Stelle, zwei Aufrufer")
 
+print("9. Gegenpruefung 27.11.2026: gleich viele Spannen, neues Dokument")
+_m9 = Mitschreiber(Attrappe([Roh("ORG", 0, 4, 0.41), Roh("CITY", 10, 14, 0.5)]))
+_m9.score("erstes")
+check(abs(_m9.vertrauen_zu(Fund("ORG", 0, 6, "model")) - 0.41) < 1e-9, "erster Lauf")
+_m9.werte.clear()
+_m9.inner = Attrappe([Roh("ORG", 0, 4, 0.99), Roh("CITY", 10, 14, 0.5)])
+_m9.score("zweites")
+_w9 = _m9.vertrauen_zu(Fund("ORG", 0, 6, "model"))
+check(_w9 is not None and abs(_w9 - 0.99) < 1e-9,
+      f"Wert des vorigen Dokuments: {_w9}")
+print("   OK   das Gedaechtnis gilt nur fuer einen Lauf")
+
 print()
 if failures:
     print(f"{len(failures)} Pruefung(en) fehlgeschlagen.")

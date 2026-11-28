@@ -81,7 +81,12 @@ def lade() -> set[str]:
         roh = json.loads(PFAD.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return set()
-    return set(roh.get("klartext", []))
+    # Gueltiges JSON, aber kein Objekt (`[]`, `null`) oder keine Tagliste:
+    # vorher ein Absturz mit 500 bei jedem Maskieren (Gegenpruefung 28.11.2026).
+    werte = roh.get("klartext", []) if isinstance(roh, dict) else []
+    if not isinstance(werte, list):
+        return set()
+    return {t for t in werte if isinstance(t, str)}
 
 
 def speichere(tags: set[str], pack, auch_bspd: bool = False) -> Path:

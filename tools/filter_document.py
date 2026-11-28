@@ -76,6 +76,10 @@ class Mitschreiber:
 
     def score(self, text: str) -> list[Scored]:
         out = self.inner.score(text)
+        # Jeder neue Lauf macht das Gedaechtnis ungueltig. `_stand` allein
+        # reichte nicht: liefert das naechste Dokument gleich viele Spannen,
+        # galt die alte Ordnung weiter (Gegenpruefung 27.11.2026).
+        self._nach_tag = None
         for s in out:
             self.werte[(s.tag, s.start, s.end)] = s.score
         return out

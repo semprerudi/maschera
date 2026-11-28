@@ -6,10 +6,10 @@ was du in der Hand hast.
 | | | |
 |---|---|---|
 | **Quellcode** | MIT | `LICENSE` |
-| **Ausgelieferte Binärdateien** — AppImage, Flatpak, Windows-Installer, Docker-Abbild | AGPL-3.0 | `LICENSE-AGPL-3.0.txt` |
+| **Ausgelieferte Binärdateien** — AppImage, Flatpak, Windows-Installer, Mac-Pakete, Docker-Abbild | AGPL-3.0 | `LICENSE-AGPL-3.0.txt` |
 
 Wer den Quellcode nimmt, ändert und weitergibt, ist unter MIT frei. Wer
-ein **fertig gebautes** Paket — AppImage, Flatpak, Windows-Installer, Docker-Abbild — weitergibt oder
+ein **fertig gebautes** Paket — AppImage, Flatpak, Windows-Installer, Mac-Paket, Docker-Abbild — weitergibt oder
 über ein Netz anbietet, tut das unter AGPL-3.0 — dann gehört der
 Quellcode der eigenen Fassung dazu.
 

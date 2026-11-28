@@ -68,7 +68,14 @@ Rund 1.2 GB, Grösse und Prüfsummen stehen in `packs/ch/modell.json`. Status
 ### NFA-020 Vorrang für Lecks
 
 Ein Leck wiegt schwerer als eine Übermaskierung. Bei einem Zielkonflikt gewinnt der
-Recall. Status `verbindlich`. Prüfung: T-EVALUATE-2, T-EVALUATE-4.
+Recall. Verliert eine Spanne beim Überlappen, bleibt ihr nicht überdeckter Rest unter
+ihrem Tag maskiert (seit 2.5.1). `JOBTITLE` und `FAMILYROLE` behalten ihren Rest nur neben
+einem Namen (`GIVENNAME`, `FULLNAME`) und bei höchstens drei Wörtern. Eine Sammlung
+einzelner Schreibweisen in vier Sprachen wird mit Modell geprüft und wächst mit jedem
+Befund. Für die Klassen, die immer wieder in neuer Spielart auftraten (Nummern, Mails,
+PDF-Filter), erzeugen Generatoren alle Kombinationen. Status `verbindlich`. Prüfung:
+T-EVALUATE-2, T-EVALUATE-4, T-INFERENCE-Z6, T-MASKING-12, T-SCHREIBWEISEN-1,
+T-VARIANTEN-1, T-VARIANTEN-2, T-VARIANTEN-3.
 
 ### NFA-021 Fehlerbudgets
 
@@ -79,7 +86,8 @@ Schwellen `R` 0.30, `A` 0.50, `P` 0.70, Ausnahmen je Tag mit Messung. Status
 
 Unter 0.1 % der Spannen im Befehl aus dem README, ohne die zwei seit 2.5 angehängten
 Tags `JOBTITLE` und `FAMILYROLE`: 47 Lecks bei 27 322 Spannen (0.17 % ungewichtet). Mit
-ihnen veröffentlicht sind 0.16 % gewichtet (426 Lecks, davon 379 in den zwei neuen Tags).
+ihnen veröffentlicht sind 0.15 % gewichtet (398 Lecks, davon 351 in den zwei neuen Tags;
+vor der Gegenprüfung 0.16 %, 426).
 Damit liegt `ch-v71f` über dem Sollwert; bis 2.4 waren es 0.02 % (`ch-v63b`, älterer
 Erzeuger, nicht vergleichbar). Status `offen`, `ohne Prüfung`.
 
@@ -102,13 +110,16 @@ T-API-10, T-APP-4, T-APP-6, T-APP-7.
 
 ### NFA-031 Nichts wird aufbewahrt
 
-Kein Dokumentinhalt, kein Wörterbuch, kein Protokoll im Dienst. Status `verbindlich`.
-Prüfung: T-APP-11, T-VORLIEBEN-1, T-MODELL-9.
+Kein Dokumentinhalt, kein Wörterbuch, kein Protokoll im Dienst, auch kein
+Zugriffsprotokoll im Abbild. Antworten der Schnittstelle tragen `Cache-Control: no-store`
+(seit 2.5.1). Status `verbindlich`.
+Prüfung: T-APP-11, T-VORLIEBEN-1, T-MODELL-9, T-API-37, T-FENSTER-35.
 
 ### NFA-032 Keine Telemetrie
 
-Keine Verbindung ohne Klick oder Zustimmung, auch nicht aus Bibliotheken. Status
-`verbindlich`. Prüfung: T-FENSTER-31.
+Keine Verbindung ohne Klick oder Zustimmung, auch nicht aus Bibliotheken. Jeder Starter
+setzt die vier Schalter gegen Telemetrie und Nachladen schon vor dem ersten Import. Status
+`verbindlich`. Prüfung: T-FENSTER-31, T-FENSTER-35.
 
 ### NFA-033 Kein Nachladen
 
@@ -211,7 +222,10 @@ torch und rechnet mit onnxruntime 1.23.2; beide Pakete maskieren vier Referenzbr
 abgelegt ([EN-037](15_entscheide.md)). Die Referenz nennt das Modell, mit dem sie
 angelegt wurde; es muss das ausgelieferte aus `packs/ch/modell.json` sein (seit
 27.11.2026). Seit dem 23.11.2026. Status `verbindlich`.
-Prüfung: T-FENSTER-33, T-MODELL-13.
+Im Release-Lauf hält auch ein Windows-Programm, das nicht startet, das Release an (seit 2.5.1,
+Entscheid 28.11.2026); im Handlauf bleibt es ein Messwert. Die Fassungen mit torch
+(Windows, Mac arm64) brechen ab, wenn onnxruntime in der Bauumgebung liegt. Prüfung:
+T-FENSTER-33, T-FENSTER-34, T-MODELL-13.
 
 ### NFA-062 Browser
 
@@ -222,7 +236,9 @@ Ein aktueller Browser mit OKLCH und `color-mix`. Eine Untergrenze fehlt. Status 
 
 ### NFA-070 Prüfbar ohne Modell
 
-Bis auf eine Prüfung laufen alle in einem frischen Klon ohne Modell, GPU und Downloads.
+In einem frischen Klon ohne Modell, GPU und Downloads laufen 29 von 34 Prüfungen durch; zwei
+brauchen das Modell, drei die gebaute Nomenklatur, und alle fünf melden sich als übersprungen.
+Ein Quellexport ohne `.git` genügt.
 Status `verbindlich`, `ohne Prüfung`.
 
 ### NFA-071 Eine Quelle

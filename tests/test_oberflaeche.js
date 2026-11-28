@@ -870,6 +870,23 @@ console.log("1. Alle Knoepfe sind verdrahtet");
   pruefe(!/Maschera|Immobilien/.test(t3), `Reste geblieben: ${t3}`);
   if (!fehler) console.log("   OK   " + t3);
 
+  console.log("16b. Von Hand maskieren laesst bestehende Platzhalter heil");
+  // `[`, `_` und `]` sind keine Buchstaben: eine Hausnummer «1» traf sonst die
+  // Nummer in [FULLNAME_1], und «ORG» den Namen in [ORG_1] (Gegenpruefung
+  // 28.11.2026).
+  M.zustand.antwort = {
+    maskiert: "Herr [FULLNAME_1] wohnt an der [STREET_1] 1 in [CITY_1]. Abteilung ORG bei [ORG_1].",
+    woerterbuch: {"[FULLNAME_1]": "Hans", "[STREET_1]": "Weg", "[CITY_1]": "Bern", "[ORG_1]": "Firma"},
+    spans: [], hinweise: [], kennzahlen: {},
+  };
+  M.wertMaskieren("1", "BUILDINGNUM");
+  M.wertMaskieren("ORG", "ORG");
+  const t4 = M.zustand.antwort.maskiert;
+  pruefe(/\[FULLNAME_1\] wohnt an der \[STREET_1\] \[BUILDINGNUM_1\] in \[CITY_1\]/.test(t4),
+         `Platzhalter beschaedigt: ${t4}`);
+  pruefe(/Abteilung \[ORG_2\] bei \[ORG_1\]/.test(t4), `[ORG_1] beschaedigt: ${t4}`);
+  if (!fehler) console.log("   OK   " + t4.slice(0, 60));
+
   console.log("17. Der Rand zeigt auf Arbeit, nicht auf Sicherheit");
   // ⚠️ Das Auge folgt der kraeftigeren Linie — also muss sie dorthin
   // zeigen, wo ein Mensch hinsehen muss, nicht auf «Pruefsumme, also
@@ -5182,12 +5199,33 @@ console.log("1. Alle Knoepfe sind verdrahtet");
            && /\.vokabular-fuss \.kurz > span \{ display: none; \}/.test(css),
            "der Fuss des Vokabulars bricht um oder kuerzt nicht aufs Zeichen");
 
-    // Kachelhoehe gestapelt: zwei Haelften, im niedrigen Fenster die aktuelle ganz.
+    // Kachelhoehe gestapelt (seit 2.5.1): fest 4/5 des freien Platzes, leer wie
+    // gefuellt, und der Inhalt rollt innen. Eine MINDESThoehe wuchs gefuellt
+    // ueber sich hinaus (Feedback 28.11.2026).
     pruefe(/--kachel-frei: calc\(100dvh - var\(--kopfhoehe/.test(css)
-           && /min-height: calc\(var\(--kachel-frei\) \/ 2/.test(css),
-           "gestapelt teilen sich zwei Kacheln die Hoehe nicht");
-    pruefe(/\.bereich\.dran,[\s\S]{0,80}\{ min-height: var\(--kachel-frei\); \}/.test(css),
-           "im niedrigen Fenster fuellt die aktuelle Kachel den Platz nicht");
+           && /\n    height: calc\(var\(--kachel-frei\) \* 0\.8\);\n    min-height: 0;/.test(css),
+           "gestapelt ist die Kachel nicht fest 4/5 des freien Platzes hoch");
+    pruefe(!/min-height: calc\(var\(--kachel-frei\)/.test(css) && !/\{ min-height: var\(--kachel-frei\); \}/.test(css),
+           "eine Mindesthoehe aus --kachel-frei laesst die Kachel wieder wachsen");
+    pruefe(/\.drei-rumpf \{ flex: 1 1 auto; min-height: 0; overflow: auto; \}/.test(css),
+           "gestapelt rollt 03 nicht innen");
+    // Gegenpruefung 28.11.2026: Entfernen im Vokabular mit Rueckfrage, «Neu»
+    // leert auch das Bearbeitungsfeld, zuletzt verwendete Tags nur fuer die
+    // Sitzung, gebrochene Platzhalter auch mit Kleinbuchstaben, IPv6 geklammert.
+    pruefe(/weg\.addEventListener\("click", \(\) => \{ handlungEntfernen\(\{ ph: ph \}\); \}\);/.test(q),
+           "Entfernen im Vokabular umgeht die Rueckfrage");
+    pruefe(/\["orig", "prompt", "antwort04", "maskiert-feld", "final"\]/.test(q),
+           "«Neu» laesst das Bearbeitungsfeld von 02 stehen");
+    pruefe(/sessionStorage\.getItem\(ZULETZT_SPEICHER\)/.test(q) && !/localStorage\.\w+\(ZULETZT_SPEICHER/.test(q),
+           "zuletzt verwendete Tags bleiben ueber die Sitzung hinaus");
+    pruefe(/const PH_BRUCH = \/\(\^\|\[\^\[\\\\\]\)\\\\\?\(\[A-Za-z\]/.test(q),
+           "gebrochene Platzhalter eigener Regeln werden nicht repariert");
+    pruefe(/adr\.includes\(":"\) && !adr\.startsWith\("\["\)/.test(q),
+           "IPv6 ohne Klammern in der Portpruefung");
+    // Breit: Schritte mittig, «Neu» links (Feedback 28.11.2026).
+    pruefe(/\.schritte \{[^}]*justify-content: center;/.test(css)
+           && /\.schritte button\.tat\.schritt-neu \{[^}]*position: absolute; left: 1rem;/.test(css),
+           "breit stehen die Schritte nicht mittig oder «Neu» nicht links");
     pruefe(/classList\.toggle\("dran", i === jetzt\)/.test(q),
            "die Kachel des aktuellen Schritts bekommt kein .dran");
     pruefe(/setProperty\("--schritthoehe"/.test(q), "die Schrittleiste wird nicht gemessen");
@@ -5197,7 +5235,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
            "die Flaeche der Bedienung ist zu niedrig fuer das Menue");
     pruefe(/\.willkommen-buehne \{[^}]*grid-template-columns: minmax\(0, 1fr\);/.test(css),
            "ein breites Blatt zieht die anderen Blaetter mit");
-    if (fehler === vorher) console.log("   OK   Versionshinweise viersprachig, Tooltip oben, Vokabular einzeilig, zwei Kacheln, Menue passt");
+    if (fehler === vorher) console.log("   OK   Versionshinweise viersprachig, Tooltip oben, Vokabular einzeilig, Kacheln 4/5, Schritte mittig, Menue passt");
   }
 
   console.log("97. Seit 27.11.2026: Leerknoepfe wie in 01, gestapelt ohne Typspalte");
@@ -5218,6 +5256,46 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     pruefe(/@media \(max-width: 81\.24em\), \(max-height: 44em\) \{\s*#vokabular-inhalt table\.vokabular \.vok-typ \{ display: none; \}/.test(css),
            "gestapelt steht die Typspalte noch im Vokabular");
     if (fehler === vorher) console.log("   OK   Leerknoepfe in 03/04 wie in 01, schmal mehr Platz fuer den Originalwert");
+  }
+
+  console.log("98. Gegenpruefung 28.11.2026 (mittel): «Neu» leert alles, halbe Platzhalter, Endungen");
+  {
+    const vorher = fehler;
+    // Tipp mit Klartext, bearbeiteter Endtext, zuletzt gesetzte Tags.
+    const tipp = document.getElementById("tipp");
+    tipp.replaceChildren(document.createTextNode("Erfunden Muster-Geheim"));
+    tipp.hidden = false;
+    M.zustand.finalBearbeitet = "Bearbeitet: Erfunden Muster-Geheim";
+    document.getElementById("final").value = "Bearbeitet: Erfunden Muster-Geheim";
+    // Ein kleiner Sitzungsspeicher nur fuer diesen Punkt; die Attrappe hat keinen.
+    const speicherVorher = window.sessionStorage;
+    const ablage = new Map();
+    window.sessionStorage = { getItem: (k) => (ablage.has(k) ? ablage.get(k) : null),
+                              setItem: (k, v) => { ablage.set(k, String(v)); },
+                              removeItem: (k) => { ablage.delete(k); } };
+    window.sessionStorage.setItem("maschera.zuletztTags", JSON.stringify(["RELIGION"]));
+    M.allesLeeren();
+    pruefe(text(tipp).trim() === "" && tipp.hidden, "nach «Neu» steht der letzte Tipp noch im DOM");
+    pruefe(M.zustand.finalBearbeitet === null, "nach «Neu» bleibt der bearbeitete Endtext");
+    pruefe(document.getElementById("final").value === "", "nach «Neu» steht der Endtext noch im Feld");
+    pruefe(window.sessionStorage.getItem("maschera.zuletztTags") === null,
+           "nach «Neu» bleiben die zuletzt gesetzten Tags im Sitzungsspeicher");
+    window.sessionStorage = speicherVorher;
+    // Halbe Platzhalter nach der Markdown-Reparatur.
+    const roh = "Kaputt: FULLNAME_1] und PLACE\\_OF\\_ORIGIN\\_1] und \\[FULLNAME\\_1 Ende";
+    const wb = { "[PLACE_OF_ORIGIN_1]": "Bern BE", "[FULLNAME_1]": "Erfunden" };
+    const sauber = M.markdownZurueck(roh).text;
+    const erg = M.zerschlageneErgaenzen(sauber, wb);
+    pruefe(erg.text.includes("[PLACE_OF_ORIGIN_1]"), `PLACE\\_OF\\_ORIGIN\\_1] nicht repariert: ${erg.text}`);
+    const reste = M.entwerteteReste(erg.text);
+    pruefe(reste.some((r) => /FULLNAME/.test(r)), `\\[FULLNAME\\_1 nicht gemeldet: ${JSON.stringify(reste)}`);
+    pruefe(M.entwerteteReste("Frau [FULLNAME_1] und [Dossier_2aa], datei_2 bleibt.").length === 0,
+           "heile Platzhalter oder gewoehnlicher Text als Rest gemeldet");
+    // Mehrstellige Endungen wie im Server.
+    pruefe(M.pruefeVokabular({ maschera: "vokabular", fassung: 1, woerterbuch: { "[FULLNAME_1aa]": "Erfunden" },
+                               maskiert: "[FULLNAME_1aa]" }) === null,
+           "Vokabular mit [FULLNAME_1aa] abgewiesen");
+    if (fehler === vorher) console.log("   OK   Tipp, Endtext, Sitzungsspeicher, halbe Platzhalter, Endungen");
   }
 
   console.log("");

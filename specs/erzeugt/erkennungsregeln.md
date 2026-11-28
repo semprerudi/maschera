@@ -8,7 +8,7 @@ Quelle: `packs/ch/patterns.yaml`. Stufe 1: das Muster findet Kandidaten, die Pr�
 
 ```yaml
 stage: 1
-pattern: 756[.\s]?\d{4}[.\s]?\d{4}[.\s]?\d{2}(?!\d)
+pattern: 756[.\s/‐-―-]?\d{4}[.\s/‐-―-]?\d{4}[.\s/‐-―-]?\d{2}(?!\d)
 validator: AHVN13
 ```
 
@@ -16,7 +16,8 @@ validator: AHVN13
 
 ```yaml
 stage: 1
-pattern: CHE[-\s]?\d{3}[.\s]?\d{3}[.\s]?\d{3}(?:\s?(?:MWST|TVA|IVA|HR))?
+flags: i
+pattern: CHE[\s‐-―-]?\d{3}[.\s‐-―-]?\d{3}[.\s‐-―-]?\d{3}(?:\s?(?:MWST|TVA|IVA|HR))?
 validator: UID
 ```
 
@@ -24,7 +25,7 @@ validator: UID
 
 ```yaml
 stage: 1
-pattern: (?<!\d)\d{2}(?:[\s]?\d{5}){5}(?!\d)
+pattern: (?<!\d)\d{2}(?:[\s.‐-―-]?\d{5}){5}(?!\d)
 validator: QR_REFERENCE
 ```
 
@@ -32,7 +33,7 @@ validator: QR_REFERENCE
 
 ```yaml
 stage: 1
-pattern: (?<!\d)\d{13}(?!\d)
+pattern: (?<![\d.])(?:\d{13}|\d{3,4}(?:[.\s‐-―-]\d{1,4}){2,4})(?![\d])
 validator: GLN
 anchor_window: 60
 anchor:
@@ -50,7 +51,7 @@ anchor:
 
 ```yaml
 stage: 1
-pattern: (?<![\d-])(?:4\d{3}|5[1-5]\d{2}|2[2-7]\d{2}|3[47]\d{2}|36\d{2}|6011)[\s-]?\d{4}[\s-]?\d{4}[\s-]?\d{2,4}(?![\d-])
+pattern: (?<![\d-])(?:(?:4\d{3}|5[1-5]\d{2}|2[2-7]\d{2}|3[47]\d{2}|36\d{2}|6011)[\s.‐-―-]?\d{4}[\s.‐-―-]?\d{4}[\s.‐-―-]?\d{2,4}|3[47]\d{2}[\s‐-―-]?\d{6}[\s‐-―-]?\d{5}|3(?:0[0-5]|[689]\d)\d[\s‐-―-]?\d{6}[\s‐-―-]?\d{4})(?![\d-])
 validator: CREDITCARD
 ```
 
@@ -127,28 +128,29 @@ pattern: (?<!\d)80756\d{15}(?!\d)
 
 ```yaml
 stage: 2
-pattern: (?:\+41|0041|0)[\s./-]?\(?\d{2}\)?[\s./-]?\d{3}[\s./-]?\d{2}[\s./-]?\d{2}(?!\d)
+pattern: (?:\+41|0041|0)[\s./‐-―-]?(?:\(0\)[\s./‐-―-]?)?\(?\d{2}\)?[\s./‐-―-]?\d{3}[\s./‐-―-]?\d{2}[\s./‐-―-]?\d{2}(?!\d)
 ```
 
 ## PLATE
 
 ```yaml
 stage: 2
-pattern: (?<![A-Z])(?:AG|AI|AR|BE|BL|BS|FR|GE|GL|GR|JU|LU|NE|NW|OW|SG|SH|SO|SZ|TG|TI|UR|VD|VS|ZG|ZH)[\s·-]?\d{1,6}(?!\d)
+pattern: (?<![A-Z])(?:AG|AI|AR|BE|BL|BS|FR|GE|GL|GR|JU|LU|NE|NW|OW|SG|SH|SO|SZ|TG|TI|UR|VD|VS|ZG|ZH)[\s·-]?(?:\d{1,3}[
+  '’]\d{3}|\d{1,6})(?!\d)
 ```
 
 ## ZIPCODE
 
 ```yaml
 stage: 2
-pattern: (?<!\d)(?:[1-8]\d{3}|9[0-5]\d{2}|96[0-8]\d|969[0-9])(?=[ \t]+(?!Franken|Fr\.|CHF|francs?|franchi)[A-ZÄÖÜ][a-zäöüàéèêîôûç])
+pattern: (?<!\d)(?:[1-8]\d{3}|9[0-5]\d{2}|96[0-8]\d|969[0-9])(?=[ \t]+(?!Franken|Fr\.|CHF|francs?|franchi)[A-ZÄÖÜÉÈÀÂÊÎÔÛÇ][a-zäöüàéèêîôûç])
 ```
 
 ## AMOUNT
 
 ```yaml
 stage: 2
-pattern: (?:CHF|SFr\.|Fr\.)\s?(?:\d{1,3}(?:['’\s,]\d{3})+|\d+)(?:[.,]\d{2}(?!\d)|[.,]--)?|(?:\d{1,3}(?:['’\s,]\d{3})+|\d+)(?:[.,]\d{2}(?!\d))?\s?(?:Franken|franchi|francs|franc)(?![A-Za-zÀ-ÿ])
+pattern: (?:CHF|SFr\.|Frs\.?|Fr\.|EUR|€)\s?(?:\d{1,3}(?:['’\s,.]\d{3})+|\d+)(?:[.,]\d{1,2}(?!\d)|[.,]--|\.[-–](?!\d))?|(?:\d{1,3}(?:['’\s,.]\d{3})+|\d+)(?:[.,]\d{1,2}(?!\d))?\s?(?:Franken|franchi|francs|franc)(?![A-Za-zÀ-ÿ])|(?:\d{1,3}(?:['’\s,.]\d{3})+|\d+)(?:[.,]\d{1,2}(?!\d)|[.,]--|\.[-–])?\s?(?:CHF|SFr\.|Frs\.?|Fr\.|EUR|€)(?![A-Za-zÀ-ÿ])(?!\s?\d)
 anchor_window: 45
 anchor_not:
 - Freibetrag
@@ -214,7 +216,7 @@ anchor:
 
 ```yaml
 stage: 2
-pattern: (?<![A-Z0-9])[A-Z]\d{6}(?![A-Z0-9])
+pattern: (?<![A-Z0-9])[A-Z]\d{4}\.?\d{2}(?![A-Z0-9])
 anchor_window: 50
 anchor:
   required: true
@@ -374,7 +376,7 @@ anchor:
 
 ```yaml
 stage: 2
-pattern: '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'
+pattern: '[\w.%+''’-]+@[\w-]+(?:\.[\w-]+)*\.[^\W\d_]{2,}'
 ```
 
 ## URL

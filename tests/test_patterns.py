@@ -368,6 +368,75 @@ for text, tag, erwartet in [
     check(got == erwartet, f"{tag} {text!r} -> {got!r}, erwartet {erwartet!r}")
     print(f"   {text!r:<46} -> {got!r}")
 
+print("\n13. Gegenpruefung 27.11.2026: Schreibweisen, die durchrutschten")
+from core.inference import filter_text  # noqa: E402
+from packs import load_pack  # noqa: E402
+_P13 = load_pack("ch")
+for text, tag in [
+    ("IBAN: ch93 0076 2011 6238 5295 7", "IBAN"),
+    ("IBAN: CH93 00762011623852957", "IBAN"),
+    ("IBAN: DE89 37040044 0532013000", "IBAN"),
+    ("Tel. +41 (0)44 500 12 34", "PHONE"),
+    ("Tel. 0041 (0)31 500 12 34", "PHONE"),
+    ("andré.brülhart@beispiel.ch", "EMAIL"),
+    ("info@müller-bau.ch", "EMAIL"),
+    ("Karte 3782 822463 10005", "CREDITCARD"),
+    ("Diners 3056 930902 5904", "CREDITCARD"),
+    ("756-9217-0769-85", "AHVN13"),
+    ("Kontrollschild ZH 123 456", "PLATE"),
+    ("1024 Écublens", "ZIPCODE"),
+]:
+    r = filter_text(text, _P13, None)
+    wert = text.split(" ", 1)[1] if tag in ("IBAN",) else None
+    check(any(s.tag == tag for s in r.spans), f"{tag} nicht erkannt: {text!r} -> {r.masked!r}")
+    # Kein Rest: die Ziffern und Buchstaben des Werts stehen nicht mehr da.
+    rest = [w for w in ("2957", "3000", "12 34", "brü", "müller", "10005", "5904", "-85", "456", "1024")
+            if w in text and w in r.masked]
+    check(not rest, f"{text!r}: Rest im Klartext {rest} -> {r.masked!r}")
+    print(f"   {text!r:<38} -> {r.masked!r}")
+# Gegenrichtung: was nicht gemeint ist, bleibt.
+for text in ("Speicher 4096 MB frei", "Port 5432 TCP", "Mail an info@ ohne Domain"):
+    r = filter_text(text, _P13, None)
+    check(r.masked == text, f"zu viel maskiert: {text!r} -> {r.masked!r}")
+
+print("\n14. Gegenpruefung 28.11.2026: weitere Schreibweisen")
+for text, tag, rest in [
+    ("Konto:\r\nCH93 0076 2011\r\n6238 5295 7\r\nBank", "IBAN", "6238"),
+    ("IBAN: CH93 - 0076 - 2011 - 6238 - 5295 - 7 bitte.", "IBAN", "5295"),
+    ("Numéro IDE: che-116.281.710 tva.", "UID", "281"),
+    ("Referenz: 21.00000.00003.13947.14300.09017.", "QR_REFERENCE", "13947"),
+    ("Referenz: 21-00000-00003-13947-14300-09017.", "QR_REFERENCE", "13947"),
+    ("Kreditkarte: 4532.0151.1283.0366 gueltig.", "CREDITCARD", "1283"),
+    ("Bonus 4'200.00 CHF und Zulage 350.- Fr.", "AMOUNT", "4'200"),
+    ("les charges à 280 CHF.", "AMOUNT", "280"),
+    ("(approx. EUR 2,600.00)", "AMOUNT", "600"),
+    ("numéro RCC K1234.56", "ZSR_RCC", "1234"),
+    ("jean.d'angelo@beispiel.ch", "EMAIL", "angelo"),
+]:
+    r = filter_text(text, _P13, None)
+    check(any(s.tag == tag for s in r.spans), f"{tag} nicht erkannt: {text!r} -> {r.masked!r}")
+    check(rest not in r.masked, f"{text!r}: Rest {rest!r} im Klartext -> {r.masked!r}")
+    print(f"   {text[:38]!r:<42} -> {r.masked!r}")
+for text in ("Speicher 4096 MB frei", "Port 5432 TCP", "Seite 3 von 12"):
+    r = filter_text(text, _P13, None)
+    check(r.masked == text, f"zu viel maskiert: {text!r} -> {r.masked!r}")
+
+print("\n15. Letzte Gegenpruefung 28.11.2026: typografische Striche, GLN gruppiert, IBAN mit / und drei Zeilen")
+from packs.ch.validators.checksums import ean13 as _ean15  # noqa: E402
+_gln15 = "760100000000" + str(_ean15("760100000000"))
+for text, tag, rest in [
+    ("AHV: 756–9217–0769–85", "AHVN13", "9217"),
+    ("AHV: 756\u20119217\u20110769\u201185", "AHVN13", "9217"),
+    ("Karte: 4111–1111–1111–1111", "CREDITCARD", "1111"),
+    (f"GLN-Nr. {_gln15[:3]}.{_gln15[3:7]}.{_gln15[7:11]}.{_gln15[11:]}", "GLN", _gln15[3:7]),
+    ("IBAN: CH93/0076/2011/6238/5295/7", "IBAN", "6238"),
+    ("Konto:\nCH93 0076\n2011 6238\n5295 7", "IBAN", "6238"),
+]:
+    r = filter_text(text, _P13, None)
+    check(any(s.tag == tag for s in r.spans), f"{tag} nicht erkannt: {text!r} -> {r.masked!r}")
+    check(rest not in r.masked, f"{text!r}: Rest {rest!r} im Klartext -> {r.masked!r}")
+    print(f"   {text[:38]!r:<42} -> {r.masked!r}")
+
 print()
 if failures:
     print(f"FEHLGESCHLAGEN — {len(failures)} Problem(e):")

@@ -1493,6 +1493,213 @@ for kopf, antwort in (("### `GET /api/zustand`", c.get("/api/zustand")),
 if not failures:
     print("   OK   vier Antworten, jedes Feld beschrieben")
 
+print("31. Gegenpruefung 27.11.2026: fremde Seiten, falsche Typen, Herkunft")
+# Fremde Seite: POST und PUT werden abgewiesen, bevor etwas geschieht. Die
+# Abfrage bei GitHub darf nicht einmal versucht werden.
+_gerufen31 = []
+def _holen31(*_a, **_k):
+    _gerufen31.append(1)
+    raise RuntimeError("darf nicht laufen")
+app.config["NEUESTE_HOLEN"] = _holen31
+for _kopf31 in ({"Sec-Fetch-Site": "cross-site"}, {"Sec-Fetch-Site": "same-site"},
+                {"Origin": "https://fremd.example"}, {"Origin": "null"}):
+    r = c.post("/api/neueste", data="x", content_type="text/plain", headers=_kopf31)
+    check(r.status_code == 403 and (r.get_json() or {}).get("fehler_schluessel") == "fremde_seite",
+          f"/api/neueste mit {_kopf31}: {r.status_code}")
+    r = c.post("/api/anonymisieren", json={"text": "Hallo"}, headers=_kopf31)
+    check(r.status_code == 403, f"/api/anonymisieren mit {_kopf31}: {r.status_code}")
+    r = c.put("/api/vorlieben", json={"klartext": []}, headers=_kopf31)
+    check(r.status_code == 403, f"/api/vorlieben mit {_kopf31}: {r.status_code}")
+check(not _gerufen31, "eine fremde Seite loest die Abfrage bei GitHub aus")
+app.config.pop("NEUESTE_HOLEN", None)
+for _kopf31 in ({"Sec-Fetch-Site": "same-origin"}, {"Sec-Fetch-Site": "none"},
+                {"Origin": "http://localhost"}, {}):
+    r = c.post("/api/anonymisieren", json={"text": "Hallo"}, headers=_kopf31)
+    check(r.status_code == 200, f"eigene Seite {_kopf31} abgewiesen: {r.status_code}")
+r = c.get("/api/zustand", headers={"Sec-Fetch-Site": "cross-site"})
+check(r.status_code == 200, "GET von fremder Seite abgewiesen: das Lesen schuetzt CORS")
+
+# Falsche Typen: 400 mit Schluessel, nie 500.
+for _weg, _art, _koerper in [
+        ("/api/anonymisieren", "post", [1, 2, 3]),
+        ("/api/anonymisieren", "post", {"text": "Hallo", "ohne": 123}),
+        ("/api/anonymisieren", "post", {"text": "Hallo", "ohne": [["DATE"]]}),
+        ("/api/anonymisieren", "post", {"text": "Hallo", "ohne": [123]}),
+        ("/api/zurueckwandeln", "post", [1]),
+        ("/api/zurueckwandeln", "post", {"text": "[FULLNAME_1]", "woerterbuch": {"[FULLNAME_1]": 123}}),
+        ("/api/einstellungen", "put", {"schriftart": []}),
+        ("/api/einstellungen", "put", [1]),
+        ("/api/vorlieben", "put", [1]),
+        ("/api/vorlagen", "put", [1]),
+        ("/api/regeln", "put", [1])]:
+    r = getattr(c, _art)(_weg, json=_koerper)
+    check(r.status_code == 400 and (r.get_json() or {}).get("fehler_schluessel"),
+          f"{_weg} {_koerper!r}: {r.status_code}")
+
+# Ein kaputtes Word nennt keinen Pfad des Servers.
+r = c.post("/api/lesen", data={"datei": (io.BytesIO(b"kein zip"), "kaputt.docx")},
+           content_type="multipart/form-data")
+check(tempfile.gettempdir() not in (r.get_json() or {}).get("fehler", ""),
+      f"Fehlermeldung verraet den Pfad: {r.get_json()}")
+
+# Herkunft in den Worten des Vertrags: checksum, regex, rule.
+_REGELN31 = Path(ORDNER.name) / "regeln31.yaml"
+_REGELN31.write_text("rules:\n  - id: proj\n    type: wordlist\n"
+                     "    words: [Nordwind]\n    placeholder: Projekt\n",
+                     encoding="utf-8")
+_c31 = baue(Zustand("ch", regeln_pfad=str(_REGELN31))).test_client()
+r = _c31.post("/api/anonymisieren",
+              json={"text": "AHV 756.9217.0769.85, Tel. 044 500 12 34, Projekt Nordwind"})
+_q31 = {s["tag"]: s["quelle"] for s in r.get_json()["spans"]}
+check(_q31.get("AHVN13") == "checksum", f"AHV: {_q31}")
+check(_q31.get("PHONE") == "regex", f"Telefon: {_q31}")
+check(_q31.get("X_proj") == "rule", f"eigene Regel: {_q31}")
+if not failures:
+    print("   OK   fremde Seiten 403, falsche Typen 400, kein Pfad, Herkunft wie im Vertrag")
+
+print("32. Jeder schreibende Endpunkt ueberlebt falsche Typen (kein 500)")
+# Allgemein statt aufgezaehlt: jeder POST- und PUT-Endpunkt aus der
+# Routentabelle, jeder Koerper aus der Liste. Ein neuer Endpunkt ist damit
+# von selbst dabei (Gegenpruefung 27.11.2026, elf Abstuerze mit 500).
+_KOERPER32 = [None, [], [1], "x", 1, True, {"text": 1}, {"text": ["a"]},
+              {"text": {"a": 1}}, {"ohne": {}}, {"woerterbuch": []},
+              {"klartext": "x"}, {"yaml": 1}, {"vorlagen": "x"}, {"dienste": 1},
+              {"text": "Hallo", "ohne": None}, {"text": "[X_1]", "woerterbuch": {"[X_1]": None}}]
+_wege32 = sorted({(r.rule, m) for r in app.url_map.iter_rules()
+                  for m in (r.methods or ()) if m in ("POST", "PUT")
+                  and r.rule.startswith("/api/") and "<" not in r.rule
+                  and r.rule != "/api/neueste"})
+check(len(_wege32) >= 6, f"zu wenige schreibende Endpunkte gefunden: {_wege32}")
+for _weg, _art in _wege32:
+    for _k in _KOERPER32:
+        r = c.open(_weg, method=_art, json=_k)
+        check(r.status_code < 500, f"{_art} {_weg} {_k!r}: {r.status_code}")
+        if r.status_code >= 400:
+            check(bool((r.get_json(silent=True) or {}).get("fehler_schluessel")),
+                  f"{_art} {_weg} {_k!r}: {r.status_code} ohne Schluessel")
+if not failures:
+    print(f"   OK   {len(_wege32)} Endpunkte x {len(_KOERPER32)} Koerper, nie 500")
+
+print("33. `auch_bspd` als Text: «false» ist nein, auch bei den Vorlieben")
+_bspd33 = sorted(t.tag for t in z.pack.get_tags() if t.bspd)
+check(bool(_bspd33), "kein besonders schuetzenswertes Tag im Pack")
+for _wert33 in ("false", "0", "nein", ""):
+    r = c.put("/api/vorlieben", json={"klartext": _bspd33[:1], "auch_bspd": _wert33})
+    check(r.status_code == 400, f"auch_bspd={_wert33!r} gilt als ja: {r.status_code}")
+r = c.put("/api/vorlieben", json={"klartext": []})
+check(r.status_code == 200, f"Vorlieben zuruecksetzen: {r.status_code}")
+if not failures:
+    print("   OK   «false», «0», «nein» und leer bestaetigen nichts")
+
+print("34. Gespeicherte, bestaetigte Klartext-Tags blockieren das Maskieren nicht")
+_bspd34 = sorted(t.tag for t in z.pack.get_tags() if t.bspd)[:1]
+r = c.put("/api/vorlieben", json={"klartext": _bspd34, "auch_bspd": True})
+check(r.status_code == 200, f"bestaetigt speichern: {r.status_code}")
+r = c.post("/api/anonymisieren", json={"text": "Hallo Welt."})
+check(r.status_code == 200, f"Maskieren mit gespeicherter Vorliebe: {r.status_code} {r.get_json()}")
+r = c.post("/api/anonymisieren", json={"text": "Hallo", "ohne": _bspd34})
+check(r.status_code == 400, f"mitgeschicktes ohne ohne Bestaetigung: {r.status_code}")
+c.put("/api/vorlieben", json={"klartext": []})
+if not failures:
+    print("   OK   gespeichert gilt, je Lauf braucht es die Bestaetigung")
+
+print("35. Leere Mail mit eigenem Grund; kaputte Einstellungsdateien")
+r = c.post("/api/lesen", data={"datei": (io.BytesIO(b"Content-Type: image/png\r\n\r\nxx"), "bild.eml")},
+           content_type="multipart/form-data")
+check(r.status_code == 400 and (r.get_json() or {}).get("fehler_schluessel") == "kein_textteil",
+      f"leere Mail: {r.status_code} {(r.get_json() or {}).get('fehler_schluessel')}")
+from core import vorlieben as _vl35, vorlagen as _vg35  # noqa: E402
+for _mod35, _weg35 in ((_vl35, "/api/vorlieben"), (_vg35, "/api/vorlagen")):
+    # Nur im Temporaerordner dieser Pruefung, nie in den echten Einstellungen.
+    if not str(_mod35.PFAD).startswith(ORDNER.name):
+        check(False, f"{_mod35.PFAD} liegt nicht im Temporaerordner")
+        continue
+    _alt35 = _mod35.PFAD.read_text(encoding="utf-8") if _mod35.PFAD.exists() else None
+    _mod35.PFAD.parent.mkdir(parents=True, exist_ok=True)
+    _mod35.PFAD.write_text("[]", encoding="utf-8")
+    try:
+        r = c.get(_weg35)
+        check(r.status_code == 200, f"{_weg35} mit [] in der Datei: {r.status_code}")
+        r = c.post("/api/anonymisieren", json={"text": "Hallo"})
+        check(r.status_code == 200, f"Maskieren mit [] in {_mod35.PFAD.name}: {r.status_code}")
+    finally:
+        if _alt35 is None:
+            _mod35.PFAD.unlink()
+        else:
+            _mod35.PFAD.write_text(_alt35, encoding="utf-8")
+if not failures:
+    print("   OK   kein_textteil statt text_leer; [] in den Dateien kein Absturz")
+
+print("36. Gegenpruefung 28.11.2026: kaputter Origin, ohne-Typen, kurze Pfade, Einstellungen, Regeldatei")
+r = c.post("/api/zurueckwandeln", json={"text": "x", "woerterbuch": {}}, headers={"Origin": "http://[::1:4141"})
+check(r.status_code == 403, f"kaputter Origin: {r.status_code}")
+for _o36 in (False, 0, None, {}):
+    r = c.post("/api/anonymisieren", json={"text": "Hallo", "ohne": _o36})
+    check(r.status_code == 400 and (r.get_json() or {}).get("fehler_schluessel") == "feld_ohne",
+          f"ohne={_o36!r}: {r.status_code}")
+_heim36 = str(Path.home())
+for _weg36 in ("/api/regeln", "/api/vorlieben", "/api/vorlagen", "/api/einstellungen", "/api/zustand"):
+    r = c.get(_weg36)
+    check(_heim36 not in r.get_data(as_text=True), f"{_weg36} nennt den Heimordner")
+for _koerper36, _soll36 in (({"adresse": "not an ip\n--flag"}, "adresse_ungueltig"),
+                            ({"dienste": [{"name": "X", "url": "https://"}]}, "dienst_adresse_ungueltig"),
+                            ({"dienste": [{"name": "X" * 5000, "url": "https://x.example"}]}, "dienst_zu_lang")):
+    r = c.put("/api/einstellungen", json=_koerper36)
+    check(r.status_code == 400 and (r.get_json() or {}).get("fehler_schluessel") == _soll36,
+          f"{_soll36}: {r.status_code} {(r.get_json() or {}).get('fehler_schluessel')}")
+r = c.put("/api/regeln", json={"yaml": "a: &a [x, x]\nb: [*a, *a]\nrules: []\n"})
+check(r.status_code == 400 and (r.get_json() or {}).get("fehler_schluessel") == "regeln_alias",
+      f"YAML-Verweise: {r.status_code} {(r.get_json() or {}).get('fehler_schluessel')}")
+_alt36 = REGELN.read_text(encoding="utf-8") if REGELN.exists() else None
+REGELN.write_text("rules: [{id: r1, type: wordlist, words: 123}]\n", encoding="utf-8")
+try:
+    check(c.get("/api/regeln").status_code < 500, "GET /api/regeln mit falschem Feldtyp: 500")
+    check(c.post("/api/anonymisieren", json={"text": "Hallo"}).status_code < 500,
+          "Maskieren mit falschem Feldtyp in der Regeldatei: 500")
+finally:
+    if _alt36 is None:
+        REGELN.unlink()
+    else:
+        REGELN.write_text(_alt36, encoding="utf-8")
+if not failures:
+    print("   OK   403 statt 500, ohne streng, kurze Pfade, Einstellungen, Verweise, Feldtyp")
+
+print("37. Gegenpruefung 28.11.2026 (mittel): Ziffern, Kopfzeilen, Regeldatei, Cache, Schalter")
+_n37 = len(failures)
+for _koerper37 in ({"port": "²"}, {"schriftgroesse": "²"}, {"schriftgroesse": 100.0},
+                   {"port": 4141.0},
+                   {"dienste": [{"name": "Test", "url": "https://x.example\r\nX-Injected: 1"}]}):
+    r = c.put("/api/einstellungen", json=_koerper37)
+    check(r.status_code == 400 and r.is_json, f"{_koerper37!r}: {r.status_code}")
+_alt37 = REGELN.read_bytes() if REGELN.exists() else None
+try:
+    REGELN.write_bytes(b"\xff\xfe\x00\x80rules: []")
+    for _r37 in (c.get("/api/regeln"), c.post("/api/anonymisieren", json={"text": "Hallo"})):
+        check(_r37.status_code < 500, f"Regeldatei nicht UTF-8: {_r37.status_code}")
+    r = c.post("/api/anonymisieren", json={"text": "Hallo"})
+    check((r.get_json() or {}).get("fehler_schluessel") == "regeln_kein_utf8",
+          f"kein eigener Grund: {(r.get_json() or {}).get('fehler_schluessel')}")
+    REGELN.write_text("rules: [\n  unclosed", encoding="utf-8")
+    r = c.post("/api/anonymisieren", json={"text": "Hallo"})
+    _f37 = str((r.get_json() or {}).get("fehler", ""))
+    check("parsing" not in _f37 and "unicode string" not in _f37, f"YAML-Text in der Antwort: {_f37!r}")
+    check((r.get_json() or {}).get("fehler_schluessel") == "regeln_kein_yaml", f"Grund: {_f37!r}")
+finally:
+    if _alt37 is None:
+        REGELN.unlink(missing_ok=True)
+    else:
+        REGELN.write_bytes(_alt37)
+for _weg37 in ("/api/zustand", "/api/vorlagen", "/api/regeln", "/api/vorlieben"):
+    check(c.get(_weg37).headers.get("Cache-Control") == "no-store", f"{_weg37} ohne no-store")
+for _wert37 in ("faux", "non", "falso", [False], ["false"], {"x": 1}, "vielleicht", 2):
+    r = c.put("/api/vorlieben", json={"klartext": _bspd33[:1], "auch_bspd": _wert37})
+    check(r.status_code == 400, f"auch_bspd={_wert37!r} gilt als ja: {r.status_code}")
+r = c.put("/api/vorlieben", json={"klartext": _bspd33[:1], "auch_bspd": "oui"})
+check(r.status_code == 200, f"auch_bspd='oui' gilt nicht: {r.status_code}")
+c.put("/api/vorlieben", json={"klartext": []})
+if len(failures) == _n37:
+    print("   OK   «²» und 100.0 abgewiesen, Steuerzeichen, Regeldatei 400 ohne Fremdtext, no-store, Schalter streng")
+
 print()
 if failures:
     print(f"{len(failures)} Pruefung(en) fehlgeschlagen.")

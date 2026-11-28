@@ -38,11 +38,16 @@ jinja2>=3.1.6         # Vorlagen von Flask, siehe oben
 # EIN Arbeiter mit Faeden, nicht mehrere Prozesse: die Kette traegt eine
 # Sperre um sich selbst, und zwei Prozesse haetten jeder ihre eigene. Siehe
 # `app/wsgi.py`.
-gunicorn>=22.0        # der Server im Betrieb, nicht der Entwicklungsserver
+#
+# Untergrenze 27.0 (Wochenpruefung 28.11.2026): unter 23.0 HTTP Request
+# Smuggling auf dem WSGI-Weg (CVE-2024-6827), 25.2 bis unter 27.0 zwei Fehler
+# im ASGI-Parser (CVE-2026-134820/-134821, hier nicht erreicht). pip-audit
+# kennt CVE-2024-6827 nicht: ein leerer Befund war keine Entwarnung.
+gunicorn>=27.0        # der Server im Betrieb, nicht der Entwicklungsserver
 pyyaml>=6.0           # taxonomy.yaml, patterns.yaml, eigene Regeln
 tokenizers>=0.15      # wird von transformers ohnehin gezogen
-# PyMuPDF 2.0 zieht onnxruntime mit Telemetrie nach (Befund 26.10.2026).
-pymupdf>=1.28,<2     # PDF-Text. Ohne sie laufen txt, md, eml und mbox weiter
+# PDF: PyMuPDF steht in `requirements-pdf.txt` und wird mit --no-deps
+# installiert (seit 2.5.1, EN-033). Hier wuerde es onnxruntime nachziehen.
 # Outlook `.msg` ist OLE2, nicht MIME. Eine einzelne Python-Datei, BSD,
 # ohne eigene Abhaengigkeiten.
 olefile>=0.46         # Outlook .msg. Ohne sie laufen alle anderen weiter

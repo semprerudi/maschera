@@ -22,7 +22,12 @@ from pathlib import Path
 # schickt sonst beim Laden Telemetrie an Microsoft (1DS, gemessen: HTTPS zu
 # mobile.events.data.microsoft.com). Es kam ungefragt ueber PyMuPDF 2.0 in
 # die Pakete. «Kein Nachladen von aussen» gilt auch fuer Bibliotheken.
+# Alle vier Schalter wie in app/serve.py, schon vor dem Leser-Kindprozess
+# und jedem fruehen Import (Gegenpruefung 28.11.2026).
 os.environ.setdefault("ORT_DISABLE_TELEMETRY", "1")
+for _schalter in ("HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE",
+                  "HF_HUB_DISABLE_TELEMETRY"):
+    os.environ.setdefault(_schalter, "1")
 
 if len(sys.argv) < 0:  # nur fuer die Analyse von PyInstaller
     import _importe  # noqa: F401
@@ -64,11 +69,27 @@ if sys.stdout is None:
 if sys.stderr is None:
     sys.stderr = open(os.devnull, "w", encoding="utf-8")
 
+def leser(argv, basis) -> bool:
+    """Der Dokumentleser im eigenen Prozess (seit 2.5.1, `tools/dokumente.py`).
+
+    Eingefroren startet MASCHERA sich dafuer selbst mit `--maschera-lesen
+    <pdf|docx> <pfad>`. Genau diese Form und nichts anderes: der Pfad wird
+    gelesen, nie ausgefuehrt.
+    """
+    if len(argv) != 4 or argv[1] != "--maschera-lesen" or argv[2] not in ("pdf", "docx"):
+        return False
+    sys.path[:0] = [str(basis), str(basis / "tools")]
+    import dokumente
+    raise SystemExit(dokumente.lese_kind(argv[2], argv[3]))
+
+
 def main() -> None:
     if hilfsprozess(sys.argv):
         return
     basis = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)) \
         / "maschera"
+    if leser(sys.argv, basis):
+        return
     einstieg = basis / "app" / "fenster.py"
     sys.argv[0] = str(einstieg)
     runpy.run_path(str(einstieg), run_name="__main__")

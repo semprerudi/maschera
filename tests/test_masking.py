@@ -255,6 +255,13 @@ print(f"9. Jede Nadel einmal gesucht: {len(_gesucht)} Laeufe, "
       f"{len(set(_gesucht))} Nadeln: "
       f"{'OK' if len(_gesucht) == len(set(_gesucht)) else 'FEHL'}")
 
+print("\n12. Belegung.luecken: die freien Stuecke einer Spanne")
+_b12 = Belegung([(5, 10), (12, 14)])
+check(_b12.luecken(0, 20) == [(0, 5), (10, 12), (14, 20)], f"{_b12.luecken(0, 20)}")
+check(_b12.luecken(6, 9) == [], f"{_b12.luecken(6, 9)}")
+check(_b12.luecken(8, 13) == [(10, 12)], f"{_b12.luecken(8, 13)}")
+print("   OK   frei vor, zwischen und nach den belegten Stellen")
+
 print()
 if failures:
     print(f"FEHLGESCHLAGEN — {len(failures)} Problem(e):")

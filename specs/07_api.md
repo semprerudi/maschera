@@ -63,6 +63,22 @@ schlüge der `HEALTHCHECK` des Abbilds fehl, der 127.0.0.1 ruft. Hinter
 einem Reverse Proxy kommt dessen Name in **`MASCHERA_WIRT`** dazu;
 `MASCHERA_WIRT=*` schaltet die Prüfung ab.
 
+## Fremde Webseiten schreiben nicht (seit 2.5.1)
+
+Ein `POST` oder `PUT`, dessen `Sec-Fetch-Site` weder `same-origin` noch `none`
+ist, bekommt **403** mit dem Schlüssel `fremde_seite`, bevor der Endpunkt läuft.
+Fehlt der Kopf (ältere Webviews), entscheidet `Origin`: Er muss zum `Host:` passen.
+Fehlen beide, ist es kein Browser, und es gilt die Wirtsprüfung oben. `GET` bleibt
+offen; lesen kann eine fremde Seite ohnehin nicht, das verhindert CORS.
+
+Grund: Ein einfaches Formular braucht keine CORS-Vorabfrage. Eine fremde Seite im
+selben Browser konnte so «Nach Updates suchen» oder einen langen Lauf auslösen
+(Gegenprüfung 27.11.2026). Prüfung: T-API-31.
+
+Ein JSON-Körper, der kein Objekt ist (etwa `[1]`), gilt als leer: Jeder Endpunkt
+meldet sein fehlendes Feld mit 400. `ohne` muss eine Liste von Tags sein
+(`feld_ohne`), die Werte im `woerterbuch` Text (`feld_woerterbuch`).
+
 ⚠️ **Warum das nötig ist, obwohl der Dienst nur auf 127.0.0.1 hört.**
 «Nur lokal» ist eine Aussage über die **Adresse** und keine über den
 **Namen**. Ein Angreifer lässt seinen eigenen Namen auf 127.0.0.1 zeigen
@@ -137,7 +153,7 @@ ihn. Die Oberfläche geht ihn nicht.
       "tag": "FULLNAME",
       "start": 142, "end": 151,        // Positionen im ORIGINAL
       "platzhalter": "[FULLNAME_1]",
-      "quelle": "model",               // checksum | regex | model
+      "quelle": "model",               // checksum | regex | rule | model | propagation
                                        // rule | propagation | manuell
       "vertrauen": 0.94,               // null ausser bei `model`
       "bspd": false,                   // besonders schützenswert
@@ -200,10 +216,12 @@ Satz stehen zwei weitere Felder:
 
 ⚠️ **Der Text einer Ausnahme steht nie in `fehler_werte`.** Eine
 Begründung aus der Regelprüfung oder dem Dokumentleser kommt als eigener
-Schlüssel (`regel_woerter_kurz`, `docx_kaputt` …) mit ihren Werten; ein
-Fremdtext, PDF-Bibliothek, YAML-Leser, Betriebssystem, nur in `fehler`,
-für Kommandozeile und API. Er ist englisch oder in der Sprache des Systems
-und trägt mitunter einen temporären Pfad. `tests/test_api.py` Punkt 19.
+Schlüssel (`regel_woerter_kurz`, `docx_kaputt` …) mit ihren Werten. Ein
+Fremdtext (PDF-Bibliothek, YAML-Leser, Betriebssystem) steht nie in der
+Antwort, seit 1.0.2 nur im Protokoll des Servers (Standardfehlerausgabe):
+Er ist englisch oder in der Sprache des Systems und trug mitunter einen
+temporären Pfad. Die Antwort trägt dann nur den allgemeinen Schlüssel.
+`tests/test_api.py` Punkt 19.
 
 Getrennte Namen und nicht ein gemeinsames `schluessel`, weil beides
 zusammen vorkommt: `GET /api/regeln` schickt eine Warnung **und** einen
@@ -438,7 +456,7 @@ Läuft der Server, mit welchem Modell, unter welchem Labelvertrag.
 ```jsonc
 { "dienst": "maschera", "version": "x.y.z", "pack": "ch",
   "label_hash": "6abcddcc…", "tags": 47,
-  "modell": "runs/ch-v71f", "ohne_modell": false, "max_mb": 10,
+  "modell": "runs/ch-v71f", "ohne_modell": false, "max_mb": 25,
   "hinweise": [], "lokal": true }
 ```
 

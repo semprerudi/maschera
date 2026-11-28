@@ -14,6 +14,8 @@ FROM python:3.13-slim AS bau
 # Die Laufzeitliste des Pakets, `requirements-paket.txt`, nicht
 # `requirements.txt`. Warum es zwei Listen gibt, sagt ihr eigener Kopf.
 COPY tools/paket/requirements-paket.txt /bau/requirements.txt
+# PyMuPDF ohne Abhaengigkeiten, sonst kaeme onnxruntime mit (EN-033).
+COPY requirements-pdf.txt /bau/requirements-pdf.txt
 #
 # torch kommt EINZELN vom CPU-Index, ohne Abhaengigkeiten, und wird als
 # Datei mitgegeben; alles andere nur von PyPI. Ein Zusatzindex haette fuer
@@ -28,6 +30,7 @@ RUN python -m venv /opt/venv \
  && /opt/venv/bin/pip download --no-cache-dir --no-deps \
       --index-url https://download.pytorch.org/whl/cpu "torch>=2.13" -d /bau/torch \
  && /opt/venv/bin/pip install --no-cache-dir -r /bau/requirements.txt /bau/torch/torch-*.whl \
+ && /opt/venv/bin/pip install --no-cache-dir --no-deps -r /bau/requirements-pdf.txt \
  && /opt/venv/bin/python -c "import torch, sys; v = torch.__version__; \
 print('torch', v); sys.exit(0 if '+cpu' in v else 1)" \
  && /opt/venv/bin/python -m pip uninstall -y pip
@@ -58,6 +61,7 @@ ENV PATH="/opt/venv/bin:$PATH" \
     # was fehlt. Das Modell liegt im Abbild; es gibt nichts zu holen.
     HF_HUB_OFFLINE=1 \
     TRANSFORMERS_OFFLINE=1 \
+    HF_HUB_DISABLE_TELEMETRY=1 \
     # ⚠️ Vier Faeden: die Zielmaschine hat 4 physische Kerne mit SMT.
     # Bei torch bringt SMT meist nichts und schadet manchmal.
     OMP_NUM_THREADS=4 \
@@ -156,6 +160,11 @@ ENV MASCHERA_MODELL=runs/ch-v71f
 # Keine Telemetrie von onnxruntime (Befund 26.10.2026, siehe app/serve.py).
 ENV ORT_DISABLE_TELEMETRY=1
 ENTRYPOINT ["gunicorn"]
+# ⚠️ Kein `--access-logfile`: jede Anfrage mit Adresse, Pfad und Zeit kaeme
+# sonst ins Docker-Protokoll auf der Platte, entgegen NFA-031 («kein
+# Protokoll im Dienst») und dem abgeschalteten Werkzeug-Protokoll in
+# app/serve.py (Gegenpruefung 28.11.2026). gunicorn schreibt ohne die Flagge
+# nur Start, Stopp und Fehler.
 CMD ["--workers", "1", "--threads", "8", "--timeout", "300", \
-     "--bind", "0.0.0.0:4141", "--access-logfile", "-", \
+     "--bind", "0.0.0.0:4141", \
      "app.wsgi:anwendung"]

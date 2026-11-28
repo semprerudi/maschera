@@ -733,17 +733,22 @@ footer {
 .bereich.fertig { background: var(--papier); }
 
 /* Die Schrittleiste (seit 2.0). */
+/* Breit stehen die fuenf Schritte in der Mitte des Fensters, «Neu» bleibt
+ * links (Feedback 28.11.2026). Gestapelt rollt die Leiste und beginnt links,
+ * siehe unten. */
 .schritte {
   flex: none; display: flex; align-items: center; flex-wrap: wrap;
+  justify-content: center; position: relative;
   gap: 0.25rem 0.375rem; padding: 0.75rem 1rem 0.5rem; background: var(--color-bg);
 }
 /* «Neu» vor den Schritten (Feedback 25.11.2026): so hoch wie eine
  * Schrittpille, mit Abstand zum ersten Schritt. Rollt die Leiste
  * (einspaltig), bleibt er links stehen. */
-.schritte .schritt-neu {
-  flex: none; height: 1.875rem; padding: 0 0.75rem 0 0.5rem; margin-right: 0.5rem;
-  position: sticky; left: 0; z-index: 1;
-  box-shadow: 0.375rem 0 0.375rem -0.125rem var(--color-bg);
+/* `button.tat.schritt-neu`: genauer als `button.tat.haupt`, das
+ * `position: relative` setzt. */
+.schritte button.tat.schritt-neu {
+  flex: none; height: 1.875rem; padding: 0 0.75rem 0 0.5rem;
+  position: absolute; left: 1rem; top: 0.75rem; z-index: 1;
 }
 .schritt {
   display: inline-flex; align-items: center; gap: 0.5rem; height: 1.875rem;
@@ -782,6 +787,7 @@ footer {
   body .schritte {
     flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain;
     scroll-snap-type: x proximity; scrollbar-width: none;
+    justify-content: flex-start;
   }
   /* Die Mitte nur, wenn die Leiste wirklich nicht passt (`.rollt`, gesetzt
      von `schritteEinpassen()`); sonst steht sie links wie dreispaltig
@@ -790,20 +796,6 @@ footer {
   .schritte::-webkit-scrollbar { display: none; }
   .schritt, .schritt-pfeil { flex: none; }
   .schritt { scroll-snap-align: center; }
-}
-/* NIEDRIGES FENSTER: EINE KACHEL (seit 2.5, Feedback 27.11.2026). Unter
-   56.25em Hoehe (900 px bei Skala 1) waeren zwei Haelften zu niedrig zum
-   Arbeiten. Dann fuellt die AKTUELLE Kachel (`.dran`, der Schritt aus
-   `schrittJetzt()`) den Platz unter der Schrittleiste allein, die naechste
-   folgt beim Rollen. Die anderen behalten die halbe Hoehe, mindestens aber
-   18rem, damit ein Feld darin nutzbar bleibt. */
-@media (max-width: 81.24em) and (max-height: 56.24em), (max-height: 44em) {
-  main.raster > .spalte > .bereich,
-  main.raster > .spalte > .bereich.hinaus {
-    min-height: max(18rem, calc(var(--kachel-frei) / 2 - 0.375rem));
-  }
-  main.raster > .spalte > .bereich.dran,
-  main.raster > .spalte > .bereich.hinaus.dran { min-height: var(--kachel-frei); }
 }
 /* INNEN, nicht aussen: die Spalte schneidet mit `overflow: hidden` einen
    aeusseren Schatten an drei Seiten ab — bei 01, 02 und 05 blieb nur ein
@@ -2653,19 +2645,23 @@ button.tat.breit { width: 100%; justify-content: center; gap: 0.75rem; }
   main.raster > .spalte > .bereich,
   main.raster > .spalte > .bereich.hinaus { min-height: 62dvh; }
 
-  /* ZWEI KACHELN AUF EINEN BLICK (seit 2.5, Feedback 27.11.2026). Am PC
-     ist das schmale Fenster oft hoch: dann stehen die aktuelle und die
-     naechste Kachel ganz im Bild, gleich hoch. `--kachel-frei` ist, was
-     unter Kopfzeile und Schrittleiste bleibt, beide gemessen
-     (`kopfMessen()`), abzueglich der Abstaende. Die 62dvh davor bleiben als
-     Rueckfall fuer einen Browser ohne `calc` mit Variablen. */
+  /* VIER FUENFTEL UND EIN FUENFTEL (seit 2.5.1, Feedback 28.11.2026).
+     Jede Kachel ist fest 4/5 des Platzes unter Kopfzeile und Schrittleiste
+     hoch, leer wie gefuellt, bei jeder Fensterhoehe. Steht eine Kachel oben,
+     ist von der naechsten das letzte Fuenftel zu sehen. Vorher galt eine
+     MINDESThoehe (zwei Haelften, im niedrigen Fenster eine ganze): gefuellt
+     wuchs die Kachel ueber sie hinaus, und die Regel griff nicht mehr.
+     `--kachel-frei` ist, was unter Kopfzeile und Schrittleiste bleibt, beide
+     gemessen (`kopfMessen()`), abzueglich des Abstands. Die 62dvh davor
+     bleiben als Rueckfall fuer einen Browser ohne `calc` mit Variablen. */
   :root {
     --kachel-frei: calc(100dvh - var(--kopfhoehe, 3.5rem)
                         - var(--schritthoehe, 3rem) - 0.75rem);
   }
   main.raster > .spalte > .bereich,
   main.raster > .spalte > .bereich.hinaus {
-    min-height: calc(var(--kachel-frei) / 2 - 0.375rem);
+    height: calc(var(--kachel-frei) * 0.8);
+    min-height: 0;
   }
 
   /* ⚠️ NUR DIE RICHTUNGSPFEILE, im HTML als solche ausgezeichnet
@@ -2711,17 +2707,19 @@ button.tat.breit { width: 100%; justify-content: center; gap: 0.75rem; }
     height: 2.75rem; margin-top: 0.5rem;
   }
 
-  /* KEIN ZWEITER ROLLBALKEN. Untereinander rollen die SEITE und die
-   * Textfelder — nicht die Kaesten. `.drei-rumpf` muss nebeneinander rollen
-   * (sonst quetscht es die zwei Felder); untereinander darf der Kasten
-   * einfach hoeher werden.
+  /* SEIT 2.5.1 ROLLT DER INHALT INNEN. Bis dahin wuchs der Kasten mit seinem
+   * Inhalt, und untereinander rollte nur die Seite. Mit der festen Hoehe von
+   * 4/5 (Feedback 28.11.2026) rollt, was nicht passt, im Kasten, wie
+   * nebeneinander.
    */
   /* `1 0 auto` — WACHSEN ja, schrumpfen nein. Mit `0 0 auto` bliebe der
    * Rumpf so hoch wie sein Inhalt, waehrend der Kasten seine 62vh behielte:
    * darunter stuende eine leere rote Flaeche. Wachsen fuellt sie; nicht
    * schrumpfen verhindert den zweiten Rollbalken.
    */
-  .drei-rumpf { flex: 1 0 auto; overflow: visible; }
+  /* Seit 2.5.1 hat die Kachel eine feste Hoehe: was nicht passt, rollt
+     innen wie in der dreispaltigen Ansicht. */
+  .drei-rumpf { flex: 1 1 auto; min-height: 0; overflow: auto; }
   .drei-rumpf .teil { flex: 1 0 auto; }
   /* Und der Kasten darf wachsen: `min-height` ist ein Mindestmass, die
      Hoehe folgt dem Inhalt, und ueberstehen kann darum nichts.

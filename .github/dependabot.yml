@@ -26,26 +26,24 @@ updates:
     versioning-strategy: increase-if-necessary
     schedule:
       interval: "weekly"
-    # PyMuPDF 2 zieht onnxruntime und damit Telemetrie mit (EN-029).
-    # Ueber Fassungen, nicht ueber `semver-major`: diese Regel hat das
-    # Anheben der Obergrenze `<2` auf `<3` nicht als Hauptsprung erkannt
-    # (PR #12 und #18).
+    # PyMuPDF steht seit 2.5.1 in `requirements-pdf.txt` und wird mit
+    # --no-deps installiert; ab 2.0 kaeme sonst onnxruntime mit (EN-029,
+    # EN-033). Ein Sprung auf 3 ist eine Entscheidung, kein Vorschlag.
     ignore:
       - dependency-name: "pymupdf"
-        versions: [">=2"]
+        versions: [">=3"]
 
   - package-ecosystem: "pip"
     directory: "/tools/paket"
     versioning-strategy: increase-if-necessary
     schedule:
       interval: "weekly"
-    # PyMuPDF 2 zieht onnxruntime und damit Telemetrie mit (EN-029).
-    # Ueber Fassungen, nicht ueber `semver-major`: diese Regel hat das
-    # Anheben der Obergrenze `<2` auf `<3` nicht als Hauptsprung erkannt
-    # (PR #12 und #18).
+    # PyMuPDF steht seit 2.5.1 in `requirements-pdf.txt` und wird mit
+    # --no-deps installiert; ab 2.0 kaeme sonst onnxruntime mit (EN-029,
+    # EN-033). Ein Sprung auf 3 ist eine Entscheidung, kein Vorschlag.
     ignore:
       - dependency-name: "pymupdf"
-        versions: [">=2"]
+        versions: [">=3"]
       # Das Mac-Paket fuer Intel (`requirements-macos-intel.txt`): ab 1.24
       # liefert onnxruntime keine x86_64-Raeder fuer macOS mehr (23.11.2026).
       - dependency-name: "onnxruntime"

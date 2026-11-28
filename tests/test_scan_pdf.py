@@ -158,6 +158,26 @@ for _probe in (b"<</Filter 5 0 R>>", b"<</Filter[5 0 R]>>",
                b"<</Filter[/Fl 5 0 R]>>", b"<</Filter %c\n 5 0 R>>",
                b"<</F 5 0 R>>"):
     check(pdf_verdeckter_filter(_probe), f"nicht erkannt: {_probe!r}")
+# Gegenpruefung 27.11.2026: `/F` mit Verweis im Kopf eines Stroms ist immer
+# verdaechtig, auch wenn der Koeder `5 0 obj` im Klartext steht. Und ein
+# Objektstrom hinter `stream` mit blossem CR wurde nicht gelesen.
+for _probe in (b"5 0 obj<<>>endobj\n6 0 obj<</F 5 0 R/Length 3>>\nstream\nabc\nendstream",
+               b"5 0 obj<<>>endobj\n6 0 obj<</Length 3/F 5 0 R>>stream\rabc",
+               b"5 0 obj<<>>endobj\n6 0 obj<</F 5 0 R/T(>> x)>>\nstream\nabc",
+               b"7 0 obj<</Type/ObjStm/N 1/First 4/Length 3>>stream\rkaputt\nendstream\n"
+               b"8 0 obj<</Filter/FlateDecode>>stream\n" + zlib.compress(b"x") + b"\nendstream"):
+    check(pdf_verdeckter_filter(_probe), f"nicht erkannt: {_probe[:60]!r}")
+# Zweite Gegenpruefung 27.11.2026 (Kandidat 84a993a, Schwerpunkt pdf): `%` in
+# einem String vor einem Kommentar, `]` in einem String oder ein leeres Array
+# im Filter-Array, ein Kommentar zwischen `>>` und `stream`, `%/Encrypt` als
+# Kommentar, Praediktor in einem Objektstrom.
+for _probe in (b"<</T(100%)/Filter %c\n 10 0 R>>",
+               b"<</Filter[(]) 10 0 R]>>", b"<</Filter[[] 10 0 R]>>",
+               b"10 0 obj <<>> endobj\n6 0 obj<</N 1/First 4/T(%)/F 10 0 R/Length 12>> %c\nstream\nabc",
+               b"%/Encrypt\n7 0 obj<</Type/ObjStm/N 1/First 4/Filter/ASCIIHexDecode/Length 3>>\nstream\nabc\nendstream",
+               b"7 0 obj<</Type/ObjStm/N 1/First 4/Filter/FlateDecode/DecodeParms<</Predictor 12/Columns 8>>/Length 8>>\nstream\n"
+               + zlib.compress(b"\x02" * 8) + b"\nendstream"):
+    check(pdf_verdeckter_filter(_probe), f"nicht erkannt: {_probe[:70]!r}")
 print("   OK   jede gemessene Schreibweise")
 
 print("7. Gewoehnliche PDF fallen nicht durch")
@@ -166,6 +186,11 @@ for _probe in (b"<</Font<</F1 5 0 R/F2 6 0 R>>>>", b"<</Type/Annot/F 4>>",
                b"<</Filter /FlateDecode /Length 7 0 R>>",
                b"<</F /Xy /Length 7 0 R>>",
                b"<</F 5 0 R>>\n5 0 obj\n<</F(a.pdf)>>\nendobj"):
+    check(not pdf_verdeckter_filter(_probe), f"zu Unrecht: {_probe!r}")
+# `/F` mit Verweis ausserhalb eines Stromkopfs bleibt erlaubt: ein Verweis auf
+# eine Dateiangabe in einer Aktion ist gewoehnlich.
+for _probe in (b"<</A<</S/Launch/F 5 0 R>>>>\n5 0 obj<</F(a.pdf)>>endobj",
+               b"5 0 obj<</F(a.pdf)>>endobj\n6 0 obj<</DecodeParms<</F 5 0 R>>/Length 3>>\nstream\nabc"):
     check(not pdf_verdeckter_filter(_probe), f"zu Unrecht: {_probe!r}")
 check(pdf_entschaerfen(b"/Brot /Bruch /Xy /Filter") == b"/Brot /Bruch /Xy /Filter",
       "aehnliche Namen werden ueberschrieben")
@@ -304,6 +329,89 @@ def _zwei_stroeme(c1, c2):
                              _strom(b"/Filter/FlateDecode", zlib.compress(c2))])
 
 
+def _katalog_versteckt(kopf6, zusatz=b"", hex5=False, nach_kopf=b"\n"):
+    """Die Angriffe der zweiten Gegenpruefung: Katalog in Objektstrom 6, sein
+    Filter zeigt auf Objekt 10 (`/Br`) in Objektstrom 5, den die Wache nicht
+    lesen kann (ASCIIHex statt Flate, oder Flate mit Praediktor)."""
+    inhalt5 = b"10 0 /Br"
+    if hex5:
+        kopf5 = b"/Type/ObjStm/N 1/First 5/Filter/ASCIIHexDecode"
+        daten5 = inhalt5.hex().encode() + b">"
+    else:
+        kopf5 = (b"/Type/ObjStm/N 1/First 5/Filter/FlateDecode"
+                 b"/DecodeParms<</Predictor 12/Columns 8>>")
+        roh = inhalt5 + b" " * (-len(inhalt5) % 8)
+        zeilen, vorher = b"", bytes(8)
+        for i in range(0, len(roh), 8):
+            z = roh[i:i + 8]
+            zeilen += b"\x02" + bytes((z[j] - vorher[j]) & 255 for j in range(8))
+            vorher = z
+        daten5 = zlib.compress(zeilen)
+    teile = {2: _KOPF[1], 3: _KOPF[2], 4: _strom(b"", _TEXT),
+             5: _strom(kopf5, daten5),
+             6: b"<<" + kopf6 + b"/Length %d>>" % len(_KAPUTT) + nach_kopf
+                + b"stream\n" + _KAPUTT + b"\nendstream"}
+    b = b"%PDF-1.7\n" + zusatz
+    orte = {}
+    for i, o in teile.items():
+        orte[i] = len(b)
+        b += b"%d 0 obj\n" % i + o + b"\nendobj\n"
+    b += b"10 0 obj <<>> endobj\n"
+    ab = len(b)
+    def eintrag(art, wert):
+        return bytes([art]) + wert.to_bytes(4, "big") + b"\0"
+    z = {0: eintrag(0, 0), 1: eintrag(2, 6), 7: eintrag(1, ab),
+         8: eintrag(0, 0), 9: eintrag(0, 0), 10: eintrag(2, 5)}
+    for i in (2, 3, 4, 5, 6):
+        z[i] = eintrag(1, orte[i])
+    b += b"7 0 obj\n" + _strom(b"/Type/XRef/Size 11/W[1 4 1]/Root 1 0 R",
+                               b"".join(z[i] for i in range(11))) + b"\nendobj\n"
+    return b + b"startxref\n%d\n%%%%EOF\n" % ab
+
+
+def _praediktor_koeder():
+    """Der Angriff aus der Gegenpruefung vom 27.11.2026.
+
+    Objektstrom 6 traegt den Katalog und zeigt mit `/F 10 0 R` auf seinen
+    Filter. Ein Koeder `10 0 obj` steht im Klartext, das echte Objekt 10
+    (`/Br`) liegt in Objektstrom 5, gepackt mit PNG-Praediktor: ausgepackt,
+    aber nicht entschluesselt, sieht die Wache darin weder Kopf noch Namen.
+    Gab sie nach, dekodierte MuPDF Brotli schon in `open()`.
+    """
+    def oben(roh, spalten=8):
+        roh += b" " * (-len(roh) % spalten)
+        aus, vorher = b"", bytes(spalten)
+        for i in range(0, len(roh), spalten):
+            zeile = roh[i:i + spalten]
+            aus += b"\x02" + bytes((zeile[j] - vorher[j]) & 255
+                                   for j in range(spalten))
+            vorher = zeile
+        return aus
+    kopf = b"10 0 "
+    teile = {2: _KOPF[1], 3: _KOPF[2], 4: _strom(b"", _TEXT),
+             5: _strom(b"/Type/ObjStm/N 1/First %d/Filter/FlateDecode"
+                       b"/DecodeParms<</Predictor 12/Columns 8>>" % len(kopf),
+                       zlib.compress(oben(kopf + b"/Br"))),
+             6: _strom(b"/N 1/First 4/F 10 0 R", _KAPUTT)}
+    b = b"%PDF-1.7\n"
+    orte = {}
+    for i, o in teile.items():
+        orte[i] = len(b)
+        b += b"%d 0 obj\n" % i + o + b"\nendobj\n"
+    b += b"10 0 obj <<>> endobj\n"
+    ab = len(b)
+    def eintrag(art, wert):
+        return bytes([art]) + wert.to_bytes(4, "big") + b"\0"
+    z = {0: eintrag(0, 0), 1: eintrag(2, 6), 7: eintrag(1, ab),
+         8: eintrag(0, 0), 9: eintrag(0, 0), 10: eintrag(2, 5)}
+    for i in (2, 3, 4, 5, 6):
+        z[i] = eintrag(1, orte[i])
+    zeilen = b"".join(z[i] for i in range(11))
+    b += b"7 0 obj\n" + _strom(b"/Type/XRef/Size 11/W[1 4 1]/Root 1 0 R",
+                               zeilen) + b"\nendobj\n"
+    return b + b"startxref\n%d\n%%%%EOF\n" % ab
+
+
 _BILD = b"q 9 0 0 9 0 0 cm BI /W 1 /H 1 /BPC 8 /CS /G"
 _FAELLE = {
     "katalog": _katalog_im_brotli(),
@@ -341,6 +449,14 @@ _FAELLE = {
                                        zlib.compress(_inline(b"B#72")))]),
     "inline_bild": _pdf(_KOPF + [_strom(b"/Subtype/Image/Filter/FlateDecode",
                                         zlib.compress(_inline(b"Br")))]),
+    "praediktor_koeder": _praediktor_koeder(),
+    "string_prozent": _katalog_versteckt(b"/N 1/First 4/T(100%)/Filter %c\n 10 0 R"),
+    "array_klammer": _katalog_versteckt(b"/N 1/First 4/Filter[(]) 10 0 R]"),
+    "array_leer": _katalog_versteckt(b"/N 1/First 4/Filter[[] 10 0 R]"),
+    "encrypt_kommentar": _katalog_versteckt(b"/N 1/First 4/Filter[(]) 10 0 R]",
+                                            b"%/Encrypt\n", hex5=True),
+    "kommentar_vor_stream": _katalog_versteckt(b"/N 1/First 4/T(%)/F 10 0 R",
+                                               nach_kopf=b" %c\n"),
 }
 with tempfile.TemporaryDirectory() as _o:
     for _name, _b in _FAELLE.items():
@@ -383,6 +499,106 @@ check(r.status_code == 400, f"Status {r.status_code}")
 check((r.get_json() or {}).get("fehler_schluessel") == "pdf_brotli",
       f"Antwort {r.get_json()}")
 print(f"   OK   {len(_FAELLE)} Faelle abgewiesen, {len(_gesund)} gesunde gelesen")
+
+print("9. Der PDF-Leser laeuft in einem eigenen Prozess (seit 2.5.1)")
+import dokumente as _d9  # noqa: E402
+from core.hinweise import Abbruch as _A9  # noqa: E402
+_alt9 = (_d9._leser_befehl, _d9.PDF_ZEITLIMIT)
+try:
+    # Ein Leser, der haengt: nach dem Zeitlimit eine Absage, kein Haenger.
+    _d9._leser_befehl = lambda a, p: [sys.executable, "-c", "import time; time.sleep(30)"]
+    _d9.PDF_ZEITLIMIT = 1
+    try:
+        _d9.pdf_zu_text(Path("egal.pdf"))
+        check(False, "ein haengender Leser haelt den Dienst fest")
+    except _A9 as e:
+        check(e.schluessel == "leser_zeit", f"falscher Grund: {e.schluessel}")
+    # Ein Leser, der abstuerzt: eine Absage mit Schluessel, kein Absturz hier.
+    _d9._leser_befehl = lambda a, p: [sys.executable, "-c", "import os; os._exit(9)"]
+    _d9.PDF_ZEITLIMIT = 20
+    try:
+        _d9.pdf_zu_text(Path("egal.pdf"))
+        check(False, "ein abgestuerzter Leser liefert Text")
+    except _A9 as e:
+        check(e.schluessel == "leser_abgebrochen", f"falscher Grund: {e.schluessel}")
+finally:
+    _d9._leser_befehl, _d9.PDF_ZEITLIMIT = _alt9
+# Ohne `-I`: das ignoriert PYTHONPATH, ueber den die AppImage ihre Bibliotheken
+# einbindet; der Leser fand dort PyMuPDF nicht (gemessen 28.11.2026).
+_bef9 = _d9._leser_befehl("pdf", Path("x.pdf"))
+check("-I" not in _bef9 and "-E" not in _bef9,
+      f"der Leser ignoriert PYTHONPATH: {_bef9}")
+# Der echte Weg: ein anderer Prozess, und was er nicht liest, sagt er.
+_d9b = pymupdf.open()
+_d9b.new_page().insert_text((50, 50), "Text auf Seite eins")
+_pix = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 20, 20))
+_pix.clear_with(200)
+_s2 = _d9b.new_page()
+_s2.insert_image(_s2.rect, pixmap=_pix)
+_d9b[0].add_text_annot((100, 100), "Notiz")
+_d9b.embfile_add("beilage.txt", b"Anhang")
+_d9b.set_metadata({"author": "Erfundene Autorin"})
+with tempfile.TemporaryDirectory() as _o9:
+    _p9 = Path(_o9) / "voll.pdf"
+    _p9.write_bytes(_d9b.tobytes())
+    _t9, _h9 = _d9.pdf_zu_text(_p9)
+_k9 = {h["schluessel"] for h in _h9}
+check("Text auf Seite eins" in _t9, f"Text fehlt: {_t9!r}")
+for _s in ("pdf_bildseiten", "pdf_notizen", "pdf_anhaenge", "pdf_metadaten"):
+    check(_s in _k9, f"Hinweis {_s} fehlt: {sorted(_k9)}")
+check("Erfundene Autorin" not in _t9, "Metadaten landen im Text")
+print("   OK   Zeitlimit, Absturz, gescannte Seite, Notiz, Anhang, Metadaten")
+
+print("10. Gegenpruefung 28.11.2026: verschachtelte Strings, lange Arrays, Koeder")
+for _probe in (b"<</T((x)%)/Filter %c\n 10 0 R>>",
+               b"<</Filter[" + b" " * 4100 + b"10 0 R]>>",
+               b"99 0 obj <</Encrypt 1>> endobj\n7 0 obj<</Type/ObjStm/N 1/First 4/Filter/ASCIIHexDecode/Length 3>>\nstream\nabc\nendstream",
+               b"7 0 obj<</DecodeParms<</Predictor 12/Columns 8>>/Type/ObjStm/N 1/First 4/Filter/FlateDecode/Length 8>>\nstream\n"
+               + zlib.compress(b"\x02" * 8) + b"\nendstream"):
+    check(pdf_verdeckter_filter(_probe), f"nicht erkannt: {_probe[:60]!r}")
+# Gescannte Seite mit Seitenzahl, Mail-Link, Autor einer Markierung, XMP.
+_d10 = pymupdf.open()
+_s10 = _d10.new_page()
+_pix10 = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 40, 40))
+_pix10.clear_with(180)
+_s10.insert_image(_s10.rect, pixmap=_pix10)
+_s10.insert_text((20, 20), "Seite 1")
+_s10.insert_link({"kind": pymupdf.LINK_URI, "from": pymupdf.Rect(0, 0, 50, 20), "uri": "mailto:x@beispiel.example"})
+_d10.set_xml_metadata("<x:xmpmeta xmlns:x='adobe:ns:meta/'><dc:creator>Erfunden</dc:creator></x:xmpmeta>")
+with tempfile.TemporaryDirectory() as _o10:
+    _p10 = Path(_o10) / "teil.pdf"
+    _p10.write_bytes(_d10.tobytes())
+    _t10, _h10 = _d9.pdf_zu_text(_p10)
+_k10 = {h["schluessel"] for h in _h10}
+for _s in ("pdf_bildseiten", "pdf_links", "pdf_metadaten"):
+    check(_s in _k10, f"{_s} fehlt: {sorted(_k10)}")
+print("   OK   vier Umgehungen erkannt; Scan mit Seitenzahl, Mail-Link, XMP gemeldet")
+
+print("11. Letzte Gegenpruefung 28.11.2026: Kommentare um Strings, Hex-Namen, Koeder im Strom")
+for _probe in (b"% (\n<</T(100%)/Filter %c\n 10 0 R>> % )",
+               b"5 0 obj<</N 1/First 5/Filter/ASCIIHexDecode/Length 16>>\nstream\n" + b"10 0 /Br".hex().encode() + b">\nendstream",
+               b"7 0 obj<</Type/ObjStm/N 1/First 4/Filter/FlateDecode/Decode#50arms<</Predictor 12/Columns 8>>/Length 8>>\nstream\n"
+               + zlib.compress(b"\x02" * 8) + b"\nendstream",
+               b"9 0 obj<</Length 30>>\nstream\ntrailer << /Encrypt 1 >>\nendstream\n7 0 obj<</Type/ObjStm/N 1/First 4/Filter/ASCIIHexDecode/Length 3>>\nstream\nabc\nendstream",
+               b"% (\n<</T(100%)/Filter[% ]\n 10 0 R]>> % )"):
+    check(pdf_verdeckter_filter(_probe), f"nicht erkannt: {_probe[:60]!r}")
+# Scan mit Briefkopf ueber 50 Zeichen, Lesezeichen, tel:-Link
+_d11 = pymupdf.open()
+_s11 = _d11.new_page()
+_pix11 = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 40, 40))
+_pix11.clear_with(170)
+_s11.insert_image(_s11.rect, pixmap=_pix11)
+_s11.insert_text((20, 20), "Erfundene Firma AG, Musterweg 1, 3000 Bern, Tel. 031 000 00 00, info")
+_s11.insert_link({"kind": pymupdf.LINK_URI, "from": pymupdf.Rect(0, 0, 50, 20), "uri": "tel:+41310000000"})
+_d11.set_toc([[1, "Dossier Erfunden", 1]])
+with tempfile.TemporaryDirectory() as _o11:
+    _p11 = Path(_o11) / "kopf.pdf"
+    _p11.write_bytes(_d11.tobytes())
+    _t11, _h11 = _d9.pdf_zu_text(_p11)
+_k11 = {h["schluessel"] for h in _h11}
+for _s in ("pdf_bildseiten", "pdf_links", "pdf_metadaten"):
+    check(_s in _k11, f"{_s} fehlt: {sorted(_k11)}")
+print("   OK   fuenf Umgehungen erkannt; Scan mit Briefkopf, tel:-Link, Lesezeichen gemeldet")
 
 print()
 if failures:

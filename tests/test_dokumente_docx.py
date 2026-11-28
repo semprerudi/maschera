@@ -292,6 +292,210 @@ for d in echte:
     print(f"   OK   {d.name}: {len(text)} Zeichen"
           + (f" · {'; '.join(h['text'] for h in hinweise)}" if hinweise else ""))
 
+print("13. Gegenpruefung 27.11.2026: Bombe mit falscher Groesse, Huellen, Endnoten")
+# Die Groesse im ZIP-Verzeichnis ist gefaelscht (5 Byte statt 20 MB). Vorher
+# packte `z.read()` den ganzen Strom aus, bevor es den Widerspruch merkte.
+import io as _io13  # noqa: E402
+import tracemalloc as _tm13  # noqa: E402
+_buf = _io13.BytesIO()
+with zipfile.ZipFile(_buf, "w", zipfile.ZIP_DEFLATED) as z:
+    z.writestr("word/document.xml", f"<w:document {NS}><w:body>"
+               + "<w:p/>" * 3_500_000 + "</w:body></w:document>")
+_roh13 = bytearray(_buf.getvalue())
+del _buf
+_i = _roh13.find(b"PK\x01\x02")
+_roh13[_i + 24:_i + 28] = (5).to_bytes(4, "little")
+_bombe13 = TMP / "groesse_gefaelscht.docx"
+_bombe13.write_bytes(bytes(_roh13))
+del _roh13
+_tm13.start()
+try:
+    docx_zu_text(_bombe13)
+    check(False, "die Datei mit gefaelschter Groesse wird gelesen")
+except SystemExit:
+    pass
+_spitze = _tm13.get_traced_memory()[1]
+_tm13.stop()
+check(_spitze < 8_000_000,
+      f"gefaelschte Groesse: {_spitze // 1_000_000} MB ausgepackt statt stueckweise")
+
+_t13, _h13 = docx_zu_text(baue("sdt.docx", p("Normal.")
+    + "<w:sdt><w:sdtContent>" + p("Im Formularfeld Hans Muster")
+    + "</w:sdtContent></w:sdt>"))
+check("Im Formularfeld Hans Muster" in _t13,
+      f"Text in <w:sdt> faellt still weg: {_t13!r}")
+_t13, _h13 = docx_zu_text(baue("endnoten.docx", p("A"),
+                               {"word/endnotes.xml": "<w:endnotes/>"}))
+check(any("t_endnoten" in str(h.get("werte")) for h in _h13),
+      f"Endnoten werden nicht gemeldet: {_h13}")
+_ohne = TMP / "ohne_body.docx"
+with zipfile.ZipFile(_ohne, "w") as z:
+    z.writestr("word/document.xml", f"<w:document {NS}/>")
+_t13, _h13 = docx_zu_text(_ohne)
+check(all(isinstance(h, dict) for h in _h13),
+      f"ohne <w:body>: Hinweis ist kein Objekt: {_h13}")
+print("   OK   stueckweise ausgepackt, Formularfelder gelesen, Endnoten gemeldet")
+
+print("14. Gegenpruefung 28.11.2026 (Schwerpunkt word)")
+def _tab14(innen):
+    return f"<w:tbl><w:tr><w:tc>{innen}</w:tc></w:tr></w:tbl>"
+_t14, _ = docx_zu_text(baue("tab_innen.docx", _tab14(p("Aussen") + _tab14(p("Innen")))))
+check(_t14.count("Innen") == 1, f"innere Tabelle doppelt: {_t14!r}")
+_tief = p("x" * 1000)
+for _ in range(50):
+    _tief = _tab14(_tief)
+_t14, _ = docx_zu_text(baue("tab_50.docx", _tief))
+check(len(_t14) < 2000, f"50 verschachtelte Tabellen vervielfachen den Text: {len(_t14)}")
+_sdt = p("tief")
+for _ in range(1500):
+    _sdt = f"<w:sdt><w:sdtContent>{_sdt}</w:sdtContent></w:sdt>"
+try:
+    docx_zu_text(baue("sdt_tief.docx", _sdt))
+    check(False, "1500 verschachtelte sdt werden gelesen")
+except SystemExit as e:
+    check(getattr(e, "schluessel", "") == "docx_tief", f"falscher Grund: {e!r}")
+except RecursionError:
+    check(False, "1500 verschachtelte sdt: RecursionError")
+_t14, _ = docx_zu_text(baue("sdt_zelle.docx", "<w:tbl><w:tr><w:tc>" + p("Feld A")
+    + "</w:tc><w:sdt><w:sdtContent><w:tc>" + p("Vertraulich Erfunden")
+    + "</w:tc></w:sdtContent></w:sdt></w:tr></w:tbl>"))
+check("Vertraulich Erfunden" in _t14, f"Zelle im Formularfeld fehlt: {_t14!r}")
+_box = "<w:txbxContent>" + p("Frau Erfunden") + p("Spitalgasse 44a") + p("3011 Bern") + "</w:txbxContent>"
+_mc = ('<w:p><w:r><mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">'
+       f'<mc:Choice Requires="wps">{_box}</mc:Choice><mc:Fallback>{_box}</mc:Fallback>'
+       '</mc:AlternateContent></w:r></w:p>')
+_t14, _ = docx_zu_text(baue("textfeld.docx", _mc))
+check(_t14 == "Frau Erfunden\nSpitalgasse 44a\n3011 Bern", f"Textfeld verklebt oder doppelt: {_t14!r}")
+_t14, _ = docx_zu_text(baue("bindestrich.docx",
+    "<w:p><w:r><w:t>Müller</w:t><w:noBreakHyphen/><w:t>Schmid</w:t></w:r></w:p>"))
+check(_t14 == "Müller-Schmid", f"geschuetzter Bindestrich verschluckt: {_t14!r}")
+_strict = TMP / "strict.docx"
+with zipfile.ZipFile(_strict, "w") as z:
+    z.writestr("word/document.xml", '<w:document xmlns:w="http://purl.oclc.org/ooxml/wordprocessingml/main">'
+               "<w:body>" + p("Strict Erfunden") + "</w:body></w:document>")
+check(docx_zu_text(_strict)[0] == "Strict Erfunden", "Strict Open XML gilt als leer")
+import warnings as _w14  # noqa: E402
+_w14.simplefilter("ignore")
+_doppelt = TMP / "doppelt.docx"
+with zipfile.ZipFile(_doppelt, "w") as z:
+    for _txt in ("ERSTER", "ZWEITER"):
+        z.writestr("word/document.xml", f"<w:document {NS}><w:body>{p(_txt)}</w:body></w:document>")
+try:
+    docx_zu_text(_doppelt)
+    check(False, "zwei word/document.xml werden gelesen")
+except SystemExit as e:
+    check(getattr(e, "schluessel", "") == "docx_kaputt", f"falscher Grund: {e!r}")
+_kaputt14 = bytearray(baue("deflate.docx", p("x" * 5000)).read_bytes())
+with zipfile.ZipFile(TMP / "deflate_ok.docx", "w", zipfile.ZIP_DEFLATED) as z:
+    z.writestr("word/document.xml", f"<w:document {NS}><w:body>{p('y' * 5000)}</w:body></w:document>")
+_roh14 = bytearray((TMP / "deflate_ok.docx").read_bytes())
+_roh14[60:90] = b"\xff" * 30
+(TMP / "deflate_kaputt.docx").write_bytes(bytes(_roh14))
+try:
+    docx_zu_text(TMP / "deflate_kaputt.docx")
+    check(False, "ein kaputter Deflate-Strom wird gelesen")
+except SystemExit as e:
+    check(getattr(e, "schluessel", "") == "docx_kaputt", f"falscher Grund: {e!r}")
+except Exception as e:  # noqa: BLE001
+    check(False, f"kaputter Deflate-Strom stuerzt ab: {type(e).__name__}")
+_t14, _h14 = docx_zu_text(baue("teile.docx",
+    "<w:p><w:del><w:r><w:delText>Geloescht</w:delText></w:r></w:del><w:r><w:t>Sichtbar</w:t></w:r></w:p>",
+    {"docProps/core.xml": "<x/>", "word/embeddings/a.xlsx": "x", "word/Header1.xml": "<x/>",
+     "word/media/scan.png": "x", "word/charts/c.xml": "<x/>", "word/Comments.xml": "<x/>"}))
+_teile14 = next((h["werte"]["teile"] for h in _h14 if h["schluessel"] == "nicht_gelesen"), [])
+for _s in ("t_kopfzeilen", "t_kommentare", "t_metadaten", "t_einbettungen", "t_bilder",
+           "t_diagramme", "t_geloescht"):
+    check(_s in _teile14, f"{_s} nicht gemeldet: {_teile14}")
+check("Geloescht" not in _t14 and "Sichtbar" in _t14, f"geloeschter Text im Auszug: {_t14!r}")
+# Ueber `lies()` laeuft Word in einem eigenen Prozess, mit demselben Ergebnis.
+_d14 = lies(baue("prozess.docx", p("Im Prozess gelesen")))[0]
+check(_d14.text == "Im Prozess gelesen" and _d14.format == "docx", f"lies(): {_d14!r}")
+print("   OK   Tabellen einfach, Tiefe begrenzt, Formularzellen, Textfeld, Strict, doppelt, Hinweise, Prozess")
+
+print("15. Gegenpruefung 28.11.2026: Feldbefehle, Formeln, Strict-Formen, Teile, Schreibweise")
+_t15, _h15 = docx_zu_text(baue("feld.docx",
+    '<w:p><w:fldSimple w:instr="HYPERLINK mailto:x@b.example"><w:r><w:t>Kontakt</w:t></w:r></w:fldSimple></w:p>'
+    '<w:p><m:oMath xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"><m:r><m:t>Formel Erfunden</m:t></m:r></m:oMath></w:p>',
+    {"customXml/item1.xml": "<x/>", "word/settings.xml": '<w:settings><w:docVars><w:docVar w:name="a" w:val="b"/></w:docVars></w:settings>',
+     "word/glossary/document.xml": "<x/>", "word/_rels/document.xml.rels": '<Relationships><Relationship Target="mailto:y@b.example" TargetMode="External"/></Relationships>'}))
+check("Formel Erfunden" in _t15, f"Formeltext fehlt: {_t15!r}")
+_teile15 = next((h["werte"]["teile"] for h in _h15 if h["schluessel"] == "nicht_gelesen"), [])
+for _s in ("t_feldbefehle", "t_metadaten", "t_einbettungen"):
+    check(_s in _teile15, f"{_s} nicht gemeldet: {_teile15}")
+_strict15 = TMP / "strict_form.docx"
+with zipfile.ZipFile(_strict15, "w") as z:
+    z.writestr("word/document.xml", '<w:document xmlns:w="http://purl.oclc.org/ooxml/wordprocessingml/main" '
+               'xmlns:a="http://purl.oclc.org/ooxml/drawingml/main"><w:body><w:p><w:r><w:drawing>'
+               '<a:t>Form Erfunden</a:t></w:drawing></w:r></w:p></w:body></w:document>')
+check("Form Erfunden" in docx_zu_text(_strict15)[0], "Text in einer Strict-Form fehlt")
+_gk15 = TMP / "gross_klein.docx"
+with zipfile.ZipFile(_gk15, "w") as z:
+    z.writestr("word/document.xml", f"<w:document {NS}><w:body>{p('Koeder')}</w:body></w:document>")
+    z.writestr("word/Document.xml", f"<w:document {NS}><w:body>{p('Echt')}</w:body></w:document>")
+try:
+    docx_zu_text(_gk15)
+    check(False, "word/Document.xml neben word/document.xml wird gelesen")
+except SystemExit as e:
+    check(getattr(e, "schluessel", "") == "docx_kaputt", f"falscher Grund: {e!r}")
+_t15, _ = docx_zu_text(baue("textfeld_danach.docx",
+    "<w:p><w:r><w:t>Absender:</w:t><w:txbxContent>" + p("Erfunden") + "</w:txbxContent><w:t>Wohnort Bern</w:t></w:r></w:p>"))
+check(_t15 == "Absender:\nErfunden\nWohnort Bern", f"Textfeld klebt am Folgetext: {_t15!r}")
+print("   OK   Feldbefehle, Formeln, Strict-Formen, Teile, Schreibweise, Textfeld")
+
+print("16. Letzte Gegenpruefung 28.11.2026: Absaetze in Formen und Formeln, Tabelle im Textfeld")
+_A16 = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"'
+_f16 = TMP / "formen.docx"
+with zipfile.ZipFile(_f16, "w") as z:
+    z.writestr("word/document.xml", f"<w:document {NS} {_A16}><w:body><w:p><w:r><w:drawing>"
+               "<a:p><a:r><a:t>Erfunden Muster</a:t></a:r></a:p><a:p><a:r><a:t>3011 Bern</a:t></a:r><a:br/>"
+               "<a:r><a:t>Zeile zwei</a:t></a:r></a:p></w:drawing></w:r></w:p></w:body></w:document>")
+_t16 = docx_zu_text(_f16)[0]
+check(_t16 == "Erfunden Muster\n3011 Bern\nZeile zwei", f"Form klebt: {_t16!r}")
+_t16, _ = docx_zu_text(baue("tab_textfeld.docx", "<w:p><w:r><w:txbxContent><w:tbl><w:tr><w:tc>"
+    + p("AHV-Nr.") + "</w:tc><w:tc>" + p("756.1234.5678.97") + "</w:tc></w:tr></w:tbl></w:txbxContent></w:r></w:p>"))
+check(_t16 == "AHV-Nr.\t756.1234.5678.97", f"Tabelle im Textfeld: {_t16!r}")
+print("   OK   Formen, Umbrueche, Tabelle im Textfeld")
+
+print("17. Gegenpruefung 28.11.2026 (mittel): Document.xml, Beziehungen, Autoren, Alternativtexte")
+_d17 = TMP / "nur_gross.docx"
+with zipfile.ZipFile(_d17, "w") as z:
+    z.writestr("word/Document.xml", f"<w:document {NS}><w:body>{p('Erfunden Muster')}</w:body></w:document>")
+check(docx_zu_text(_d17)[0] == "Erfunden Muster", "einziges word/Document.xml abgewiesen")
+_R17 = ('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '<Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/'
+        'relationships/{typ}" Target="{ziel}"{modus}/></Relationships>')
+def _teile17(name, extra, koerper=p("Text")):
+    _, h = docx_zu_text(baue(name, koerper, extra))
+    return [t for x in h if x["schluessel"] == "nicht_gelesen" for t in x["werte"].get("teile", [])]
+_ext = ' TargetMode="External"'
+for _name, _rels, _soll in (
+        ("mailto_gross", _R17.format(typ="hyperlink", ziel="MAILTO:erfunden@beispiel.ch", modus=_ext), "t_feldbefehle"),
+        ("tel", _R17.format(typ="hyperlink", ziel="tel:+41790000000", modus=_ext), "t_feldbefehle"),
+        ("https", _R17.format(typ="hyperlink", ziel="https://beispiel.ch/erfunden", modus=_ext), "t_feldbefehle"),
+        ("kopf_frei", _R17.format(typ="header", ziel="kopf.xml", modus=""), "t_kopfzeilen"),
+        ("fuss_frei", _R17.format(typ="footer", ziel="unten.xml", modus=""), "t_fusszeilen")):
+    for _kod in ("utf-8", "utf-16"):
+        _t = _teile17(f"{_name}_{_kod}.docx", {"word/_rels/document.xml.rels": _rels.encode(_kod)})
+        check(_soll in _t, f"{_name} ({_kod}) nicht gemeldet: {_t}")
+_t = _teile17("docvar16.docx", {"word/settings.xml": '<w:settings><w:docVars><w:docVar w:name="x" '
+              'w:val="Erfunden"/></w:docVars></w:settings>'.encode("utf-16")})
+check("t_metadaten" in _t, f"docVar in UTF-16 nicht gemeldet: {_t}")
+_t = _teile17("ins_autor.docx", {}, '<w:p><w:ins w:author="Erfunden Muster" w:id="1"><w:r><w:t>neu'
+              '</w:t></w:r></w:ins></w:p>')
+check("t_autoren" in _t, f"Autor bei w:ins nicht gemeldet: {_t}")
+_WP17 = 'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"'
+_alt = TMP / "alttext.docx"
+with zipfile.ZipFile(_alt, "w") as z:
+    z.writestr("word/document.xml", f'<w:document {NS} {_WP17}><w:body><w:p><w:r><w:drawing><wp:inline>'
+               '<wp:docPr id="1" name="Bild 1" descr="Erfunden Muster vor dem Haus"/></wp:inline>'
+               '</w:drawing></w:r></w:p></w:body></w:document>')
+_t = [t for x in docx_zu_text(_alt)[1] if x["schluessel"] == "nicht_gelesen" for t in x["werte"].get("teile", [])]
+check("t_alttexte" in _t, f"Alternativtext nicht gemeldet: {_t}")
+# Gegenprobe: interne Beziehungen (Stile, Einstellungen) bleiben still.
+_t = _teile17("intern.docx", {"word/_rels/document.xml.rels": _R17.format(typ="styles", ziel="styles.xml", modus="")})
+check(_t == [], f"Stile als nicht gelesen gemeldet: {_t}")
+print("   OK   Document.xml, MAILTO/tel/https, frei benannte Kopfzeilen, UTF-16, Autoren, Alternativtexte")
+
 print()
 if failures:
     print(f"{len(failures)} Pruefung(en) fehlgeschlagen.")

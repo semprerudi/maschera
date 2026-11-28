@@ -130,7 +130,7 @@ _org = [k for k in inj._nomenclatures()
         if k == "ORG" or k.startswith("ORG@")]
 if not _org:
     inj.setze_zone(None)
-    print("   —    keine Nomenklatur gebaut (packs/ch/nomenclatures/dist/) "
+    print("UEBERSPRUNGEN: keine Nomenklatur gebaut (packs/ch/nomenclatures/dist/) "
           "— die Ziehprobe braucht sie, der Notvorrat ist zu klein")
 else:
     _tr, _ha = _zieh("training"), _zieh("halten")

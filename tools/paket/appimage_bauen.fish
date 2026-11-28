@@ -78,6 +78,10 @@ $BAU/usr/python/bin/python3 -m pip install --quiet --no-cache-dir \
     --target $BAU/usr/lib/python \
     -r tools/paket/requirements-appimage.txt $TORCHRAD/torch-*.whl
 or exit 1
+# PyMuPDF ohne Abhaengigkeiten, sonst kaeme onnxruntime mit (EN-033).
+$BAU/usr/python/bin/python3 -m pip install --quiet --no-cache-dir \
+    --target $BAU/usr/lib/python --no-deps -r requirements-pdf.txt
+or exit 1
 rm -rf $TORCHRAD
 
 # ⚠️⚠️ NACHSEHEN, NICHT HOFFEN: ist es wirklich die CPU-Fassung?
@@ -94,6 +98,13 @@ if not string match -q "*+cpu*" -- "$torchfassung"
     echo "         Siehe den Kopf von tools/paket/requirements-paket.txt."
     exit 1
 end
+
+# pip nach dem Bau entfernen, wie im Dockerfile: im Betrieb ruft es niemand,
+# und seine eingebetteten Kopien (urllib3, msgpack, setuptools) meldet ein
+# Scanner als Luecken der AppImage (Gegenpruefung 28.11.2026).
+rm -rf $BAU/usr/python/lib/python3.*/site-packages/pip \
+       $BAU/usr/python/lib/python3.*/site-packages/pip-*.dist-info \
+       $BAU/usr/python/bin/pip $BAU/usr/python/bin/pip3*
 echo "   ok    torch $torchfassung"
 
 echo "── 4. MASCHERA selbst"

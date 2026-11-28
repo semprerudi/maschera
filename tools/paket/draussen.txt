@@ -11,7 +11,8 @@
 #   tools/paket/windows_bauen.py      liest diese Datei
 #   tools/paket/appimage_bauen.fish   von Hand
 #   .dockerignore                     von Hand
-#   tools/paket/PKGBUILD              von Hand
+#   tools/paket/PKGBUILD              von Hand (nur im Entwicklungsbaum,
+#                                     nicht im veroeffentlichten Quellcode)
 #   tools/paket/ch.maschera.Maschera.yml  von Hand
 # `tests/test_fenster.py` Punkt 12 verlangt jeden Eintrag an jeder Stelle.
 

@@ -339,6 +339,36 @@ check(not any(tg in ("FAMILYROLE", "JOBTITLE") for tg, _ in _w),
 print("   OK   STREET bleibt, die laengeren FAMILYROLE/JOBTITLE fallen weg"
       if len(failures) == _vorher else "   FEHL siehe oben")
 
+print("\nZ5. Eine auslaendische IBAN aus dem Modell bleibt maskiert")
+# Mit `/` getrennt: die festen Muster sehen sie nicht, nur das Modell. Dann
+# entscheidet allein die Pruefziffer, und die liess bis 2.5 nur CH/LI gelten.
+_t5 = "IBAN: DE89/3704/0044/0532/0130/00"
+_w5, _v5 = merge(_t5, [Scored("IBAN", 6, len(_t5), 0.99)], PACK, scorer_present=True)
+check(any(s.tag == "IBAN" for s in _w5), f"DE-IBAN verworfen: {_v5}")
+_w5, _v5 = merge("IBAN: DE89/3704/0044/0532/0130/01",
+                 [Scored("IBAN", 6, 33, 0.99)], PACK, scorer_present=True)
+check(not any(s.tag == "IBAN" for s in _w5), "eine IBAN mit falscher Pruefziffer gilt")
+print("   OK   gueltige DE-IBAN bleibt, falsche Pruefziffer faellt")
+
+print("\nZ6. Der nicht ueberdeckte Rest einer verlorenen Spanne bleibt maskiert")
+_t6 = "Plaque VD 12345"
+_w6, _ = merge(_t6, [Scored("ORG", 0, 9, 0.9)], PACK, scorer_present=True)
+_m6 = {(_t6[s.start:s.end], s.tag) for s in _w6}
+check(("12345", "PLATE") in _m6, f"Rest der Autonummer im Klartext: {_m6}")
+check(("Plaque VD", "ORG") in _m6, f"die laengere Spanne gewinnt nicht mehr: {_m6}")
+print("   OK   ORG gewinnt, der Rest bleibt PLATE")
+
+print("\nZ7. Eine Familienrolle vor einem Namen behaelt ihren Rest")
+# «fille Lé» (FAMILYROLE) ueberlappt GIVENNAME «Léa» und verlor ganz;
+# «fille» stand im Klartext (Gegenpruefung 27.11.2026).
+_t7 = "ma fille Léa Mercier"
+_w7, _ = merge(_t7, [Scored("FAMILYROLE", 3, 11, 0.6), Scored("GIVENNAME", 9, 12, 0.99)],
+               PACK, scorer_present=True)
+_m7 = {(_t7[s.start:s.end], s.tag) for s in _w7}
+check(("fille", "FAMILYROLE") in _m7, f"«fille» im Klartext: {_m7}")
+check(("Léa", "GIVENNAME") in _m7, f"der Name verliert: {_m7}")
+print("   OK   GIVENNAME gewinnt, «fille» bleibt FAMILYROLE; gegen STREET weiter ohne Rest (Z4)")
+
 print()
 if failures:
     print(f"FEHLGESCHLAGEN — {len(failures)}:")

@@ -48,11 +48,16 @@ IBAN_LENGTHS = {
 # immer, und dann bleibt der ganze IBAN im Klartext. Ein Trennzeichen zwischen
 # den beiden Buchstaben ist erlaubt; die Modulo-97-Pruefung faengt ab, was der
 # lockere Anker zu viel einsammelt.
-_START = re.compile(r"(?<![A-Za-z0-9])([A-Z])[ \t.\-]{0,2}([A-Z])")
-_SEPARATOR = " \t-\u00a0\u2019'."
+# Auch klein geschrieben (`ch93 …`): Modulo 97 entscheidet, nicht die Schrift.
+_START = re.compile(r"(?<![A-Za-z0-9])([A-Za-z])[ \t.\-]{0,2}([A-Za-z])")
+# `\r` dazu: eine IBAN ueber einen Windows-Zeilenumbruch (`\r\n`) brach am
+# `\r` ab (Gegenpruefung 28.11.2026).
+# Dazu `/` und die typografischen Striche (Gegenpruefung 28.11.2026).
+_SEPARATOR = " \t\r-\u00a0\u202f\u2010\u2011\u2012\u2013\u2014\u2015\u2019'./"
 
 
-def _consume(text: str, start: int, needed: int) -> tuple[int, str] | None:
+def _consume(text: str, start: int, needed: int,
+             gleich: bool = True) -> tuple[int, str] | None:
     """Ab `start` genau `needed` alphanumerische Zeichen einsammeln.
 
     Erlaubt Trennzeichen zwischen den Gruppen, hoechstens EINEN Zeilenumbruch.
@@ -74,7 +79,9 @@ def _consume(text: str, start: int, needed: int) -> tuple[int, str] | None:
             continue
         if ch == "\n":
             newlines += 1
-            if newlines > 1:
+            # Zwei Umbrueche: eine schmale Tabellenspalte bricht eine IBAN auf
+            # drei Zeilen (Gegenpruefung 28.11.2026). Modulo 97 entscheidet.
+            if newlines > 2:
                 return None
         elif ch not in _SEPARATOR:
             break
@@ -83,7 +90,14 @@ def _consume(text: str, start: int, needed: int) -> tuple[int, str] | None:
             groups.append(current)
             current = 0
         i += 1
-        while i < len(text) and text[i] in " \t":
+        # Mehrere Trennzeichen hintereinander gelten als eines: `CH93 - 0076`
+        # brach sonst am zweiten ab (Gegenpruefung 28.11.2026). Hoechstens ein
+        # Zeilenumbruch bleibt die Regel.
+        while i < len(text) and (text[i] in _SEPARATOR or text[i] == "\n"):
+            if text[i] == "\n":
+                newlines += 1
+                if newlines > 2:
+                    return None
             i += 1
         if i < len(text) and not text[i].isalnum():
             break
@@ -94,7 +108,7 @@ def _consume(text: str, start: int, needed: int) -> tuple[int, str] | None:
         groups.append(current)
 
     # Kompaktform: eine Gruppe, immer zulaessig
-    if len(groups) > 1:
+    if gleich and len(groups) > 1:
         sizes = groups[:-1]
         if len(set(sizes)) != 1:
             return None
@@ -109,16 +123,23 @@ def detect_iban(text: str) -> list[Span]:
     found: list[tuple[int, int]] = []
 
     for m in _START.finditer(text):
-        country = m.group(1) + m.group(2)
+        country = (m.group(1) + m.group(2)).upper()
         needed = IBAN_LENGTHS.get(country)
         if not needed:
             continue
-        got = _consume(text, m.start(), needed)
+        # Erst mit gleichen Gruppen, dann auch ungleich: `CH93 00762011623852957`
+        # oder die deutsche Form `DE89 37040044 0532013000` blieben sonst ganz
+        # im Klartext (Gegenpruefung 27.11.2026). Ungleich gilt nur, was die
+        # Modulo-97-Pruefung besteht; die genaue Laenge je Land kommt dazu.
+        got = None
+        for gleich in (True, False):
+            versuch = _consume(text, m.start(), needed, gleich)
+            if versuch and is_valid_iban(versuch[1], countries=()):
+                got = versuch
+                break
         if not got:
             continue
         end, compact = got
-        if not is_valid_iban(compact, countries=()):
-            continue
         # Nachgestellte Trennzeichen nicht mitnehmen
         while end > m.start() and not text[end - 1].isalnum():
             end -= 1

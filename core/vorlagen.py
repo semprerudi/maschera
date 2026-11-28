@@ -97,6 +97,8 @@ def lade() -> list[dict]:
         roh = json.loads(PFAD.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return []
+    if not isinstance(roh, dict):
+        return []
     try:
         return pruefe(roh.get("vorlagen", []))
     except Abgelehnt:

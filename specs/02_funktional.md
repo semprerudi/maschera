@@ -8,7 +8,9 @@ Das Verhalten im Einzelnen steht in den Fachkapiteln.
 ### FA-001 Text einfügen und Dateien lesen
 
 MASCHERA nimmt eingefügten Text sowie PDF, DOCX, TXT, MD, LOG, CSV, JSON, EML, MSG
-und MBOX an. Prüfung: T-API-8, T-DOKUMENTE-DOCX-1, T-MAIL-1, T-MAIL-6, T-MAIL-8.
+und MBOX an. Eine Binärdatei mit fehlender oder falscher Endung wird abgewiesen, Text in
+UTF-16 mit Kennung (BOM) richtig gelesen (seit 2.5.1). Prüfung: T-API-8,
+T-DOKUMENTE-DOCX-1, T-MAIL-1, T-MAIL-6, T-MAIL-8, T-MAIL-10.
 
 ### FA-002 Ablegen liest nur
 
@@ -22,17 +24,39 @@ T-SCAN-PDF-3, T-SCAN-PDF-5, T-API-7.
 
 ### FA-004 Mail
 
-Mails liefern Kopf und Text. Anhänge fallen weg, HTML wird entkleidet und gemeldet,
-Binäres nach dem Textende wird abgeschnitten und gemeldet. Eine Mail ohne Textteil
-erfindet keinen. Prüfung: T-MAIL-2, T-MAIL-3, T-MAIL-4, T-MAIL-5.
+Mails liefern Kopf (`Date`, `From`, `Sender`, `Reply-To`, `To`, `Cc`, `Bcc`,
+`Resent-*`, `Subject`, jede Zeile auch mehrfach) und Text. Gelesen wird rekursiv: je
+`multipart/alternative` der Klartext, dazu jede andere Fassung mit Wörtern, die im
+Klartext fehlen (seit 2.5.1), sonst jeder Textteil, weitergeleitete Mails samt
+Kopf, auch als HTML oder base64, dazu Kalender und Visitenkarten. Teile ohne Text werden
+als Anhang gemeldet, auch ohne Namen. HTML liest der Parser der Standardbibliothek. Alle Klartextteile kommen mit, eine weitergeleitete Mail
+samt ihren Kopfzeilen auch; HTML nur, wenn es keinen Klartext gibt, entkleidet und
+gemeldet. Anhänge fallen weg, Binäres nach dem Textende wird abgeschnitten und gemeldet.
+Eine Mail ohne Textteil erfindet keinen. Bei `.msg` kommen Datum und Absenderadresse
+dazu. Eine leere Mail nennt ihren Grund, eine `.eml` mit UTF-8-BOM wird als Mail gelesen.
+Ein Generator prüft alle Verschachtelungen bis zur Tiefe zwei mit drei Kodierungen und zwei
+Zeichensätzen. Prüfung: T-MAIL-2, T-MAIL-3, T-MAIL-4, T-MAIL-5,
+T-MAIL-9, T-MAIL-11, T-MAIL-12, T-MAIL-13, T-MAIL-14, T-API-35, T-API-36, T-VARIANTEN-2.
 
 ### FA-005 Word
 
-Tabellen behalten Etikett und Wert auf einer Zeile. Kopf- und Fusszeilen werden
-gemeldet. `.doc` wird abgewiesen, ZIP-Bomben ebenso, und eine DTD an jeder Stelle des
-Dokumentteils, auch in UTF-16. Kaputtes XML bricht mit Meldung ab. Prüfung: T-DOKUMENTE-DOCX-3,
-T-DOKUMENTE-DOCX-5, T-DOKUMENTE-DOCX-10, T-DOKUMENTE-DOCX-11B.
-
+Tabellen behalten Etikett und Wert auf einer Zeile; eine innere Tabelle folgt einmal nach
+ihrer Zeile, nicht doppelt. Text in Inhaltssteuerelementen (`w:sdt`), auch ganze Zellen,
+und in Textfeldern wird gelesen, ein Absatz je Zeile, ohne die zweite Fassung aus
+`mc:Fallback`. Strict Open XML wird gelesen. Kopf- und Fusszeilen, Kommentare, Fuss- und
+Endnoten, Dokumenteigenschaften, eingebettete Dateien, Diagramme, Bilder, gelöschter
+Text und Feldbefehle werden gemeldet, auch bei abweichender Schreibweise der Teilnamen.
+`.doc` wird abgewiesen, ZIP-Bomben ebenso, auch mit gefälschter Grössenangabe, dazu zwei
+gleichnamige `word/document.xml`, mehr als 200 Ebenen Schachtelung und eine DTD an jeder
+Stelle des Dokumentteils, auch in UTF-16. Kaputtes XML, verschlüsselte oder beschädigte
+ZIP brechen mit Meldung ab. Seit 2.5.1 liest ein eigener Prozess mit Zeitgrenze, unter
+Linux und in Docker auch mit Speichergrenze, wie bei PDF. Prüfung: T-DOKUMENTE-DOCX-3, T-DOKUMENTE-DOCX-5,
+T-DOKUMENTE-DOCX-10, T-DOKUMENTE-DOCX-11B, T-DOKUMENTE-DOCX-13, T-DOKUMENTE-DOCX-14,
+T-DOKUMENTE-DOCX-15, T-DOKUMENTE-DOCX-16, T-DOKUMENTE-DOCX-17. Formeln und Formen (auch Strict) werden gelesen; einfache Felder,
+Datenbindungen, Bausteine, Dokumentvariablen und Link-Ziele gemeldet. Der Hauptteil darf
+`word/Document.xml` heissen. Die Beziehungen werden ohne Rücksicht auf die Schreibweise und
+auch in UTF-16 gelesen: jedes externe Ziel, Kopf- und Fusszeilen unter jedem Dateinamen,
+Autoren der Änderungsverfolgung und Alternativtexte von Bildern werden gemeldet.
 ### FA-006 Sicher hochladen
 
 Ein Dateiname wird nie zum Pfad. Prüfung: T-API-26, T-APP-5.
@@ -41,7 +65,13 @@ Ein Dateiname wird nie zum Pfad. Prüfung: T-API-26, T-APP-5.
 
 Ein PDF mit Brotli-Filter wird abgewiesen, bevor MuPDF den Filter erreicht. Die Meldung
 sagt in vier Sprachen, was man tun kann: neu speichern oder den Text einfügen. Gesunde
-PDF bleiben lesbar. Prüfung: T-SCAN-PDF-6, T-SCAN-PDF-7, T-SCAN-PDF-8.
+PDF bleiben lesbar. Seit 2.5.1 liest ein eigener Prozess mit Zeitgrenze (Speichergrenze unter Linux und in Docker), und
+PyMuPDF ab 2.2 bringt Brotli 1.2.1 mit. Seiten nur mit Bild, Notizen, Anhänge und
+Metadaten (auch XMP), Mail-Links und Autoren von Markierungen werden gemeldet, eine gescannte
+Seite auch neben einer Seitenzahl. Ein Generator prüft die Schreibweisen des Filters
+(Name, Schlüssel, Trenner, Wertform, Ort) und dieselben Formen mit gewöhnlichem Filter.
+Prüfung: T-SCAN-PDF-6, T-SCAN-PDF-7, T-SCAN-PDF-8,
+T-SCAN-PDF-9, T-SCAN-PDF-10, T-SCAN-PDF-11, T-VARIANTEN-3.
 
 ## Erkennen
 
@@ -56,7 +86,10 @@ Der Labelvertrag umfasst 47 Tags und 95 BIO-Labels, de, fr, it, en sind gleichwe
 Neue Tags werden angehängt, nie eingefügt.
 Prüfung: T-LABELVERTRAG-EINGEFROREN-1, T-LABELVERTRAG-EINGEFROREN-2,
 T-LABELVERTRAG-EINGEFROREN-5, T-PATTERNS-1,
-T-PATTERNS-11.
+T-PATTERNS-11, T-PATTERNS-13, T-PATTERNS-14, T-PATTERNS-15. Beträge auch mit Punkt als
+Tausendertrenner, mit einer Dezimalstelle und mit «Frs.» (seit 2.5.1). Ein Generator prüft
+jede Nummernart mit gültiger Prüfziffer, jedem üblichen Trennzeichen und Etiketten in vier
+Sprachen: danach steht keine Ziffer mehr im Text. Prüfung: T-VARIANTEN-1.
 
 ### FA-012 Prüfsummen entscheiden
 
@@ -71,7 +104,9 @@ T-INFERENCE-1, T-EVALUATE-7.
 
 ### FA-014 Dokument-Propagation
 
-Ein erkannter Wert wird an jeder weiteren Stelle maskiert. Prüfung: T-MASKING-2,
+Ein erkannter Name, eine Organisation oder eine Strasse (`FULLNAME`, `GIVENNAME`, `ORG`,
+`HEALTHCARE_ORG`, `STREET`) wird an jeder weiteren Stelle maskiert, in derselben
+Schreibweise. Andere Formen (Versalien, Genitiv) fängt das Modell. Prüfung: T-MASKING-2,
 T-MASKING-3.
 
 ### FA-015 Lange Dokumente
@@ -87,13 +122,28 @@ T-PATTERNS-2, T-MASKING-5, T-BEFUNDE-1, T-BEFUNDE-2.
 ### FA-017 Eigene Regeln
 
 Der Anwender erklärt eigene Bezeichner mit Etikett oder Wortliste. Sie stehen
-ausserhalb des Labelvertrags. Prüfung: T-USER-RULES-1, T-USER-RULES-2,
-T-USER-RULES-3, T-USER-RULES-5, T-API-9.
+ausserhalb des Labelvertrags. Ein Platzhalter beginnt mit einem Buchstaben und gehört
+genau einer Regel. `max_distance` zählt die Wörter zwischen Etikett und Wert. Ein
+Eintrag einer Wortliste darf mit Satzzeichen beginnen oder enden («Dr.», «C++»). Die
+Regeldatei trägt oben `rules:`; eine blosse Liste wird abgewiesen. Prüfung:
+T-USER-RULES-1, T-USER-RULES-2, T-USER-RULES-3, T-USER-RULES-5, T-USER-RULES-6,
+T-USER-RULES-7, T-USER-RULES-8, T-USER-RULES-9, T-API-9. «Bis Zeilenende» reicht bis
+zum Ende der Zeile. Zu einem Etikett gehört ein Wert, der erste danach. Ein Muster, das
+leeren Text trifft, wird abgewiesen, ebenso eines, das bei wiederholten Zeichen
+exponentiell rechnet, Platzhalter, die sich nur in der Schreibweise unterscheiden, und
+negative Abstände (seit 2.5.1, T-USER-RULES-10). Meldungen nennen nie den Text einer
+Ausnahme; eine Regeldatei, die nicht UTF-8 ist, gibt 400 statt 500 (T-API-37).
+`ignore_case` gilt auch für `regex`, `not_after` nur davor, auf derselben Zeile und als
+ganzes Wort. Geschachtelte Quantoren und YAML-Verweise werden abgewiesen, ein falscher
+Feldtyp ist eine Absage und kein Absturz.
 
 ### FA-018 Klartext-Tags
 
 Der Anwender nimmt Tags dauerhaft oder je Lauf von der Ersetzung aus. Tags mit
-`bspd` brauchen eine ausdrückliche Bestätigung. Prüfung: T-API-6, T-API-11,
+`bspd` brauchen eine ausdrückliche Bestätigung; «false», «0» und «nein» als Text
+bestätigen nichts, auch nicht in den anderen Sprachen oder als Liste; was weder wahr noch
+falsch ist, gilt als die sichere Vorgabe. Gespeicherte, beim Speichern bestätigte Tags gelten beim Maskieren ohne
+neue Rückfrage. Prüfung: T-API-6, T-API-11, T-API-33, T-API-34, T-API-37,
 T-VORLIEBEN-2, T-VORLIEBEN-3, T-VORLIEBEN-5.
 
 ## Maskieren
@@ -112,13 +162,15 @@ T-API-5.
 
 Plaketten lassen sich entfernen, umtaggen oder im ganzen Dokument zurücknehmen.
 Wörter lassen sich maskieren, nur als ganze Wörter. Der Text ist bearbeitbar.
-Prüfung: T-OBERFLAECHE-14, T-OBERFLAECHE-15, T-OBERFLAECHE-16, T-OBERFLAECHE-18,
+Von Hand maskiert wird nur im Klartext zwischen den Platzhaltern. Prüfung: T-OBERFLAECHE-14,
+T-OBERFLAECHE-15, T-OBERFLAECHE-16, T-OBERFLAECHE-16B, T-OBERFLAECHE-18,
 T-OBERFLAECHE-63, T-OBERFLAECHE-85.
 
 ### FA-023 Herkunft sichtbar
 
 Jede Stelle zeigt Quelle und Sicherheit. Der Rand zeigt auf Arbeit, nicht auf
-Sicherheit. Prüfung: T-OBERFLAECHE-17, T-VERTRAUEN-1, T-VERTRAUEN-4, T-VERTRAUEN-8.
+Sicherheit. Prüfung: T-OBERFLAECHE-17, T-VERTRAUEN-1, T-VERTRAUEN-4, T-VERTRAUEN-8,
+T-VERTRAUEN-9.
 
 ### FA-024 Fortschritt
 
@@ -240,7 +292,8 @@ Prüfung: T-FENSTER-17, T-FENSTER-24, T-OBERFLAECHE-77.
 
 Fehlt das Modell, fragt der erste Start. Es wird vollständig und geprüft geholt, ein
 Abbruch lässt nichts Halbes liegen. Prüfung: T-MODELL-1, T-MODELL-2, T-MODELL-3,
-T-MODELL-5, T-MODELL-6, T-MODELL-7, T-MODELL-12.
+T-MODELL-5, T-MODELL-6, T-MODELL-7, T-MODELL-12, T-MODELL-14. Ein Download, der grösser
+wird als angekündigt, bricht sofort ab.
 
 ### FA-064 Nach Updates suchen
 

@@ -21,7 +21,7 @@ WURZEL = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(WURZEL))
 sys.path.insert(0, str(WURZEL / "tools"))
 
-from dokumente import (entschluessle, lies, mail_zu_text,  # noqa: E402
+from dokumente import (entschluessle, html_zu_text, lies, mail_zu_text,  # noqa: E402
                        text_bis_binaer)
 
 failures: list[str] = []
@@ -369,6 +369,185 @@ if not failures:
 
 
 print()
+print("\n9. Gegenpruefung 27.11.2026: alle Textteile, weitergeleitete Mail, .msg-Datum")
+from email.mime.multipart import MIMEMultipart as _MM  # noqa: E402
+from email.mime.text import MIMEText as _MT  # noqa: E402
+from email.mime.message import MIMEMessage as _MMsg  # noqa: E402
+_m = _MM(); _m.attach(_MT("Erster Teil")); _m.attach(_MT("Zweiter Teil Hans Muster"))
+_t, _ = mail_zu_text(message_from_bytes(_m.as_bytes()))
+check("Zweiter Teil Hans Muster" in _t, f"zweiter Klartextteil fehlt: {_t!r}")
+_innen = _MT("Weitergeleitet"); _innen["From"] = "Hans Muster <hans@muster.example>"
+_m = _MM(); _m.attach(_MT("Siehe unten")); _m.attach(_MMsg(_innen))
+_t, _ = mail_zu_text(message_from_bytes(_m.as_bytes()))
+check("hans@muster.example" in _t and "Weitergeleitet" in _t,
+      f"weitergeleitete Mail fehlt: {_t!r}")
+_m = _MM("mixed"); _m.attach(_MT("<p>html</p>", "html")); _m.attach(_MT("Klartext"))
+_t, _h = mail_zu_text(message_from_bytes(_m.as_bytes()))
+check("Klartext" in _t and not any(h["schluessel"] == "nur_html" for h in _h),
+      f"Klartext hinter HTML verworfen: {_t!r} {_h}")
+import struct as _st9  # noqa: E402
+_ft = 134087883000000000  # 28.11.2025 07:25 UTC
+_mitzeit = _OleDoppel({
+    "__properties_version1.0": b"\0" * 32 + _st9.pack("<IIQ", (0x0039 << 16) | 0x0040, 6, _ft),
+    "__substg1.0_0C1A001F": "Hans Muster".encode("utf-16-le"),
+    "__substg1.0_0C1F001F": "hans@muster.example".encode("utf-16-le"),
+})
+check(_D._msg_zeit(_mitzeit).startswith("28.11.2025 07:25"),
+      f".msg-Datum nicht gelesen: {_D._msg_zeit(_mitzeit)!r}")
+print("   OK   alle Textteile, weitergeleitete Kopfzeilen, Datum aus der Eigenschaftstabelle")
+
+print("\n10. Reply-To, Sender und Bcc; Binaeres ohne Endung")
+_m10 = message_from_bytes(b"From: noreply@b.example\r\nReply-To: Erfundene Person <echt@b.example>\r\n"
+                          b"Bcc: verdeckt@b.example\r\nSubject: t\r\n\r\nText", policy=policy.default)
+_t10, _ = mail_zu_text(_m10)
+check("echt@b.example" in _t10 and "verdeckt@b.example" in _t10, f"Kopfzeilen fehlen: {_t10!r}")
+import tempfile as _tf10  # noqa: E402
+from core.hinweise import Abbruch as _A10  # noqa: E402
+for _name10, _roh10 in (("geheim", b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\0" * 64),
+                        ("brief.txt", b"\x89PNG\r\n\x1a\n" + b"\0" * 64),
+                        ("null.txt", b"Text\0mit Null")):
+    _p10 = Path(_tf10.mkdtemp()) / _name10
+    _p10.write_bytes(_roh10)
+    try:
+        lies(_p10)
+        check(False, f"{_name10}: Binaeres als Text gelesen")
+    except _A10 as e:
+        check(e.schluessel == "datei_binaer", f"{_name10}: falscher Grund {e.schluessel}")
+_p10 = Path(_tf10.mkdtemp()) / "utf16.txt"
+_p10.write_bytes("Grüezi".encode("utf-16"))
+check(lies(_p10)[0].text.strip() == "Grüezi", "UTF-16 mit BOM gilt als binaer")
+print("   OK   drei weitere Kopfzeilen; Binaeres abgewiesen, UTF-16 bleibt Text")
+
+print("\n11. Gegenpruefung 28.11.2026 (Schwerpunkt mail)")
+def _m11(b):
+    return message_from_bytes(b, policy=policy.default)
+_t, _h = mail_zu_text(_m11(b'From: a@b.example\r\nContent-Type: multipart/mixed; boundary=X\r\n\r\n--X\r\n'
+    b'Content-Type: text/plain\r\n\r\nBitte pruefen.\r\n--X\r\nContent-Type: message/rfc822\r\n\r\n'
+    b'From: k@b.example\r\nContent-Type: text/html\r\n\r\n<p>Kundin: Erfundene Person</p>\r\n--X--\r\n'))
+check("Erfundene Person" in _t, f"weitergeleitete HTML-Mail fehlt: {_t!r}")
+_t, _h = mail_zu_text(_m11(b'From: a@b.example\r\nContent-Type: multipart/mixed; boundary=X\r\n\r\n--X\r\n'
+    b'Content-Type: text/plain\r\n\r\nEinladung.\r\n--X\r\nContent-Type: text/calendar\r\n\r\n'
+    b'ORGANIZER:mailto:o@b.example\r\n--X\r\nContent-Type: application/pdf\r\n\r\n%PDF\r\n--X--\r\n'))
+check("o@b.example" in _t, f"Kalender fehlt: {_t!r}")
+check(any(h["schluessel"] == "anhang_uebersprungen" for h in _h), f"namenloser Anhang still: {_h}")
+_t, _ = mail_zu_text(_m11(b"From: a@b.example\r\nTo: Bob <b@b.example>\r\nTo: Carla <c@b.example>\r\n"
+                          b"Resent-To: Gina <g@b.example>\r\n\r\nx"))
+check("c@b.example" in _t and "g@b.example" in _t, f"zweite To- oder Resent-Zeile fehlt: {_t!r}")
+_t, _ = mail_zu_text(_m11(b"From: Hans M\xfcller <h@b.example>\r\n\r\nx"))
+check("Müller" in _t, f"8-Bit-Kopfzeile: {_t!r}")
+for _html, _soll in (("<p>Betrag < 500 CHF fuer Hans Muster, aber > 100 CHF</p>", "Hans Muster"),
+                     ("<p>Absender: Hans Muster <hans.muster@example.ch></p>", "hans.muster@example.ch"),
+                     ("hans<span>.</span>muster@x.example", "hans.muster@x.example"),
+                     ("<style>b{}</style ><p>Hallo</p>", "Hallo")):
+    _e = html_zu_text(_html)
+    check(_soll in _e and "b{}" not in _e, f"HTML {_html!r} -> {_e!r}")
+_t, _ = mail_zu_text(_m11(b"From: a@b.example\r\nContent-Type: text/plain; charset=iso-8859-1\r\n\r\n"
+                          + "„Herr Müller“ – CHF 100€".encode("cp1252")))
+check("„Herr Müller“ – CHF 100€" in _t, f"cp1252 als iso-8859-1: {_t!r}")
+_t, _h = mail_zu_text(_m11(b"From: a@b.example\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n"
+                           + "Frau Brülhart ".encode() + b"M\xfcller"))
+check("Brülhart" in _t and "Müller" in _t, f"gemischte Kodierung: {_t!r}")
+check(any(h["schluessel"] == "kodierung_gemischt" for h in _h), f"gemischt ohne Hinweis: {_h}")
+_t, _ = mail_zu_text(_m11(b"From: a@b.example\r\nContent-Type: multipart/mixed; boundary=X\r\n\r\n--X\r\n"
+    b"Content-Type: text/plain\r\n\r\nHallo" + bytes(range(0, 32)) * 20 + b"\r\n--X\r\n"
+    b"Content-Type: text/plain\r\n\r\nZweiter Teil Erfunden\r\n--X--\r\n"))
+check("Zweiter Teil Erfunden" in _t, f"Binaeres im ersten Teil schneidet den zweiten ab: {_t!r}")
+_t, _ = mail_zu_text(_m11(b"From: a@b.example\r\nContent-Type: multipart/mixed; boundary=X\r\n\r\n--X\r\n"
+    b"Content-Type: message/rfc822\r\nContent-Transfer-Encoding: base64\r\n\r\n"
+    b"RnJvbTogYm9iQGV4YW1wbGUuY2gNCg0KSGFsbG8=\r\n--X--\r\n"))
+check("bob@example.ch" in _t, f"base64-Weiterleitung: {_t!r}")
+import tempfile as _tf11  # noqa: E402
+_p11 = Path(_tf11.mkdtemp()) / "bom.mbox"
+_p11.write_bytes(b"\xef\xbb\xbfFrom a@b Mon Jan 1 00:00:00 2026\nFrom: Alice <a@b.example>\nSubject: Eins\n\nx\n\n"
+                 b"From b@b Mon Jan 1 00:00:00 2026\nFrom: Bob <b@b.example>\nSubject: Zwei\n\ny\n")
+_d11 = lies(_p11)
+check(len(_d11) == 2 and "Alice" in _d11[0].text, f".mbox mit BOM: {[d.text[:20] for d in _d11]}")
+class _OleOrdner(_OleDoppel):
+    def listdir(self, streams=True, storages=False):
+        return [n.split("/") for n in self.stroeme]
+_u = lambda t: t.encode("utf-16-le")
+_ole11 = _OleOrdner({
+    "__substg1.0_0042001F": _u("Erfundene Chefin"), "__substg1.0_0065001F": _u("/O=EXCHANGELABS/OU=X"),
+    "__substg1.0_5D02001F": _u("chefin@b.example"), "__substg1.0_0C1A001F": _u("Erfundene Assistenz"),
+    "__substg1.0_5D01001F": _u("assistenz@b.example"), "__substg1.0_0E02001F": _u("Verdeckt Erfunden"),
+    "__substg1.0_0050001F": _u("Antwort Erfunden"),
+    "__recip_version1.0_#00000000/__substg1.0_3001001F": _u("Empf Erfunden"),
+    "__recip_version1.0_#00000000/__substg1.0_39FE001F": _u("empf@b.example"),
+    "__attach_version1.0_#00000000/__substg1.0_3707001F": _u("ausweis.pdf"),
+    "__substg1.0_1000001F": _u("Rumpf"),
+})
+_alt11 = _D.olefile_oeffnen if hasattr(_D, "olefile_oeffnen") else None
+import olefile as _of11  # noqa: E402
+_orig11 = _of11.OleFileIO
+_of11.OleFileIO = lambda *_a, **_k: _ole11
+try:
+    _t, _h = _D.msg_zu_text(Path("x.msg"))
+finally:
+    _of11.OleFileIO = _orig11
+for _soll in ("chefin@b.example", "Sender: Erfundene Assistenz <assistenz@b.example>", "Bcc: Verdeckt Erfunden",
+              "Reply-To: Antwort Erfunden", "empf@b.example"):
+    check(_soll in _t, f".msg: {_soll!r} fehlt in {_t!r}")
+check("/O=EXCHANGELABS" not in _t, f".msg: Exchange-Pfad statt SMTP: {_t!r}")
+check(any(h["schluessel"] == "anhang_uebersprungen" and h["werte"].get("name") == "ausweis.pdf" for h in _h),
+      f".msg: Anhang nicht gemeldet: {_h}")
+print("   OK   Weiterleitung, Kalender, Kopfzeilen, HTML, Kodierungen, Binaeres je Teil, base64, mbox, .msg")
+
+print("\n12. Gegenpruefung 28.11.2026: HTML5-Kopf, Attribute, Alternativen, Berichte, Kopfzeilen")
+check("Frau Erfunden" in html_zu_text("<!DOCTYPE html><html><head><meta charset='utf-8'><body><p>Frau Erfunden</p></body></html>"),
+      "HTML5 ohne </head> verliert den Rumpf")
+_e12 = html_zu_text('<a href="mailto:a@b.example">hier</a><img alt="Unterschrift Erfunden">')
+check("a@b.example" in _e12 and "Unterschrift Erfunden" in _e12, f"Attribute fehlen: {_e12!r}")
+_t, _ = mail_zu_text(_m11(b'From: a@b.example\r\nContent-Type: multipart/alternative; boundary=X\r\n\r\n--X\r\n'
+    b'Content-Type: text/plain\r\n\r\n   \r\n--X\r\nContent-Type: text/html\r\n\r\n<p>Erfundene Person</p>\r\n--X--\r\n'))
+check("Erfundene Person" in _t, f"leerer Klartext verdraengt HTML: {_t!r}")
+_t, _ = mail_zu_text(_m11(b'From: a@b.example\r\nContent-Type: multipart/alternative; boundary=X\r\n\r\n--X\r\n'
+    b'Content-Type: text/plain\r\n\r\nBesprechung.\r\n--X\r\nContent-Type: text/calendar\r\n\r\nORGANIZER:mailto:o@b.example\r\n--X--\r\n'))
+check("o@b.example" in _t, f"Kalender in alternative fehlt: {_t!r}")
+_t, _ = mail_zu_text(_m11(b'From: a@b.example\r\nContent-Type: multipart/report; report-type=delivery-status; boundary=X\r\n\r\n'
+    b'--X\r\nContent-Type: text/plain\r\n\r\nFehler.\r\n--X\r\nContent-Type: message/delivery-status\r\n\r\n'
+    b'Reporting-MTA: dns; x\r\n\r\nFinal-Recipient: rfc822; e@b.example\r\n--X--\r\n'))
+check("e@b.example" in _t and "EmailMessage" not in _t, f"Unzustellbarkeitsmeldung: {_t!r}")
+_t, _ = mail_zu_text(_m11(b"From: =?utf-8?Q?Br=C3=BClhart?= M\xfcller <a@b.example>\r\nReturn-Path: <rp@b.example>\r\n\r\nx"))
+check("Brülhart Müller" in _t and "rp@b.example" in _t, f"gemischte Kopfzeile oder Umschlag: {_t!r}")
+_t, _ = mail_zu_text(_m11(b"From: a@b.example\r\nContent-Type: multipart/mixed; boundary=X\r\n\r\n--X\r\n"
+    b"Content-Type: message/rfc822\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n"
+    b"From: innen@b.example\r\nSubject: Weiter\r\n\r\nRumpf f=C3=BCr Hans\r\n--X--\r\n"))
+check("innen@b.example" in _t and "für Hans" in _t, f"QP-Weiterleitung verliert Kopf oder Rumpf: {_t!r}")
+print("   OK   HTML5, Attribute, leerer Klartext, Kalender, Bericht, Kopfzeilen, QP-Weiterleitung")
+
+print("\n13. Letzte Gegenpruefung 28.11.2026: benannter Klartext, rfc822-headers, ungeschlossener Titel")
+_t, _ = mail_zu_text(_m11(b'From: a@b.example\r\nContent-Type: multipart/alternative; boundary=X\r\n\r\n--X\r\n'
+    b'Content-Type: text/plain; charset=utf-8; name="body.txt"\r\n\r\nHallo Erfunden\r\n--X\r\nContent-Type: text/html\r\n\r\n<p>Hallo Erfunden</p>\r\n--X--\r\n'))
+check("Hallo Erfunden" in _t, f"benannter Klartext verliert den Rumpf: {_t!r}")
+_t, _ = mail_zu_text(_m11(b'From: m@b.example\r\nContent-Type: multipart/report; boundary=X\r\n\r\n--X\r\n'
+    b'Content-Type: text/plain\r\n\r\nUnzustellbar.\r\n--X\r\nContent-Type: message/rfc822-headers\r\n\r\n'
+    b'From: orig@b.example\r\nTo: ziel@b.example\r\n\r\n--X--\r\n'))
+check("orig@b.example" in _t and "EmailMessage" not in _t, f"rfc822-headers: {_t!r}")
+check("Kundin Erfunden" in html_zu_text("<html><head><title>Betreff</head><body><p>Kundin Erfunden</p></body></html>"),
+      "ungeschlossener Titel verschluckt den Rumpf")
+_e13 = html_zu_text('<a href="tel:+41310000000">Anruf</a><input value="Erfunden Wert"><!--[if mso]><p>Nur Outlook Erfunden</p><![endif]-->')
+for _s in ("+41310000000", "Erfunden Wert", "Nur Outlook Erfunden"):
+    check(_s in _e13, f"{_s!r} fehlt: {_e13!r}")
+_t, _ = mail_zu_text(_m11(b'From: a@b.example\r\nContent-Type: multipart/alternative; boundary=X\r\n\r\n--X\r\n'
+    b'Content-Type: text/plain\r\n\r\nHallo\r\n--X\r\nContent-Type: text/vcard\r\n\r\nFN:Erfunden Karte\r\n--X--\r\n'))
+check("Erfunden Karte" in _t, f"Visitenkarte in alternative fehlt: {_t!r}")
+_t, _ = mail_zu_text(_m11(b"From: a@b.example\r\nContent-Type: multipart/mixed; boundary=X\r\n\r\n--X\r\n"
+    b"Content-Type: message/rfc822\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n"
+    b"From: Hans M=C3=BCller <innen@b.example>\r\n\r\nRumpf\r\n--X--\r\n"))
+check("Müller" in _t, f"QP-Kopf nicht entschluesselt: {_t!r}")
+print("   OK   benannter Klartext, rfc822-headers, Titel, tel/input/Outlook, Visitenkarte, QP-Kopf")
+
+print("\n14. Gegenpruefung 28.11.2026 (mittel): .eml mit UTF-8-BOM")
+_p14 = Path(_tf11.mkdtemp()) / "bom.eml"
+_p14.write_bytes(b"\xef\xbb\xbfFrom: Erfunden <e@beispiel.example>\r\nContent-Type: multipart/mixed; "
+                 b"boundary=BND\r\n\r\n--BND\r\nContent-Type: text/plain\r\n\r\nGrueezi\r\n--BND\r\n"
+                 b"Content-Type: application/pdf\r\nContent-Transfer-Encoding: base64\r\n\r\nJVBERi0=\r\n--BND--\r\n")
+_d14 = lies(_p14)[0]
+check("--BND" not in _d14.text and "Grueezi" in _d14.text, f".eml mit BOM roh gelesen: {_d14.text[:80]!r}")
+check(any(h["schluessel"] == "anhang_uebersprungen" for h in _d14.hinweise),
+      f"Anhang nicht gemeldet: {[h['schluessel'] for h in _d14.hinweise]}")
+print("   OK   BOM entfernt, MIME gelesen, Anhang gemeldet")
+
 if uebersprungen:
     # ⚠️ `UEBERSPRUNGEN` am Zeilenanfang — `run_tests.py` erkennt den
     # Sprung an dieser Marke und nicht am Wort irgendwo im Text. Die

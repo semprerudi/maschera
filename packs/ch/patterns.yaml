@@ -28,12 +28,19 @@ patterns:
 
   AHVN13:
     stage: 1
-    pattern: '756[.\s]?\d{4}[.\s]?\d{4}[.\s]?\d{2}(?!\d)'
+    # Auch mit Bindestrich (756-9217-0769-85) oder Schraegstrich (756/9217/…):
+    # sonst griff CASE_ID den Mittelteil und liess Anfang und Pruefziffer
+    # stehen (Gegenpruefungen 27. und 28.11.2026).
+    # Auch mit typografischen Strichen (– und ‑ aus Word und PDF), seit 2.5.1.
+    pattern: '756[.\s/‐-―-]?\d{4}[.\s/‐-―-]?\d{4}[.\s/‐-―-]?\d{2}(?!\d)'
     validator: AHVN13
 
   UID:
     stage: 1
-    pattern: 'CHE[-\s]?\d{3}[.\s]?\d{3}[.\s]?\d{3}(?:\s?(?:MWST|TVA|IVA|HR))?'
+    # Auch klein geschrieben (che-116.281.710): sonst leckte sie auf Franzoesisch
+    # ganz (Gegenpruefung 28.11.2026). Die Pruefziffer haelt die Genauigkeit.
+    flags: i
+    pattern: 'CHE[\s‐-―-]?\d{3}[.\s‐-―-]?\d{3}[.\s‐-―-]?\d{3}(?:\s?(?:MWST|TVA|IVA|HR))?'
     validator: UID
 
   # IBAN wird NICHT per Regex erkannt, sondern in core/detectors.py.
@@ -42,7 +49,8 @@ patterns:
 
   QR_REFERENCE:
     stage: 1
-    pattern: '(?<!\d)\d{2}(?:[\s]?\d{5}){5}(?!\d)'
+    # Auch mit Punkt oder Bindestrich gruppiert (Gegenpruefung 28.11.2026).
+    pattern: '(?<!\d)\d{2}(?:[\s.‐-―-]?\d{5}){5}(?!\d)'
     validator: QR_REFERENCE
 
   # GLN und CREDITCARD: Prüfsumme allein ist KEIN Beweis. Eine zufällige
@@ -51,7 +59,9 @@ patterns:
 
   GLN:
     stage: 1
-    pattern: '(?<!\d)\d{13}(?!\d)'
+    # Auch gruppiert (760.1000.0000.01, 7601 0000 0000 1): die EAN-Pruefziffer
+    # haelt die Genauigkeit (Gegenpruefung 28.11.2026).
+    pattern: '(?<![\d.])(?:\d{13}|\d{3,4}(?:[.\s‐-―-]\d{1,4}){2,4})(?![\d])'
     validator: GLN
     anchor_window: 60
     anchor:
@@ -68,7 +78,8 @@ patterns:
     stage: 1
     # Nur echte Kartenkennungen: Visa 4, Mastercard 51-55 und 2221-2720,
     # Amex 34/37, Diners 36, Discover 6011.
-    pattern: '(?<![\d-])(?:4\d{3}|5[1-5]\d{2}|2[2-7]\d{2}|3[47]\d{2}|36\d{2}|6011)[\s-]?\d{4}[\s-]?\d{4}[\s-]?\d{2,4}(?![\d-])'
+    # Amex (4-6-5) und Diners (4-6-4) sind anders gruppiert als 4-4-4-4.
+    pattern: '(?<![\d-])(?:(?:4\d{3}|5[1-5]\d{2}|2[2-7]\d{2}|3[47]\d{2}|36\d{2}|6011)[\s.‐-―-]?\d{4}[\s.‐-―-]?\d{4}[\s.‐-―-]?\d{2,4}|3[47]\d{2}[\s‐-―-]?\d{6}[\s‐-―-]?\d{5}|3(?:0[0-5]|[689]\d)\d[\s‐-―-]?\d{6}[\s‐-―-]?\d{4})(?![\d-])'
     validator: CREDITCARD
 
   # ---------------------------------------------------------------------------
@@ -140,11 +151,12 @@ patterns:
 
   PHONE:
     stage: 2
-    pattern: '(?:\+41|0041|0)[\s./-]?\(?\d{2}\)?[\s./-]?\d{3}[\s./-]?\d{2}[\s./-]?\d{2}(?!\d)'
+    # `(0)` nach der Landesvorwahl, wie in Briefkoepfen: +41 (0)44 500 12 34.
+    pattern: '(?:\+41|0041|0)[\s./‐-―-]?(?:\(0\)[\s./‐-―-]?)?\(?\d{2}\)?[\s./‐-―-]?\d{3}[\s./‐-―-]?\d{2}[\s./‐-―-]?\d{2}(?!\d)'
 
   PLATE:
     stage: 2
-    pattern: '(?<![A-Z])(?:AG|AI|AR|BE|BL|BS|FR|GE|GL|GR|JU|LU|NE|NW|OW|SG|SH|SO|SZ|TG|TI|UR|VD|VS|ZG|ZH)[\s·-]?\d{1,6}(?!\d)'
+    pattern: '(?<![A-Z])(?:AG|AI|AR|BE|BL|BS|FR|GE|GL|GR|JU|LU|NE|NW|OW|SG|SH|SO|SZ|TG|TI|UR|VD|VS|ZG|ZH)[\s·-]?(?:\d{1,3}[ ''’]\d{3}|\d{1,6})(?!\d)'
 
   ZIPCODE:
     stage: 2
@@ -160,7 +172,7 @@ patterns:
     # Schweizer Ortsnamen haben ausnahmslos einen Kleinbuchstaben an
     # zweiter Stelle (Bern, La Chaux-de-Fonds, St. Gallen, Zürich);
     # Einheiten- und Protokollkuerzel wie MB, GB, TCP, MHz nie.
-    pattern: "(?<!\\d)(?:[1-8]\\d{3}|9[0-5]\\d{2}|96[0-8]\\d|969[0-9])(?=[ \\t]+(?!Franken|Fr\\.|CHF|francs?|franchi)[A-ZÄÖÜ][a-zäöüàéèêîôûç])"
+    pattern: "(?<!\\d)(?:[1-8]\\d{3}|9[0-5]\\d{2}|96[0-8]\\d|969[0-9])(?=[ \\t]+(?!Franken|Fr\\.|CHF|francs?|franchi)[A-ZÄÖÜÉÈÀÂÊÎÔÛÇ][a-zäöüàéèêîôûç])"
 
   AMOUNT:
     stage: 2
@@ -174,7 +186,14 @@ patterns:
     #      die Tausenderklasse UND (?!\d) hinter die Rappen.
     # Eine halb maskierte Zahl ist schlimmer als eine unmaskierte: sie sieht
     # unter dem Platzhalter erledigt aus.
-    pattern: "(?:CHF|SFr\\.|Fr\\.)\\s?(?:\\d{1,3}(?:['’\\s,]\\d{3})+|\\d+)(?:[.,]\\d{2}(?!\\d)|[.,]--)?|(?:\\d{1,3}(?:['’\\s,]\\d{3})+|\\d+)(?:[.,]\\d{2}(?!\\d))?\\s?(?:Franken|franchi|francs|franc)(?![A-Za-zÀ-ÿ])"
+    # Seit 2.5.1 auch nachgestellt («4'200.00 CHF», «350.- Fr.»), in Euro und mit
+    # Rappenstrich «.-» (Gegenpruefung 28.11.2026).
+    # Seit der letzten Gegenpruefung auch mit Punkt als Tausendertrenner
+    # («EUR 12.500,00»), mit EINER Dezimalstelle («CHF 125.5») und mit «Frs.»
+    # (Westschweiz); vorher blieb «.500,00» oder «.5» unter dem Platzhalter
+    # stehen. Eine nachgestellte Waehrung, hinter der wieder eine Zahl steht
+    # («12.5.2026 CHF 30»), gehoert zur Zahl DANACH.
+    pattern: '(?:CHF|SFr\.|Frs\.?|Fr\.|EUR|€)\s?(?:\d{1,3}(?:[''’\s,.]\d{3})+|\d+)(?:[.,]\d{1,2}(?!\d)|[.,]--|\.[-–](?!\d))?|(?:\d{1,3}(?:[''’\s,.]\d{3})+|\d+)(?:[.,]\d{1,2}(?!\d))?\s?(?:Franken|franchi|francs|franc)(?![A-Za-zÀ-ÿ])|(?:\d{1,3}(?:[''’\s,.]\d{3})+|\d+)(?:[.,]\d{1,2}(?!\d)|[.,]--|\.[-–])?\s?(?:CHF|SFr\.|Frs\.?|Fr\.|EUR|€)(?![A-Za-zÀ-ÿ])(?!\s?\d)'
     anchor_window: 45
     # Verwaltungstexte wimmeln von Beträgen, die keine Personendaten sind.
     # Diese Negativanker sind das Gegenstück zu den ~threshold-Decoys.
@@ -235,7 +254,8 @@ patterns:
 
   ZSR_RCC:
     stage: 2
-    pattern: '(?<![A-Z0-9])[A-Z]\d{6}(?![A-Z0-9])'
+    # Auch mit Punkt vor den letzten zwei Ziffern (K1234.56).
+    pattern: '(?<![A-Z0-9])[A-Z]\d{4}\.?\d{2}(?![A-Z0-9])'
     anchor_window: 50
     anchor:
       required: true
@@ -436,7 +456,10 @@ patterns:
 
   EMAIL:
     stage: 2
-    pattern: "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}"
+    # Auch mit Umlauten und Akzenten (andré.brülhart@…, info@müller-bau.ch).
+    # Nur ASCII liess den Teil vor dem ersten Umlaut stehen.
+    # Apostroph im Lokalteil (jean.d'angelo@…), seit 2.5.1.
+    pattern: "[\\w.%+'’-]+@[\\w-]+(?:\\.[\\w-]+)*\\.[^\\W\\d_]{2,}"
 
   URL:
     stage: 2

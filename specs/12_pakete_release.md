@@ -10,7 +10,7 @@
 | macOS arm64 | rund 1,4 GB | fährt mit | Macs mit Apple-Chip ab macOS 14, nicht signiert |
 | macOS Intel | rund 1,2 GB | fährt mit, als ONNX FP32 | Intel-Macs ab macOS 13.4, nicht signiert, onnxruntime statt torch ([EN-037](15_entscheide.md)) |
 | Docker | rund 4,2 GB | fährt mit | Betrieb als Dienst, Port nur auf `127.0.0.1` |
-| Arch | Bauanleitung | wird nach Zustimmung geholt | `tools/paket/PKGBUILD`, System-Python |
+| Arch | Bauanleitung, vorerst nur im Entwicklungsbaum und nicht im veröffentlichten Quellcode | wird nach Zustimmung geholt | `tools/paket/PKGBUILD`, System-Python |
 
 Python 3.13 in allen Bauten ausser Arch, torch als CPU-Fassung; das Intel-Paket für macOS
 ohne torch, mit onnxruntime 1.23.2 (`tools/paket/requirements-macos-intel.txt`).
@@ -38,7 +38,7 @@ Das Vorgehen als Diagramm steht in [05 Abläufe](05_ablaeufe.md).
    und `SECURITY.md` nachführen, neue oder geänderte Anforderungen eintragen, dann
    `python3 tools/specs_bauen.py --html`. Ohne geändertes Kapitel steht im CHANGELOG
    `Katalog unverändert: <Grund>`, sonst hält das Release an ([NFA-075](03_nichtfunktional.md)).
-   Dazu `VERSION`, `CHANGELOG.md`, Metainfo, `PKGBUILD` und
+   Dazu `VERSION`, `CHANGELOG.md`, Metainfo, `PKGBUILD` (nur im Entwicklungsbaum) und
    `tools/paket/RELEASE-NOTES.md` auf die neue Fassung, Willkommensbilder mit
    `tools/schirmbilder.py --app` erneuern, falls sich die Oberfläche änderte. Das
    erneuert auch die Bilder des README in `docs/bilder/`.

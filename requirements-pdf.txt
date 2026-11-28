@@ -1,0 +1,13 @@
+# Die PDF-Bibliothek. IMMER ohne Abhaengigkeiten installieren:
+#
+#     pip install --no-deps -r requirements-pdf.txt
+#
+# PyMuPDF ab 2.0 verlangt pymupdf-layout und pymupdf4llm, und ueber die
+# kommt onnxruntime mit Telemetrie (Befund 26.10.2026, EN-029). MASCHERA
+# braucht nur den Kern: `import pymupdf` laedt davon nichts (gemessen
+# 27.11.2026 mit 2.2). Deshalb eine eigene Liste, die kein Werkzeug mit den
+# anderen zusammen aufloest.
+#
+# Ab 2.1 ist Brotli 1.2.1 dabei, ohne den Schreibzugriff ausserhalb des
+# Puffers (CVE-2026-111497, EN-033). Bis 2.5.0 stand hier `<2`.
+pymupdf>=2.2,<3

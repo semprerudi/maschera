@@ -1,5 +1,186 @@
 # Änderungen
 
+## 2.5.1 (28.11.2026)
+
+Korrekturen aus unabhängigen Gegenprüfungen durch ein zweites Modell, Google Gemini 4 Neon High in
+Antigravity. Nachgestellt und behoben mit Claude Code (Claude Opus 5.5).
+Jeder Befund wurde am Code nachgestellt und hat eine eigene Prüfung bekommen.
+
+### Sicherheit
+- PDF: PyMuPDF 2.2 mit Brotli 1.2.1, das die Lücke CVE-2026-111497 nicht mehr hat. Nur der
+  Kern wird installiert, ohne die Zusatzpakete, die onnxruntime mitbrächten.
+- PDF werden in einem eigenen Prozess gelesen, mit Zeitgrenze, unter Linux und in Docker auch
+  mit Speichergrenze. Ein Inhalt,
+  der den Leser hängen lässt oder aufbläht, bricht dort mit Meldung ab.
+- Eine zweite Gegenprüfung fand fünf weitere Wege an der Vorprüfung vorbei (Prozentzeichen
+  in einem String, Klammern im Filter-Array, Kommentar vor `stream`, `%/Encrypt` als
+  Kommentar, Prädiktor im Objektstrom). Alle geschlossen; der Schutz bleibt als zusätzliche
+  Schicht.
+- PDF: Seiten nur mit Bild (Scan) neben Textseiten, Notizen, eingebettete Dateien und
+  Metadaten werden gemeldet statt still übergangen.
+- PDF: Der Schutz gegen die Brotli-Lücke in MuPDF (CVE-2026-111497) liess sich umgehen.
+  Ein Objektstrom, dessen Filter über `/F` auf ein Objekt zeigt, und ein zweiter, mit
+  Prädiktor gepackter Objektstrom brachten MuPDF dazu, schon beim Öffnen Brotli zu
+  entpacken. Ein Verweis mit `/F` im Kopf eines Stroms wird jetzt abgewiesen, und
+  `stream` mit blossem CR wird erkannt.
+- Word: Eine `.docx` mit gefälschter Grössenangabe im ZIP konnte den Arbeitsspeicher
+  füllen. Der Inhalt wird jetzt stückweise mit fester Grenze ausgepackt.
+- Eine fremde Webseite im selben Browser konnte Anfragen an MASCHERA schicken, etwa
+  «Nach Updates suchen» oder einen langen Lauf. Lesen konnte sie die Antwort nicht.
+  POST und PUT von fremden Seiten werden jetzt mit 403 abgewiesen.
+- Falsche Eingaben an der API (eine Liste statt eines Objekts, Zahlen statt Tags)
+  führten zu einem Absturz mit 500. Jetzt kommt eine Absage mit Grund.
+- Fehlermeldungen beim Lesen von Word-Dateien nennen nur noch den Dateinamen, nicht den
+  Pfad auf dem Server.
+- Bei den gespeicherten Vorlieben galt `"auch_bspd": "false"` als Ja. So liessen sich
+  besonders schützenswerte Tags ohne Bestätigung dauerhaft auf Klartext stellen. Jetzt
+  dieselbe Lesart wie beim Maskieren.
+- gunicorn ab 27.0 (CVE-2024-6827, HTTP Request Smuggling unter 23.0; dazu zwei Fehler im
+  ASGI-Teil bis unter 27.0, den MASCHERA nicht nutzt). Das Flatpak trug noch 26.2.
+- Hugging Face wird an allen Einstiegen ausdrücklich offline geschaltet. Gemessen hat
+  MASCHERA auch vorher nicht nachgefragt; jetzt gilt es auch für Flatpak, Windows und macOS.
+
+### Erkennung
+- IBAN: auch klein geschrieben, mit ungleichen Gruppen (`CH93 00762011623852957`) und in
+  der deutschen Form (`DE89 37040044 0532013000`). Eine ausländische IBAN, die das Modell
+  findet, wird nicht mehr als «Prüfsumme ungültig» verworfen.
+- E-Mail-Adressen mit Umlauten und Akzenten (`andré.brülhart@…`, `info@müller-bau.ch`).
+  Bisher blieb der Teil vor dem ersten Umlaut stehen.
+- Telefon mit `(0)` nach der Landesvorwahl (`+41 (0)44 500 12 34`).
+- AHV-Nummer mit Bindestrichen oder Schrägstrichen, Kontrollschild in zwei Gruppen (`ZH 123 456`),
+  Kreditkarten von Amex und Diners, Postleitzahl vor einem Ort mit Akzent (`1024 Écublens`).
+- Überlappen sich zwei Funde, bleibt der nicht überdeckte Rest des unterlegenen
+  maskiert. «Plaque VD 12345»: Das Modell las «Plaque VD» als Organisation, und «12345»
+  blieb stehen.
+- Eine feste Sammlung von Schreibweisen in vier Sprachen wird bei jedem Lauf der
+  Prüfungen mit dem Modell gemessen.
+- Gemessen mit dem Befehl aus dem README auf 2000 synthetischen Texten: Leckrate 0,15 %
+  statt 0,16 % (398 statt 426 Lecks), F1 0,900. Die Golddokumente bleiben bei 6 Lecks.
+
+### Dokumente
+- Word wird wie PDF in einem eigenen Prozess mit Zeitgrenze gelesen (Speichergrenze unter
+  Linux und in Docker). Eine
+  Datei von wenigen KB konnte mit verschachtelten Tabellen oder einer Million leerer
+  Elemente Gigabyte belegen.
+- Word: Verschachtelte Tabellen erscheinen einmal statt vervielfacht, Zellen in
+  Formularfeldern werden gelesen, Textfelder zeilenweise und nicht doppelt, ein
+  geschützter Bindestrich bleibt ein Bindestrich, Strict Open XML wird gelesen.
+  Dokumenteigenschaften, eingebettete Dateien, Diagramme, Bilder, gelöschter Text und
+  Feldbefehle werden gemeldet; zwei gleichnamige Dokumentteile und beschädigte oder
+  verschlüsselte Dateien werden abgewiesen.
+- E-Mail: auch `Reply-To`, `Sender`, `Bcc` und `Resent-*`, jede Kopfzeile auch mehrfach.
+  Weitergeleitete Mails werden ganz gelesen, auch als HTML oder base64; Kalender und
+  Visitenkarten kommen mit, Anhänge ohne Namen werden gemeldet. HTML liest der Parser der
+  Standardbibliothek: «Hans Muster <hans@example.ch>» und «< 500 CHF … >» verlieren nichts
+  mehr, und Inline-Tags zerreissen keine Wörter. `iso-8859-1` wird wie Windows-1252
+  gelesen, ein einzelnes falsches Byte in UTF-8 kippt nicht mehr den ganzen Text, und
+  Binäres am Ende eines Teils schneidet die folgenden Teile nicht mehr mit ab.
+- `.mbox` mit UTF-8-Kennung verliert die erste Nachricht nicht mehr.
+- Outlook (`.msg`): `Bcc`, `Reply-To`, `Sender`, die SMTP-Adressen von Absender und
+  Empfängern; jeder Anhang wird gemeldet.
+- Eine leere Mail nennt ihren Grund (nur Bild, nur RTF) statt «Der Text ist leer».
+- Eine Binärdatei ohne oder mit falscher Endung wird abgewiesen statt als Zeichensalat
+  gelesen. Text in UTF-16 wird richtig gelesen.
+- Word: Text in Inhaltssteuerelementen (Formularfelder, Deckblätter, Adressblöcke) wird
+  gelesen. Endnoten werden gemeldet, wenn sie nicht gelesen werden.
+- E-Mail: alle Klartextteile und weitergeleitete Mails samt Absender werden gelesen.
+  HTML nur noch, wenn es keinen Klartext gibt.
+- Outlook (`.msg`): Datum und Adresse des Absenders werden gelesen.
+
+- Eine Familienrolle direkt vor einem Namen («ma fille Léa», «mon beau-frère Marc») blieb
+  stehen, wenn das Modell ein Stück des Namens mit zur Rolle zählte. Jetzt bleibt die Rolle
+  maskiert.
+
+### Eigene Regeln
+- Einträge einer Wortliste mit Satzzeichen am Rand («Dr.», «C++») treffen. Vorher trafen
+  sie nie.
+- Eine Regeldatei, die nur eine Liste ist, wird abgewiesen. Vorher galt sie still als «keine
+  Regeln» und überschrieb beim Speichern die bestehende.
+- Ein Platzhalter muss mit einem Buchstaben beginnen. `[2026Fall_1]` wurde vergeben, aber
+  beim Zurückwandeln nicht erkannt.
+- Zwei Regeln mit demselben Platzhalter werden abgewiesen. Vorher landeten beide Werte
+  unter `[Fall_1]`, und das Zurückwandeln setzte den falschen ein.
+- `max_distance` zählt Wörter zwischen Etikett und Wert, wie beschrieben, nicht Zeichen.
+- `letter_digits` mit `min`/`max` trifft die verlangte Zahl Ziffern.
+
+### Gegenprüfung in einem Durchgang (alle acht Bereiche)
+- PDF: vier weitere Wege an der Vorprüfung vorbei geschlossen (verschachtelte Strings, lange
+  Filterlisten, Köder für `/Encrypt`, Prädiktor vor `/Type`). Gescannte Seiten auch neben
+  einer Seitenzahl, Mail-Links, Autoren von Markierungen und XMP-Metadaten werden gemeldet.
+- Word: Formeln und Formen auch im Strict-Format werden gelesen, ein Textfeld klebt nicht
+  mehr am Text danach; einfache Felder, Datenbindungen, Bausteine, Dokumentvariablen und
+  Link-Ziele werden gemeldet; `word/Document.xml` neben `word/document.xml` wird abgewiesen.
+- E-Mail: HTML ohne `</head>` verliert den Rumpf nicht mehr, Mail-Links und Bildtexte kommen
+  mit, ein leerer Klartext verdrängt das HTML nicht, Kalender in Alternativen werden gelesen,
+  Unzustellbarkeitsmeldungen lesbar, weitergeleitete Mails in quoted-printable behalten ihren
+  Kopf, gemischt kodierte Kopfzeilen werden ganz entschlüsselt, dazu `Return-Path`,
+  `Delivered-To` und `X-Original-To`.
+- Erkennung: IBAN über `\r\n` und mit ` - `, UID klein geschrieben, QR-Referenz und
+  Kreditkarte mit Punkten oder Bindestrichen, Beträge mit nachgestellter Währung («280 CHF»,
+  «350.- Fr.», Euro), ZSR mit Punkt, E-Mail mit Apostroph.
+- Eigene Regeln: Wertformen halten `min`/`max` und bleiben auf der Zeile, zu einem Etikett
+  gehört ein Wert, `ignore_case` gilt auch für `regex`, `not_after` nur davor, geschachtelte
+  Quantoren und YAML-Verweise werden abgewiesen, ein falscher Feldtyp ist eine Absage statt
+  eines Absturzes, Platzhalter dürfen Unterstriche tragen und kollidieren unabhängig von der
+  Schreibweise mit dem Pack.
+- Server: ein kaputter `Origin` gibt 403 statt 500, `ohne` muss eine Liste sein, Antworten
+  nennen Pfade ohne Heimordner, Dienste und Adresse in den Einstellungen werden genauer
+  geprüft, kein Zugriffsprotokoll mehr.
+- Oberfläche: Von Hand maskieren beschädigt keine bestehenden Platzhalter mehr, Entfernen im
+  Vokabular fragt bei besonders schützenswerten Daten nach, «Neu» leert auch das
+  Bearbeitungsfeld, zuletzt verwendete Tags gelten nur für die Sitzung.
+- Pakete: Die Mac-Pakete tragen die Lizenztexte; ein Modell-Download bricht ab, sobald er
+  grösser wird als angekündigt. Startet das Windows-Programm im Release-Lauf nicht, hält das
+  Release an; die Fassungen mit torch brechen ab, wenn onnxruntime in der Bauumgebung liegt.
+
+### Letzte Gegenprüfung (auch die mittleren und geringen Befunde)
+- Word: ein einziger Hauptteil `word/Document.xml` wird gelesen statt abgewiesen. Link-Ziele
+  werden ohne Rücksicht auf die Schreibweise und auch in UTF-16 gemeldet (`MAILTO:`, `tel:`,
+  `https://`), ebenso Kopf- und Fusszeilen unter jedem Dateinamen, Autoren der
+  Änderungsverfolgung und Alternativtexte von Bildern.
+- E-Mail: Eine `.eml` mit UTF-8-Kennung am Anfang wird als Mail gelesen statt als Rohtext.
+  In `multipart/alternative` kommt jede Fassung mit, die Wörter trägt, die in der
+  gewählten fehlen; ein Klartext «Siehe HTML» liess sonst den Namen im HTML-Teil weg.
+- Beträge mit Punkt als Tausendertrenner («EUR 12.500,00»), mit einer Dezimalstelle
+  («CHF 125.5») und mit «Frs.» werden ganz maskiert.
+- Server: Einstellungen mit «²» als Zahl, mit 100.0 als Schriftgrösse oder mit Steuerzeichen
+  in einer Adresse werden abgewiesen statt mit 500 beantwortet oder gespeichert. Eine
+  Regeldatei, die nicht UTF-8 ist, gibt eine Absage mit Grund; Meldungen zu Regeln nennen
+  den Text des YAML-Lesers nicht mehr. Antworten der Schnittstelle tragen
+  `Cache-Control: no-store`. `auch_bspd` gilt nur bei einem echten Ja; «faux», «non» oder
+  eine Liste bestätigen nichts.
+- Eigene Regeln: Muster, die leeren Text treffen (`foo|`), und Muster, die bei
+  wiederholten Zeichen exponentiell rechnen (`(b|bb)+z`), werden abgewiesen, ebenso
+  Platzhalter, die sich nur in der Schreibweise unterscheiden, und negative Abstände.
+- Oberfläche: «Neu» leert auch den letzten Tipp, den bearbeiteten Endtext und die zuletzt
+  gesetzten Tags. Halbe Platzhalter nach dem Einfügen werden wieder gemeldet, mehrteilige
+  mit Markdown-Rückstrichen ergänzt, und Endungen wie `_1aa` gelten wie im Server.
+- Pakete: Das Abbild schreibt kein Zugriffsprotokoll mehr. Alle Starter setzen die vier
+  Schalter gegen Telemetrie und Nachladen. Die AppImage trägt kein pip mehr, das Flatpak
+  kein gunicorn.
+- Prüfungen: Variantengeneratoren erzeugen alle Kombinationen für Nummern (Art,
+  Trennzeichen, Sprache), Mail-Verschachtelungen und Schreibweisen des PDF-Filters, statt
+  einzelne Fälle zu prüfen.
+
+### Oberfläche
+- Untereinander ist jede Kachel fest vier Fünftel des freien Platzes hoch, leer wie
+  gefüllt und bei jeder Fensterhöhe; von der nächsten ist das letzte Fünftel zu sehen.
+  Was nicht passt, rollt in der Kachel. Vorher wuchs eine gefüllte Kachel über ihre
+  Mindesthöhe hinaus, besonders auf hohen Handys (21:9).
+- Nebeneinander stehen die fünf Schritte in der Mitte, «Neu» bleibt links.
+
+### Behoben
+- Wer ein besonders schützenswertes Tag bestätigt auf Klartext gestellt hatte, konnte
+  danach nicht mehr maskieren: jeder Lauf endete mit einer Absage.
+- Der Vertrauenswert einer Fundstelle konnte vom vorigen Dokument stammen, wenn beide
+  gleich viele Modellspannen hatten.
+- In der Oberfläche zeigen eigene Regeln wieder ihren gepunkteten Rahmen, und Treffer mit
+  Prüfziffer heissen «durch Prüfziffer bestätigt».
+- Die Portsuche prüft die folgenden 50 Ports, wie beschrieben, nicht 49.
+- Prüfungen, die mangels gebauter Nomenklatur Teile auslassen, melden das, statt als
+  bestanden zu gelten.
+- Die Prüfungen laufen auch in einem Quellexport ohne `.git`.
+
 ## 2.5.0 (2026-11-27)
 
 MASCHERA erkennt Berufs- und Funktionsbezeichnungen und Familienbeziehungen als eigene Tags.

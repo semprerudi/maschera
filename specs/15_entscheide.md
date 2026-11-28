@@ -63,9 +63,18 @@ macht den Arztbericht unbrauchbar, ohne jemanden zu schützen, dieselbe
 Überlegung wie beim `ORG`-Entscheid.
 
 Was schützt, ist die **Kennnummer**, über die eine Person zurückgeholt
-werden kann, und die führt der Vertrag durchgehend als besonders
-schützenswert: `INSURANCE_CARD`, `PATIENT_ID`, `SOCIAL_INSURANCE`,
-`INSURANCE_POLICY`, `HEALTHCARE_ORG`, dazu `ZSR_RCC`, `GLN` und `AHVN13`.
+werden kann. Besonders schützenswert (`bspd`, Klartext nur mit ausdrücklicher
+Bestätigung) sind die Kennnummern und Stellen, die eine Gesundheits- oder
+Versicherungsbeziehung verraten: `INSURANCE_CARD`, `PATIENT_ID`,
+`SOCIAL_INSURANCE`, `INSURANCE_POLICY` und `HEALTHCARE_ORG`.
+
+`ZSR_RCC`, `GLN` und `AHVN13` sind es **nicht**, maskiert werden sie trotzdem.
+GLN und ZSR bezeichnen Leistungserbringer, nicht Patientinnen; die AHV-Nummer
+ist ein allgemeiner Identifikator und nach revDSG Art. 5 Bst. c für sich kein
+besonders schützenswertes Datum. Bis 2.5.0 nannte dieser Abschnitt die drei
+fälschlich mit; die Taxonomie führte sie nie so (Gegenprüfung 27.11.2026,
+Entscheid des Anwenders 28.11.2026: der Katalog wird korrigiert, nicht die
+Taxonomie).
 
 ### EN-006 Warum es mehrere Verpackungen gibt und keine `.deb`
 
@@ -214,7 +223,9 @@ ohne Abhängigkeiten, alles andere nur von PyPI.
 MASCHERA enthielt über eine Abhängigkeit ungewollt eine Bibliothek, die beim Laden
 eine Verbindung zu einem Telemetrie-Dienst öffnete. Dokumente liefen nie durch sie.
 Sie ist entfernt, die Telemetrie wird an jedem Start abgeschaltet, und die
-Abhängigkeit, die sie brachte, ist begrenzt.
+Abhängigkeit, die sie brachte, ist begrenzt. Seit 2.5.1 kommt PyMuPDF 2.x zurück, aber
+nur als Kern: `requirements-pdf.txt` wird überall mit `--no-deps` installiert, und die
+Zusatzpakete mit onnxruntime fehlen (siehe EN-033, `tests/test_fenster.py` Punkt 31).
 
 ### EN-030 Bestehende Geschichte auf GitHub
 
@@ -264,6 +275,25 @@ Meldung sagt, was man tun kann. Die Wache fällt erst weg, wenn PyMuPDF einen De
 Brotli 1.2.1 mitbringt **und** ein kaputter Strom nicht mehr hängt. Das neue Brotli allein
 genügt nicht: PyMuPDF 2.1 bringt Brotli 1.2.1 mit, hängt aber mit einem kaputten Strom
 weiter wie 1.28.2 (gemessen am 7.11.2026, ohne Wache, beide nach 20 s abgebrochen).
+
+**Nachtrag 2.5.1 (27./28.11.2026).** Zwei Gegenprüfungen durch ein zweites Modell fanden
+acht Wege an der Vorprüfung vorbei (Köder für `/F`, Prädiktor im Objektstrom, `stream` mit
+CR, `%` in einem String, `]` in einem String, leeres Array, Kommentar vor `stream`,
+`%/Encrypt` als Kommentar). Alle sind geschlossen, aber das Muster ist klar: Eine Prüfung
+mit Suchmustern liest PDF anders als MuPDF, und wo beide auseinandergehen, kommt ein
+Angriff durch. Entscheid des Anwenders: zwei Schichten dahinter.
+
+1. **PyMuPDF ab 2.2**, nur der Kern (`--no-deps`, EN-029). Darin Brotli 1.2.1 ohne den
+   Schreibzugriff; dazu MuPDF 1.28.6 mit der Korrektur von CVE-2026-112036.
+2. **Eigener Prozess** für jedes PDF, mit 120 s Zeitlimit und 3 GB Adressraum (Linux;
+   macOS setzt es nicht durch, Windows kennt es nicht). Ein kaputter Strom lässt auch 2.2
+   noch hängen (gemessen am 28.11.2026, ohne Wache, nach 20 s abgebrochen); jetzt bricht
+   der Leser ab und nicht der Dienst. Dazu höchstens 256 MB ausgepackter Inhalt in
+   `pdf_pruefen()`.
+
+Die Wache bleibt als erste Schicht. Ihre bekannten Fehlalarme bleiben auch: `/Br` in
+unkomprimiertem Text wird zu `/~b`, und ein Stromkopf mit `/Br` in einem String wird
+abgewiesen. Beides ist selten und verliert keine Personendaten.
 
 **Bekannte Grenze:** Verschlüsselte PDF. Ihre Ströme sind vor dem Öffnen nicht lesbar, und
 Formulare mit Rechteschutz sind häufig, deshalb gilt dort nur die Regel für indirekte

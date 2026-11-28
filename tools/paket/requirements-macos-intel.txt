@@ -22,6 +22,6 @@ werkzeug>=3.1.9       # siehe requirements-paket.txt
 jinja2>=3.1.6         # siehe requirements-paket.txt
 pyyaml>=6.0           # taxonomy.yaml, patterns.yaml, eigene Regeln
 tokenizers>=0.15      # der Tokenizer des Modells, ohne transformers
-pymupdf>=1.28,<2     # PDF-Text (CVE-2026-3308 unter 1.28; 2.x zieht onnxruntime nach)
+# PDF: `requirements-pdf.txt`, mit --no-deps (seit 2.5.1, EN-033)
 olefile>=0.46         # Outlook .msg
 onnxruntime==1.23.2   # der Laeufer, siehe oben

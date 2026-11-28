@@ -231,7 +231,7 @@ if berufe:
     print(f"   OK   {len(berufe)} Berufsformen, {len(koeder)} Koeder, "
           f"alle Koeder auch als Beruf")
 else:
-    print("   --   berufe.json fehlt (build.py --build); nur der Slot geprueft")
+    print("UEBERSPRUNGEN: berufe.json fehlt (build.py --build); nur der Slot geprueft")
 
 print()
 if failures:

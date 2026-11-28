@@ -1,27 +1,15 @@
-# MASCHERA 2.5.0
+# MASCHERA 2.5.1
 
-**Les professions et les rôles familiaux sont désormais masqués eux aussi, avec un nouveau modèle.**
+**Mise à jour de sécurité et de fiabilité, merci de mettre à jour.** Six contrôles indépendants par un second modèle d'IA, **Google Gemini 4 Neon High** (dans Antigravity), ont trouvé des points faibles dans la lecture des PDF, Word et courriels. Chaque constatation a été reproduite et corrigée avec **Claude Code (Anthropic, Claude Opus 5.5)**, chacune avec son propre test.
 
-- Deux nouveaux types de données personnelles : les **professions** (« cheffe de projet »,
-  « chef d'office », « Head of Legal ») et les **rôles familiaux** (père, grand-mère,
-  curateur). Avec leur contexte, ils mènent à une personne. Les deux sont masqués et
-  peuvent rester visibles dans les réglages, sous « Personne ».
-- **Nouveau modèle `ch-v71f`.** Il poursuit le modèle précédent au lieu de repartir de
-  zéro. Il reconnaît les noms dans l'en-tête des procès-verbaux comme des personnes et
-  non plus comme une organisation. Sur les neuf documents de référence : 6 fuites comme
-  avant, micro-F1 0,757 au lieu de 0,736. Le Flatpak demande avant de télécharger le
-  nouveau modèle (1,2 Go).
-- **Clic droit sur l'ID ou le type dans le vocabulaire** : le même menu que dans le texte
-  masqué, pour changer le type ou retirer le masque. Les tags utilisés récemment sont en
-  haut.
-- **Dialogue « Utilisation »** avec de petites scènes : poser un masque, changer son type,
-  le retirer. Il s'affiche après le premier masquage jusqu'à ce que tu le désactives, et
-  il figure dans le menu.
-- **Notes de version** dans le menu, dans les quatre langues. Elles voyagent avec l'app,
-  rien n'est chargé depuis Internet.
-- Affichage étroit : les tuiles suivent la hauteur de la fenêtre, « Reprise dans le
-  prompt » figure aussi sous le vocabulaire, et le vocabulaire omet la colonne « Type »
-  pour qu'on puisse lire la valeur d'origine.
-- Les infobulles apparaissent au-dessus du bouton et non plus sous le pointeur.
-- Un modèle avec l'ancien contrat de labels ne se charge pas dans cette version
-  (désormais 47 tags, 95 labels).
+- **PDF :** PyMuPDF 2.2 avec Brotli 1.2.1, qui n'a plus la faille CVE-2026-111497, seulement le cœur, sans les paquets supplémentaires qui apporteraient onnxruntime. PDF et Word sont désormais lus dans un **processus séparé** avec une limite de temps (et de mémoire sous Linux et dans Docker) : un fichier endommagé ou préparé s'arrête là, pas dans l'app. Le contrôle préalable contre Brotli ferme d'autres failles.
+- **Word :** un fichier avec une taille falsifiée dans le ZIP ou des tableaux profondément imbriqués pouvait remplir la mémoire. Ce n'est plus possible.
+- Un **site web étranger** ouvert dans le même navigateur ne peut plus rien déclencher dans MASCHERA : les POST et PUT d'autres sites sont refusés.
+- Une saisie erronée à l'API donne un refus au lieu d'un plantage. Les réponses ne contiennent plus de chemins du serveur.
+- Qui avait confirmé un **type particulièrement sensible** en clair ne pouvait plus masquer ensuite. Corrigé.
+- **Plus de graphies** sont entièrement masquées : IBAN en minuscules, en groupes inégaux, sur un saut de ligne ou avec « - », courriel avec accent ou apostrophe, téléphone avec « (0) », AVS avec traits d'union ou barres obliques, plaques en deux groupes, Amex et Diners, montants comme « 280 CHF », « 350.- Fr. », « EUR 12.500,00 » ou « Frs. 1'200.– », référence QR et IDE dans d'autres graphies. Si deux trouvailles se chevauchent, le reste reste masqué ; un rôle familial juste avant un nom aussi.
+- Sur 2000 cas synthétiques : taux de fuite 0,15 % au lieu de 0,16 %, F1 0,900. Les documents de référence restent à 6 fuites.
+- **Word** lit correctement champs de formulaire, zones de texte, formules et tableaux imbriqués, aussi en Strict Open XML, et signale ce qu'il ne lit pas. **Courriel** lit entièrement les messages transférés, toutes les parties texte, les invitations, Reply-To, Bcc et les en-têtes répétés. **Outlook** montre la date, l'adresse de l'expéditeur, Bcc et les destinataires. **PDF** signale les pages scannées, notes, pièces jointes, liens courriel et métadonnées.
+- Les fichiers texte en UTF-16 sont lus correctement, les fichiers binaires mal nommés refusés.
+- Vue étroite : chaque tuile occupe quatre cinquièmes de la hauteur libre, vide ou remplie ; on voit le dernier cinquième de la suivante. En vue large, les étapes sont au centre, « Nouveau » à gauche. Le masquage à la main n'abîme plus les espaces réservés.
+- **Tests :** des générateurs de variantes produisent toutes les combinaisons pour les numéros (type, séparateur, langue), les courriels imbriqués et les graphies du filtre PDF, au lieu de cas isolés.

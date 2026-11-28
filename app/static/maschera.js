@@ -83,7 +83,10 @@ const SRC_STYLE = {
 const FREQUENT = ["FULLNAME", "GIVENNAME", "STREET", "ZIPCODE", "CITY",
                   "EMAIL", "PHONE", "DATE", "CASE_ID", "ORG"];
 
-const PH_RE = /\[[A-Za-z][A-Za-z0-9_]*_\d+[a-z]?\]/g;
+// `[a-z]*` wie `PLACEHOLDER_RE` in core/masking.py und specs/07: mit `?`
+// wurde ein Vokabular mit `[FULLNAME_1aa]` ganz abgewiesen (Gegenpruefung
+// 28.11.2026). Alle Platzhaltermuster dieser Datei folgen dem.
+const PH_RE = /\[[A-Za-z][A-Za-z0-9_]*_\d+[a-z]*\]/g;
 
 /* Wie `PH_RE`, aber duldet Markdown-Rueckstriche.
  *
@@ -94,7 +97,7 @@ const PH_RE = /\[[A-Za-z][A-Za-z0-9_]*_\d+[a-z]?\]/g;
  * Text jede Maskierung stehen bliebe. Ein leerer Befund ist keine
  * Entwarnung.
  */
-const PH_ROH = /\\?\[([A-Za-z][A-Za-z0-9_\\]*?)\\?_(\d+)([a-z]?)\\?\]/g;
+const PH_ROH = /\\?\[([A-Za-z][A-Za-z0-9_\\]*?)\\?_(\d+)([a-z]*)\\?\]/g;
 
 /* Markdown-Entwertung in Platzhaltern zuruecknehmen.
  *
@@ -140,7 +143,10 @@ function markdownZurueck(text) {
  *
  * Was das Woerterbuch NICHT kennt, bleibt stehen und wird GEMELDET.
  */
-const PH_BRUCH = /(^|[^[\\])\\?([A-Z][A-Z0-9_]*?)\\?_(\d+)([a-z]?)\]/g;
+// Auch Platzhalter eigener Regeln mit Kleinbuchstaben (`Dossier_1]`), und
+// mehrteilige mit Markdown-Rueckstrichen im Namen (`PLACE\_OF\_ORIGIN\_1]`),
+// die vorher trotz Woerterbucheintrag stehen blieben (Gegenpruefung 28.11.2026).
+const PH_BRUCH = /(^|[^[\\])\\?([A-Za-z][A-Za-z0-9_\\]*?)\\?_(\d+)([a-z]*)\]/g;
 
 function zerschlageneErgaenzen(text, woerterbuch) {
   const wb = woerterbuch || {};
@@ -162,14 +168,29 @@ function zerschlageneErgaenzen(text, woerterbuch) {
  * gewoehnlicher Text sein, und wer das erriete, schriebe einen echten Wert
  * in einen Brief, den niemand geprueft hat.
  */
+// Ein halber Platzhalter: mit oeffnender Klammer und ohne schliessende, oder
+// umgekehrt. Die ganzen sind vorher ausgeblendet.
+const PH_REST = /\\?\[[A-Za-z][A-Za-z0-9_\\]*?\\?_\d+(?!\d)[a-z]*(?![a-z])(?!\\?\])|(?<![[\\A-Za-z0-9_])[A-Za-z][A-Za-z0-9_\\]*?\\?_\d+(?!\d)[a-z]*\\?\]/g;
+
 function entwerteteReste(text) {
-  const s = String(text || "");
-  const gut = new Set(s.match(PH_RE) || []);
+  // Vorher suchte diese Funktion mit `PH_ROH`, nachdem `markdownZurueck()`
+  // jeden Treffer von `PH_ROH` schon in einen gueltigen Platzhalter
+  // verwandelt hatte: sie fand strukturell nie etwas, und `\[FULLNAME\_1`
+  // blieb ungemeldet (Gegenpruefung 28.11.2026). Jetzt: gueltige
+  // Platzhalter ausblenden, entwertete ganze melden (wie bisher), dann nach
+  // halben suchen.
+  const roh = String(text || "");
+  const gut = new Set(roh.match(PH_RE) || []);
   const reste = [];
   PH_ROH.lastIndex = 0;
   let m;
-  while ((m = PH_ROH.exec(s)) !== null) {
+  while ((m = PH_ROH.exec(roh)) !== null) {
     if (!gut.has(m[0]) && !reste.includes(m[0])) reste.push(m[0]);
+  }
+  const s = roh.replace(PH_ROH, (x) => " ".repeat(x.length));
+  PH_REST.lastIndex = 0;
+  while ((m = PH_REST.exec(s)) !== null) {
+    if (!reste.includes(m[0])) reste.push(m[0]);
   }
   return reste;
 }
@@ -374,8 +395,15 @@ const I18N = {
           binaer_abgeschnitten: "{zeichen} Zeichen nach dem Textende sahen aus wie Binärdaten und wurden weggelassen.",
           nur_html: "nur HTML-Teil vorhanden, grob entkleidet",
           kein_rumpf: "kein Textrumpf gefunden",
+          kodierung_gemischt: "Text als UTF-8 erklärt, mit einzelnen Bytes in einer anderen Kodierung; diese als Windows-1252 gelesen",
+          mail_tief: "Mail tiefer verschachtelt als {tiefe} Ebenen, Rest nicht gelesen",
           pdf_ohne_text: "kein Text im PDF. Vermutlich ein Scan. Ohne OCR sieht der Filter nichts, und ein leerer Befund heisst hier NICHT, dass keine Personendaten drin sind.",
           pdf_seiten: "{anzahl} Seiten, Layout geht beim Auslesen verloren",
+          pdf_anhaenge: "{anzahl} eingebettete Datei(en) NICHT gelesen",
+          pdf_links: "{anzahl} Link-Ziel(e) im PDF NICHT gelesen",
+          pdf_bildseiten: "{anzahl} Seite(n) ohne Text, nur Bild (Scan?): {seiten}. Dort sieht der Filter nichts.",
+          pdf_metadaten: "Angaben im PDF (Autor, Titel …) NICHT gelesen: {felder}",
+          pdf_notizen: "{anzahl} Notiz(en) im PDF NICHT gelesen",
           tabellen: "{anzahl} Tabellen, zeilenweise gelesen",
           nicht_gelesen: "NICHT gelesen: {teile}. Dort steht bei Briefen oft der Absender",
           docx_leer: "kein Text im Dokument. Ein leerer Befund heisst hier NICHT, dass keine Personendaten drin sind.",
@@ -385,6 +413,15 @@ const I18N = {
           t_fusszeilen: "Fusszeilen",
           t_kommentare: "Kommentare",
           t_fussnoten: "Fussnoten",
+          t_endnoten: "Endnoten",
+          t_metadaten: "Dokumenteigenschaften (Autor, Firma …)",
+          t_einbettungen: "eingebettete Dateien",
+          t_diagramme: "Diagramme und SmartArt",
+          t_bilder: "Bilder (Scans?)",
+          t_geloescht: "gelöschter Text der Änderungsverfolgung",
+          t_feldbefehle: "Feldbefehle (etwa Links)",
+          t_autoren: "Autoren der Änderungsverfolgung",
+          t_alttexte: "Alternativtexte von Bildern",
         },
         // MELDUNGEN — dieselbe Bauart wie `hinweise` darueber. Der Server schickt
         // zu `fehler` und `warnung` einen Schluessel mit; hier stehen die vier
@@ -412,10 +449,12 @@ const I18N = {
           einst_kein_objekt: "Kein Objekt.",
           einstellungen_gespeichert: "Gespeichert.",
           feld_klartext: "Feld `klartext` fehlt oder ist keine Tagliste.",
+          feld_ohne: "Feld `ohne` ist keine Tagliste.",
           feld_text: "Feld `text` fehlt oder ist kein Text.",
           feld_woerterbuch: "Feld `woerterbuch` fehlt oder ist kein Objekt.",
           feld_yaml: "Feld `yaml` fehlt oder ist kein Text.",
           fenster_kein_wahrheitswert: "Feld `eigenes_fenster` ist kein Wahrheitswert.",
+          fremde_seite: "Anfrage von einer fremden Webseite abgelehnt.",
           format_unbekannt: "Format {endung} wird nicht gelesen. Möglich: {moeglich}",
           keine_datei: "Keine Datei erhalten.",
           klartext_gelesen: "Diese Tags bleiben dauerhaft im Klartext.",
@@ -454,10 +493,13 @@ const I18N = {
           vorliebe_tags_unbekannt: "Unbekannte Tags: {tags}",
           wirt_unbekannt: "Dieser Dienst antwortet nicht unter dem Namen «{wirt}». Lokal ist er unter 127.0.0.1 erreichbar; hinter einem Proxy gehört der Name in MASCHERA_WIRT.",
           regeln_kein_yaml: "Die Regeln sind kein gültiges YAML (Zeile {zeile}).",
+          regeln_kein_utf8: "Die Regeldatei ist nicht in UTF-8 gespeichert. Im Editor als UTF-8 speichern.",
+          regeln_form: "Die Regeldatei muss oben `rules:` tragen und darunter eine Liste von Regeln.",
           regel_zu_langsam: "Regel «{id}»: das Muster braucht {dauer} s für eine Probezeile. Das ist zu langsam, meist wegen geschachtelter Wiederholungen wie (a+)+.",
           regel_ohne_kennung: "Eine Regel hat keine Kennung (`id`).",
           regel_kennung: "Regel-Kennung «{id}»: nur Kleinbuchstaben, Ziffern und Unterstrich, 2 bis 32 Zeichen.",
-          regel_platzhalter: "Regel «{id}»: der Platzhalter «{platzhalter}» muss aus 2 bis 20 Buchstaben oder Ziffern bestehen.",
+          regel_platzhalter: "Regel «{id}»: der Platzhalter «{platzhalter}» muss mit einem Buchstaben beginnen und aus 2 bis 20 Buchstaben oder Ziffern bestehen.",
+          regel_platzhalter_doppelt: "Platzhalter mehrfach vergeben: {platzhalter}. Jede Regel braucht einen eigenen.",
           regel_woerter_leer: "Regel «{id}»: die Wortliste (`words`) ist leer.",
           regel_woerter_kurz: "Regel «{id}»: zu kurze Einträge ({kurz}). Unter {min} Zeichen treffen sie als Silbe überall.",
           regel_etiketten_leer: "Regel «{id}»: `labels` ist leer. Ohne Etikett träfe die Regel jede Zahl.",
@@ -465,6 +507,7 @@ const I18N = {
           regel_min_max: "Regel «{id}»: min/max unplausibel ({min}/{max}).",
           regel_muster_fehlt: "Regel «{id}»: das Muster (`pattern`) fehlt.",
           regel_muster_ungueltig: "Regel «{id}»: das Muster ist ungültig (bei Zeichen {stelle}).",
+          regel_muster_leer: "Regel «{id}»: das Muster trifft auch leeren Text (etwa ein | am Ende oder ein *). Muster enger fassen.",
           regel_art: "Regel «{id}»: die Art «{art}» gibt es nicht. Möglich: {moeglich}",
           regeln_doppelt: "Diese Regel-Kennungen stehen doppelt: {kennungen}",
           regel_platzhalter_vergeben: "Platzhalter schon vergeben: {platzhalter}. Wähle einen anderen Namen.",
@@ -472,6 +515,16 @@ const I18N = {
           pdf_ohne_pymupdf: "PDF lassen sich hier nicht lesen. Die PDF-Bibliothek fehlt.",
           pdf_brotli: "Dieses PDF wird aus Sicherheitsgründen nicht geöffnet, weil es Brotli-Kompression nutzt. Speichere es mit einem PDF-Programm neu oder füge den Text direkt ein.",
           docx_zu_gross: "Das Word-Dokument wäre ausgepackt {mb} MB gross; höchstens {hoechstens} MB werden gelesen.",
+          adresse_ungueltig: "Die Adresse enthält Zeichen, die in keinem Rechnernamen vorkommen.",
+          dienst_adresse_ungueltig: "Dienst {name}: Die Adresse hat keinen Rechnernamen.",
+          dienst_zu_lang: "Dienst {nummer}: Name, Kennung oder Adresse ist zu lang.",
+          regel_feldtyp: "Regeldatei: Ein Feld hat den falschen Typ (etwa eine Zahl statt einer Liste).",
+          regeln_alias: "Die Regeldatei enthält YAML-Verweise (*name). Diese werden nicht gelesen.",
+          docx_tief: "Das Word-Dokument ist tiefer als {tiefe} Ebenen verschachtelt und wird nicht gelesen.",
+          datei_binaer: "Das ist keine Textdatei. Gelesen werden Text, Mail, PDF und Word (.docx).",
+          leser_abgebrochen: "Die Datei liess sich nicht lesen: der Leser brach ab (zu gross oder beschädigt).",
+          leser_zeit: "Die Datei wurde nach {sekunden} s nicht fertig gelesen. Ein beschädigter oder präparierter Inhalt hält den Leser fest. Speichere es mit einem PDF-Programm neu oder füge den Text direkt ein.",
+          pdf_zu_gross: "Das PDF wäre ausgepackt grösser als {hoechstens} MB und wird nicht gelesen.",
           docx_kaputt: "Keine lesbare .docx-Datei. Ältere .doc sind ein anderes Format.",
           docx_ohne_dokument: "Kein Word-Dokument. Vermutlich .odt, .pptx oder .xlsx mit falscher Endung.",
           docx_xml: "Das Word-Dokument ist beschädigt: sein Inhalt ist kein lesbares XML. In Word oder LibreOffice öffnen und neu speichern.",
@@ -678,8 +731,15 @@ const I18N = {
           binaer_abgeschnitten: "{zeichen} caractères après la fin du texte ressemblaient à des données binaires et ont été omis.",
           nur_html: "seule la partie HTML est présente, dépouillée sommairement",
           kein_rumpf: "aucun corps de texte trouvé",
+          kodierung_gemischt: "Texte déclaré en UTF-8, avec quelques octets dans un autre codage ; ceux-ci lus en Windows-1252",
+          mail_tief: "Courriel imbriqué sur plus de {tiefe} niveaux, le reste n’est pas lu",
           pdf_ohne_text: "aucun texte dans le PDF. Probablement un scan. Sans OCR le filtre ne voit rien, et un résultat vide ne signifie PAS qu’il n’y a pas de données personnelles.",
           pdf_seiten: "{anzahl} pages, la mise en page est perdue à la lecture",
+          pdf_anhaenge: "{anzahl} fichier(s) intégré(s) NON lu(s)",
+          pdf_links: "{anzahl} cible(s) de lien du PDF NON lue(s)",
+          pdf_bildseiten: "{anzahl} page(s) sans texte, image seule (scan ?) : {seiten}. Le filtre n’y voit rien.",
+          pdf_metadaten: "Informations du PDF (auteur, titre …) NON lues : {felder}",
+          pdf_notizen: "{anzahl} note(s) du PDF NON lue(s)",
           tabellen: "{anzahl} tableaux, lus ligne par ligne",
           nicht_gelesen: "NON lu : {teile}. C’est souvent là que figure l’expéditeur",
           docx_leer: "aucun texte dans le document. Un résultat vide ne signifie PAS qu’il n’y a pas de données personnelles.",
@@ -689,6 +749,15 @@ const I18N = {
           t_fusszeilen: "Pieds de page",
           t_kommentare: "Commentaires",
           t_fussnoten: "Notes de bas de page",
+          t_endnoten: "Notes de fin",
+          t_metadaten: "propriétés du document (auteur, société …)",
+          t_einbettungen: "fichiers intégrés",
+          t_diagramme: "graphiques et SmartArt",
+          t_bilder: "images (scans ?)",
+          t_geloescht: "texte supprimé du suivi des modifications",
+          t_feldbefehle: "codes de champ (p. ex. liens)",
+          t_autoren: "auteurs du suivi des modifications",
+          t_alttexte: "textes alternatifs des images",
         },
         meldungen: {
           adresse_fehlt: "Le champ `adresse` est absent ou vide.",
@@ -707,10 +776,12 @@ const I18N = {
           einst_kein_objekt: "Pas un objet.",
           einstellungen_gespeichert: "Enregistré.",
           feld_klartext: "Le champ `klartext` est absent ou n’est pas une liste de types.",
+          feld_ohne: "Le champ `ohne` n’est pas une liste de types.",
           feld_text: "Le champ `text` est absent ou n’est pas du texte.",
           feld_woerterbuch: "Le champ `woerterbuch` est absent ou n’est pas un objet.",
           feld_yaml: "Le champ `yaml` est absent ou n’est pas du texte.",
           fenster_kein_wahrheitswert: "Le champ `eigenes_fenster` n’est pas un booléen.",
+          fremde_seite: "Requête d’un site web étranger refusée.",
           format_unbekannt: "Le format {endung} n’est pas lu. Possible : {moeglich}",
           keine_datei: "Aucun fichier reçu.",
           klartext_gelesen: "Ces types restent durablement en clair.",
@@ -749,10 +820,13 @@ const I18N = {
           vorliebe_tags_unbekannt: "Types inconnus : {tags}",
           wirt_unbekannt: "Ce service ne répond pas sous le nom « {wirt} ». En local, il est joignable sur 127.0.0.1 ; derrière un proxy, le nom se met dans MASCHERA_WIRT.",
           regeln_kein_yaml: "Les règles ne sont pas du YAML valide (ligne {zeile}).",
+          regeln_kein_utf8: "Le fichier de règles n'est pas enregistré en UTF-8. L'enregistrer en UTF-8 dans l'éditeur.",
+          regeln_form: "Le fichier de règles doit commencer par `rules:`, suivi d’une liste de règles.",
           regel_zu_langsam: "Règle « {id} » : le motif prend {dauer} s pour une ligne d'essai. C'est trop lent, souvent à cause de répétitions imbriquées comme (a+)+.",
           regel_ohne_kennung: "Une règle n'a pas d'identifiant (`id`).",
           regel_kennung: "Identifiant « {id} » : seulement minuscules, chiffres et trait de soulignement, 2 à 32 caractères.",
-          regel_platzhalter: "Règle « {id} » : l'espace réservé « {platzhalter} » doit compter 2 à 20 lettres ou chiffres.",
+          regel_platzhalter: "Règle « {id} » : l'espace réservé « {platzhalter} » doit commencer par une lettre et compter 2 à 20 lettres ou chiffres.",
+          regel_platzhalter_doppelt: "Espace réservé utilisé plusieurs fois : {platzhalter}. Chaque règle a besoin du sien.",
           regel_woerter_leer: "Règle « {id} » : la liste de mots (`words`) est vide.",
           regel_woerter_kurz: "Règle « {id} » : entrées trop courtes ({kurz}). En dessous de {min} caractères, elles touchent partout comme syllabe.",
           regel_etiketten_leer: "Règle « {id} » : `labels` est vide. Sans étiquette, la règle toucherait n'importe quel nombre.",
@@ -760,6 +834,7 @@ const I18N = {
           regel_min_max: "Règle « {id} » : min/max invraisemblables ({min}/{max}).",
           regel_muster_fehlt: "Règle « {id} » : le motif (`pattern`) manque.",
           regel_muster_ungueltig: "Règle « {id} » : le motif n'est pas valide (au caractère {stelle}).",
+          regel_muster_leer: "Règle « {id} » : le motif correspond aussi à un texte vide (p. ex. un | final ou un *). Le préciser.",
           regel_art: "Règle « {id} » : le type « {art} » n'existe pas. Possible : {moeglich}",
           regeln_doppelt: "Ces identifiants de règle figurent deux fois : {kennungen}",
           regel_platzhalter_vergeben: "Espace réservé déjà utilisé : {platzhalter}. Choisis un autre nom.",
@@ -767,6 +842,16 @@ const I18N = {
           pdf_ohne_pymupdf: "Les PDF ne peuvent pas être lus ici. La bibliothèque PDF manque.",
           pdf_brotli: "Ce PDF n'est pas ouvert pour des raisons de sécurité, car il utilise la compression Brotli. Enregistre-le à nouveau avec un programme PDF ou colle directement le texte.",
           docx_zu_gross: "Le document Word ferait {mb} Mo une fois décompressé ; au plus {hoechstens} Mo sont lus.",
+          adresse_ungueltig: "L’adresse contient des caractères qui n’existent dans aucun nom d’hôte.",
+          dienst_adresse_ungueltig: "Service {name} : l’adresse n’a pas de nom d’hôte.",
+          dienst_zu_lang: "Service {nummer} : nom, identifiant ou adresse trop long.",
+          regel_feldtyp: "Fichier de règles : un champ a le mauvais type (p. ex. un nombre au lieu d’une liste).",
+          regeln_alias: "Le fichier de règles contient des références YAML (*nom). Elles ne sont pas lues.",
+          docx_tief: "Le document Word est imbriqué sur plus de {tiefe} niveaux et n’est pas lu.",
+          datei_binaer: "Ce n’est pas un fichier texte. Sont lus : texte, courriel, PDF et Word (.docx).",
+          leser_abgebrochen: "Le fichier n’a pas pu être lu : le lecteur s’est arrêté (trop grand ou endommagé).",
+          leser_zeit: "Le fichier n’a pas été lu en {sekunden} s. Un contenu endommagé ou préparé bloque le lecteur. Enregistre-le à nouveau avec un programme PDF ou colle le texte directement.",
+          pdf_zu_gross: "Le PDF ferait plus de {hoechstens} Mo une fois décompressé et n’est pas lu.",
           docx_kaputt: "Pas de fichier .docx lisible. Les anciens .doc sont un autre format.",
           docx_ohne_dokument: "Pas un document Word. Sans doute un .odt, .pptx ou .xlsx mal nommé.",
           docx_xml: "Le document Word est endommagé : son contenu n’est pas du XML lisible. L’ouvrir dans Word ou LibreOffice et l’enregistrer à nouveau.",
@@ -972,8 +1057,15 @@ const I18N = {
           binaer_abgeschnitten: "{zeichen} caratteri dopo la fine del testo sembravano dati binari e sono stati omessi.",
           nur_html: "presente solo la parte HTML, ripulita sommariamente",
           kein_rumpf: "nessun corpo di testo trovato",
+          kodierung_gemischt: "Testo dichiarato UTF-8, con alcuni byte in un’altra codifica; questi letti come Windows-1252",
+          mail_tief: "E-mail annidata su più di {tiefe} livelli, il resto non viene letto",
           pdf_ohne_text: "nessun testo nel PDF. Probabilmente una scansione. Senza OCR il filtro non vede nulla, e un esito vuoto NON significa che non ci siano dati personali.",
           pdf_seiten: "{anzahl} pagine, il layout va perso in lettura",
+          pdf_anhaenge: "{anzahl} file incorporato/i NON letto/i",
+          pdf_links: "{anzahl} destinazione/i di link nel PDF NON letta/e",
+          pdf_bildseiten: "{anzahl} pagina/e senza testo, solo immagine (scansione?): {seiten}. Lì il filtro non vede nulla.",
+          pdf_metadaten: "Dati del PDF (autore, titolo …) NON letti: {felder}",
+          pdf_notizen: "{anzahl} nota/e nel PDF NON letta/e",
           tabellen: "{anzahl} tabelle, lette riga per riga",
           nicht_gelesen: "NON letto: {teile}. Lì nelle lettere si trova spesso il mittente",
           docx_leer: "nessun testo nel documento. Un esito vuoto NON significa che non ci siano dati personali.",
@@ -983,6 +1075,15 @@ const I18N = {
           t_fusszeilen: "Piè di pagina",
           t_kommentare: "Commenti",
           t_fussnoten: "Note a piè di pagina",
+          t_endnoten: "Note di chiusura",
+          t_metadaten: "proprietà del documento (autore, ditta …)",
+          t_einbettungen: "file incorporati",
+          t_diagramme: "grafici e SmartArt",
+          t_bilder: "immagini (scansioni?)",
+          t_geloescht: "testo eliminato del rilevamento modifiche",
+          t_feldbefehle: "codici di campo (p. es. link)",
+          t_autoren: "autori del rilevamento modifiche",
+          t_alttexte: "testi alternativi delle immagini",
         },
         meldungen: {
           adresse_fehlt: "Il campo `adresse` manca o è vuoto.",
@@ -1001,10 +1102,12 @@ const I18N = {
           einst_kein_objekt: "Non è un oggetto.",
           einstellungen_gespeichert: "Salvato.",
           feld_klartext: "Il campo `klartext` manca o non è un elenco di tipi.",
+          feld_ohne: "Il campo `ohne` non è un elenco di tipi.",
           feld_text: "Il campo `text` manca o non è testo.",
           feld_woerterbuch: "Il campo `woerterbuch` manca o non è un oggetto.",
           feld_yaml: "Il campo `yaml` manca o non è testo.",
           fenster_kein_wahrheitswert: "Il campo `eigenes_fenster` non è un valore booleano.",
+          fremde_seite: "Richiesta da un sito web estraneo rifiutata.",
           format_unbekannt: "Il formato {endung} non viene letto. Possibili: {moeglich}",
           keine_datei: "Nessun file ricevuto.",
           klartext_gelesen: "Questi tipi restano permanentemente in chiaro.",
@@ -1043,10 +1146,13 @@ const I18N = {
           vorliebe_tags_unbekannt: "Tipi sconosciuti: {tags}",
           wirt_unbekannt: "Questo servizio non risponde con il nome «{wirt}». In locale è raggiungibile su 127.0.0.1; dietro un proxy il nome va in MASCHERA_WIRT.",
           regeln_kein_yaml: "Le regole non sono YAML valido (riga {zeile}).",
+          regeln_kein_utf8: "Il file delle regole non è salvato in UTF-8. Salvarlo in UTF-8 nell'editor.",
+          regeln_form: "Il file delle regole deve iniziare con `rules:`, seguito da un elenco di regole.",
           regel_zu_langsam: "Regola «{id}»: il modello impiega {dauer} s per una riga di prova. È troppo lento, spesso per ripetizioni annidate come (a+)+.",
           regel_ohne_kennung: "Una regola non ha identificativo (`id`).",
           regel_kennung: "Identificativo «{id}»: solo minuscole, cifre e trattino basso, da 2 a 32 caratteri.",
-          regel_platzhalter: "Regola «{id}»: il segnaposto «{platzhalter}» deve avere da 2 a 20 lettere o cifre.",
+          regel_platzhalter: "Regola «{id}»: il segnaposto «{platzhalter}» deve iniziare con una lettera e contare da 2 a 20 lettere o cifre.",
+          regel_platzhalter_doppelt: "Segnaposto usato più volte: {platzhalter}. Ogni regola ne ha bisogno di uno proprio.",
           regel_woerter_leer: "Regola «{id}»: l'elenco di parole (`words`) è vuoto.",
           regel_woerter_kurz: "Regola «{id}»: voci troppo corte ({kurz}). Sotto i {min} caratteri colpiscono ovunque come sillaba.",
           regel_etiketten_leer: "Regola «{id}»: `labels` è vuoto. Senza etichetta la regola colpirebbe qualsiasi numero.",
@@ -1054,6 +1160,7 @@ const I18N = {
           regel_min_max: "Regola «{id}»: min/max non plausibili ({min}/{max}).",
           regel_muster_fehlt: "Regola «{id}»: manca il modello (`pattern`).",
           regel_muster_ungueltig: "Regola «{id}»: il modello non è valido (al carattere {stelle}).",
+          regel_muster_leer: "Regola «{id}»: il modello corrisponde anche a un testo vuoto (p. es. un | finale o un *). Renderlo più preciso.",
           regel_art: "Regola «{id}»: il tipo «{art}» non esiste. Possibile: {moeglich}",
           regeln_doppelt: "Questi identificativi di regola compaiono due volte: {kennungen}",
           regel_platzhalter_vergeben: "Segnaposto già assegnato: {platzhalter}. Scegli un altro nome.",
@@ -1061,6 +1168,16 @@ const I18N = {
           pdf_ohne_pymupdf: "I PDF non si possono leggere qui. Manca la libreria PDF.",
           pdf_brotli: "Questo PDF non viene aperto per motivi di sicurezza, perché usa la compressione Brotli. Salvalo di nuovo con un programma PDF o incolla direttamente il testo.",
           docx_zu_gross: "Il documento Word sarebbe di {mb} MB una volta decompresso; se ne leggono al massimo {hoechstens} MB.",
+          adresse_ungueltig: "L’indirizzo contiene caratteri che non esistono in nessun nome host.",
+          dienst_adresse_ungueltig: "Servizio {name}: l’indirizzo non ha un nome host.",
+          dienst_zu_lang: "Servizio {nummer}: nome, identificativo o indirizzo troppo lungo.",
+          regel_feldtyp: "File delle regole: un campo ha il tipo sbagliato (p. es. un numero invece di un elenco).",
+          regeln_alias: "Il file delle regole contiene riferimenti YAML (*nome). Non vengono letti.",
+          docx_tief: "Il documento Word è annidato su più di {tiefe} livelli e non viene letto.",
+          datei_binaer: "Non è un file di testo. Si leggono testo, e-mail, PDF e Word (.docx).",
+          leser_abgebrochen: "Il file non si è potuto leggere: il lettore si è interrotto (troppo grande o danneggiato).",
+          leser_zeit: "Il file non è stato letto entro {sekunden} s. Un contenuto danneggiato o preparato blocca il lettore. Salvalo di nuovo con un programma PDF o incolla direttamente il testo.",
+          pdf_zu_gross: "Il PDF supererebbe {hoechstens} MB una volta decompresso e non viene letto.",
           docx_kaputt: "Nessun file .docx leggibile. I vecchi .doc sono un altro formato.",
           docx_ohne_dokument: "Non è un documento Word. Probabilmente .odt, .pptx o .xlsx con estensione sbagliata.",
           docx_xml: "Il documento Word è danneggiato: il contenuto non è XML leggibile. Aprilo in Word o LibreOffice e salvalo di nuovo.",
@@ -1266,8 +1383,15 @@ const I18N = {
           binaer_abgeschnitten: "{zeichen} characters after the end of the text looked like binary data and were left out.",
           nur_html: "only an HTML part present, roughly stripped",
           kein_rumpf: "no text body found",
+          kodierung_gemischt: "Text declared as UTF-8 with a few bytes in another encoding; those read as Windows-1252",
+          mail_tief: "E-mail nested deeper than {tiefe} levels, the rest is not read",
           pdf_ohne_text: "no text in the PDF. Probably a scan. Without OCR the filter sees nothing, and an empty finding does NOT mean there is no personal data in it.",
           pdf_seiten: "{anzahl} pages, layout is lost on reading",
+          pdf_anhaenge: "{anzahl} embedded file(s) NOT read",
+          pdf_links: "{anzahl} link target(s) in the PDF NOT read",
+          pdf_bildseiten: "{anzahl} page(s) without text, image only (scan?): {seiten}. The filter sees nothing there.",
+          pdf_metadaten: "PDF properties (author, title …) NOT read: {felder}",
+          pdf_notizen: "{anzahl} note(s) in the PDF NOT read",
           tabellen: "{anzahl} tables, read row by row",
           nicht_gelesen: "NOT read: {teile}. That is where letters often carry the sender",
           docx_leer: "no text in the document. An empty finding does NOT mean there is no personal data in it.",
@@ -1277,6 +1401,15 @@ const I18N = {
           t_fusszeilen: "Footers",
           t_kommentare: "Comments",
           t_fussnoten: "Footnotes",
+          t_endnoten: "Endnotes",
+          t_metadaten: "document properties (author, company …)",
+          t_einbettungen: "embedded files",
+          t_diagramme: "charts and SmartArt",
+          t_bilder: "images (scans?)",
+          t_geloescht: "deleted text from tracked changes",
+          t_feldbefehle: "field codes (such as links)",
+          t_autoren: "authors of tracked changes",
+          t_alttexte: "alternative text of images",
         },
         meldungen: {
           adresse_fehlt: "Field `adresse` is missing or empty.",
@@ -1295,10 +1428,12 @@ const I18N = {
           einst_kein_objekt: "Not an object.",
           einstellungen_gespeichert: "Saved.",
           feld_klartext: "Field `klartext` is missing or not a list of types.",
+          feld_ohne: "Field `ohne` is not a list of types.",
           feld_text: "Field `text` is missing or not text.",
           feld_woerterbuch: "Field `woerterbuch` is missing or not an object.",
           feld_yaml: "Field `yaml` is missing or not text.",
           fenster_kein_wahrheitswert: "Field `eigenes_fenster` is not a boolean.",
+          fremde_seite: "Request from a foreign website refused.",
           format_unbekannt: "Format {endung} is not read. Possible: {moeglich}",
           keine_datei: "No file received.",
           klartext_gelesen: "These types stay in plain text permanently.",
@@ -1337,10 +1472,13 @@ const I18N = {
           vorliebe_tags_unbekannt: "Unknown types: {tags}",
           wirt_unbekannt: "This service does not answer under the name “{wirt}”. Locally it is reachable on 127.0.0.1; behind a proxy the name belongs in MASCHERA_WIRT.",
           regeln_kein_yaml: "The rules are not valid YAML (line {zeile}).",
+          regeln_kein_utf8: "The rules file is not saved as UTF-8. Save it as UTF-8 in the editor.",
+          regeln_form: "The rules file must start with `rules:`, followed by a list of rules.",
           regel_zu_langsam: "Rule “{id}”: the pattern takes {dauer} s on a test line. That is too slow, usually because of nested repetition such as (a+)+.",
           regel_ohne_kennung: "A rule has no identifier (`id`).",
           regel_kennung: "Rule identifier “{id}”: lowercase letters, digits and underscore only, 2 to 32 characters.",
-          regel_platzhalter: "Rule “{id}”: the placeholder “{platzhalter}” must be 2 to 20 letters or digits.",
+          regel_platzhalter: "Rule “{id}”: the placeholder “{platzhalter}” must start with a letter and have 2 to 20 letters or digits.",
+          regel_platzhalter_doppelt: "Placeholder used more than once: {platzhalter}. Each rule needs its own.",
           regel_woerter_leer: "Rule “{id}”: the word list (`words`) is empty.",
           regel_woerter_kurz: "Rule “{id}”: entries too short ({kurz}). Below {min} characters they match everywhere as a syllable.",
           regel_etiketten_leer: "Rule “{id}”: `labels` is empty. Without a label the rule would match any number.",
@@ -1348,6 +1486,7 @@ const I18N = {
           regel_min_max: "Rule “{id}”: implausible min/max ({min}/{max}).",
           regel_muster_fehlt: "Rule “{id}”: the pattern (`pattern`) is missing.",
           regel_muster_ungueltig: "Rule “{id}”: the pattern is invalid (at character {stelle}).",
+          regel_muster_leer: "Rule “{id}”: the pattern also matches empty text (such as a trailing | or a *). Make it more specific.",
           regel_art: "Rule “{id}”: the type “{art}” does not exist. Possible: {moeglich}",
           regeln_doppelt: "These rule identifiers appear twice: {kennungen}",
           regel_platzhalter_vergeben: "Placeholder already taken: {platzhalter}. Choose another name.",
@@ -1355,6 +1494,16 @@ const I18N = {
           pdf_ohne_pymupdf: "PDFs cannot be read here. The PDF library is missing.",
           pdf_brotli: "This PDF is not opened for security reasons because it uses Brotli compression. Save it again with a PDF program or paste the text directly.",
           docx_zu_gross: "The Word document would be {mb} MB unpacked; at most {hoechstens} MB are read.",
+          adresse_ungueltig: "The address contains characters that occur in no host name.",
+          dienst_adresse_ungueltig: "Service {name}: the address has no host name.",
+          dienst_zu_lang: "Service {nummer}: name, ID or address is too long.",
+          regel_feldtyp: "Rules file: a field has the wrong type (such as a number instead of a list).",
+          regeln_alias: "The rules file contains YAML references (*name). They are not read.",
+          docx_tief: "The Word document is nested deeper than {tiefe} levels and is not read.",
+          datei_binaer: "This is not a text file. MASCHERA reads text, e-mail, PDF and Word (.docx).",
+          leser_abgebrochen: "The file could not be read: the reader stopped (too large or damaged).",
+          leser_zeit: "The file was not read within {sekunden} s. Damaged or crafted content holds the reader. Save it again with a PDF program or paste the text directly.",
+          pdf_zu_gross: "The PDF would be larger than {hoechstens} MB when unpacked and is not read.",
           docx_kaputt: "Not a readable .docx file. Older .doc files are a different format.",
           docx_ohne_dokument: "Not a Word document. Probably .odt, .pptx or .xlsx with the wrong extension.",
           docx_xml: "The Word document is damaged: its content is not readable XML. Open it in Word or LibreOffice and save it again.",
@@ -1606,7 +1755,7 @@ function fehlerText(e) {
 }
 
 function typOf(tag) {
-  return String(tag || "").replace(/^\[|\]$/g, "").replace(/_\d+[a-z]?$/, "");
+  return String(tag || "").replace(/^\[|\]$/g, "").replace(/_\d+[a-z]*$/, "");
 }
 
 function farbe(typ) {
@@ -2005,8 +2154,10 @@ function knopftippEinrichten() {
 }
 
 function tippWeg() {
+  // Leeren, nicht nur ausblenden: der Tipp traegt den Klartext eines
+  // Platzhalters und blieb sonst im DOM (Gegenpruefung 28.11.2026).
   const tipp = $("tipp");
-  if (tipp) tipp.hidden = true;
+  if (tipp) { tipp.hidden = true; tipp.replaceChildren(); }
 }
 
 /* Was erkannt, aber bewusst nicht ersetzt wurde, rahmt 02 hellgrau. Gibt
@@ -2510,9 +2661,21 @@ function wertMaskieren(wert, tag) {
   const eck = wert.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const muster = new RegExp("(?<![\\p{L}\\p{N}])" + eck
                             + "(?![\\p{L}\\p{N}])", "gu");
-  if (!muster.test(z.antwort.maskiert)) return false;
-  muster.lastIndex = 0;
-  z.antwort.maskiert = z.antwort.maskiert.replace(muster, ph);
+  // NUR im Klartext zwischen den Platzhaltern. `[`, `_` und `]` sind keine
+  // Buchstaben: eine Hausnummer «1» traf sonst die Nummer in [FULLNAME_1],
+  // und «ORG» den Namen in [ORG_1] (Gegenpruefung 28.11.2026).
+  const teile = z.antwort.maskiert.split(/(\[[A-Za-z][A-Za-z0-9_]*_\d+[a-z]*\])/);
+  let getroffen = false;
+  for (let i = 0; i < teile.length; i += 2) {
+    muster.lastIndex = 0;
+    if (muster.test(teile[i])) {
+      getroffen = true;
+      muster.lastIndex = 0;
+      teile[i] = teile[i].replace(muster, ph);
+    }
+  }
+  if (!getroffen) return false;
+  z.antwort.maskiert = teile.join("");
   z.antwort.woerterbuch = z.antwort.woerterbuch || {};
   z.antwort.woerterbuch[ph] = wert;
   z.antwort.spans = z.antwort.spans || [];
@@ -2780,18 +2943,20 @@ async function handlungEntfernen(lage) {
 
 /* «Zuletzt verwendet» (seit 25.11.2026): die fuenf zuletzt gesetzten Tags
  * ganz oben im Menue. Gemerkt werden nur Tagnamen, nie ein Wert, im
- * Browserspeicher; fehlt er, ist die Gruppe eben leer.
+ * SITZUNGSspeicher (seit 2.5.1): der Katalog sagt «bis zum Neustart», und im
+ * dauerhaften Speicher blieb etwa RELIGION liegen (Gegenpruefung 28.11.2026).
+ * Fehlt er, ist die Gruppe eben leer.
  */
 const ZULETZT_SPEICHER = "maschera.zuletztTags";
 function zuletztTags() {
   try {
-    const roh = JSON.parse(window.localStorage.getItem(ZULETZT_SPEICHER) || "[]");
+    const roh = JSON.parse(window.sessionStorage.getItem(ZULETZT_SPEICHER) || "[]");
     return Array.isArray(roh) ? roh.filter((x) => typeof x === "string").slice(0, 5) : [];
   } catch (e) { return []; }
 }
 function zuletztMerken(tag) {
   const neu = [tag].concat(zuletztTags().filter((x) => x !== tag)).slice(0, 5);
-  try { window.localStorage.setItem(ZULETZT_SPEICHER, JSON.stringify(neu)); }
+  try { window.sessionStorage.setItem(ZULETZT_SPEICHER, JSON.stringify(neu)); }
   catch (e) { /* kein Speicher: die Gruppe bleibt leer */ }
 }
 
@@ -2954,9 +3119,9 @@ function zeichneVokabular() {
     weg.title = s.vokWeg.replace("{}", ph);
     weg.setAttribute("aria-label", ph + " · " + s.entfernen);
     weg.append(zeichenSinnbild("schliessen", KNOPFBILDER));
-    weg.addEventListener("click", () => {
-      if (maskeEntfernen(ph)) zeichne();
-    });
+    // Ueber denselben Weg wie das Kontextmenue: bei besonders
+    // schuetzenswerten Daten mit Rueckfrage (Gegenpruefung 28.11.2026).
+    weg.addEventListener("click", () => { handlungEntfernen({ ph: ph }); });
     td4.append(weg);
 
     // Rechtsklick auf ID und Typ (Feedback 25.11.2026): dasselbe Menue wie
@@ -5539,7 +5704,9 @@ function verbinde() {
        * zaehlt die so markierten Stellen und schlaegt an, sobald es mehr als diese
        * eine wird.
        */
-      const a = await fetch("http://" + adr + ":" + port + "/api/zustand");
+      // IPv6 (`::1`) in Klammern, sonst ist die Adresse ungueltig.
+      const wirt = adr.includes(":") && !adr.startsWith("[") ? "[" + adr + "]" : adr;
+      const a = await fetch("http://" + wirt + ":" + port + "/api/zustand");
       const d = await a.json();
       if (d.dienst !== "maschera") {
         befund.className = "einst-befund schlecht";
@@ -6251,10 +6418,19 @@ function allesLeeren() {
     if (e) { e.value = ""; suchStand(e); }
   }
   if (z.gross) kachelGross(null);
-  for (const feld of ["orig", "prompt", "antwort04"]) {
+  // Auch das Bearbeitungsfeld von 02: dort blieb von Hand geaenderter Text
+  // der vorigen Sitzung stehen (Gegenpruefung 28.11.2026).
+  for (const feld of ["orig", "prompt", "antwort04", "maskiert-feld", "final"]) {
     const e = $(feld);
     if (e) e.value = "";
   }
+  // Auch, was ausserhalb der Felder liegt: der letzte Tipp mit Klartext, der
+  // von Hand bearbeitete Endtext und die zuletzt gesetzten Tags, unter denen
+  // besonders schuetzenswerte sein koennen (Gegenpruefung 28.11.2026).
+  z.finalBearbeitet = null;
+  tippWeg();
+  try { window.sessionStorage.removeItem(ZULETZT_SPEICHER); }
+  catch (e) { /* kein Speicher, nichts zu leeren */ }
   $("fehler").replaceChildren();
 }
 
@@ -6322,7 +6498,7 @@ const VOK_FASSUNG = 1;
  * grundlos abgewiesen worden. Hier braucht es ohnehin die verankerte Form:
  * `[FULLNAME_1] ` mit Anhang ist kein gueltiger Schluessel.
  */
-const VOK_PH_RE = /^\[[A-Za-z][A-Za-z0-9_]*_\d+[a-z]?\]$/;
+const VOK_PH_RE = /^\[[A-Za-z][A-Za-z0-9_]*_\d+[a-z]*\]$/;
 
 function zeitstempel() {
   const d = new Date(), p = (n) => String(n).padStart(2, "0");

@@ -50,8 +50,13 @@ Fünf Schritte, abgeleitet aus dem Arbeitsstand: nichts maskiert 0, maskiert 1,
 übernommen 2, Antwort da 3, finaler Text 5. Ein Klick springt zur Kachel und
 zeigt sie kurz umrandet. Passt die Leiste nicht, rollt sie seitlich mit dem
 aktuellen Schritt in der Mitte.
-Vor dem ersten Schritt steht «Neu» (seit 2.5). Untereinander fehlt er dort; dann
-steht er nur am Ende des Weges, als grüner Hauptknopf.
+Vor dem ersten Schritt steht «Neu» (seit 2.5). Nebeneinander stehen die fünf Schritte
+in der Mitte des Fensters, «Neu» bleibt links (seit 2.5.1). Untereinander fehlt «Neu»
+dort; dann steht er nur am Ende des Weges, als grüner Hauptknopf. «Neu» leert auch, was
+ausserhalb der Felder liegt: den letzten Tipp mit Klartext, den von Hand bearbeiteten
+Endtext und die zuletzt gesetzten Tags im Sitzungsspeicher (seit 2.5.1,
+`T-OBERFLAECHE-98`). Halbe Platzhalter nach dem Einfügen werden gemeldet, mehrteilige mit
+Markdown-Rückstrichen ergänzt, und Endungen wie `_1aa` gelten wie im Server.
 
 ## Kacheln
 
@@ -69,11 +74,11 @@ Hochladen und dann Herunterladen nur noch ihr Zeichen, «Übernahme in Prompt» 
 sein Wort (`T-OBERFLAECHE-96`, ebenso Kachelhöhe, Tooltip und Versionshinweise). Gemessen wird wie in den anderen Füssen (`fussEinpassen`, `data-rang`), damit
 die Länge der Wörter je Sprache zählt.
 
-Gestapelt richtet sich die Höhe der Kacheln nach der Fensterhöhe (seit 2.5). Ab
-56.25em Höhe stehen die aktuelle und die nächste Kachel gleich hoch ganz im Bild, je die
-Hälfte dessen, was unter Kopfzeile und Schrittleiste bleibt (`--kachel-frei`). Darunter
-füllt die Kachel des aktuellen Schritts (`.dran`) diesen Platz allein, die anderen
-behalten die halbe Höhe, mindestens 18rem.
+Gestapelt ist jede Kachel fest 4/5 dessen hoch, was unter Kopfzeile und Schrittleiste
+bleibt (`--kachel-frei`), leer wie gefüllt und bei jeder Fensterhöhe (seit 2.5.1). Steht
+eine Kachel oben, ist von der nächsten das letzte Fünftel zu sehen. Was nicht passt,
+rollt in der Kachel. In 2.5 galt eine Mindesthöhe (zwei Hälften, im niedrigen Fenster
+eine ganze); gefüllt wuchs die Kachel über sie hinaus, auch auf Handys im Format 21:9.
 
 Gestapelt fehlt im Vokabular die Spalte «Typ» (seit 2.5): der Typ steht schon in der ID,
 und die Breite gehört dem Originalwert. Der Rechtsklick zum Wechseln des Typs geht auf der
@@ -110,8 +115,8 @@ schwarze Schrift der roten Spalte nimmt sie aus (`T-OBERFLAECHE-97`).
 - Der Tooltip nennt den Originalwert, wodurch maskiert wurde und die Sicherheit
   des Modells in Prozent.
 - **Rechtsklick auf eine Plakette oder ein Wort:** Das Menü mit Suche zeigt zuerst
-  die zuletzt verwendeten Tags (bis fünf, seit 2.5; im Browserspeicher, im eigenen
-  Fenster also nur bis zum nächsten Start), dann die häufigsten, dann
+  die zuletzt verwendeten Tags (bis fünf, seit 2.5; seit 2.5.1 im Sitzungsspeicher,
+  also nur für die laufende Sitzung, im Browser wie im eigenen Fenster), dann die häufigsten, dann
   Gruppen, die einzeln auf- und zugehen. Es springt dabei nicht. Man kann Tag
   wechseln, Maskierung entfernen oder ein Wort maskieren; bei einer Plakette sagt
   eine Zeile, dass ein anderes Tag den Typ ändert. Dasselbe Menü öffnet ein

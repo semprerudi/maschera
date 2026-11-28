@@ -91,9 +91,9 @@ Das mitgelieferte Modell (`runs/ch-v71f`) wurde auf zwei Arten geprüft.
 | | Übungstexte (synthetisch) | echte Dokumente (Golddokumente) |
 |---|---|---|
 | Umfang | 2000 erzeugte Texte, 31 168 Personenangaben (Goldspannen) | 9 echte Dokumente, 280 Personenangaben (Goldspannen) |
-| **Sichtbar geblieben** (Leckrate) | **0,16 %**: 426 Angaben ganz oder teilweise übersehen | **1,27 %**: 6 Angaben ganz oder teilweise übersehen |
+| **Sichtbar geblieben** (Leckrate) | **0,15 %**: 398 Angaben ganz oder teilweise übersehen | **1,27 %**: 6 Angaben ganz oder teilweise übersehen |
 | Gesamtnote (Micro-F1, 1 = perfekt) | 0,900 | 0,757 |
-| Zu viel verdeckt | 2757 Stellen | 119 Stellen |
+| Zu viel verdeckt | 2765 Stellen | 119 Stellen |
 | Kann jeder nachprüfen | **ja** | **nein** |
 
 Die **Leckrate** ist der Anteil der Buchstaben und Ziffern aus
@@ -109,7 +109,7 @@ dieselben Zahlen:
 python3 tools/mess_synthetisch.py --model runs/ch-v71f --n 2000
 ```
 
-Die Zahlen in der Tabelle sind so mit MASCHERA 2.5.0 gemessen. Die Texte
+Die Zahlen in der Tabelle sind so mit MASCHERA 2.5.1 gemessen. Die Texte
 hängen von den Vorlagen und vom Erzeuger ab: ändern sich diese, ändern sich
 die Zahlen mit, und die Tabelle muss neu gemessen werden.
 
@@ -117,7 +117,7 @@ die Zahlen mit, und die Tabelle muss neu gemessen werden.
 Familienrollen.** Diese zwei Arten sind neu in 2.5.0, und sie sind mit
 Absicht schwer: «Lehrer» oder «Mutter» ist oft ein gewöhnliches Wort, und
 die Übungstexte enthalten viele solche Wörter, die sichtbar bleiben
-sollen. 379 der 426 Lecks sind Berufe (325) und Familienrollen (54). Alle
+sollen. 351 der 398 Lecks sind Berufe (317) und Familienrollen (34). Alle
 übrigen Personenangaben zusammen lecken 47-mal bei 27 322. Mit dem
 vorherigen Modell (0,02 %), das beide Arten nicht kannte, lassen sich die
 Zahlen deshalb nicht vergleichen.
@@ -302,7 +302,7 @@ Ein fertiges Abbild, rund 4,2 GB, das Modell fährt mit:
 
 ```fish
 docker run -d --name maschera -p 127.0.0.1:4141:4141 \
-    ghcr.io/semprerudi/maschera:2.5.0
+    ghcr.io/semprerudi/maschera:2.5.1
 ```
 
 Danach im Browser `http://127.0.0.1:4141` öffnen. Der Server speichert
@@ -349,8 +349,8 @@ das Abbild, sobald eine Fassung getaggt wird. Diese prüfst du mit dem Tag in de
 Identität:
 
 ```fish
-cosign verify ghcr.io/semprerudi/maschera:2.5.0 \
-    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v2.5.0 \
+cosign verify ghcr.io/semprerudi/maschera:2.5.1 \
+    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v2.5.1 \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
@@ -382,12 +382,12 @@ beschreibt den macOS-Bau, der auf GitHub läuft (Workflow `Pakete bauen`, von Ha
 python3 tools/run_tests.py
 ```
 
-Zweiunddreissig Prüfungen, keine Abhängigkeiten ausser PyYAML und Flask.
-Kein Modell, keine GPU, keine Downloads nötig: **einunddreissig laufen in einem
+Vierunddreissig Prüfungen, keine Abhängigkeiten ausser PyYAML und Flask.
+Kein Modell, keine GPU, keine Downloads nötig: **neunundzwanzig laufen in einem
 frischen Klon sofort durch.**
 
-Die zweiunddreissigste braucht das Modell und sagt es; zwei weitere lassen je
-einen Punkt aus, solange die Nomenklatur nicht gebaut ist
+Zwei brauchen das Modell und sagen es; drei weitere lassen Punkte aus, solange
+die Nomenklatur nicht gebaut ist
 (`python3 packs/ch/nomenclatures/build.py`). Beides steht in der Ausgabe:
 **eine übersprungene Prüfung hat nichts geprüft**, und der Läufer
 zählt sie nicht als bestanden.
@@ -439,7 +439,7 @@ tools/             Werkzeuge
 
 
 train.py           Training (braucht torch + GPU)
-tests/             einunddreissig Prüfdateien
+tests/             dreiunddreissig Prüfdateien
 specs/             vollständiger Anforderungskatalog
 ```
 

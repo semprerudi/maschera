@@ -133,7 +133,6 @@ Quelle: `app/static/maschera.css`. Die Bedeutung steht in [11_design.md](../11_d
 - `@media (max-width: 30em)`
 - `@media (max-width: 33em)`
 - `@media (max-width: 39.99em)`
-- `@media (max-width: 81.24em) and (max-height: 56.24em), (max-height: 44em)`
 - `@media (max-width: 81.24em), (max-height: 44em)`
 - `@container feld (max-width: 24rem)`
 - `@container fuss (max-width: 22rem)`

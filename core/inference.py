@@ -165,6 +165,8 @@ ZUSAMMENHAENGEND = frozenset({"JOBTITLE", "FAMILYROLE"})
 
 # Angehaengte Tags des zweiten Kopfs: in `merge` nachrangig (siehe dort).
 NACHRANG = frozenset({"JOBTITLE", "FAMILYROLE"})
+# Namen, neben denen ein angehaengtes Tag seinen Rest behaelt (`merge`).
+NAMENSTAGS = frozenset({"GIVENNAME", "FULLNAME"})
 
 
 def _zusammenfuegen(spannen: list["Scored"], text: str) -> list["Scored"]:
@@ -352,10 +354,38 @@ def merge(
     final: list[Span] = []
     belegt = Belegung()
     for s in sorted(everything, key=priority):
-        if not belegt.frei(s.start, s.end):
+        if belegt.frei(s.start, s.end):
+            belegt.belegen(s.start, s.end)
+            final.append(s)
             continue
-        belegt.belegen(s.start, s.end)
-        final.append(s)
+        # Verloren, aber nur zum Teil ueberdeckt: der Rest bleibt maskiert.
+        # «Plaque VD 12345»: das Modell meldete «Plaque VD» als ORG, das Muster
+        # «VD 12345» als PLATE. ORG war laenger und gewann, und «12345» stand
+        # im Klartext (Schreibweisen-Sammlung, 27.11.2026). Ein Rest unter
+        # demselben Tag ist hoechstens eine Uebermaskierung, nie ein Leck.
+        # Nicht fuer die angehaengten Tags: dort gilt der Vorrang der alten
+        # ohne Ausnahme (siehe oben, T-INFERENCE-Z4).
+        # Fuer die angehaengten Tags nur in einem Fall: die Spanne ueberlappt
+        # allein einen Namen, wie «fille Léa» neben GIVENNAME «Léa». Der zweite
+        # Kopf greift dort gern ein Stueck des Namens mit, verlor ganz, und
+        # «fille», «beau-frère», «zio» standen im Klartext (Gegenpruefung
+        # 27.11.2026). Gegen Strasse, Ort oder Organisation bleibt der Vorrang
+        # ohne Rest (T-INFERENCE-Z4): dort waere der Rest meist Fuelltext.
+        if s.tag in NACHRANG:
+            gegner = {f.tag for f in final if f.start < s.end and s.start < f.end}
+            if not gegner or not gegner <= NAMENSTAGS:
+                continue
+        for a, b in belegt.luecken(s.start, s.end):
+            while a < b and not text[a].isalnum():
+                a += 1
+            while b > a and not text[b - 1].isalnum():
+                b -= 1
+            if s.tag in NACHRANG and len(text[a:b].split()) > 3:
+                continue
+            if a < b:
+                rest = Span(s.tag, a, b, source=s.source)
+                belegt.belegen(a, b)
+                final.append(rest)
 
     # ⚠️ Am 25.11.2026 versucht und verworfen: JOBTITLE durfte eine ORG-Spanne,
     # die es ganz abdeckt, ersetzen («Bundesrichter» als JOBTITLE statt ORG).

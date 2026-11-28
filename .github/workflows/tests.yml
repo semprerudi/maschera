@@ -41,6 +41,7 @@ jobs:
           python -m pip install --upgrade pip
           pip download --no-deps --index-url https://download.pytorch.org/whl/cpu "torch>=2.13" -d /tmp/torch
           pip install -r tools/paket/requirements-paket.txt -r requirements.txt fonttools brotli /tmp/torch/torch-*.whl
+          pip install --no-deps -r requirements-pdf.txt
 
       - name: Pruefungen
         run: python tools/run_tests.py

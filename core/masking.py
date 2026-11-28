@@ -119,6 +119,19 @@ class Belegung:
         self._anf.insert(i, a)
         self._end.insert(i, b)
 
+    def luecken(self, a: int, b: int) -> list[tuple[int, int]]:
+        """Die freien Stuecke von [a,b), in Reihenfolge."""
+        aus, pos = [], a
+        i = bisect.bisect_right(self._end, a)
+        while i < len(self._anf) and self._anf[i] < b:
+            if self._anf[i] > pos:
+                aus.append((pos, self._anf[i]))
+            pos = max(pos, self._end[i])
+            i += 1
+        if pos < b:
+            aus.append((pos, b))
+        return aus
+
     def frei(self, a: int, b: int) -> bool:
         """Ist zwischen `a` und `b` nichts belegt?"""
         # Erste Stelle, die hinter `a` endet. Faengt sie vor `b` an, ueberlappt sie.

@@ -683,14 +683,16 @@ check(_teile.get("object-src") == ["'none'"], "object-src ist nicht 'none'")
 check(_teile.get("frame-ancestors") == ["'none'"],
       "frame-ancestors ist nicht 'none' — die Seite liesse sich einbetten")
 
-# ⚠️ `connect-src`: der eigene Ursprung und LOOPBACK, sonst nichts. Das ist
+# ⚠️ `connect-src`: der eigene Ursprung und LOOPBACK, sonst nichts. IPv6-
+# Loopback `[::1]` seit 2.5.1 (Gegenpruefung 28.11.2026), die Wirtspruefung
+# laesst `::1` ohnehin zu. Das ist
 # genau der Unterschied, um den es geht — alles, was die Maschine
 # verlaesst, bleibt gesperrt. Und die Portpruefung auf 127.0.0.1 bleibt
 # erreichbar, sonst prueft sie nichts.
 _nach = _teile.get("connect-src", [])
 check("'self'" in _nach, "connect-src erlaubt den eigenen Dienst nicht")
 _fremd = [q for q in _nach if q != "'self'" and not _re21.fullmatch(
-    r"http://(127\.0\.0\.1|localhost)(:\*|:\d+)?", q)]
+    r"http://(127\.0\.0\.1|localhost|\[::1\])(:\*|:\d+)?", q)]
 check(not _fremd, f"connect-src erlaubt Ziele ausserhalb der Maschine: {_fremd}")
 check(any(q.startswith("http://127.0.0.1") for q in _nach),
       "die Portpruefung auf 127.0.0.1 waere gesperrt")

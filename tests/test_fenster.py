@@ -291,6 +291,13 @@ for ort in ("app", "core", "tools", "tests", "docs", "specs"):
             continue
         for nr, z in enumerate(
                 pfad.read_text(encoding="utf-8").splitlines(), 1):
+            # Eine Geschichtsangabe («seit 2.5.1», «Nachtrag 2.5.1») ist keine
+            # zweite Quelle der Fassung, sondern ein Datum im Text. Sie stand
+            # beim Release jedes Mal an Dutzenden Stellen in specs/ und
+            # Kommentaren (2.5.1: 41) und musste vorher umgeschrieben werden.
+            # Ausgenommen ist nur genau diese Form; jede andere Nennung zaehlt.
+            z = _re.sub(rf"(?i)\b(?:seit|nachtrag|bis|ab)\s+{_re.escape(FASSUNG)}\b",
+                        "", z)
             if FASSUNG in z and not z.strip().startswith(("#", "//", "*")):
                 fund.append(f"{pfad.relative_to(WURZEL)}:{nr}  {z.strip()[:50]}")
 
@@ -538,7 +545,7 @@ for _verpackung in _hand:
 # bis 0.9.65 trug nur Arch den Text, Flatpak nur MIT, AppImage, Windows
 # und Docker keinen.
 for _verpackung in ("appimage_bauen.fish", "ch.maschera.Maschera.yml",
-                    "Dockerfile", "maschera.iss") + (
+                    "Dockerfile", "maschera.iss", "macos_bauen.py") + (
         ("PKGBUILD",) if (WURZEL / "tools/paket/PKGBUILD").is_file() else ()):
     _code = ohne_kommentare((WURZEL / "tools/paket" / _verpackung)
                             .read_text(encoding="utf-8"))
@@ -559,10 +566,16 @@ for _verpackung in ("appimage_bauen.fish", "ch.maschera.Maschera.yml",
 # ⚠️ NUR VERFOLGTE DATEIEN. `tools/paket/.env` gehoert dem Anwender und
 # ist ignoriert; sie mitzupruefen hiesse, auf einer fremden Maschine rot
 # zu werden.
+# Ohne `.git` (Quellexport, Pruefordner der Gegenpruefung) die Dateien unter
+# `tools/paket/` selbst, ohne `.env`: ein Export traegt keine ignorierten
+# Dateien, aber eine Maschine kann eine angelegt haben (Gegenpruefung 27.11.2026).
 import subprocess as _sp7g                                   # noqa: E402
-_verfolgt = _sp7g.run(["git", "ls-files"], cwd=WURZEL,
-                      capture_output=True, text=True,
-                      check=True).stdout.split()
+_git7g = _sp7g.run(["git", "ls-files"], cwd=WURZEL, capture_output=True, text=True)
+if _git7g.returncode == 0:
+    _verfolgt = _git7g.stdout.split()
+else:
+    _verfolgt = sorted(str(_p.relative_to(WURZEL)) for _p in (WURZEL / "tools" / "paket").rglob("*")
+                       if _p.is_file() and _p.name != ".env")
 _v = (WURZEL / "app" / "serve.py").read_text(encoding="utf-8")
 _soll = _re.search(r'^VERSION = "([^"]+)"', _v, _re.M).group(1)
 _verkuendet = 0
@@ -1333,9 +1346,11 @@ _paket_dir = WURZEL / "tools" / "paket"
 _abbild = _pakete(_paket_dir / "requirements-paket.txt")
 _flatpak = _pakete(_paket_dir / "requirements-flatpak.txt")
 _nur_flatpak = {"pywebview", "qtpy"}
-check(set(_flatpak) - _nur_flatpak == set(_abbild),
+# gunicorn nur im Abbild: das Flatpak startet das Fenster, nie den Dienst.
+_nur_abbild = {"gunicorn"}
+check(set(_flatpak) - _nur_flatpak == set(_abbild) - _nur_abbild,
       f"andere Pakete: nur im Abbild "
-      f"{sorted(set(_abbild) - set(_flatpak))}, nur im Flatpak "
+      f"{sorted(set(_abbild) - set(_flatpak) - _nur_abbild)}, nur im Flatpak "
       f"{sorted(set(_flatpak) - set(_abbild) - _nur_flatpak)}")
 for _name, _schranke in _abbild.items():
     if _name in _flatpak:
@@ -1799,17 +1814,31 @@ check(re.search(r"^ENV ORT_DISABLE_TELEMETRY=1$",
       "Dockerfile setzt ORT_DISABLE_TELEMETRY nicht")
 check("ort.disable_telemetry_events()" in (WURZEL / "core/inference.py").read_text(encoding="utf-8"),
       "core/inference.py schaltet die Telemetrie von onnxruntime nicht ab")
+# Seit 2.5.1 (EN-033): PyMuPDF ab 2.2 bringt Brotli 1.2.1 ohne den Schreibfehler
+# (CVE-2026-111497), verlangt aber Zusatzpakete mit onnxruntime. Deshalb steht es
+# in KEINER aufgeloesten Liste, sondern allein in `requirements-pdf.txt`, und
+# jeder Installationsweg nimmt diese Liste mit --no-deps.
 for _f31 in ("requirements.txt", "tools/paket/requirements-paket.txt",
              "tools/paket/requirements-flatpak.txt",
-             "tools/paket/requirements-macos-intel.txt"):
-    _z31 = re.search(r"^pymupdf([^\s#]*)", (WURZEL / _f31).read_text(encoding="utf-8"), re.M)
-    check(_z31 is not None and "<2" in _z31.group(1),
-          f"{_f31}: pymupdf ohne Obergrenze <2; 2.0 zieht onnxruntime mit Telemetrie nach")
-    # Untergrenze (23.11.2026): unter 1.28 steht CVE-2026-3308 offen, und
-    # pip-audit sieht die Luecken von MuPDF nicht. Deshalb hier und nicht im Audit.
-    _unten31 = re.search(r">=\s*(\d+)\.(\d+)", _z31.group(1)) if _z31 else None
-    check(_unten31 is not None and (int(_unten31[1]), int(_unten31[2])) >= (1, 28),
-          f"{_f31}: pymupdf ohne Untergrenze >=1.28 (CVE-2026-3308)")
+             "tools/paket/requirements-macos-intel.txt",
+             "tools/paket/requirements-appimage.txt"):
+    check(re.search(r"^pymupdf", (WURZEL / _f31).read_text(encoding="utf-8"), re.M) is None,
+          f"{_f31}: pymupdf in einer aufgeloesten Liste zieht onnxruntime nach")
+_z31 = re.search(r"^pymupdf([^\s#]*)", (WURZEL / "requirements-pdf.txt").read_text(encoding="utf-8"), re.M)
+_unten31 = re.search(r">=\s*(\d+)\.(\d+)", _z31.group(1)) if _z31 else None
+check(_unten31 is not None and (int(_unten31[1]), int(_unten31[2])) >= (2, 2),
+      "requirements-pdf.txt: pymupdf ohne Untergrenze >=2.2 (Brotli 1.2.1, CVE-2026-111497)")
+for _f31, _soll31 in ((".github/workflows/pakete.yml", 4), (".github/workflows/tests.yml", 1),
+                      ("tools/paket/Dockerfile", 1), ("tools/paket/appimage_bauen.fish", 1)):
+    _q31 = (WURZEL / _f31).read_text(encoding="utf-8")
+    _n31 = len(re.findall(r"--no-deps[^\n]*requirements-pdf\.txt", _q31))
+    check(_n31 == _soll31, f"{_f31}: {_n31} statt {_soll31} Installationen von requirements-pdf.txt mit --no-deps")
+_fp31 = (WURZEL / "tools/paket/flatpak-python-deps.json").read_text(encoding="utf-8")
+check("pip3 install --no-index --no-deps" in _fp31,
+      "Flatpak installiert mit Aufloesung: PyMuPDF holte die Zusatzpakete")
+check(re.search(r"pymupdf-2\.\d+[^\"]*\.whl", _fp31) is not None, "Flatpak traegt nicht PyMuPDF 2.x")
+check(not re.search(r"onnxruntime|pymupdf_layout|pymupdf-layout|pymupdf4llm", _fp31),
+      "Flatpak traegt onnxruntime oder die Zusatzpakete von PyMuPDF")
 for _f31 in ("tools/dokumente.py", "tests/test_scan_pdf.py"):
     check(not re.search(r"^\s*import fitz", (WURZEL / _f31).read_text(encoding="utf-8"), re.M),
           f"{_f31}: Rueckgriff auf `import fitz` (nur `fitz` hatten Fassungen vor 1.24)")
@@ -1822,7 +1851,7 @@ for _f31 in ("tools/paket/requirements-appimage.txt", "tools/paket/requirements-
     check(_angaben31 and all(">=6.2.1,<7" in a for a in _angaben31),
           f"{_f31}: pywebview nicht auf >=6.2.1,<7 festgelegt ({_angaben31})")
 if len(failures) == _vor31:
-    print("   OK   Schalter an fuenf Einstiegen, AppRun, Dockerfile; pymupdf >=1.28,<2; pywebview festgelegt")
+    print("   OK   Schalter an fuenf Einstiegen, AppRun, Dockerfile; pymupdf >=2.2 nur mit --no-deps; pywebview festgelegt")
 
 print("\n32. Kein Zusatzindex: torch einzeln vom CPU-Index, alles andere von PyPI")
 # Befund Lockpick, 28.10.2026: `--extra-index-url download.pytorch.org` in
@@ -1949,6 +1978,46 @@ check(any("fett: Architektur arm64" in f for f in _fett) and len(_fett) == 1,
       f"macho_pruefen liest fette Dateien oder Java-Klassen falsch: {_fett}")
 if len(failures) == _vor33:
     print(f"   OK   arm64 ab {_min33[1]}, Intel ab {_min33[2]} ohne torch; Pruefung der Programmdateien greift")
+
+print("\n34. Windows-Rauchtest haelt das Release an; kein fremdes onnxruntime im Bau")
+# Entscheid 28.11.2026: im Release-Lauf (Aufruf aus release.yml) haelt ein
+# gescheiterter Start an, nur der Handlauf bleibt ein Messwert.
+_vor34 = len(failures)
+_pak34 = (WURZEL / ".github/workflows/pakete.yml").read_text(encoding="utf-8")
+_rauch34 = re.search(r"- name: Rauchtest \(haelt im Release an\)\n\s+continue-on-error: (.+)", _pak34)
+check(_rauch34 is not None and _rauch34[1].strip() == "${{ github.event_name == 'workflow_dispatch' }}",
+      f"pakete.yml: Windows-Rauchtest haelt das Release nicht an ({_rauch34[1] if _rauch34 else 'fehlt'})")
+check("uses: ./.github/workflows/pakete.yml" in (WURZEL / ".github/workflows/release.yml").read_text(encoding="utf-8"),
+      "release.yml ruft pakete.yml nicht auf")
+_wb34 = (WURZEL / "tools/paket/windows_bauen.py").read_text(encoding="utf-8")
+_mb34 = (WURZEL / "tools/paket/macos_bauen.py").read_text(encoding="utf-8")
+check(re.search(r'liste = importe\(\)\n(?:\s*#.*\n)*\s*if "onnxruntime" in liste:\n\s*raise SystemExit\(ONNX_FREMD\)', _wb34) is not None,
+      "windows_bauen.py nimmt ein installiertes onnxruntime mit")
+check('if arch == "arm64" and "onnxruntime" in liste:' in _mb34,
+      "macos_bauen.py nimmt fuer arm64 ein installiertes onnxruntime mit")
+if len(failures) == _vor34:
+    print("   OK   Rauchtest im Release scharf, onnxruntime nur im Intel-Mac-Paket")
+
+print("\n35. Gegenpruefung 28.11.2026 (gering): kein Zugriffsprotokoll, vier Schalter, pip weg")
+_vor35 = len(failures)
+_pk35 = WURZEL / "tools" / "paket"
+check("--access-logfile" not in ohne_kommentare((_pk35 / "Dockerfile").read_text(encoding="utf-8")),
+      "das Abbild schreibt ein Zugriffsprotokoll (NFA-031)")
+for _datei35 in ("Dockerfile", "AppRun", "windows_start.py", "maschera-start"):
+    _q35 = (_pk35 / _datei35).read_text(encoding="utf-8")
+    for _s35 in ("ORT_DISABLE_TELEMETRY", "HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE",
+                 "HF_HUB_DISABLE_TELEMETRY"):
+        check(_s35 in _q35, f"{_datei35} setzt {_s35} nicht")
+check("site-packages/pip" in ohne_kommentare((_pk35 / "appimage_bauen.fish").read_text(encoding="utf-8")),
+      "die AppImage behaelt pip")
+check("gunicorn" not in _pakete(_pk35 / "requirements-flatpak.txt")
+      and "gunicorn" not in (_pk35 / "flatpak-python-deps.json").read_text(encoding="utf-8"),
+      "das Flatpak bringt gunicorn mit, startet aber nie den Dienst")
+_wb35 = (_pk35 / "windows_bauen.py").read_text(encoding="utf-8")
+check("for muster in draussen():" in _wb35.split("def importe", 1)[-1].split("\ndef ", 1)[0],
+      "windows_bauen.importe liest die Werkstattdateien aus draussen.txt mit")
+if len(failures) == _vor35:
+    print("   OK   kein Zugriffsprotokoll, Schalter in allen Startern, pip und gunicorn weg, Importe ohne Werkstatt")
 
 print()
 if failures:

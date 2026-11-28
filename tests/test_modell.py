@@ -416,6 +416,35 @@ check(_ref13.get("_modell") == _man13,
 print(f"   OK   Referenz und Manifest nennen beide {_man13}"
       if _ref13.get("_modell") == _man13 else "   FEHL siehe oben")
 
+print("\n14. Gegenpruefung 28.11.2026: ein Download bricht ab, sobald er groesser ist als angekuendigt")
+import io as _io14  # noqa: E402
+import tempfile as _tf14  # noqa: E402
+import urllib.request as _ur14  # noqa: E402
+class _Antwort14(_io14.BytesIO):
+    def __enter__(self):
+        return self
+    def __exit__(self, *_a):
+        return False
+_gelesen14 = []
+class _Gross14(_Antwort14):
+    def read(self, n=-1):
+        b = super().read(n)
+        _gelesen14.append(len(b))
+        return b
+_alt14 = _ur14.urlopen
+_ur14.urlopen = lambda *_a, **_k: _Gross14(b"x" * 10_000_000)
+try:
+    with _tf14.TemporaryDirectory() as _o14:
+        try:
+            modell._hole_datei("https://example.invalid/x", Path(_o14) / "x.bin", "0" * 64, 2048)
+            check(False, "ein zu grosser Download wird angenommen")
+        except modell.Abgelehnt as e:
+            check(getattr(e, "schluessel", "") == "m_f_groesse", f"falscher Grund: {e!r}")
+finally:
+    _ur14.urlopen = _alt14
+check(sum(_gelesen14) < 2_000_000, f"vor dem Abbruch {sum(_gelesen14)} Bytes gelesen")
+print("   OK   Abbruch nach dem ersten Stueck ueber der angekuendigten Groesse")
+
 print()
 if failures:
     print(f"{len(failures)} Pruefung(en) fehlgeschlagen.")

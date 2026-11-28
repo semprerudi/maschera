@@ -35,6 +35,8 @@ SUITE = [
     ("Gold-Ersetzung",  "tests/test_gold_ersetzen.py"),
     ("Streuung",        "tests/test_streuung.py"),
     ("Langes Dokument", "tests/test_langes_dokument.py"),
+    ("Schreibweisen",   "tests/test_schreibweisen.py"),
+    ("Varianten",       "tests/test_varianten.py"),
     ("Fenster",         "tests/test_fenster.py"),
     ("Katalog specs/",  "tests/test_specs.py"),
     ("Oberflaechenlogik", "tests/test_oberflaeche.js"),
@@ -95,7 +97,12 @@ for name, path in SUITE:
     marke = "UEBER" if weg else ("OK" if ok else "FEHL")
     print(f"  {marke:<{MARKE}} {name:<{BREITE}} {path}")
     if weg:
-        sprung.append((name, r.stdout.strip().splitlines()[0]))
+        # Der Grund steht in der Zeile mit der Marke, nicht in der ersten
+        # (Gegenpruefung 27.11.2026: dort stand die Ueberschrift von Punkt 1).
+        grund = next((z for z in r.stdout.splitlines()
+                      if z.lstrip().startswith("UEBERSPRUNGEN")),
+                     r.stdout.strip().splitlines()[0])
+        sprung.append((name, grund))
     elif not ok:
         fails.append((name, r.stdout[-1500:] + r.stderr[-800:]))
 

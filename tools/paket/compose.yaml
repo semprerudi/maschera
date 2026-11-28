@@ -62,16 +62,16 @@ services:
       - ALL
 
     # Ein Dokument zur Zeit — die Kette traegt eine Sperre um sich selbst.
-    # Mehr Kerne beschleunigen den einzelnen Lauf ueber onnxruntime.
+    # Mehr Kerne beschleunigen den einzelnen Lauf ueber torch.
     deploy:
       resources:
         limits:
           memory: 3g
 
-    # ⚠️ Kein Protokoll mit Inhalt. Flask schreibt Zugriffszeilen mit
-    # Pfad und Status, KEINE Koerper — der Text eines Dokuments steht
-    # also nicht darin. Die Begrenzung ist trotzdem gesetzt, damit ein
-    # Dauerbetrieb die Platte nicht fuellt.
+    # ⚠️ Kein Protokoll mit Inhalt und keine Zugriffszeilen: gunicorn laeuft
+    # ohne `--access-logfile`, Werkzeug ist abgeschaltet. Hier landen nur
+    # Start, Stopp und Fehler. Die Begrenzung ist trotzdem gesetzt, damit
+    # ein Dauerbetrieb die Platte nicht fuellt.
     logging:
       driver: json-file
       options:

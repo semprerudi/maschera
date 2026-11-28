@@ -73,6 +73,16 @@ class Recognizer:
     anchor_same_line: bool
     anchor_max_distance: int | None
     anchor_not: tuple[str, ...]
+    # Hoechstens so viele WOERTER zwischen Etikett und Wert. Fuer eigene
+    # Regeln, deren Beschreibung immer Woerter sagte; `anchor_max_distance`
+    # zaehlt Zeichen und liess `Dossier-Nr.:   654321` schon an vier
+    # Leerzeichen scheitern (Gegenpruefung 27.11.2026).
+    anchor_max_words: int | None = None
+    # `not_after` eigener Regeln: nur VOR der Fundstelle, auf derselben Zeile,
+    # als ganzes Wort. Die symmetrische Suche der Packmuster unterdrueckte
+    # «Nordwind» auch in «… ist ein Test» und in «Attest» (Gegenpruefung
+    # 28.11.2026).
+    anchor_not_davor: bool = False
 
     def trim_to_anchor(self, text: str, start: int, end: int) -> int:
         """Neuer Startpunkt hinter dem letzten Ankerwort INNERHALB des Treffers.
@@ -156,11 +166,21 @@ class Recognizer:
         # "gestern" ein — jedes Wort im Fenster wird zum Benutzernamen.
         if self.anchor_max_distance is not None:
             return distance <= self.anchor_max_distance
+        if self.anchor_max_words is not None:
+            luecke = text[max(0, start - distance):start]
+            return len(re.findall(r"\w+", luecke)) <= self.anchor_max_words
         return True
 
     def blocked(self, text: str, start: int, end: int) -> bool:
         if not self.anchor_not:
             return False
+        if self.anchor_not_davor:
+            davor = text[max(0, start - self.anchor_window):start]
+            if self.anchor_same_line:
+                davor = davor[davor.rfind("\n") + 1:]
+            davor = davor.lower()
+            return any(re.search(r"(?<!\w)" + re.escape(w) + r"(?!\w)", davor)
+                       for w in self.anchor_not)
         window = text[
             max(0, start - self.anchor_window) : end + self.anchor_window
         ].lower()

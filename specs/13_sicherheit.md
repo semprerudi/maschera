@@ -46,18 +46,20 @@ nachgeholtes Modell liegt unter `~/.local/share/maschera/modelle/`.
 | Klartext verlässt das Gerät über MASCHERA | Kein Sendeweg im Code, `/api/senden` antwortet 404, `T-API-10` hält das fest |
 | Eingeschleuster Code schickt Text fort | Kein `innerHTML` mit Serverdaten, kein `eval`, keine Inline-Skripte, dazu Content Security Policy auf jeder Antwort |
 | Fremde Webseite spricht den lokalen Dienst an (DNS Rebinding) | Wirtsprüfung auf **allen** Endpunkten. `MASCHERA_WIRT` nennt weitere Namen, `*` schaltet sie mit lauter Warnung ab |
+| Fremde Webseite im selben Browser schickt ein Formular (CSRF) | `POST` und `PUT` nur mit `Sec-Fetch-Site: same-origin` oder `none`, sonst mit passendem `Origin`. Sonst 403 `fremde_seite` (seit 2.5.1, T-API-31) |
 | Dienst ist im Netz erreichbar | Vorgabe `127.0.0.1`. `0.0.0.0` warnt, im Netz nur mit Anmeldung davor |
 | Pfadausbruch beim Hochladen | Der Dateiname wird nie zum Pfad, auch keine Gerätenamen unter Windows |
-| Fehlermeldungen verraten Serverdaten | Antworten nennen den Text einer Ausnahme nicht, er steht nur im Protokoll |
-| Präpariertes Word-XML (DTD, Entities, ZIP-Bombe) | Eine DTD wird im ganzen Dokumentteil gesucht, auch in UTF-16, und abgewiesen. Ausgepackt wird höchstens 64 MB. Kaputtes XML bricht mit Meldung ab |
+| Fehlermeldungen verraten Serverdaten | Antworten nennen den Text einer Ausnahme nicht, er steht nur im Protokoll. Meldungen der Dokumentleser nennen nur den Dateinamen, nie den Pfad |
+| Falsche Typen legen Endpunkte lahm | Ein JSON-Körper muss ein Objekt sein, Felder werden auf ihren Typ geprüft. Antwort 400 mit Schlüssel, nie 500. T-API-32 schickt jedem schreibenden Endpunkt aus der Routentabelle falsche Körper (T-API-31, T-API-32) |
+| Präpariertes Word-XML (DTD, Entities, ZIP-Bombe, Verschachtelung) | Gelesen wird seit 2.5.1 in einem eigenen Prozess mit Zeitgrenze (Speichergrenze unter Linux und in Docker), verschachtelte Tabellen werden nicht mehr vervielfacht, mehr als 200 Ebenen abgewiesen. Eine DTD wird im ganzen Dokumentteil gesucht, auch in UTF-16, und abgewiesen. Ausgepackt wird höchstens 64 MB, stückweise und mit harter Grenze, denn die Grössenangabe im ZIP lässt sich fälschen. Kaputtes XML bricht mit Meldung ab |
 | Ein Leser übersieht einen Scan | Scan ohne Textebene ist ein Fehler mit Begründung, keine leere Meldung |
 | Besonders schützenswerte Daten werden versehentlich Klartext | Tags mit `bspd` verlangen `auch_bspd` |
 | Gefälschtes Modell | Fester Commit, Prüfsumme je Datei, nur `safetensors` |
 | Gefälschtes Paket | SHA256SUMS, SBOM, Signatur des Docker-Abbilds mit cosign |
 | Veraltete Systembibliotheken im Docker-Abbild | Jeder Bau holt die Sicherheitsupdates von Debian (`apt-get upgrade`), pip ist entfernt. Vor dem Release prüft trivy das Abbild |
 | Dependency Confusion | Keine zusätzliche Paketquelle. torch kommt einzeln als Datei ohne Abhängigkeiten, alles andere nur von PyPI |
-| Präpariertes PDF greift den Decoder an (CVE-2026-111497) | Drei Stufen in `tools/dokumente.py`: Brotli-Namen vor dem Öffnen überschreiben, verdeckte Filter abweisen, Objekte und Ströme vor dem Textauszug prüfen, siehe EN-033 |
-| Telemetrie einer Bibliothek | `pymupdf<2`, Dependabot schlägt 2.x nicht vor. Abgeschaltet und per Prüfung festgehalten, onnxruntime ist nicht im Paket |
+| Präpariertes PDF greift den Decoder an (CVE-2026-111497) | Drei Stufen in `tools/dokumente.py`: Brotli-Namen vor dem Öffnen überschreiben, verdeckte Filter abweisen (auch jedes `/F` mit Verweis im Kopf eines Stroms, seit 2.5.1), Objekte und Ströme vor dem Textauszug prüfen. Seit 2.5.1 dahinter PyMuPDF 2.2 mit Brotli 1.2.1 und ein eigener Prozess mit Zeitgrenze und, unter Linux und in Docker, Speichergrenze, siehe EN-033 |
+| Telemetrie einer Bibliothek | PyMuPDF nur als Kern (`requirements-pdf.txt` mit `--no-deps`), ohne die Zusatzpakete mit onnxruntime. Abgeschaltet und per Prüfung festgehalten. onnxruntime ist nur im Mac-Paket für Intel, dort mit `ORT_DISABLE_TELEMETRY`. Hugging Face ist an allen Einstiegen offline geschaltet |
 | Personendaten im öffentlichen Repository | Echte Dokumente liegen ausserhalb des Baums. Eine Wache prüft Pfade, Namen und interne Dateien vor jeder Veröffentlichung |
 
 Das Verhalten beschreibt [07 API](07_api.md). Die Kopfzeilen jeder Antwort:

@@ -116,6 +116,14 @@
     <!-- Die erste Angabe muss zur Fassung in app/serve.py passen
          (test_fenster 12). Testbauten tragen `X.Y.Z-test.N` mit
          type="development"; Software-Stores zeigen das nicht als Release. -->
+    <release version="2.5.1" date="2026-11-28">
+      <description>
+        <p>Fixes from an independent review: PDF and Word hardening, requests
+        from foreign websites refused, more spellings of IBAN, e-mail, phone,
+        AHV and plate numbers masked, all text parts of e-mails read. When two
+        findings overlap, the uncovered rest stays masked.</p>
+      </description>
+    </release>
     <release version="2.5.0" date="2026-11-27">
       <description>
         <p>Job titles and family relationships as new tags, with a new model.

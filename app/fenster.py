@@ -47,6 +47,13 @@ from pathlib import Path
 # mobile.events.data.microsoft.com). Es kam ungefragt ueber PyMuPDF 2.0 in
 # die Pakete. «Kein Nachladen von aussen» gilt auch fuer Bibliotheken.
 os.environ.setdefault("ORT_DISABLE_TELEMETRY", "1")
+# Dasselbe fuer Hugging Face: das Modell liegt immer lokal. Gemessen fragt
+# `from_pretrained` mit einem lokalen Ordner nicht nach (27.11.2026); die
+# Schalter halten das fest, auch wenn sich die Bibliothek aendert. AppImage
+# und Docker setzen sie schon, Flatpak, Windows und macOS bisher nicht.
+os.environ.setdefault("HF_HUB_OFFLINE", "1")
+os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
+os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
 
 WURZEL = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(WURZEL))
@@ -686,8 +693,10 @@ def startseite(schritt: str = "s_laden", modell: dict | None = None) -> str:
                       .replace("__FASSUNG__", fassung_lesen())
                       .replace("__SAETZE__", json.dumps(START_SAETZE,
                                                         ensure_ascii=False))
-                      .replace("__ORTE__", json.dumps(orte,
-                                                      ensure_ascii=False))
+                      # `</` maskiert: ein Pfad mit `</script>` schloesse
+                      # sonst das Skript (Gegenpruefung 28.11.2026).
+                      .replace("__ORTE__", json.dumps(orte, ensure_ascii=False)
+                               .replace("</", "<\\/"))
                       .replace("__SPRACHE__", spr)
                       .replace("__SCHRITT__", schritt))
 
@@ -1377,7 +1386,8 @@ def naechster_freier(adresse: str, port: int, weite: int = 50) -> int | None:
     Programm. Ohne die Einmal-Pruefung suchte sich jeder weitere Start
     seinen eigenen Port — so gingen einmal drei Fenster auf.
     """
-    for kandidat in range(port + 1, min(port + weite, 65536)):
+    # Die folgenden `weite` Ports, wie FA-061 sagt; vorher einer weniger.
+    for kandidat in range(port + 1, min(port + weite + 1, 65536)):
         if belegt(adresse, kandidat) is None:
             return kandidat
     return None

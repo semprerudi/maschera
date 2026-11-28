@@ -151,6 +151,10 @@ def main() -> int:
         shutil.rmtree(BAU)
     BAU.mkdir(parents=True)
     liste = wb.importe()
+    # Die torch-Fassung (arm64) ohne onnxruntime, wie unter Windows; nur das
+    # Intel-Paket rechnet damit (Entscheid 28.11.2026).
+    if arch == "arm64" and "onnxruntime" in liste:
+        raise SystemExit(wb.ONNX_FREMD)
     (BAU / "_importe.py").write_text(
         "".join(f"import {n}\n" for n in liste), encoding="utf-8")
     print(f"   {len(liste)} Importe fuer die Analyse")
@@ -186,6 +190,10 @@ def main() -> int:
         argumente += ["--add-data",
                       f"{zwischen / teil}{trenner}maschera/{teil}"]
     argumente += ["--add-data", f"{modell}{trenner}{modell_ziel}"]
+    # Die Lizenztexte fahren mit wie in allen anderen Paketen; das Paket steht
+    # unter AGPL-3.0 (LIZENZ.md). Bis 2.5.0 fehlten sie (Gegenpruefung 28.11.2026).
+    for lizenz in ("LICENSE", "LICENSE-AGPL-3.0.txt", "LIZENZ.md"):
+        argumente += ["--add-data", f"{WURZEL / lizenz}{trenner}lizenzen"]
     import PyInstaller.__main__
     PyInstaller.__main__.run(argumente)
 

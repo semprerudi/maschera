@@ -123,10 +123,21 @@ def modell_zusammenstellen(ziel: Path) -> None:
                     ignore=shutil.ignore_patterns(*MODELL_DRAUSSEN))
 
 
+ONNX_FREMD = ("onnxruntime liegt in der Bauumgebung, diese Fassung rechnet aber "
+              "mit torch.\n  Eine frische Umgebung nehmen: pip uninstall onnxruntime")
+
+
 def importe() -> list[str]:
     """Jeder Import aus dem Quellcode, der in dieser Umgebung aufloesbar ist."""
+    # Ohne die Werkstattdateien aus `draussen.txt`: die kommen nicht ins
+    # Paket, ihre Importe (onnxruntime aus core/injector.py) gehoeren nicht
+    # in die Liste des Eingefrorenen (Gegenpruefung 28.11.2026).
+    weg: set[Path] = set()
+    for muster in draussen():
+        for treffer in WURZEL.glob(muster):
+            weg.update(treffer.rglob("*.py") if treffer.is_dir() else [treffer])
     dateien = [p for teil in ("app", "core", "packs")
-               for p in (WURZEL / teil).rglob("*.py")]
+               for p in (WURZEL / teil).rglob("*.py") if p not in weg]
     dateien += [WURZEL / "tools" / f"{n}.py"
                 for n in ("dokumente", "filter_document", "evaluate_model")]
     namen: set[str] = set()
@@ -178,6 +189,11 @@ def main() -> int:
         shutil.rmtree(BAU)
     BAU.mkdir(parents=True)
     liste = importe()
+    # Rechnet diese Fassung mit torch, gehoert onnxruntime nicht hinein: liegt
+    # es in der Bauumgebung, nahm `importe()` es ungefragt mit, samt seiner
+    # Telemetrie (Gegenpruefung 28.11.2026, Entscheid: abbrechen).
+    if "onnxruntime" in liste:
+        raise SystemExit(ONNX_FREMD)
     (BAU / "_importe.py").write_text(
         "".join(f"import {n}\n" for n in liste), encoding="utf-8")
     print(f"   {len(liste)} Importe fuer die Analyse")

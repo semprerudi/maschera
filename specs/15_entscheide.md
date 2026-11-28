@@ -285,6 +285,10 @@ Angriff durch. Entscheid des Anwenders: zwei Schichten dahinter.
 
 1. **PyMuPDF ab 2.2**, nur der Kern (`--no-deps`, EN-029). Darin Brotli 1.2.1 ohne den
    Schreibzugriff; dazu MuPDF 1.28.6 mit der Korrektur von CVE-2026-112036.
+   **Ausnahme Intel-Mac** (Entscheid 28.11.2026, nach dem ersten Release-Lauf): PyMuPDF 2.x
+   hat kein Rad für macOS x86_64. Das Intel-Paket trägt deshalb 1.28.2 wie in 2.5.0
+   (`tools/paket/requirements-pdf-macos-intel.txt`, nur als Rad), ohne diese Korrektur;
+   dort schützen die Vorprüfung und der eigene Prozess mit Zeitgrenze.
 2. **Eigener Prozess** für jedes PDF, mit 120 s Zeitlimit und 3 GB Adressraum (Linux;
    macOS setzt es nicht durch, Windows kennt es nicht). Ein kaputter Strom lässt auch 2.2
    noch hängen (gemessen am 28.11.2026, ohne Wache, nach 20 s abgebrochen); jetzt bricht

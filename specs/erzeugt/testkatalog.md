@@ -14,7 +14,7 @@ Jede Prüfung mit ihren Punkten. Die Kennung `T-<DATEI>-<PUNKT>` ist stabil, sol
 | `tests/test_dist_frisch.py` | 4 | 4 |
 | `tests/test_dokumente_docx.py` | 18 | 74 |
 | `tests/test_evaluate.py` | 8 | 21 |
-| `tests/test_fenster.py` | 36 | 235 |
+| `tests/test_fenster.py` | 36 | 237 |
 | `tests/test_gold_berufe.py` | 3 | 14 |
 | `tests/test_gold_ersetzen.py` | 7 | 17 |
 | `tests/test_gold_markup.py` | 7 | 15 |
@@ -39,7 +39,7 @@ Jede Prüfung mit ihren Punkten. Die Kennung `T-<DATEI>-<PUNKT>` ist stabil, sol
 | `tests/test_varianten.py` | 3 | 8 |
 | `tests/test_vertrauen.py` | 9 | 16 |
 | `tests/test_vorlieben.py` | 6 | 16 |
-| **Summe** | **428** | **1868** |
+| **Summe** | **428** | **1870** |
 
 ## `tests/test_alignment.py`
 
@@ -1226,6 +1226,8 @@ Das eigene Fenster: Adresse, Port und dass die Wahl bleibt.
 - core/inference.py schaltet die Telemetrie von onnxruntime nicht ab
 - …: pymupdf in einer aufgeloesten Liste zieht onnxruntime nach
 - requirements-pdf.txt: pymupdf ohne Untergrenze >=2.2 (Brotli 1.2.1, CVE-2026-111497)
+- requirements-pdf-macos-intel.txt traegt nicht genau pymupdf==1.28.2
+- die Intel-Liste fuer PyMuPDF steht nicht genau einmal, nur im Intel-Job, mit --no-deps --only-binary
 - …: … statt … Installationen von requirements-pdf.txt mit --no-deps
 - Flatpak installiert mit Aufloesung: PyMuPDF holte die Zusatzpakete
 - Flatpak traegt nicht PyMuPDF 2.x

@@ -8,7 +8,9 @@ Jeder Befund wurde am Code nachgestellt und hat eine eigene Prüfung bekommen.
 
 ### Sicherheit
 - PDF: PyMuPDF 2.2 mit Brotli 1.2.1, das die Lücke CVE-2026-111497 nicht mehr hat. Nur der
-  Kern wird installiert, ohne die Zusatzpakete, die onnxruntime mitbrächten.
+  Kern wird installiert, ohne die Zusatzpakete, die onnxruntime mitbrächten. Ausnahme ist das
+  Intel-Mac-Paket: Für Intel-Macs gibt es PyMuPDF 2.x nicht, dort bleibt 1.28.2 wie in 2.5.0,
+  geschützt durch die Vorprüfung und den eigenen Leseprozess.
 - PDF werden in einem eigenen Prozess gelesen, mit Zeitgrenze, unter Linux und in Docker auch
   mit Speichergrenze. Ein Inhalt,
   der den Leser hängen lässt oder aufbläht, bricht dort mit Meldung ab.

@@ -206,7 +206,8 @@ jobs:
             --python-version 3.13 --implementation cp -d raeder
           pip install raeder/numpy-*.whl
           pip install -r tools/paket/requirements-macos-intel.txt "pywebview>=6.2.1,<7" pyinstaller
-          pip install --no-deps -r requirements-pdf.txt
+          # PyMuPDF 2.x hat kein Intel-Mac-Rad: eigene Liste (requirements-pdf-macos-intel.txt).
+          pip install --no-deps --only-binary=:all: -r tools/paket/requirements-pdf-macos-intel.txt
           pip freeze > pakete-macos-intel.txt
           python -c "import platform, onnxruntime; print(platform.machine(), 'onnxruntime', onnxruntime.__version__)"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2

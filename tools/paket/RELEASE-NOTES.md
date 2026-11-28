@@ -6,7 +6,7 @@ Website: [www.maschera.ch](https://www.maschera.ch)
 
 ## Security
 
-- **PDF:** PyMuPDF 2.2 with Brotli 1.2.1, which no longer has the flaw CVE-2026-111497. Only the core is installed, without the extra packages that would bring onnxruntime. PDF and Word files are now read in a **separate process** with a time limit (and a memory limit on Linux and in Docker): a damaged or crafted file stops there, not in the app. The pre-check that refuses Brotli-compressed PDF files closes several further gaps.
+- **PDF:** PyMuPDF 2.2 with Brotli 1.2.1, which no longer has the flaw CVE-2026-111497. Only the core is installed, without the extra packages that would bring onnxruntime. Exception: PyMuPDF 2.x does not exist for Intel Macs, so the Intel Mac package keeps 1.28.2 as in 2.5.0, protected by the pre-check that refuses Brotli PDF files and by the separate process. PDF and Word files are now read in a **separate process** with a time limit (and a memory limit on Linux and in Docker): a damaged or crafted file stops there, not in the app. The pre-check that refuses Brotli-compressed PDF files closes several further gaps.
 - **Word:** a file with a forged size in the ZIP, or with deeply nested tables, could fill the memory. It no longer can.
 - A **foreign website** open in the same browser can no longer trigger actions in MASCHERA: POST and PUT from other sites are refused.
 - Wrong input at the API gives a clear refusal instead of a crash. Answers no longer contain server paths.
@@ -45,7 +45,7 @@ Details: [CHANGELOG.md](CHANGELOG.md).
 
 **Sicherheits- und Zuverlässigkeitsupdate, bitte aktualisieren.** Sechs unabhängige Prüfungen durch ein zweites KI-Modell, **Google Gemini 4 Neon High** (in Antigravity), fanden Schwachstellen beim Lesen von PDF, Word und E-Mail. Jeder Befund wurde mit **Claude Code (Anthropic, Claude Opus 5.5)** nachgestellt und behoben, jeder mit einer eigenen Prüfung.
 
-- **PDF:** PyMuPDF 2.2 mit Brotli 1.2.1, das die Lücke CVE-2026-111497 nicht mehr hat, nur der Kern, ohne die Zusatzpakete mit onnxruntime. PDF und Word werden jetzt in einem **eigenen Prozess** mit Zeitgrenze gelesen (unter Linux und in Docker auch mit Speichergrenze): Eine beschädigte oder präparierte Datei bricht dort ab, nicht in der App. Die Vorprüfung gegen Brotli schliesst weitere Lücken.
+- **PDF:** PyMuPDF 2.2 mit Brotli 1.2.1, das die Lücke CVE-2026-111497 nicht mehr hat, nur der Kern, ohne die Zusatzpakete mit onnxruntime. Ausnahme: Für Intel-Macs gibt es PyMuPDF 2.x nicht, das Intel-Mac-Paket behält 1.28.2 wie in 2.5.0, geschützt durch die Vorprüfung gegen Brotli-PDF und den eigenen Prozess. PDF und Word werden jetzt in einem **eigenen Prozess** mit Zeitgrenze gelesen (unter Linux und in Docker auch mit Speichergrenze): Eine beschädigte oder präparierte Datei bricht dort ab, nicht in der App. Die Vorprüfung gegen Brotli schliesst weitere Lücken.
 - **Word:** Eine Datei mit gefälschter Grössenangabe im ZIP oder mit tief verschachtelten Tabellen konnte den Speicher füllen. Das geht nicht mehr.
 - Eine **fremde Webseite** im selben Browser kann in MASCHERA nichts mehr auslösen: POST und PUT von fremden Seiten werden abgewiesen.
 - Falsche Eingaben an der API geben eine Absage statt eines Absturzes. Antworten nennen keine Serverpfade mehr.

@@ -1,0 +1,16 @@
+# Die PDF-Bibliothek NUR fuer das Intel-Mac-Paket (seit 2.5.1, Entscheid 28.11.2026).
+#
+#     pip install --no-deps --only-binary=:all: -r tools/paket/requirements-pdf-macos-intel.txt
+#
+# PyMuPDF bietet ab 2.0 kein Rad fuer macOS x86_64 mehr an (nur arm64, Linux,
+# Windows). Ohne Rad baute pip im Release-Lauf 2.5.1 aus dem Quellpaket, das
+# sich `pymupdf-lite` nennt, verwarf es und brach ab. Deshalb hier die letzte
+# Fassung mit Intel-Rad, dieselbe wie im Intel-Paket von 2.5.0.
+#
+# ⚠️ Ihr fehlt die Brotli-Korrektur von 2.2 (CVE-2026-111497, EN-033). Es
+# schuetzen die Vorpruefung, die jedes PDF mit Brotli-Filter vor MuPDF
+# abweist (tests/test_varianten.py Punkt 3, tests/test_scan_pdf.py), und der
+# eigene Leseprozess mit Zeitgrenze. `--only-binary` verhindert, dass pip
+# wieder still auf das Quellpaket ausweicht. Gibt es ein Intel-Rad ab 2.2,
+# faellt diese Datei weg (tests/test_fenster.py Punkt 31 haelt sie fest).
+pymupdf==1.28.2

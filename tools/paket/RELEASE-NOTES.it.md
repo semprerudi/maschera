@@ -2,7 +2,7 @@
 
 **Aggiornamento di sicurezza e affidabilità, per favore aggiorna.** Sei verifiche indipendenti di un secondo modello di IA, **Google Gemini 4 Neon High** (in Antigravity), hanno trovato punti deboli nella lettura di PDF, Word ed e-mail. Ogni constatazione è stata riprodotta e corretta con **Claude Code (Anthropic, Claude Opus 5.5)**, ciascuna con un proprio test.
 
-- **PDF:** PyMuPDF 2.2 con Brotli 1.2.1, che non ha più la falla CVE-2026-111497, solo il nucleo, senza i pacchetti aggiuntivi che porterebbero onnxruntime. PDF e Word vengono ora letti in un **processo separato** con un limite di tempo (e di memoria su Linux e in Docker): un file danneggiato o preparato si ferma lì, non nell'app. Il controllo preliminare contro Brotli chiude altre falle.
+- **PDF:** PyMuPDF 2.2 con Brotli 1.2.1, che non ha più la falla CVE-2026-111497, solo il nucleo, senza i pacchetti aggiuntivi che porterebbero onnxruntime. Eccezione: PyMuPDF 2.x non esiste per i Mac Intel, il pacchetto Mac Intel mantiene 1.28.2 come in 2.5.0, protetto dal controllo preliminare contro i PDF Brotli e dal processo separato. PDF e Word vengono ora letti in un **processo separato** con un limite di tempo (e di memoria su Linux e in Docker): un file danneggiato o preparato si ferma lì, non nell'app. Il controllo preliminare contro Brotli chiude altre falle.
 - **Word:** un file con una dimensione falsificata nello ZIP o con tabelle annidate in profondità poteva riempire la memoria. Ora non più.
 - Un **sito web estraneo** aperto nello stesso browser non può più avviare nulla in MASCHERA: i POST e PUT di altri siti vengono rifiutati.
 - Un input errato all'API dà un rifiuto invece di un arresto. Le risposte non contengono più percorsi del server.

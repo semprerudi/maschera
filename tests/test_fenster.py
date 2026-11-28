@@ -1828,7 +1828,18 @@ _z31 = re.search(r"^pymupdf([^\s#]*)", (WURZEL / "requirements-pdf.txt").read_te
 _unten31 = re.search(r">=\s*(\d+)\.(\d+)", _z31.group(1)) if _z31 else None
 check(_unten31 is not None and (int(_unten31[1]), int(_unten31[2])) >= (2, 2),
       "requirements-pdf.txt: pymupdf ohne Untergrenze >=2.2 (Brotli 1.2.1, CVE-2026-111497)")
-for _f31, _soll31 in ((".github/workflows/pakete.yml", 4), (".github/workflows/tests.yml", 1),
+# Das Intel-Mac-Paket nimmt seit 2.5.1 eine eigene Liste: PyMuPDF 2.x hat kein
+# Rad fuer macOS x86_64. Sie traegt genau 1.28.2 und wird nur ohne
+# Abhaengigkeiten und nur als Rad installiert; jede andere Stelle bleibt bei >=2.2.
+_intel31 = (WURZEL / "tools/paket/requirements-pdf-macos-intel.txt").read_text(encoding="utf-8")
+check(re.search(r"^pymupdf==1\.28\.2$", _intel31, re.M) is not None,
+      "requirements-pdf-macos-intel.txt traegt nicht genau pymupdf==1.28.2")
+_pk31 = (WURZEL / ".github/workflows/pakete.yml").read_text(encoding="utf-8")
+check(len(re.findall(r"pip install --no-deps --only-binary=:all: -r tools/paket/requirements-pdf-macos-intel\.txt", _pk31)) == 1
+      and "requirements-pdf-macos-intel" not in _pk31.split("  macos-intel:", 1)[0]
+      and "requirements-pdf-macos-intel" not in _pk31.split("  macos-intel-rosetta:", 1)[1],
+      "die Intel-Liste fuer PyMuPDF steht nicht genau einmal, nur im Intel-Job, mit --no-deps --only-binary")
+for _f31, _soll31 in ((".github/workflows/pakete.yml", 3), (".github/workflows/tests.yml", 1),
                       ("tools/paket/Dockerfile", 1), ("tools/paket/appimage_bauen.fish", 1)):
     _q31 = (WURZEL / _f31).read_text(encoding="utf-8")
     _n31 = len(re.findall(r"--no-deps[^\n]*requirements-pdf\.txt", _q31))

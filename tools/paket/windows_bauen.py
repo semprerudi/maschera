@@ -42,6 +42,14 @@ MODELL = "ch-v71f"
 
 # Was der Quellcode zur Laufzeit liest — als Daten, unveraendert.
 DATEN = ("app", "core", "packs")
+
+# Module, die PyInstaller nicht mitnehmen darf. `kernels` zieht transformers
+# seit 5.2x als Abhaengigkeit; es laedt Rechenkerne vom Hub nach (fuer
+# MASCHERA unerwuenscht) und braucht Datendateien, die PyInstaller nicht
+# einpackt: eingefroren brach der Start mit `Cannot load dependency data`
+# ab (Release-Lauf 4.12.2026, Windows und Mac arm64). Ohne das Modul meldet
+# transformers `is_kernels_available()` falsch und laeuft ohne.
+AUSSCHLIESSEN = ("kernels",)
 # Aus `tools/` faehrt seit 2.7.0 nichts mehr mit: Dokumentleser,
 # Mitschreiber und torch-Laeufer liegen in `core/` (Gesamtanalyse G1).
 # Was nur zum Erzeugen und Messen da ist, steht in `draussen.txt` — der
@@ -209,6 +217,8 @@ def main() -> int:
         "--workpath", str(BAU / "arbeit"),
         "--specpath", str(BAU),
     ]
+    for modul in AUSSCHLIESSEN:
+        argumente += ["--exclude-module", modul]
     for teil in DATEN:
         argumente += ["--add-data",
                       f"{zwischen / teil}{trenner}maschera/{teil}"]

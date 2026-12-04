@@ -186,6 +186,8 @@ def main() -> int:
         "--workpath", str(BAU / "arbeit"),
         "--specpath", str(BAU),
     ]
+    for modul in wb.AUSSCHLIESSEN:
+        argumente += ["--exclude-module", modul]
     for teil in wb.DATEN:
         argumente += ["--add-data",
                       f"{zwischen / teil}{trenner}maschera/{teil}"]

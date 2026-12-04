@@ -61,7 +61,7 @@ NFA-010;Arbeitsspeicher;gemessen;
 NFA-011;Paket mit Modell;gemessen;
 NFA-012;Paket ohne Modell;gemessen;
 NFA-013;Modell;verbindlich;T-MODELL-8
-NFA-014;Kein Ballast in der Python-Umgebung;verbindlich;T-FENSTER-41
+NFA-014;Kein Ballast in der Python-Umgebung;verbindlich;T-FENSTER-41 T-FENSTER-42
 NFA-020;Vorrang für Lecks;verbindlich;T-EVALUATE-2 T-EVALUATE-4 T-MASKING-12 T-SCHREIBWEISEN-1 T-VARIANTEN-1 T-VARIANTEN-2 T-VARIANTEN-3
 NFA-021;Fehlerbudgets;verbindlich;T-EVALUATE-7 T-EVALUATE-8 T-INFERENCE-1
 NFA-022;Leckrate synthetisch;gemessen;

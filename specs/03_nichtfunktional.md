@@ -67,7 +67,10 @@ Rund 1.2 GB, Grösse und Prüfsummen stehen in `packs/ch/modell.json`. Status
 
 Teile der Python-Umgebung, die MASCHERA nie lädt (Testprogramme und Header von torch),
 stehen einmal in `tools/paket/ballast.txt`; Docker-Abbild und AppImage entfernen sie
-(seit 2.7.0). Status `verbindlich`. Prüfung: T-FENSTER-41.
+(seit 2.7.0). Die eingefrorenen Pakete für Windows und macOS lassen zudem `kernels` weg
+(`AUSSCHLIESSEN` in `tools/paket/windows_bauen.py`): transformers bringt es mit, es lädt
+Rechenkerne aus dem Netz nach, und ohne seine Datendateien startete das Paket nicht.
+Status `verbindlich`. Prüfung: T-FENSTER-41, T-FENSTER-42.
 
 ## Erkennungsgüte
 

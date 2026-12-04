@@ -2272,6 +2272,22 @@ check("tools/paket/ballast.txt" in (WURZEL / "tools/paket/appimage_bauen.fish").
 if len(failures) == _vor41:
     print(f"   OK   {len(_bl41)} Eintraege, Dockerfile und AppImage lesen sie")
 
+print("\n42. Eingefrorene Pakete lassen `kernels` draussen")
+# Release-Lauf 4.12.2026: transformers zieht `kernels`, PyInstaller packte es
+# ohne seine Datendateien ein, und Windows und Mac arm64 starteten nicht.
+# Beide Bauwege lesen dieselbe Liste in windows_bauen.py.
+_vor42 = len(failures)
+_wb42 = (WURZEL / "tools/paket/windows_bauen.py").read_text(encoding="utf-8")
+_mb42 = (WURZEL / "tools/paket/macos_bauen.py").read_text(encoding="utf-8")
+_m42 = re.search(r"^AUSSCHLIESSEN = \(([^)]*)\)", _wb42, re.M)
+check(_m42 and '"kernels"' in _m42.group(1), "AUSSCHLIESSEN nennt kernels nicht")
+check('for modul in AUSSCHLIESSEN:\n        argumente += ["--exclude-module", modul]' in _wb42,
+      "windows_bauen.py gibt AUSSCHLIESSEN nicht an PyInstaller")
+check('for modul in wb.AUSSCHLIESSEN:\n        argumente += ["--exclude-module", modul]' in _mb42,
+      "macos_bauen.py gibt AUSSCHLIESSEN nicht an PyInstaller")
+if len(failures) == _vor42:
+    print("   OK   windows_bauen und macos_bauen schliessen kernels aus")
+
 print()
 if failures:
     print(f"{len(failures)} Pruefung(en) fehlgeschlagen.")

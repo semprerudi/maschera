@@ -15,7 +15,7 @@ Jede Prüfung mit ihren Punkten. Die Kennung `T-<DATEI>-<PUNKT>` ist stabil, sol
 | `tests/test_dist_frisch.py` | 4 | 4 |
 | `tests/test_dokumente_docx.py` | 19 | 77 |
 | `tests/test_evaluate.py` | 9 | 27 |
-| `tests/test_fenster.py` | 42 | 278 |
+| `tests/test_fenster.py` | 43 | 281 |
 | `tests/test_gold_berufe.py` | 3 | 14 |
 | `tests/test_gold_ersetzen.py` | 7 | 17 |
 | `tests/test_gold_markup.py` | 7 | 15 |
@@ -41,7 +41,7 @@ Jede Prüfung mit ihren Punkten. Die Kennung `T-<DATEI>-<PUNKT>` ist stabil, sol
 | `tests/test_varianten.py` | 4 | 11 |
 | `tests/test_vertrauen.py` | 9 | 17 |
 | `tests/test_vorlieben.py` | 7 | 18 |
-| **Summe** | **453** | **2024** |
+| **Summe** | **454** | **2027** |
 
 ## `tests/test_alignment.py`
 
@@ -1429,6 +1429,12 @@ Das eigene Fenster: Adresse, Port und dass die Wahl bleibt.
 - ballast.txt ist leer
 - das Dockerfile liest ballast.txt nicht
 - appimage_bauen.fish liest ballast.txt nicht
+
+### T-FENSTER-42: Eingefrorene Pakete lassen `kernels` draussen
+
+- AUSSCHLIESSEN nennt kernels nicht
+- windows_bauen.py gibt AUSSCHLIESSEN nicht an PyInstaller
+- macos_bauen.py gibt AUSSCHLIESSEN nicht an PyInstaller
 
 ## `tests/test_gold_berufe.py`
 

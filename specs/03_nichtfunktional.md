@@ -69,7 +69,8 @@ Teile der Python-Umgebung, die MASCHERA nie lädt (Testprogramme und Header von 
 stehen einmal in `tools/paket/ballast.txt`; Docker-Abbild und AppImage entfernen sie
 (seit 2.7.0). Die eingefrorenen Pakete für Windows und macOS lassen zudem `kernels` weg
 (`AUSSCHLIESSEN` in `tools/paket/windows_bauen.py`): transformers bringt es mit, es lädt
-Rechenkerne aus dem Netz nach, und ohne seine Datendateien startete das Paket nicht.
+Rechenkerne aus dem Netz nach, und ohne seine Datendateien startete das Paket nicht. Das
+Modell lädt überall mit `use_kernels=False`, und `core/umgebung.py` setzt `USE_HUB_KERNELS=NO`.
 Status `verbindlich`. Prüfung: T-FENSTER-41, T-FENSTER-42.
 
 ## Erkennungsgüte

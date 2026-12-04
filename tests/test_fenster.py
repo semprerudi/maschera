@@ -1933,6 +1933,11 @@ check(re.search(r"^ENV ORT_DISABLE_TELEMETRY=1$",
       "Dockerfile setzt ORT_DISABLE_TELEMETRY nicht")
 check("ort.disable_telemetry_events()" in (WURZEL / "core/inference.py").read_text(encoding="utf-8"),
       "core/inference.py schaltet die Telemetrie von onnxruntime nicht ab")
+# Release-Lauf 4.12.2026: transformers 5.26 schaltet die Hub-Kerne ohne
+# Angabe ein. Das Laden des Modells sagt deshalb ausdruecklich nein.
+check(re.search(r"AutoModelForTokenClassification\.from_pretrained\([^)]*use_kernels=False",
+                (WURZEL / "core/inference.py").read_text(encoding="utf-8")) is not None,
+      "core/inference.py laedt das Modell ohne use_kernels=False")
 # Seit 2.5.1 (EN-033): PyMuPDF ab 2.2 bringt Brotli 1.2.1 ohne den Schreibfehler
 # (CVE-2026-111497), verlangt aber Zusatzpakete mit onnxruntime. Deshalb steht es
 # in KEINER aufgeloesten Liste, sondern allein in `requirements-pdf.txt`, und

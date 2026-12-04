@@ -998,8 +998,13 @@ class TorchScorer:
         # Laden Code ausfuehren kann. Mit dem Flag gibt es diesen Rueckgriff
         # nicht: fehlt die safetensors-Datei, bricht das Laden ab, statt
         # etwas anderes zu oeffnen.
+        # `use_kernels=False`: transformers 5.26 schaltet die Rechenkerne vom
+        # Hub ohne Angabe ein (`use_kernels=None` -> True) und bricht ab, wenn
+        # das Paket `kernels` fehlt (Release-Lauf 4.12.2026). MASCHERA laedt
+        # keinen Code nach; die torch-Fassung der Schichten genuegt.
         self.model = AutoModelForTokenClassification.from_pretrained(
-            path, use_safetensors=True, local_files_only=True)
+            path, use_safetensors=True, local_files_only=True,
+            use_kernels=False)
         self.model.eval()
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
         self.model.to(self.device)

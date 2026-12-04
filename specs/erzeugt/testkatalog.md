@@ -15,7 +15,7 @@ Jede Prüfung mit ihren Punkten. Die Kennung `T-<DATEI>-<PUNKT>` ist stabil, sol
 | `tests/test_dist_frisch.py` | 4 | 4 |
 | `tests/test_dokumente_docx.py` | 19 | 77 |
 | `tests/test_evaluate.py` | 9 | 27 |
-| `tests/test_fenster.py` | 43 | 281 |
+| `tests/test_fenster.py` | 43 | 282 |
 | `tests/test_gold_berufe.py` | 3 | 14 |
 | `tests/test_gold_ersetzen.py` | 7 | 17 |
 | `tests/test_gold_markup.py` | 7 | 15 |
@@ -41,7 +41,7 @@ Jede Prüfung mit ihren Punkten. Die Kennung `T-<DATEI>-<PUNKT>` ist stabil, sol
 | `tests/test_varianten.py` | 4 | 11 |
 | `tests/test_vertrauen.py` | 9 | 17 |
 | `tests/test_vorlieben.py` | 7 | 18 |
-| **Summe** | **454** | **2027** |
+| **Summe** | **454** | **2028** |
 
 ## `tests/test_alignment.py`
 
@@ -1335,6 +1335,7 @@ Das eigene Fenster: Adresse, Port und dass die Wahl bleibt.
 - AppRun setzt ORT_DISABLE_TELEMETRY nicht
 - Dockerfile setzt ORT_DISABLE_TELEMETRY nicht
 - core/inference.py schaltet die Telemetrie von onnxruntime nicht ab
+- core/inference.py laedt das Modell ohne use_kernels=False
 - …: pymupdf in einer aufgeloesten Liste zieht onnxruntime nach
 - requirements-pdf.txt: pymupdf ohne Untergrenze >=2.2 (Brotli 1.2.1, CVE-2026-111497)
 - requirements-pdf-macos-intel.txt traegt nicht genau pymupdf==1.28.2

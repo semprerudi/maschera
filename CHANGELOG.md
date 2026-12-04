@@ -107,8 +107,9 @@ nicht einzeln veröffentlicht wurde.
   frischen Klon rot (Gegenprüfung 4.12.2026).
 - Docker-Abbild und AppImage lassen Testprogramme und Header von torch weg (rund 170 MB),
   die MASCHERA nie lädt.
-- Windows- und Mac-Pakete lassen `kernels` weg, das transformers neu mitbringt: es lädt
-  Rechenkerne aus dem Netz nach und liess die eingefrorenen Pakete nicht starten.
+- transformers 5.26 lädt ohne Angabe Rechenkerne vom Hub nach (Paket `kernels`). MASCHERA
+  schaltet das ab (`use_kernels=False`, `USE_HUB_KERNELS=NO`), und die Windows- und
+  Mac-Pakete lassen `kernels` ganz weg; eingefroren liess es sie nicht starten.
 - Neue Prüfung im echten Browser: Konsole ohne Fehler, versteckte Teile wirklich unsichtbar,
   Tabulatortaste bleibt im Dialog, Fokusrahmen, Beispiel maskiert, Handybreite ohne
   seitliches Rollen.

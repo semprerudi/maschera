@@ -26,6 +26,10 @@ SCHALTER = {
     "HF_HUB_OFFLINE": "1",
     "TRANSFORMERS_OFFLINE": "1",
     "HF_HUB_DISABLE_TELEMETRY": "1",
+    # transformers 5.26 laedt sonst Rechenkerne vom Hub (Paket `kernels`),
+    # auch beim Laden eines lokalen Modells. Gilt fuer jedes Laden, auch in
+    # den Werkzeugen; `core/inference.py` sagt es zusaetzlich ausdruecklich.
+    "USE_HUB_KERNELS": "NO",
 }
 
 

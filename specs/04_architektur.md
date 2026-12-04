@@ -13,10 +13,10 @@ flowchart TB
     B["Browser<br>app/app.py"]
     W["Serverbetrieb<br>app/wsgi.py, Docker"]
   end
-  UI["Oberfläche<br>app/static: index.html, maschera.css,<br>maschera.js, seiten.js"]
+  UI["Oberfläche<br>app/static: index.html, maschera.css,<br>app/static/js/, seiten.js"]
   API["Flask-Kern<br>app/serve.py"]
   subgraph kette[Kette in core/]
-    D["Datei lesen<br>tools/dokumente.py"]
+    D["Datei lesen<br>core/dokumente.py"]
     R["Stufe 1 und 2<br>recognizers.py, detectors.py"]
     M["Stufe 3 Modell<br>inference.py"]
     U["Eigene Regeln<br>user_rules.py"]
@@ -60,8 +60,15 @@ Minimum über alle Token, die sie überschneiden, nicht nur die enthaltenen.
 1. Modelltreffer unter der Schwelle ihres Tags fallen weg. Ein Tag ohne Schwelle läuft
    durch.
 2. Modellspannen werden auf Wortgrenzen ausgedehnt, nie verworfen, höchstens 50 Zeichen
-   je Seite. Wortzeichen sind Buchstaben, Ziffern, `_`, `'` und `’`.
-3. Muster laufen, eigene Regeln kommen gleichrangig dazu.
+   je Seite. Wortzeichen sind Buchstaben, Ziffern, `_`, `'` und `’`. Kennungen
+   (`CASE_ID`, `PATIENT_ID`, `ZSR_RCC`, `IDDOC`, `INSURANCE_CARD`) werden zusätzlich über
+   Punkt, Strich und Schrägstrich hinweg auf die ganze Nummer ausgedehnt; eine Spanne nur
+   aus Satzzeichen fällt weg (seit 2.7.0). Danach `formen_pruefen`: Satzzeichen am Rand
+   weg (ein Punkt nur am Anfang), Namen nach einem Titel als `FULLNAME`, Rollenkürzel als
+   `JOBTITLE`, Personenkürzel nach einem Namen als `FULLNAME`; eine Art mit falscher Form
+   (`EMAIL` ohne «@») bleibt maskiert und wird `FULLNAME`, wenn sie ein Kürzel ist.
+3. Muster laufen, eigene Regeln kommen dazu. Bei gleicher Länge gewinnt die eigene Regel
+   vor dem Packmuster (seit 2.7.0), sonst die längere Spanne.
 4. Ein Modelltreffer auf einem Stufe-1-Tag ohne gültige Prüfsumme fällt weg.
 5. Alle Spannen werden sortiert und der Reihe nach behalten, wenn ihre Stelle frei ist.
    Sortiert wird nach: Stufe 1 zuerst, alle anderen gleich; dann die angehängten Tags
@@ -113,7 +120,14 @@ von Platzhaltern. Das ist Dekodieren, nicht Raten. Ein fett gesetzter Platzhalte
 | Ort | Aufgabe |
 |---|---|
 | `core/recognizers.py`, `core/detectors.py` | Stufe 1 und 2: Muster, Anker, Prüfsummen, Erkenner ohne Regex |
-| `core/inference.py` | Fenster über lange Texte, Modellläufer (torch, ONNX), `merge`, `filter_text` |
+| `core/inference.py` | Fenster über lange Texte, beide Modellläufer (torch, ONNX), `merge`, `filter_text` |
+| `core/dokumente.py` | Dateien lesen (PDF, DOCX, Mail), im eigenen Prozess mit Zeitgrenze |
+| `core/mitschreiber.py` | behält die Vertrauenswerte des Modells für die Anzeige |
+| `app/serve.py` | Fassung, Zustand des Dienstes, der Durchlauf, `baue()` setzt die Teile zusammen |
+| `app/dienst_waechter.py` | vor und nach jedem Endpunkt: Wirtsname, fremde Seiten, Sicherheitskopfzeilen |
+| `app/dienst_system.py`, `dienst_maskieren.py`, `dienst_einstellungen.py` | die Endpunkte in drei Gruppen (seit 2.7.0) |
+| `app/dienst_antworten.py`, `dienst_hilfen.py` | Fehler und Absagen; Hilfen ohne Zustand |
+| `app/fenster.py` | eigenes Fenster: Start, Dienst, `main`; die Teile in `fenster_start.py` (Startseite, Berechtigungen), `fenster_tray.py` (Infobereich, Neustart), `fenster_modell.py` (Modell holen), `fenster_port.py` (seit 2.7.0) |
 | `core/masking.py` | Überlappungen, Propagation, Platzhalter, Wörterbuch, `restore` |
 | `core/user_rules.py` | Eigene Regeln des Anwenders |
 | `core/vorlieben.py`, `core/vorlagen.py`, `core/einstellungen.py` | Die drei übrigen Einstellungsdateien |
@@ -122,10 +136,9 @@ von Platzhaltern. Das ist Dekodieren, nicht Raten. Ein fett gesetzter Platzhalte
 | `core/neueste.py` | «Nach Updates suchen», nur auf Klick |
 | `core/hinweise.py` | Hinweise mit Schlüssel, damit sie übersetzbar bleiben |
 | `core/einmalig.py`, `core/prozess.py`, `core/ausgabe.py`, `core/symbol.py` | Betrieb des Fensters: nur ein Prozess, Prozessname, Ausgabe, Symbol |
-| `core/injector.py`, `core/alignment.py`, `core/evaluate.py` | Trainingsdaten, Ausrichtung auf BIO, Auswertung |
-| `app/serve.py` | Alle Endpunkte, Wirtsprüfung, Content Security Policy |
+| `core/alignment.py`, `core/evaluate.py` | Ausrichtung auf BIO, Auswertung |
+| `core/pruefsummen.py` | Prüfsummen, die in jedem Land gelten (IBAN, seit 2.7.0) |
 | `app/app.py` | Liefert die Oberfläche aus und stellt das Thema ein |
-| `app/fenster.py` | Fenster, Tray, Erststart, Portwahl, Neustart |
 | `app/wsgi.py` | Einstieg für einen richtigen WSGI-Server |
 | `app/static/` | Oberfläche, Schriften, Willkommensbilder |
 | `packs/ch/` | Alles Länderspezifische als Daten |
@@ -192,7 +205,7 @@ packs/
    ├─ bezeichnungen.yaml   Tagnamen in vier Sprachen
    ├─ modell.json          woher das Modell kommt, Grösse, Prüfsummen
    ├─ validators/          Prüfsummen
-   ├─ generators/          Identifikatoren
+   ├─ generators/          Identifikatoren; injector.py erzeugt Trainingsdaten
    ├─ nomenclatures/
    │  ├─ build.py          raw → normalisiert, reproduzierbar
    │  ├─ raw/              (nicht im Repository) Downloads
@@ -204,15 +217,24 @@ packs/
 
 ### Adapter-Interface
 
+Als Typ steht sie seit 2.7.0 in `packs/__init__.py` (`Pack`, ein `Protocol`); der Kern
+annotiert seine `pack`-Parameter damit.
+
 ```python
 def get_tags()          -> tuple[Tag, ...]      # in der eingefrorenen Reihenfolge
 def get_labels()        -> tuple[str, ...]      # BIO-Liste, stabile Reihenfolge
 def get_label_hash()    -> str                  # Fingerabdruck des Labelvertrags
 def get_bezeichnungen(sprache) -> dict[str, str]
+def get_gruppen()        -> dict[str, list[str]] # Gruppe -> Tags (seit 2.7.0)
 def get_actions()       -> dict[str, str]       # mask | tag_only
 def get_thresholds()    -> dict[str, float]     # aus Budget, Ausnahmen je Tag
 def get_placeholders()  -> dict[str, str]
 def validate()          -> list[str]            # Befunde, leer = in Ordnung
+def get_validators()    -> dict[str, Callable]  # Tag -> Prüfsumme (seit 2.7.0)
+def get_generators()    -> dict[str, Callable]  # Tag -> Generator, nur Training
+NAME: str                                       # Kürzel, gleich dem Verzeichnis
+SPRACHEN: tuple[str, ...]                       # Sprachen des Packs
+PACK_DIR: Path                                  # Verzeichnis des Packs
 ```
 
 ### Drei Fallen

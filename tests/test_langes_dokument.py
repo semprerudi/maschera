@@ -14,9 +14,14 @@ Stufe-2-Treffer (URL, Datum, Postleitzahl).
     14 000 Zeichen -> 512 Token   (abgeschnitten)
     ohne Abschneidung -> 3603 Token
 
-⚠️ Es gibt ZWEI Laeufer — torch fuer Messungen, ONNX beim Anwender —,
-und beide muessen es koennen. Eine Pruefung nur ueber torch saehe den
-Weg nicht, den der Anwender geht.
+⚠️ Es gibt ZWEI Laeufer, und beide muessen es koennen: torch ist der
+ausgelieferte (EN-012: AppImage, Flatpak, Windows, Mac mit Apple-Chip,
+Docker), ONNX laeuft auf Intel-Macs (EN-037). Eine Pruefung nur ueber
+einen saehe den Weg des anderen nicht.
+
+Seit der Gesamtanalyse vom 1.12.2026 (G16) misst Punkt 3 jeden Laeufer,
+dessen Modell da ist. Vorher brauchte er das ONNX-Modell unter `release/`;
+in einem Klon mit `runs/ch-v71f` lief damit der ausgelieferte Weg nie.
 
 ⚠️ Ein Testset aus kurzen Golddokumenten (unter 512 Token) kann diesen
 Fehler STRUKTURELL nicht sehen. Diese Pruefung stellt den Fall deshalb
@@ -103,25 +108,44 @@ else:
         print(f"   OK   roh {vorher} Token, im Scorer {nachher}")
 
 
-print("\n3. Ein Name am SCHLUSS wird gefunden")
-if not (MODELL / "model.onnx").is_file():
-    uebersprungen.append(f"{MODELL}/model.onnx fehlt")
-    print(f"   ⚠ NICHT GELAUFEN — {MODELL}/model.onnx fehlt.")
-else:
-    from core.inference import OnnxScorer
-    s = OnnxScorer(str(MODELL))
+print("\n3. Ein Name am SCHLUSS wird gefunden, von jedem Laeufer")
+
+
+def laeufer():
+    """(Name, Scorer) fuer jedes Modell, das hier liegt."""
+    if (TRAINING / "model.safetensors").is_file():
+        try:
+            from evaluate_model import TorchScorer
+            yield "torch", TorchScorer(str(TRAINING))
+        except ImportError as e:
+            uebersprungen.append(f"torch fehlt ({e})")
+    else:
+        uebersprungen.append(f"{TRAINING} fehlt")
+    if (MODELL / "model.onnx").is_file():
+        from core.inference import OnnxScorer
+        yield "ONNX", OnnxScorer(str(MODELL))
+    else:
+        uebersprungen.append(f"{MODELL}/model.onnx fehlt")
+
+
+_gemessen = []
+for _name, s in laeufer():
+    _vor = len(failures)
     spannen = [x for x in s.score(TEXT)
                if x.tag in ("FULLNAME", "GIVENNAME")]
     getroffen = [p for p in STELLEN
                  if any(p <= x.start < p + len(NAME) for x in spannen)]
     check(STELLEN[-1] in getroffen,
-          f"das Vorkommen bei Zeichen {STELLEN[-1]} wurde NICHT gefunden — "
-          f"getroffen: {getroffen}. Genau hier steht bei einer Mail die "
-          f"Signatur")
+          f"{_name}: das Vorkommen bei Zeichen {STELLEN[-1]} wurde NICHT "
+          f"gefunden — getroffen: {getroffen}. Genau hier steht bei einer "
+          f"Mail die Signatur")
     check(len(getroffen) == 3,
-          f"nur {len(getroffen)} von 3 Vorkommen gefunden")
-    if not failures:
-        print(f"   OK   3 von 3 Vorkommen, {len(spannen)} Namensspannen")
+          f"{_name}: nur {len(getroffen)} von 3 Vorkommen gefunden")
+    if len(failures) == _vor:
+        print(f"   OK   {_name}: 3 von 3 Vorkommen, {len(spannen)} Namensspannen")
+    _gemessen.append(_name)
+if not _gemessen:
+    print("   ⚠ NICHT GELAUFEN — kein Modell da.")
 
 
 print("\n4. Beide Laeufer sehen dasselbe")
@@ -154,7 +178,7 @@ else:
               f"{gemeinsam} deckungsgleich")
     except ImportError as e:
         uebersprungen.append(f"torch fehlt ({e})")
-        print(f"   ⚠ NICHT GELAUFEN — torch fehlt.")
+        print("   ⚠ NICHT GELAUFEN — torch fehlt.")
 
 
 print()
@@ -171,4 +195,8 @@ if uebersprungen:
 if failures:
     print(f"{len(failures)} Pruefung(en) fehlgeschlagen.")
     raise SystemExit(1)
-print("Lange Dokumente werden ganz gesehen.")
+if uebersprungen:
+    # Keine Entwarnung, wenn etwas fehlte (Gesamtanalyse 1.12.2026, G16).
+    print("Was lief, ist in Ordnung; das Uebersprungene steht oben.")
+else:
+    print("Lange Dokumente werden ganz gesehen.")

@@ -187,18 +187,15 @@ die Anwendung.
 
 | | warum |
 |---|---|
-| `packs/*/nomenclatures/` | rund 100 MB, und **die Laufzeit liest sie nicht**. Nur `core/injector.py` greift darauf zu, und der erzeugt synthetische Trainingsdaten |
+| `packs/*/nomenclatures/` | rund 100 MB, und **die Laufzeit liest sie nicht**. Nur `packs/ch/generators/injector.py` greift darauf zu, und der erzeugt synthetische Trainingsdaten |
 | `runs/*` ausser `ch-v71f` | andere Trainingsläufe |
 | `release/` | der ONNX-Bau |
 | `*.jsonl` | Trainingsdaten |
 | `tests/`, `docs/`, `beispiele/` | Entwicklung |
 
-⚠️ Aus `tools/` gehen **drei** Dateien mit: `dokumente.py`,
-`filter_document.py` und `evaluate_model.py` (dort steht `TorchScorer`).
-`evaluate_model` wird erst im Rumpf von `Zustand.__init__` geholt; ein
-blosses `import serve` findet es nicht. Fehlt eine, stirbt der Container
-erst beim **Start**, nicht beim Bauen. `tests/test_fenster.py` Punkt 12
-hält alle Verpackungen gegen die Importe in `app/`.
+Aus `tools/` geht seit 2.7.0 **nichts** mit: Dokumentleser, Mitschreiber und
+`TorchScorer` liegen in `core/`. `tests/test_fenster.py` Punkt 12 hält fest, dass
+`app/` nichts aus `tools/` importiert und keine Verpackung etwas daraus mitnimmt.
 
 ---
 

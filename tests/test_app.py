@@ -40,8 +40,8 @@ except ImportError:
     print("UEBERSPRUNGEN: Flask nicht installiert.")
     raise SystemExit(0)
 
-from app import baue_mit_oberflaeche  # noqa: E402
-from serve import Zustand  # noqa: E402
+from app import baue_mit_oberflaeche
+from serve import Zustand
 
 ORDNER = tempfile.TemporaryDirectory()
 z = Zustand("ch", regeln_pfad=str(Path(ORDNER.name) / "regeln.yaml"))
@@ -175,7 +175,7 @@ print("   OK   keine Erkennung im Browser")
 print("8. `serve.py` laeuft weiter ohne Oberflaeche")
 # Der Serverbetrieb braucht keine Oberflaeche, und `tests/test_api.py` prueft
 # weiterhin den nackten Kern. Beide Wege muessen getrennt lauffaehig bleiben.
-from serve import baue  # noqa: E402
+from serve import baue
 nackt = baue(z).test_client()
 check(nackt.get("/api/zustand").status_code == 200, "Kern antwortet nicht")
 check(nackt.get("/").status_code == 404,
@@ -199,11 +199,15 @@ check("css" in a.headers.get("Content-Type", ""),
 print(f"   OK   maschera.css und {len(schriften)} Schriften erreichbar")
 
 print("10. Die Oberflaechenlogik wird ausgeliefert")
-a = c.get("/maschera.js")
-check(a.status_code == 200, f"/maschera.js -> {a.status_code}")
-js = a.get_data(as_text=True)
-check("javascript" in a.headers.get("Content-Type", "").lower(),
-      f"falscher Typ: {a.headers.get('Content-Type')!r}")
+# Seit 2.7.0 in Teilen unter `js/`, in der Folge von `index.html`.
+from oberflaeche_quelle import js_dateien, js_text
+js = ""
+for _teil in js_dateien():
+    a = c.get(f"/js/{_teil.name}")
+    check(a.status_code == 200, f"/js/{_teil.name} -> {a.status_code}")
+    check("javascript" in a.headers.get("Content-Type", "").lower(),
+          f"falscher Typ: {a.headers.get('Content-Type')!r}")
+    js += a.get_data(as_text=True) + "\n"
 check("/api/anonymisieren" in js, "ruft /api/anonymisieren nicht auf")
 # ⚠️ `innerHTML` mit Serverdaten waere der Weg, ueber den Dokumentinhalt zu
 # ausfuehrbarem Markup wird. Der Text stammt aus einer Datei des Anwenders,
@@ -212,10 +216,10 @@ check("/api/anonymisieren" in js, "ruft /api/anonymisieren nicht auf")
 # Kommentare ausnehmen: sonst schlaegt die Pruefung an der Warnung an, die
 # vor der Sache warnt.
 js_code = re.sub(r"/\*.*?\*/|//[^\n]*", "", js, flags=re.S)
-check("innerHTML" not in js_code, "maschera.js benutzt innerHTML")
-check("outerHTML" not in js_code, "maschera.js benutzt outerHTML")
+check("innerHTML" not in js_code, "die Oberflaeche benutzt innerHTML")
+check("outerHTML" not in js_code, "die Oberflaeche benutzt outerHTML")
 check("insertAdjacentHTML" not in js_code,
-      "maschera.js benutzt insertAdjacentHTML")
+      "die Oberflaeche benutzt insertAdjacentHTML")
 print(f"   OK   {len(js)} Zeichen, kein innerHTML")
 
 print("11. Maskieren laeuft ueber die Kette, nicht im Browser")
@@ -234,7 +238,7 @@ check("IBAN" in tags, f"IBAN fehlt, gefunden: {sorted(tags)}")
 print(f"   OK   {len(d['spans'])} Fundstellen: {', '.join(sorted(tags))}")
 
 print("12. Jeder Platzhalter passt auf das Muster der Oberflaeche")
-# ⚠️ Dasselbe Muster steht in `maschera.js` und in `docs/API_OBERFLAECHE.md`.
+# ⚠️ Dasselbe Muster steht in `app/static/js/` und in `docs/API_OBERFLAECHE.md`.
 # Faellt eines auseinander, faerbt die Oberflaeche einen Platzhalter nicht
 # ein — und ein nicht eingefaerbter Platzhalter sieht aus wie gewoehnlicher
 # Text, also wie etwas, das man stehen lassen kann.
@@ -247,7 +251,7 @@ for s in d["spans"]:
         check(bool(PH.fullmatch(s["platzhalter"])),
               f"Platzhalter passt nicht aufs Muster: {s['platzhalter']!r}")
 check(PH.pattern in js.replace("\\\\", "\\") or
-      "PH_RE" in js, "maschera.js kennt das Platzhaltermuster nicht")
+      "PH_RE" in js, "app/static/js/ kennt das Platzhaltermuster nicht")
 print(f"   OK   {len(gefunden)} Platzhalter, alle erkennbar")
 
 print("13. Woerterbuch und Kennzahlen kommen mit")
@@ -438,7 +442,7 @@ check("grep '^X-AppImage-Version=' $BAU/maschera.desktop" in _bau,
 # `START_SAETZE`; im Quelltext steht nur die Vorlage `__SATZ__`. Geprueft
 # wird deshalb die GERENDERTE Seite, je Sprache. Das faengt zwei Dinge auf
 # einmal: das Wort, und dass die Vorlage ueberhaupt gefuellt wird.
-import fenster as _fenster  # noqa: E402
+import fenster as _fenster
 
 check(set(_fenster.START_SAETZE) == {"de", "fr", "it", "en"},
       "der Startbildschirm kennt nicht genau die vier Bediensprachen")
@@ -508,7 +512,7 @@ for _rest in ("__SAETZE__", "__ORTE__", "__SPRACHE__", "__SCHRITT__"):
 
 # Alle vier Sprachen muessen IN der Seite liegen — sonst kann der
 # Schalter nicht ohne Neuladen wechseln, und genau das ist sein Zweck.
-import json as _js_ob                                           # noqa: E402
+import json as _js_ob
 _i = _seite_ob.index("const SAETZE = ") + len("const SAETZE = ")
 _j = _seite_ob.index(";\n", _i)
 try:
@@ -522,7 +526,7 @@ check(set(_eingebettet) == {"de", "fr", "it", "en"},
 
 # ⚠️ UND DAS SKRIPT MUSS PARSEN. Das ist die Pruefung, die den Fehler von
 # heute gefunden haette.
-import shutil as _sh_ob, subprocess as _sp_ob, tempfile as _tf_ob  # noqa: E402
+import shutil as _sh_ob, subprocess as _sp_ob, tempfile as _tf_ob
 _skript = _seite_ob[_seite_ob.index("<script>") + 8:
                     _seite_ob.index("</script>")]
 if _sh_ob.which("node") is None:
@@ -663,8 +667,8 @@ print("\n21. Jede Antwort traegt die Sicherheitskopfzeilen")
 #
 # ⚠️ Auf JEDER Antwort, auch auf einem 404. Eine Liste der Antworten, die
 # sie tragen, waere beim naechsten Endpunkt wieder unvollstaendig.
-import re as _re21  # noqa: E402
-for _pfad in ("/", "/maschera.js", "/maschera.css", "/api/zustand",
+import re as _re21
+for _pfad in ("/", "/js/grund.js", "/maschera.css", "/api/zustand",
               "/gibt-es-nicht.txt"):
     _a = c.get(_pfad)
     check(_a.headers.get("Content-Security-Policy"),
@@ -764,12 +768,11 @@ for _t23 in ("dunkel", "hell"):
     check(f':root[data-thema="{_t23}"] .kopfzeile .logo {{ background-image: '
           f'url("maske.svg#{_t23}")' in _css23,
           f"die Kopfzeile folgt der Wahl «{_t23}» nicht")
-check('"maske.svg#" + z.thema' in (STATIC / "maschera.js").read_text(
-    encoding="utf-8"), "die Bilder der Maske folgen der Farbwahl nicht")
+check('"maske.svg#" + z.thema' in js_text(), "die Bilder der Maske folgen der Farbwahl nicht")
 # Das SYMBOL kennt kein Thema: es bekommt den hellen Aussenrand.
-import sys as _sys23  # noqa: E402
+import sys as _sys23
 _sys23.path.insert(0, str(WURZEL))
-from core.symbol import MASSE as _M23, symbol as _sym23  # noqa: E402
+from core.symbol import MASSE as _M23, symbol as _sym23
 _s23 = _sym23(_svg23)
 _b23 = [float(g) for g in _M23.search(_s23).groups()]
 check(_b23[2] == _b23[3], "das Symbol ist nicht quadratisch")
@@ -785,12 +788,47 @@ for _datei23, _muss23 in (
         ("tools/paket/ch.maschera.Maschera.yml", "symbol_quadrat.py")):
     check(_muss23 in (WURZEL / _datei23).read_text(encoding="utf-8"),
           f"{_datei23} zeichnet das Symbol nicht ueber core/symbol.py")
-_f23 = (WURZEL / "app" / "fenster.py").read_text(encoding="utf-8")
+_f23 = "\n".join(_p.read_text(encoding="utf-8") for _p in [WURZEL / "app" / "fenster.py", *sorted((WURZEL / "app").glob("fenster_*.py"))])
 check(_f23.count("_symbol(") >= 2 and "quadratisch(" not in _f23,
       "fenster.py: Ablagefach oder Fenster zeichnen die rohe Maske")
 if not failures:
     print("   OK   App: System, #dunkel/#hell, data-thema; Symbol: Rand, "
           "quadratisch, alle Wege")
+
+print("\n24. Der WSGI-Einstieg verhaelt sich, wie er sagt (Gesamtanalyse G17)")
+# Bisher nur am Quelltext geprueft. Hier wird `app/wsgi.py` wirklich
+# importiert, in einem Unterprozess mit sauberer Umgebung: ohne Angabe zum
+# Modell bricht er ab, ein unbekannter Pack scheitert, und mit
+# MASCHERA_OHNE_MODELL=1 antwortet die Anwendung (der einzige Fall, der
+# ohne Modell auf der Platte pruefbar ist).
+import os as _os24
+import subprocess as _sp24
+_W24 = Path(__file__).resolve().parent.parent
+_probe24 = (
+    "import app.wsgi as w\n"
+    "c = w.anwendung.test_client()\n"
+    "d = c.get('/api/zustand').get_json()\n"
+    "print('ZUSTAND', d['pack'], d['ohne_modell'], d['version'])\n"
+    "print('WURZEL', c.get('/').status_code)\n")
+def _wsgi24(**env):
+    e = {k: v for k, v in _os24.environ.items() if not k.startswith("MASCHERA_")}
+    e.update(env)
+    return _sp24.run([sys.executable, "-c", _probe24], cwd=_W24, env=e,
+                     capture_output=True, text=True, timeout=120)
+_ohne24 = _wsgi24()
+check(_ohne24.returncode != 0 and "ABBRUCH" in _ohne24.stderr + _ohne24.stdout,
+      f"wsgi ohne Modellangabe lief an: rc={_ohne24.returncode}")
+_fremd24 = _wsgi24(MASCHERA_OHNE_MODELL="1", MASCHERA_PACK="xx")
+check(_fremd24.returncode != 0 and "xx" in _fremd24.stderr,
+      f"wsgi mit unbekanntem Pack lief an: rc={_fremd24.returncode}")
+_gut24 = _wsgi24(MASCHERA_OHNE_MODELL="1")
+_zeilen24 = dict(z.split(" ", 1) for z in _gut24.stdout.splitlines() if " " in z)
+check(_gut24.returncode == 0 and _zeilen24.get("ZUSTAND", "").startswith("ch True ")
+      and _zeilen24.get("WURZEL") == "200",
+      f"wsgi ohne Modell antwortet nicht wie erwartet: rc={_gut24.returncode} "
+      f"{_gut24.stdout[-200:]!r} {_gut24.stderr[-300:]!r}")
+if not any("wsgi" in f for f in failures):
+    print("   OK   Abbruch ohne Modellangabe, unbekannter Pack scheitert, ohne Modell antwortet er")
 
 print()
 if failures:

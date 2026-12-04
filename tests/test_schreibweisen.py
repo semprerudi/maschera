@@ -28,16 +28,16 @@ from pathlib import Path
 WURZEL = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(WURZEL), str(WURZEL / "tools")]
 
-from core import modell  # noqa: E402
+from core import modell
 
 ORT = modell.suche(modell.manifest("ch")["name"])
 if ORT is None:
     print("UEBERSPRUNGEN: kein Modell (runs/ oder ~/.local/share/maschera/modelle/)")
     raise SystemExit(0)
 
-from core.inference import filter_text  # noqa: E402
-from evaluate_model import TorchScorer  # noqa: E402
-from packs import load_pack  # noqa: E402
+from core.inference import filter_text
+from evaluate_model import TorchScorer
+from packs import load_pack
 
 PACK = load_pack("ch")
 SCORER = TorchScorer(str(ORT), 512)

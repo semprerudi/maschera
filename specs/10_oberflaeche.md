@@ -1,7 +1,7 @@
 # Oberfläche
 
-Eine Seite, keine Fremdbibliotheken: `index.html`, `maschera.css`, `maschera.js`
-und `seiten.js`. Alle Kennungen stehen in [elemente.md](erzeugt/elemente.md),
+Eine Seite, keine Fremdbibliotheken: `index.html`, `maschera.css`, `seiten.js` und die
+Teile unter `app/static/js/` (seit 2.7.0, in der Folge von `index.html`; NFA-077). Alle Kennungen stehen in [elemente.md](erzeugt/elemente.md),
 alle Beschriftungen in [texte.md](erzeugt/texte.md), Hilfe und Willkommen in
 [seiten.md](erzeugt/seiten.md).
 
@@ -77,7 +77,8 @@ die Länge der Wörter je Sprache zählt.
 Gestapelt ist jede Kachel fest 4/5 dessen hoch, was unter Kopfzeile und Schrittleiste
 bleibt (`--kachel-frei`), leer wie gefüllt und bei jeder Fensterhöhe (seit 2.5.1). Steht
 eine Kachel oben, ist von der nächsten das letzte Fünftel zu sehen. Was nicht passt,
-rollt in der Kachel. In 2.5 galt eine Mindesthöhe (zwei Hälften, im niedrigen Fenster
+rollt in der Kachel. Im sehr schmalen, hohen Fenster wird eine Kachel höchstens 5/3 so
+hoch wie breit, also Hochformat 3 zu 5 (seit 2.7.0, T-OBERFLAECHE-99). In 2.5 galt eine Mindesthöhe (zwei Hälften, im niedrigen Fenster
 eine ganze); gefüllt wuchs die Kachel über sie hinaus, auch auf Handys im Format 21:9.
 
 Gestapelt fehlt im Vokabular die Spalte «Typ» (seit 2.5): der Typ steht schon in der ID,
@@ -196,7 +197,19 @@ Regeln für alle Dialoge:
 
 In dieser Reihenfolge: Willkommen, Bedienung, Hilfe, Fehler melden, Kontakt, maschera.ch,
 Herunterladen, Versionshinweise, Nach Updates suchen, Quellcode auf GitHub, Impressum, Im Browser öffnen. Die Liste steht in
-`app/static/adressen.json`. Hilfe, Impressum, Willkommen, Bedienung und Versionshinweise liegen im Paket.
+`app/static/adressen.json`. Hilfe, Impressum, Willkommen, Bedienung, Fehler melden und Versionshinweise liegen im Paket.
+
+**Fehler melden** (seit 2.7.0) öffnet einen Dialog statt GitHub: was in eine Meldung gehört,
+die Warnung, nie echte Personendaten einzufügen, und die Systeminfo (Fassung, Paketart,
+Betriebssystem mit Prozessorart, Python, Modellname, Labelvertrag, Sprache der Oberfläche, aus
+`GET /api/zustand`; kein Text, kein Pfad, kein Rechnername). «Kopieren und GitHub öffnen»
+kopiert sie und öffnet die Vorlage `.github/ISSUE_TEMPLATE/fehler.yml`; die Systeminfo geht nicht
+in der Adresse mit, nichts verlässt den Rechner vor dem Absenden. Darunter der private Weg für
+Sicherheitslücken und «Kontakt» für Meldungen ohne GitHub-Konto.
+
+**Tastatur** (seit 2.6.0): In einem offenen Dialog läuft Tab im Kreis und nicht in die Seite
+dahinter. Wer mit Tab geht, sieht in den randlosen Textfeldern einen Rahmen; ein Mausklick
+nimmt ihn wieder weg, dort bleibt es beim Schreibstrich. Prüfung: T-OBERFLAECHE-99.
 
 **Versionshinweise** (seit 2.5) zeigen je Fassung einen Titel mit Nummer und Datum,
 darunter die Punkte, neueste zuerst. Der Text ist derselbe wie bei den Releases auf
@@ -209,7 +222,7 @@ kleine Markdown-Teilmenge (Zwischentitel, Aufzählung, fett, schräg, Code), geb
 
 ## Tastatur
 
-- **Tab** folgt dem Arbeitsweg `ARBEITSWEG` in `maschera.js`, in dieser Folge:
+- **Tab** folgt dem Arbeitsweg `ARBEITSWEG` in `app/static/js/ansicht.js`, in dieser Folge:
   `orig`, `knopf-maskieren`, `maskiert` oder im Bearbeiten `maskiert-feld`,
   `knopf-uebernahme`, gestapelt `knopf-uebernahme-vok`, `knopf-vorlagen`, `prompt`, `knopf-senden`, `antwort04`,
   `knopf-einpflegen04`, `final`, `knopf-final-kopieren`, dann `knopf-neu`, gestapelt

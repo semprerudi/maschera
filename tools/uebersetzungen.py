@@ -5,7 +5,7 @@
 
 Die Saetze stehen in drei Dateien, und jede hat ihren Grund:
 
-    app/static/maschera.js   `I18N` — Beschriftung, Meldungen, Hinweise
+    app/static/js/texte.js   `I18N` — Beschriftung, Meldungen, Hinweise
     app/fenster.py           `START_SAETZE` — der Startbildschirm, der steht,
                              bevor die Oberflaeche geladen ist; dazu
                              `TRAY_WORTE` und `SPEICHERN_UNTER`
@@ -31,13 +31,13 @@ from pathlib import Path
 WURZEL = Path(__file__).resolve().parent.parent
 SPRACHEN = ("de", "fr", "it", "en")
 
-# Holt `I18N` aus `maschera.js`, ohne die Datei auszufuehren — sie braucht
+# Holt `I18N` aus `app/static/js/texte.js`, ohne die Datei auszufuehren — sie braucht
 # einen Browser. Ausgeschnitten wird der Block von `const I18N = {` bis zur
 # ersten Zeile `};` und als Ausdruck ausgewertet.
 _NODE = r"""
 const fs = require("fs"), vm = require("vm"), path = require("path");
 const w = process.argv[1];
-const js = fs.readFileSync(path.join(w, "app/static/maschera.js"), "utf8");
+const js = fs.readFileSync(path.join(w, "app/static/js/texte.js"), "utf8");
 const a = js.indexOf("const I18N = {");
 const b = js.indexOf("\n};", a);
 if (a < 0 || b < 0) { console.error("I18N nicht gefunden"); process.exit(1); }
@@ -102,7 +102,7 @@ def zeilen() -> list[list[str]]:
     tabellen.append(("oberflaeche", je))
     # 2. Startbildschirm
     sys.path[:0] = [str(WURZEL), str(WURZEL / "app"), str(WURZEL / "tools")]
-    import fenster  # noqa: E402
+    import fenster
     je = {}
     for s in SPRACHEN:
         je[s] = {}

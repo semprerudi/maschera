@@ -4,7 +4,7 @@
 
 | Set | Ort | Zweck |
 |---|---|---|
-| **Synthetisch** | aus der Haltezone erzeugt (`tools/mess_synthetisch.py`) | reproduzierbar, Erzeuger, Keim und Code-Stand genügen |
+| **Synthetisch** | aus der Haltezone erzeugt (`tools/mess_synthetisch.py`) | reproduzierbar mit denselben Namenslisten, Erzeuger, Keim und Code-Stand; ohne gebaute Listen bricht die Messung ab (seit 2.6.0) |
 | **Dokument-Testset** | lokal, nie im Repository | echte Dokumentarten, Personendaten durch Nomenklaturwerte ersetzt |
 
 **Wer nur auf synthetischen Daten aus dem eigenen Generator misst, misst,
@@ -20,7 +20,9 @@ nur seine Zahlen. Siehe [09 Evaluation](09_evaluation.md).
 **Der Report weist die Fehlerbudget-Klassen getrennt aus** ([06 Erkennung](06_erkennung.md))
 und nennt die **Leckrate**, den gewichteten Anteil der Entitäten, die
 maskiert werden müssten und es nicht wurden, mit der absoluten Zahl
-daneben.
+daneben. Gezählt werden nur offene Buchstaben und Ziffern; Leerraum und seit 2.7.0 auch
+Satzzeichen neben einem Platzhalter (Anführungszeichen, Bindestrich, Komma) sind kein Leck.
+Die Zahlen bis 2.6.0 zählten Satzzeichen mit und sind deshalb etwas höher.
 
 ## Messen
 

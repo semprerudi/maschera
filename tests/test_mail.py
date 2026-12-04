@@ -21,7 +21,7 @@ WURZEL = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(WURZEL))
 sys.path.insert(0, str(WURZEL / "tools"))
 
-from dokumente import (entschluessle, html_zu_text, lies, mail_zu_text,  # noqa: E402
+from dokumente import (entschluessle, html_zu_text, lies, mail_zu_text,
                        text_bis_binaer)
 
 failures: list[str] = []
@@ -165,9 +165,9 @@ print("\n6. ⚠️ Ein Outlook-.msg wird als OLE2 erkannt und gelesen")
 #
 # ⚠️ Geprueft wird die SIGNATUR, nicht die Endung: eine `.msg`, die `.eml`
 # heisst, ist immer noch OLE2.
-import tempfile  # noqa: E402
+import tempfile
 
-import dokumente as _D  # noqa: E402
+import dokumente as _D
 
 # ⚠️ AN DER SIGNATUR, NICHT AN DER ENDUNG. Genau so kam sie beim Anwender
 # an: ein `.msg`, das `.eml` hiess. Ein kaputter Klumpen mit richtiger
@@ -237,7 +237,7 @@ check(_D._msg_strom(_acht, "1000") == "Grüezi Müller",
 # ⚠️ Aber NICHT still: der Sprung wird unten aufgezaehlt. Ein
 # uebersprungener Punkt, den niemand sieht, ist schlimmer als ein roter.
 try:
-    import olefile as _olefile  # noqa: E402
+    import olefile as _olefile
 except ImportError:
     _olefile = None
     uebersprungen.append(
@@ -279,7 +279,7 @@ if _olefile is not None:
     # `pymupdf`, kaputtes ZIP) flogen am Behandler in `app/serve.py` vorbei
     # und wurden zur 500. Eine saubere Absage sah im Browser aus wie ein
     # Absturz des Dienstes. Deshalb hier `ValueError` und dort beide.
-    _serve = (WURZEL / "app" / "serve.py").read_text(encoding="utf-8")
+    _serve = "\n".join(_p.read_text(encoding="utf-8") for _p in [WURZEL / "app" / "serve.py", *sorted((WURZEL / "app").glob("dienst_*.py"))])
     check("except (Exception, SystemExit)" in _serve,
           "`serve.py` faengt `SystemExit` aus den Einlesern nicht — eine "
           "Absage wird dort zur 500")
@@ -308,7 +308,7 @@ print("\n8. ⚠️ .mbox — das dritte Format auf der Liste, nie geprueft")
 # ⚠️ `.mbox` laeuft durch dieselbe Funktion wie `.eml` — aber ueber
 # `mailbox`, und deshalb braucht es einen eigenen Punkt. Jedes Format auf
 # der Liste der lesbaren braucht einen.
-import tempfile  # noqa: E402
+import tempfile
 _d = Path(tempfile.mkdtemp())
 
 _mbox = _d / "post.mbox"
@@ -361,7 +361,7 @@ check(lies(_falsch) == [],
 _ft = (WURZEL / "tools/filter_document.py").read_text(encoding="utf-8")
 check("if not dokumente:" in _ft and "LEER:" in _ft,
       "filter_document laeuft ueber eine leere Sammeldatei wortlos hinweg")
-_sv = (WURZEL / "app/serve.py").read_text(encoding="utf-8")
+_sv = "\n".join(_p.read_text(encoding="utf-8") for _p in [WURZEL / "app" / "serve.py", *sorted((WURZEL / "app").glob("dienst_*.py"))])
 check('schluessel="datei_ohne_text"' in _sv,
       "der Server meldet eine textlose Datei nicht mehr")
 if not failures:
@@ -370,9 +370,9 @@ if not failures:
 
 print()
 print("\n9. Gegenpruefung 27.11.2026: alle Textteile, weitergeleitete Mail, .msg-Datum")
-from email.mime.multipart import MIMEMultipart as _MM  # noqa: E402
-from email.mime.text import MIMEText as _MT  # noqa: E402
-from email.mime.message import MIMEMessage as _MMsg  # noqa: E402
+from email.mime.multipart import MIMEMultipart as _MM
+from email.mime.text import MIMEText as _MT
+from email.mime.message import MIMEMessage as _MMsg
 _m = _MM(); _m.attach(_MT("Erster Teil")); _m.attach(_MT("Zweiter Teil Hans Muster"))
 _t, _ = mail_zu_text(message_from_bytes(_m.as_bytes()))
 check("Zweiter Teil Hans Muster" in _t, f"zweiter Klartextteil fehlt: {_t!r}")
@@ -385,7 +385,7 @@ _m = _MM("mixed"); _m.attach(_MT("<p>html</p>", "html")); _m.attach(_MT("Klartex
 _t, _h = mail_zu_text(message_from_bytes(_m.as_bytes()))
 check("Klartext" in _t and not any(h["schluessel"] == "nur_html" for h in _h),
       f"Klartext hinter HTML verworfen: {_t!r} {_h}")
-import struct as _st9  # noqa: E402
+import struct as _st9
 _ft = 134087883000000000  # 28.11.2025 07:25 UTC
 _mitzeit = _OleDoppel({
     "__properties_version1.0": b"\0" * 32 + _st9.pack("<IIQ", (0x0039 << 16) | 0x0040, 6, _ft),
@@ -401,8 +401,8 @@ _m10 = message_from_bytes(b"From: noreply@b.example\r\nReply-To: Erfundene Perso
                           b"Bcc: verdeckt@b.example\r\nSubject: t\r\n\r\nText", policy=policy.default)
 _t10, _ = mail_zu_text(_m10)
 check("echt@b.example" in _t10 and "verdeckt@b.example" in _t10, f"Kopfzeilen fehlen: {_t10!r}")
-import tempfile as _tf10  # noqa: E402
-from core.hinweise import Abbruch as _A10  # noqa: E402
+import tempfile as _tf10
+from core.hinweise import Abbruch as _A10
 for _name10, _roh10 in (("geheim", b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\0" * 64),
                         ("brief.txt", b"\x89PNG\r\n\x1a\n" + b"\0" * 64),
                         ("null.txt", b"Text\0mit Null")):
@@ -456,7 +456,7 @@ _t, _ = mail_zu_text(_m11(b"From: a@b.example\r\nContent-Type: multipart/mixed; 
     b"Content-Type: message/rfc822\r\nContent-Transfer-Encoding: base64\r\n\r\n"
     b"RnJvbTogYm9iQGV4YW1wbGUuY2gNCg0KSGFsbG8=\r\n--X--\r\n"))
 check("bob@example.ch" in _t, f"base64-Weiterleitung: {_t!r}")
-import tempfile as _tf11  # noqa: E402
+import tempfile as _tf11
 _p11 = Path(_tf11.mkdtemp()) / "bom.mbox"
 _p11.write_bytes(b"\xef\xbb\xbfFrom a@b Mon Jan 1 00:00:00 2026\nFrom: Alice <a@b.example>\nSubject: Eins\n\nx\n\n"
                  b"From b@b Mon Jan 1 00:00:00 2026\nFrom: Bob <b@b.example>\nSubject: Zwei\n\ny\n")
@@ -477,7 +477,7 @@ _ole11 = _OleOrdner({
     "__substg1.0_1000001F": _u("Rumpf"),
 })
 _alt11 = _D.olefile_oeffnen if hasattr(_D, "olefile_oeffnen") else None
-import olefile as _of11  # noqa: E402
+import olefile as _of11
 _orig11 = _of11.OleFileIO
 _of11.OleFileIO = lambda *_a, **_k: _ole11
 try:

@@ -1,7 +1,20 @@
 #!/usr/bin/env python3
-"""Alle Pruefungen nacheinander.  python3 tools/run_tests.py"""
+"""Alle Pruefungen nacheinander.
+
+    python3 tools/run_tests.py                  alle
+    python3 tools/run_tests.py --nur fenster    nur, wessen Name oder Pfad passt
+    python3 tools/run_tests.py --streng         Uebersprungenes ist ein Fehler
+    python3 tools/run_tests.py --abdeckung      dazu die Abdeckung (coverage)
+
+Seit 2.7.0 mit Schaltern (Gesamtanalyse G18). Ein eigener Laeufer statt
+pytest bleibt: jede Pruefdatei ist ein Programm, das man auch einzeln
+startet, und «uebersprungen» wird an der Ausgabe erkannt, nicht geraten.
+"""
+import argparse
+import os
 import shutil
 import subprocess, sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -40,6 +53,8 @@ SUITE = [
     ("Fenster",         "tests/test_fenster.py"),
     ("Katalog specs/",  "tests/test_specs.py"),
     ("Oberflaechenlogik", "tests/test_oberflaeche.js"),
+    ("Browser",           "tests/test_browser.py"),
+    ("Typen",             "tests/test_typen.py"),
 ]
 
 # Pruefungen der eigenen Arbeitsumgebung werden nicht veroeffentlicht. Sie
@@ -78,6 +93,33 @@ BREITE = max(len(n) for n, _ in SUITE)
 # wurde, steht ohnehin nochmals ausgeschrieben unter der Liste.
 MARKE = 5
 
+ap = argparse.ArgumentParser(description="Alle Pruefungen nacheinander")
+ap.add_argument("--nur", metavar="MUSTER",
+                help="nur Pruefungen, deren Name oder Pfad MUSTER enthaelt")
+ap.add_argument("--streng", action="store_true",
+                help="eine uebersprungene Pruefung zaehlt als Fehler")
+ap.add_argument("--abdeckung", action="store_true",
+                help="Python-Pruefungen unter coverage, Bericht am Ende")
+ARGS = ap.parse_args()
+if ARGS.nur:
+    _m = ARGS.nur.lower()
+    SUITE = [(n, p) for n, p in SUITE if _m in n.lower() or _m in p.lower()]
+    if not SUITE:
+        raise SystemExit(f"keine Pruefung passt auf {ARGS.nur!r}")
+
+# Abdeckung: jede Python-Pruefung laeuft unter `coverage run -p`, die
+# Teildaten landen in einem Wegwerfordner und werden am Ende vereint.
+# Gemessen werden `app`, `core` und `packs`, auch in Unterprozessen
+# (Einstellungen in `pyproject.toml`).
+ABDECKUNG = None
+if ARGS.abdeckung:
+    try:
+        import coverage  # noqa: F401
+    except ImportError:
+        raise SystemExit("--abdeckung braucht `coverage` "
+                         "(requirements-dev.txt): pip install coverage")
+    ABDECKUNG = tempfile.mkdtemp(prefix="maschera-abdeckung-")
+
 fails = []
 sprung = []
 for name, path in SUITE:
@@ -89,9 +131,16 @@ for name, path in SUITE:
             sprung.append((name, "node nicht installiert"))
             continue
         befehl = ["node", path]
+    elif ABDECKUNG:
+        # Quelle, Teildaten und Unterprozesse stehen in pyproject.toml.
+        befehl = [sys.executable, "-m", "coverage", "run", path]
     else:
         befehl = [sys.executable, path]
-    r = subprocess.run(befehl, cwd=ROOT, capture_output=True, text=True)
+    umgebung = dict(os.environ)
+    if ABDECKUNG:
+        umgebung["COVERAGE_FILE"] = os.path.join(ABDECKUNG, ".coverage")
+    r = subprocess.run(befehl, cwd=ROOT, capture_output=True, text=True,
+                       env=umgebung)
     ok = r.returncode == 0
     weg = ok and uebersprungen(r.stdout)
     marke = "UEBER" if weg else ("OK" if ok else "FEHL")
@@ -105,6 +154,16 @@ for name, path in SUITE:
         sprung.append((name, grund))
     elif not ok:
         fails.append((name, r.stdout[-1500:] + r.stderr[-800:]))
+
+if ABDECKUNG:
+    _cf = {**os.environ, "COVERAGE_FILE": os.path.join(ABDECKUNG, ".coverage")}
+    subprocess.run([sys.executable, "-m", "coverage", "combine", "-q"],
+                   cwd=ROOT, env=_cf, check=False)
+    print()
+    subprocess.run([sys.executable, "-m", "coverage", "report",
+                    "--skip-empty", "--sort=cover"], cwd=ROOT, env=_cf,
+                   check=False)
+    shutil.rmtree(ABDECKUNG, ignore_errors=True)
 
 print()
 if sprung:
@@ -120,5 +179,8 @@ if sprung:
     print(f"{len(SUITE) - len(sprung)} von {len(SUITE)} Pruefungen bestanden, "
           f"{len(sprung)} uebersprungen.")
     print("Eine uebersprungene Pruefung hat NICHTS geprueft.")
-    raise SystemExit(0)
+    # Ohne `--streng` bleibt es bei 0: in der CI fehlen Modell und
+    # Namenslisten absichtlich, und dort ist Ueberspringen erwartet. Auf der
+    # Entwicklungsmaschine vor einer Auslieferung ist es ein Fehler.
+    raise SystemExit(1 if ARGS.streng else 0)
 print(f"Alle {len(SUITE)} Pruefungen bestanden.")

@@ -1,0 +1,6 @@
+# Leere Meldungen bleiben moeglich; Sicherheitsluecken gehen privat.
+blank_issues_enabled: true
+contact_links:
+  - name: Sicherheitslücke / Security issue
+    url: https://github.com/semprerudi/maschera/security/advisories/new
+    about: Vertraulich melden, nicht öffentlich. / Report privately, not in public.

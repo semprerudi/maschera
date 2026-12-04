@@ -42,8 +42,8 @@ MODELL = "ch-v71f"
 
 # Was der Quellcode zur Laufzeit liest — als Daten, unveraendert.
 DATEN = ("app", "core", "packs")
-# DREI Dateien aus `tools/`, dieselbe Liste wie im `Dockerfile`.
-WERKZEUGE = ("dokumente.py", "filter_document.py", "evaluate_model.py")
+# Aus `tools/` faehrt seit 2.7.0 nichts mehr mit: Dokumentleser,
+# Mitschreiber und torch-Laeufer liegen in `core/` (Gesamtanalyse G1).
 # Was nur zum Erzeugen und Messen da ist, steht in `draussen.txt` — der
 # einen Quelle fuer alle Verpackungen.
 DRAUSSEN = Path(__file__).with_name("draussen.txt")
@@ -68,8 +68,7 @@ def draussen() -> list[str]:
 
 # Die eigenen Module. Sie werden nicht eingefroren, sondern als Quellcode
 # mitgeliefert; in der Importliste haben sie deshalb nichts zu suchen.
-EIGENE = {"app", "core", "packs", "tools", "serve", "fenster", "dokumente",
-          "filter_document", "evaluate_model", "_importe"}
+EIGENE = {"app", "core", "packs", "serve", "fenster", "_importe"}
 
 
 def fassung() -> str:
@@ -111,9 +110,6 @@ def zusammenstellen(zwischen: Path) -> None:
                 shutil.rmtree(treffer)
             else:
                 treffer.unlink()
-    (zwischen / "tools").mkdir()
-    for name in WERKZEUGE:
-        shutil.copy2(WURZEL / "tools" / name, zwischen / "tools" / name)
 
 
 def modell_zusammenstellen(ziel: Path) -> None:
@@ -130,7 +126,7 @@ ONNX_FREMD = ("onnxruntime liegt in der Bauumgebung, diese Fassung rechnet aber 
 def importe() -> list[str]:
     """Jeder Import aus dem Quellcode, der in dieser Umgebung aufloesbar ist."""
     # Ohne die Werkstattdateien aus `draussen.txt`: die kommen nicht ins
-    # Paket, ihre Importe (onnxruntime aus core/injector.py) gehoeren nicht
+    # Paket, ihre Importe (onnxruntime aus dem Generator in packs/*/generators/) gehoeren nicht
     # in die Liste des Eingefrorenen (Gegenpruefung 28.11.2026).
     weg: set[Path] = set()
     for muster in draussen():
@@ -138,8 +134,6 @@ def importe() -> list[str]:
             weg.update(treffer.rglob("*.py") if treffer.is_dir() else [treffer])
     dateien = [p for teil in ("app", "core", "packs")
                for p in (WURZEL / teil).rglob("*.py") if p not in weg]
-    dateien += [WURZEL / "tools" / f"{n}.py"
-                for n in ("dokumente", "filter_document", "evaluate_model")]
     namen: set[str] = set()
     for datei in dateien:
         baum = ast.parse(datei.read_text(encoding="utf-8"))
@@ -150,7 +144,9 @@ def importe() -> list[str]:
                 namen.add(k.module)
     gefunden = []
     for name in sorted(namen):
-        if name.split(".")[0] in EIGENE:
+        # `dienst_*` und `fenster_*` sind die Teile von `serve.py` und
+        # `fenster.py` (seit 2.7.0), eigene Module.
+        if name.split(".")[0] in EIGENE or name.startswith(("dienst_", "fenster_")):
             continue
         # Plattformfremdes (fcntl, gi, PyQt …) steht im Code hinter
         # Bedingungen und ist hier nicht installiert — dann nicht nennen.
@@ -213,7 +209,7 @@ def main() -> int:
         "--workpath", str(BAU / "arbeit"),
         "--specpath", str(BAU),
     ]
-    for teil in (*DATEN, "tools"):
+    for teil in DATEN:
         argumente += ["--add-data",
                       f"{zwischen / teil}{trenner}maschera/{teil}"]
     modell = BAU / "modell" / MODELL

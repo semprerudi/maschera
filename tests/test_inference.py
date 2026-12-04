@@ -12,8 +12,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from core.inference import Scored, filter_text, merge  # noqa: E402
-from packs import load_pack  # noqa: E402
+from core.inference import Scored, filter_text, merge
+from packs import load_pack
 
 PACK = load_pack("ch")
 failures = []
@@ -75,15 +75,24 @@ gut = "Versichertennummer 756.9217.0769.85"
 spans, _ = merge(gut, [], PACK)   # Modell schweigt
 found = [s for s in spans if s.tag == "AHVN13"]
 check(len(found) == 1, "gueltige AHV-Nummer muss auch ohne Modell maskiert werden")
-print(f"   OK   Modell schweigt, Pruefsumme gueltig -> maskiert")
+print("   OK   Modell schweigt, Pruefsumme gueltig -> maskiert")
 
-schlecht = "Versichertennummer 756.9217.0769.86"
-spans, dropped = merge(schlecht, [Scored("AHVN13", 19, 35, 0.99)], PACK)
+# Ohne AHV-Etikett: die Pruefziffer entscheidet, auch gegen ein sicheres
+# Modell. «Referenz» ist kein AHV-Etikett.
+schlecht = "Referenz 756.9217.0769.86"
+spans, dropped = merge(schlecht, [Scored("AHVN13", 9, 25, 0.99)], PACK)
 found = [s for s in spans if s.tag == "AHVN13"]
-check(not found, f"ungueltige Pruefziffer muss verworfen werden, trotz p=0.99")
+check(not found, "ungueltige Pruefziffer ohne Etikett muss verworfen werden, trotz p=0.99")
 check(any("Pruefsumme" in d[2] for d in dropped), f"Grund nicht vermerkt: {dropped}")
-print(f"   OK   Modell sicher (p=0.99), Pruefsumme ungueltig -> verworfen")
+print("   OK   Modell sicher (p=0.99), Pruefsumme ungueltig, kein Etikett -> verworfen")
 print(f"        Grund: {dropped[0][2]!r}")
+# Mit AHV-Etikett: maskiert, seit 2.6.0 (specs/06, Ausnahme zu Stufe 1). Ein
+# Tippfehler in der Pruefziffer macht die Nummer nicht zu etwas anderem.
+mit_etikett = "Versichertennummer 756.9217.0769.86"
+spans, _ = merge(mit_etikett, [], PACK)
+check(any(s.tag == "AHVN13" for s in spans),
+      "ungueltige Pruefziffer MIT AHV-Etikett muss maskiert werden")
+print("   OK   Pruefsumme ungueltig, aber AHV-Etikett davor -> maskiert")
 
 print("\n3. Stufenvorrang bei Ueberlappung")
 t = "AHV 756.9217.0769.85 hier"
@@ -92,7 +101,7 @@ spans, _ = merge(t, overlapping, PACK)
 tags = {s.tag for s in spans}
 check("AHVN13" in tags and "CASE_ID" not in tags,
       f"Stufe 1 muss Stufe 2 schlagen: {tags}")
-print(f"   OK   Stufe 1 (AHVN13) schlaegt Modelltreffer (CASE_ID)")
+print("   OK   Stufe 1 (AHVN13) schlaegt Modelltreffer (CASE_ID)")
 
 print("\n4. Vollstaendiger Durchlauf mit Attrappe")
 doc = """Einwohnerdienste Bern
@@ -129,9 +138,9 @@ print("   Gibt das Modell exakt die Wahrheit aus, darf die Zusammenfuehrung")
 print("   nichts verschlucken — ein Verlust hier zeigt sich sonst erst,")
 print("   wenn ein echtes Modell dieselbe Kette durchlaeuft.\n")
 
-import collections  # noqa: E402
-from core import injector as _inj  # noqa: E402
-from core.injector import generate  # noqa: E402
+import collections
+from packs.ch.generators import injector as _inj
+from packs.ch.generators.injector import generate
 
 # ⚠️⚠️ DIESER PUNKT BRAUCHT DIE GEBAUTE NOMENKLATUR. Ohne
 # `packs/ch/nomenclatures/dist/` greift der Notvorrat im Injektor, und der
@@ -186,6 +195,15 @@ for e in ([] if _ueberspringen_6 else generate(400, seed=999)):
     for s in e.spans:
         if (s.tag, s.start, s.end) in fertig:
             continue
+        # Dieselbe Spanne ohne Satzzeichen am Rand gilt als unveraendert
+        # (seit 2.7.0, `formen_pruefen`).
+        _ra, _rb = s.start, s.end
+        while _ra < _rb and e.text[_ra] in ' ,;:«»"„“”‚‘':
+            _ra += 1
+        while _rb > _ra and e.text[_rb - 1] in ' ,;:«»"„“”‚‘':
+            _rb -= 1
+        if (s.tag, _ra, _rb) in fertig:
+            continue
         ueber = [x for x in final if x.start < s.end and s.start < x.end]
         gleiche_spanne = (ueber and ueber[0].start == s.start
                           and ueber[0].end == s.end
@@ -193,7 +211,15 @@ for e in ([] if _ueberspringen_6 else generate(400, seed=999)):
         # ⚠️ Ueber ALLE Spannen der Ausgabe, nicht nur ueber `ueber[0]`.
         # Welche zuerst kommt, entscheidet die Sortierung; ob der Wert
         # maskiert ist, entscheidet die Ueberdeckung.
-        ueberdeckt = any(x.start <= s.start and s.end <= x.end
+        # Satzzeichen am Rand der Goldspanne (Anfuehrungszeichen um einen
+        # Firmennamen) sind keine Daten; seit 2.7.0 schneidet `formen_pruefen`
+        # sie ab. Gezaehlt wird, ob der Inhalt ueberdeckt ist.
+        _ga, _gb = s.start, s.end
+        while _ga < _gb and e.text[_ga] in ' ,;:«»"„“”‚‘':
+            _ga += 1
+        while _gb > _ga and e.text[_gb - 1] in ' ,;:«»"„“”‚‘':
+            _gb -= 1
+        ueberdeckt = any(x.start <= _ga and _gb <= x.end
                          and ACTIONS.get(x.tag) == "mask" for x in final)
         if gleiche_spanne:
             # Identische Spanne, anderes maskiertes Tag: kein Leck. "KL-2023-4471"
@@ -230,7 +256,7 @@ if not _ueberspringen_6:
 # Ein Balken, der ueber 100 % hinauslaeuft, sagt dem Anwender genau eines:
 # dass hier niemand zaehlt. Und er ist die einzige Rueckmeldung waehrend
 # eines Laufs, der Minuten dauern kann.
-from core.inference import fensterzahl  # noqa: E402
+from core.inference import fensterzahl
 
 
 def _wirklich(token: int, nutz: int, step: int) -> int:
@@ -262,8 +288,8 @@ print(f"   {'OK  ' if not _daneben else 'FEHL'} Fensterzahl: Ansage == "
 # das eines Modells sein, das nur die alten Zeilen hat. Die neuen kommen in
 # einem zweiten Pass dazu und duerfen nur O oder ein neues Label sein.
 print("\nZ. Zwei Koepfe: alte Labels wie das Ausgangsmodell, neue nur dazu")
-import numpy as _np  # noqa: E402
-from core.inference import kopf_paesse  # noqa: E402
+import numpy as _np
+from core.inference import kopf_paesse
 _rng = _np.random.default_rng(7)
 _logits = _rng.normal(size=(50, 95)) * 4
 _alt_allein = kopf_paesse(_logits[:, :91], None)[0]
@@ -279,7 +305,7 @@ print("   OK   Pass alt == Ausgangsmodell, Pass neu nur O und neue Labels"
       if not failures else "   FEHL siehe oben")
 
 print("\nZ2. Zerstueckelte Titel werden eine Spanne, Namen und Orte nicht")
-from core.inference import Scored as _Sc, _zusammenfuegen  # noqa: E402
+from core.inference import Scored as _Sc, _zusammenfuegen
 _t = "il consigliere federale Rossi, Bern Zürich\nMutter\nVater"
 _r = _zusammenfuegen([_Sc("JOBTITLE", 3, 14, .9), _Sc("JOBTITLE", 15, 23, .7),
                       _Sc("CITY", 31, 35, .9), _Sc("CITY", 36, 42, .9),
@@ -296,7 +322,7 @@ print("   OK   ein Titel, zwei Orte, keine Verbindung ueber die Zeile"
       if not failures else "   FEHL siehe oben")
 
 print("\nZ3. Satzzeichen am Rand von JOBTITLE/FAMILYROLE fallen weg, alte Tags bleiben")
-from core.inference import _rand_saeubern  # noqa: E402
+from core.inference import _rand_saeubern
 _vorher = len(failures)
 _t = "Stand (EGBA) -/UID, avv. Rossi, Leiter (a. i.); Mutter: (Bern) -/"
 def _st(teil, tag="JOBTITLE"):
@@ -313,8 +339,8 @@ check(("JOBTITLE", "Leiter (a. i.)") in _w, f"eigene Klammer abgeschnitten: {_w}
 check(("FAMILYROLE", "Mutter") in _w, f"Doppelpunkt nicht abgeschnitten: {_w}")
 check(("CITY", "(Bern)") in _w, f"altes Tag veraendert: {_w}")
 check(not any(v == "-/" or v == "" for _, v in _w), f"Spanne ohne Buchstaben blieb: {_w}")
-import inspect as _insp  # noqa: E402
-from core.inference import spannen_aus_paessen as _sap  # noqa: E402
+import inspect as _insp
+from core.inference import spannen_aus_paessen as _sap
 check("_rand_saeubern(" in _insp.getsource(_sap),
       "spannen_aus_paessen saeubert die Raender nicht (beide Laeufer gehen dort durch)")
 print("   OK   EGBA, UID, avv., Leiter (a. i.), Mutter; CITY unveraendert, «-/» weg"
@@ -370,6 +396,148 @@ check(("Léa", "GIVENNAME") in _m7, f"der Name verliert: {_m7}")
 print("   OK   GIVENNAME gewinnt, «fille» bleibt FAMILYROLE; gegen STREET weiter ohne Rest (Z4)")
 
 print()
+print("\nZ8. Ein Stueck eines Aktenzeichens wird zur ganzen Nummer, ein blosses Satzzeichen faellt weg")
+# Rueckmeldung 2.12.2026: das Modell traf von «526.4-1441/3/2/1» nur «-», «/»
+# und «1»; die Ziffern dazwischen standen im Klartext.
+_t8 = "Notiz zu 526.4-1441/3/2/1 und mehr"
+_a8 = _t8.index("526")
+_stuecke = [Scored("CASE_ID", _a8 + 5, _a8 + 6, 0.9),            # «-»
+            Scored("CASE_ID", _a8 + len("526.4-1441/3/2/"), _a8 + len("526.4-1441/3/2/1"), 0.9)]
+_sp8, _ = merge(_t8, _stuecke, PACK)
+_ca8 = [(_s.start, _s.end) for _s in _sp8 if _s.tag == "CASE_ID"]
+check(_ca8 and all(_t8[a:b] == "526.4-1441/3/2/1" for a, b in _ca8),
+      f"Aktenzeichen nicht ganz: {[_t8[a:b] for a, b in _ca8]}")
+_sp8b, _ = merge("Seite 3 - 4", [Scored("CASE_ID", 8, 9, 0.9)], PACK)
+check(not any(_s.tag == "CASE_ID" for _s in _sp8b), "ein blosser Strich wurde als Aktenzeichen behalten")
+_sp8c, _ = merge("Fall 2024-77310.", [Scored("CASE_ID", 5, 9, 0.9)], PACK)
+check(["Fall 2024-77310."[_s.start:_s.end] for _s in _sp8c if _s.tag == "CASE_ID"] == ["2024-77310"],
+      "der Punkt am Satzende gehoert zum Aktenzeichen")
+if not [f for f in failures if "Aktenzeichen" in f or "Strich" in f or "Punkt" in f]:
+    print("   OK   ganz statt Stuecke, Strich allein faellt weg, Satzpunkt bleibt draussen")
+
+print("\nZ9. Rand, Rollenkuerzel, Personenkuerzel und Form der Modelltreffer")
+# Rueckmeldung 2.12.2026: «.» als [ORG_11], «, TPL Rechtsetzung» mit Komma,
+# «PL» als ORG («PL ist immer Jobrole»), «PA» nach einem Namen als EMAIL.
+_n9 = len(failures)
+def _m9(t, treffer):
+    sp, _ = merge(t, [Scored(a, t.index(w), t.index(w) + len(w), 0.95) for a, w in treffer], PACK)
+    return [(x.tag, t[x.start:x.end]) for x in sp]
+_f9 = [
+    (("Lea Frei (LF) kommt", [("GIVENNAME", "Lea"), ("FULLNAME", "Frei"), ("ORG", "(LF)")]), ("FULLNAME", "LF")),
+    (("Vorsitz: Petra Arnold, PA", [("GIVENNAME", "Petra"), ("FULLNAME", "Arnold"), ("EMAIL", "PA")]), ("FULLNAME", "PA")),
+    (("Die Projektleitung (PL) meldet", [("ORG", "PL)")]), ("JOBTITLE", "PL")),
+    (("Liste: , TPL Rechtsetzung; .", [("ORG", ", TPL Rechtsetzung")]), ("ORG", "TPL Rechtsetzung")),
+    (("Kanton Bern (BE) hier", [("ORG", "Kanton Bern (BE)")]), ("ORG", "Kanton Bern (BE)")),
+    (("Mail an petra@example.ch", [("EMAIL", "petra@example.ch")]), ("EMAIL", "petra@example.ch")),
+]
+for (_t, _tr), _soll in _f9:
+    check(_soll in _m9(_t, _tr), f"{_t!r}: {_soll} fehlt in {_m9(_t, _tr)}")
+check(not any(w in (".", ",") for _, w in _m9("Liste: x ; .", [("ORG", ".")])),
+      "ein blosser Punkt wurde maskiert")
+# Leerwoerter allein (seit 2.7.0): «Der» faellt weg, «Le» neben «Tom» bleibt,
+# «ET» in Versalien ist ein Kuerzel.
+check(_m9("Der Tag war lang", [("FULLNAME", "Der")]) == [], "«Der» allein wurde maskiert")
+check(("FULLNAME", "Le") in _m9("Ciao Tom Le, come va", [("GIVENNAME", "Tom"), ("FULLNAME", "Le")]),
+      "der Nachname «Le» neben einem Vornamen fiel weg")
+check(("ORG", "ET") in _m9("Technicienne ET suit", [("ORG", "ET")]), "das Kuerzel «ET» fiel weg")
+# Gliederungswoerter allein (seit 2.7.0): «Traktanden» als ORG faellt weg,
+# auch in Versalien und mit Doppelpunkt; in einem laengeren Treffer bleibt es.
+check(_m9("Traktanden\n1. Begruessung", [("ORG", "Traktanden")]) == [], "«Traktanden» allein wurde maskiert")
+check(_m9("TRAKTANDEN:\n1. Begruessung", [("ORG", "TRAKTANDEN:")]) == [], "«TRAKTANDEN:» wurde maskiert")
+check(_m9("Procès-verbal de la séance", [("ORG", "Procès-verbal")]) == [], "«Procès-verbal» allein wurde maskiert")
+check(_m9("Vorsitz: Petra Arnold", [("JOBTITLE", "Vorsitz"), ("GIVENNAME", "Petra"), ("FULLNAME", "Arnold")])
+      == [("GIVENNAME", "Petra"), ("FULLNAME", "Arnold")], "die Feldbezeichnung «Vorsitz» wurde maskiert")
+check(("ORG", "Protokollstelle Bern AG") in _m9("an die Protokollstelle Bern AG", [("ORG", "Protokollstelle Bern AG")]),
+      "ein Firmenname mit Gliederungswort fiel weg")
+if len(failures) == _n9:
+    print("   OK   Satzzeichen weg, PL als Rolle, PA nach Namen als Person, E-Mail mit @ bleibt")
+
+print("\nZ10. Ein Beruf behaelt gegen ORG seinen ungedeckten Rest (seit 2.7.0)")
+# «Sostituto verificatore FFS» (JOBTITLE) verlor gegen ORG «FFS Marco Rossi»
+# und stand im Klartext. Die ORG-Spanne bleibt, der Rest wird JOBTITLE; gegen
+# STREET bleibt es ohne Rest (Z4). Gemessen: synthetische Lecks 343 -> 59.
+_n10 = len(failures)
+_t10 = "Il Sostituto verificatore FFS Marco Rossi ha firmato."
+_a10, _b10 = _t10.index("Sostituto"), _t10.index("FFS") + 3
+_c10 = _t10.index("FFS")
+_w10, _ = merge(_t10, [Scored("JOBTITLE", _a10, _b10, 0.94),
+                       Scored("ORG", _c10, _t10.index("Rossi") + 5, 0.81)], PACK)
+_m10 = {(_t10[x.start:x.end], x.tag) for x in _w10}
+check(("FFS Marco Rossi", "ORG") in _m10, f"die ORG-Spanne wurde angetastet: {_m10}")
+check(("Sostituto verificatore", "JOBTITLE") in _m10, f"Rest des Berufs im Klartext: {_m10}")
+if len(failures) == _n10:
+    print("   OK   ORG bleibt, «Sostituto verificatore» bleibt JOBTITLE")
+
+print("\nZ11. Ein Name nach einem Titel ist eine Person, auch wenn das Modell ORG sagt")
+# Gegenpruefung 4.12.2026 (G19), mit ch-v71f nachgestellt: «Dr. Marco
+# Berset», «Maître Olivier Favre», «l'Avv. Matteo Fontana» kamen als ORG
+# oder JOBTITLE. Maskiert war der Name; mit ORG im Klartext stand er ganz
+# da. Dazu: «Dr» und «. Simon» als zwei Treffer (fuehrender Punkt), und
+# «Beatrix Ammann (BA)» machte BA zum Rollenkuerzel. Die Treffer unten
+# sind die des Modells, hier als Attrappe.
+_n11 = len(failures)
+
+
+class _Fest:
+    def __init__(self, roh):
+        self.roh = roh
+
+    def score(self, text):
+        return self.roh
+
+
+def _orte(text, *stuecke):
+    out = []
+    for tag, stueck, w in stuecke:
+        a = text.index(stueck)
+        out.append(Scored(tag, a, a + len(stueck), w))
+    return out
+
+
+_faelle11 = [
+    ("Gruss, Dr. Marco Berset, Rechtsanwalt.",
+     [("ORG", "Gruss, Dr. Marco Berset, Rechtsanwalt.", 0.6)], ("Marco", "Berset")),
+    ("Could you follow up with Dr. Thomas Keller and Prof. Elena Rossi?",
+     [("ORG", "Dr. Thomas Keller and Prof. Elena Rossi", 0.6)],
+     ("Thomas", "Keller", "Elena", "Rossi")),
+    ("Veuillez contacter Maître Olivier Favre à Lausanne.",
+     [("ORG", "Maître Olivier Favre à Lausanne", 0.6)], ("Olivier", "Favre")),
+    ("Si prega di contattare l'Avv. Matteo Fontana a Lugano.",
+     [("JOBTITLE", "l'Avv. Matteo Fontana", 0.6)], ("Matteo", "Fontana")),
+    ("Best regards,\nDr. Simon Graf, CFO",
+     [("GIVENNAME", "Dr", 0.6), ("ORG", ". Simon", 0.6), ("FULLNAME", "Graf", 0.9)],
+     ("Simon", "Graf")),
+    ("Sehr geehrter Herr Dr. Peter Muster",
+     [("ORG", ". Peter Muster", 0.6)], ("Peter", "Muster")),
+    ("Vorsitz: Beatrix Ammann (BA)",
+     [("GIVENNAME", "Beatrix", 0.9), ("ORG", "Ammann", 0.6), ("JOBTITLE", "BA", 0.6)],
+     ("Ammann", "BA")),
+]
+for _t11, _roh11, _namen11 in _faelle11:
+    _r11 = filter_text(_t11, PACK, _Fest(_orte(_t11, *_roh11)),
+                       excluded={"ORG", "JOBTITLE"})
+    for _n in _namen11:
+        check(_n not in _r11.masked,
+              f"«{_n}» steht mit ORG/JOBTITLE im Klartext da: {_r11.masked!r}")
+    check(not any(_t11[x.start] == "." for x in _r11.spans),
+          f"Treffer beginnt mit einem Punkt: {_r11.masked!r}")
+# Eine Firma nach einem Titel bleibt eine Firma, ein Kuerzel in
+# Grossbuchstaben ist kein Titel, «PL» nach einem Namen bleibt eine Rolle.
+for _t11, _roh11, _tag11 in [
+    ("Between Dr. Weber Consulting, company", [("ORG", "Dr. Weber Consulting", 0.9)], "ORG"),
+    ("Shahadije Hänni, SM DR EGZ", [("ORG", "DR EGZ", 0.9)], "ORG"),
+    ("Verantwortlich: Hans Muster, PL", [("FULLNAME", "Hans Muster", 0.9),
+                                        ("ORG", "PL", 0.9)], "JOBTITLE"),
+]:
+    _w11, _ = merge(_t11, _orte(_t11, *_roh11), PACK)
+    _letzte = _roh11[-1][1]
+    check(any(_t11[x.start:x.end] == _letzte and x.tag == _tag11 for x in _w11),
+          f"«{_letzte}» ist nicht mehr {_tag11}: "
+          f"{[(x.tag, _t11[x.start:x.end]) for x in _w11]}")
+if len(failures) == _n11:
+    print("   OK   Namen nach Dr./Prof./Maître/Avv./Herr maskiert, kein Punkt am "
+          "Anfang, BA nach Beatrix Ammann ist die Person; Firma und PL bleiben")
+
 if failures:
     print(f"FEHLGESCHLAGEN — {len(failures)}:")
     for f in failures: print(f"  - {f}")

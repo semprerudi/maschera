@@ -126,7 +126,7 @@ def lade_faelle_synthetisch(pack, modell, n, seed, rauschen):
     Schwellenstufe ohne neuen Modelllauf gerechnet werden kann. Deshalb nicht
     `baue_faelle` aus `mess_synthetisch.py` — das fuehrt schon zusammen.
     """
-    from core.injector import generate
+    from packs.ch.generators.injector import generate
 
     scorer = _scorer(modell, pack)
     faelle = []
@@ -137,8 +137,15 @@ def lade_faelle_synthetisch(pack, modell, n, seed, rauschen):
     return faelle
 
 
-def messe(faelle, pack, schwellen, regeln) -> tuple[int, int]:
-    """(Lecks, Uebermaskierungen) bei diesen Schwellen."""
+def messe(faelle, pack, schwellen, regeln) -> tuple[float, int, int]:
+    """(Leckgewicht, Lecks, Uebermaskierungen) bei diesen Schwellen.
+
+    Seit 2.7.0 zuerst das GEWICHT, dieselbe Rechnung wie die Leckrate
+    (`core/evaluate.py`, `schwere` je Tag). Gezaehlt allein wog ein Kanton
+    so viel wie ein Nachname: am 2.12.2026 schlug das Werkzeug ORG 0.50 vor,
+    ungewichtet besser, gewichtet schlechter (Namen 4 -> 8, Leckrate
+    0.14 -> 0.17 %).
+    """
     cases = []
     for _, text, gold, roh in faelle:
         eigene = user_rules.erkenne(text, regeln)
@@ -146,7 +153,23 @@ def messe(faelle, pack, schwellen, regeln) -> tuple[int, int]:
                          user_spans=eigene)
         cases.append((text, gold, final))
     r = evaluate(cases, pack)
-    return len(r.leaked), len(r.over)
+    return round(r.leak_weight, 6), len(r.leaked), len(r.over)
+
+
+def waehle(kurve: list[tuple[float, float, int, int]]) -> tuple[float, float, int, int] | None:
+    """Die beste Stufe einer Kurve aus (Stufe, Gewicht, Lecks, Uebermask).
+
+    ZUERST wenig Leckgewicht, dann wenige Lecks, DANN wenig Uebermaskierung:
+    «Uebermaskierung ist kein Leck, ein unterdruecktes Datum ist teurer als
+    eines zuviel». Bei Gleichstand gewinnt die NIEDRIGERE Schwelle (`<`,
+    nicht `<=`): eine hoehere laesst weniger durch und ist gegenueber dem
+    Schutz die riskantere Wahl.
+    """
+    beste = None
+    for eintrag in kurve:
+        if beste is None or eintrag[1:] < beste[1:]:
+            beste = eintrag
+    return beste
 
 
 def main() -> int:
@@ -186,47 +209,41 @@ def main() -> int:
         for g in gold:
             belege[g.tag] = belege.get(g.tag, 0) + 1
 
-    lecks0, over0 = messe(faelle, pack, grund, regeln)
-    print(f"Ausgangslage: {lecks0} Leck(s), {over0} Uebermaskierungen\n")
+    gew0, lecks0, over0 = messe(faelle, pack, grund, regeln)
+    print(f"Ausgangslage: Leckgewicht {gew0:.1f}, {lecks0} Leck(s), "
+          f"{over0} Uebermaskierungen\n")
 
     budgets = {t.tag: t.budget for t in pack.get_tags()}
     tags = [a.tag] if a.tag else sorted(
         t for t in grund if belege.get(t, 0) >= MINDESTBELEGE)
 
     kopf = (f"{'Tag':<18}{'Bud':>4}{'Beleg':>6}{'jetzt':>7}  "
-            + "".join(f"{s:>6.2f}" for s in STUFEN))
+            + "".join(f"{s:>9.2f}" for s in STUFEN))
     print(kopf)
     print(f"{'':<18}{'':>4}{'':>6}{'':>7}  "
-          + "".join(f"{'L/U':>6}" for _ in STUFEN))
+          + "".join(f"{'G/U':>9}" for _ in STUFEN))
 
     vorschlaege, flach = [], []
     for tag in tags:
         n = belege.get(tag, 0)
         zeile = f"{tag:<18}{budgets.get(tag) or '—':>4}{n:>6}{grund[tag]:>7.2f}  "
-        beste = None
         kurve = []
         for stufe in STUFEN:
             s = dict(grund)
             s[tag] = stufe
-            lecks, over = messe(faelle, pack, s, regeln)
-            kurve.append((stufe, lecks, over))
-            zeile += f"{lecks}/{over}".rjust(6)
-            # Bei Gleichstand gewinnt die NIEDRIGERE Schwelle: `<`, nicht `<=`. Eine
-            # hoehere Schwelle laesst WENIGER durch und ist gegenueber dem SCHUTZ die
-            # riskantere Wahl.
-            #
-            # ZUERST wenige Lecks, DANN wenig Uebermaskierung. Die wenigsten
-            # Uebermaskierungen unter allen Stufen zu nehmen, die die Leckzahl nicht
-            # erhoehen, bevorzugte eine Stufe mit WENIGER Lecks nie — und kehrte einen
-            # Grundsatz um, der nicht verhandelbar ist: «Uebermaskierung ist kein Leck —
-            # ein unterdruecktes Datum ist teurer als eines zuviel.»
-            if beste is None or (lecks, over) < (beste[3], beste[2]):
-                beste = (tag, stufe, over, lecks)
+            gew, lecks, over = messe(faelle, pack, s, regeln)
+            kurve.append((stufe, gew, lecks, over))
+            zeile += f"{gew:.1f}/{over}".rjust(9)
+        best = waehle(kurve)
+        beste = (tag, best[0], best[3], best[2], best[1]) if best else None
 
-        # Erste Stufe, bei der ein zusaetzliches Leck entsteht — die Zahl,
+        # Erste Stufe, bei der das Leckgewicht steigt — die Zahl,
         # die man beim Entscheiden braucht. Ein Optimum ohne Kippstelle
         # sagt nicht, wieviel Luft dahinter ist.
-        kipp = next((st for st, lk, _ in kurve if lk > lecks0), None)
+        # Gesucht OBERHALB der heutigen Schwelle: unterhalb steigt das Gewicht
+        # nicht wegen der Schwelle (bis 2.7.0 zeigte es dort «kippt 0.10»).
+        kipp = next((st for st, g, _, _ in kurve
+                     if st > grund[tag] + 1e-9 and g > gew0), None)
         zeile += f"   kippt {kipp:.2f}" if kipp else "   kippt —"
         print(zeile)
 
@@ -234,7 +251,7 @@ def main() -> int:
         # ueber den ganzen Bereich kaum, filtert die Schwelle dieses Tag
         # gar nicht — es kommt fast vollstaendig aus Stufe 1 und 2. Ein
         # Werkzeug, das daraus eine Empfehlung ableitet, empfiehlt Rauschen.
-        spanne = max(o for _, _, o in kurve) - min(o for _, _, o in kurve)
+        spanne = max(o for _, _, _, o in kurve) - min(o for _, _, _, o in kurve)
         if spanne < MINDESTWIRKUNG:
             flach.append((tag, spanne))
         else:
@@ -242,14 +259,15 @@ def main() -> int:
             # andere Zahl mit denselben Lecks und derselben Uebermaskierung ist kein
             # Befund, und eine Ausnahme ist begruendungspflichtig: «drei Regler statt
             # Einzelzahlen».
-            jetzt = next(((lk, o) for st, lk, o in kurve
+            jetzt = next(((g, lk, o) for st, g, lk, o in kurve
                           if abs(st - grund[tag]) < 1e-9), None)
             if beste and (jetzt is None
-                          or (beste[3], beste[2]) < jetzt):
+                          or (beste[4], beste[3], beste[2]) < jetzt):
                 vorschlaege.append(beste)
 
-    print("\n  L = Lecks gesamt, U = Uebermaskierungen gesamt, je Schwellenwert.")
-    print("  kippt = erste Schwelle, bei der ein zusaetzliches Leck entsteht.")
+    print("\n  G = Leckgewicht (wie die Leckrate gewichtet), U = Uebermaskierungen,")
+    print("  je Schwellenwert. kippt = erste Schwelle ueber der heutigen, bei der")
+    print("  das Gewicht steigt.")
     print(f"  Tags mit weniger als {MINDESTBELEGE} Goldspannen sind weggelassen —")
     print("  eine Schwelle auf einer Handvoll Belege ist geraten, nicht gemessen.")
 
@@ -264,11 +282,11 @@ def main() -> int:
 
     if vorschlaege:
         print("\nVORSCHLAEGE (keine Aenderung wird geschrieben):")
-        for tag, stufe, over, lecks in vorschlaege:
+        for tag, stufe, over, lecks, gew in vorschlaege:
             print(f"  {tag:<18}{grund[tag]:.2f} -> {stufe:.2f}   "
-                  f"{lecks} Leck(s), {over} Uebermaskierungen")
+                  f"Gewicht {gew:.1f}, {lecks} Leck(s), {over} Uebermaskierungen")
         print("\n  Eintragen als AUSNAHME in packs/ch/taxonomy.yaml:")
-        for tag, stufe, _, _ in vorschlaege:
+        for tag, stufe, _, _, _ in vorschlaege:
             print(f"      {tag}: {stufe:.2f}")
         print()
         print("  Die Schwellen stehen pro BUDGET (R/A/P), nicht pro Tag —")

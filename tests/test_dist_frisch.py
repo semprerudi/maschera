@@ -47,8 +47,8 @@ print("\n2. Passt der Fingerabdruck zu den Dateien in dist/?")
 # dann nuetzt auch der Teil nichts mehr, der stimmt. Deshalb vergleicht sie
 # die ERZEUGTEN WERTE mit dem, was `build.py` beim letzten Lauf abgelegt
 # hat.
-import hashlib  # noqa: E402
-import json  # noqa: E402
+import hashlib
+import json
 
 FINGER = DIST / "_fingerabdruck.json"
 # Ausnahme an der KONVENTION, nicht am Dateinamen: Unterstrich am Anfang
@@ -129,7 +129,7 @@ else:
 
     # Der Befehl selbst, nicht nur seine Voraussetzung. Er liest nur und
     # braucht kein Netz.
-    import subprocess  # noqa: E402
+    import subprocess
     r = subprocess.run(
         [sys.executable, str(BAUPLAN), "--verify"],
         capture_output=True, text=True)

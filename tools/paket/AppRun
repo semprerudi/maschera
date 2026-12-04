@@ -7,7 +7,7 @@
 set -e
 HERE="$(dirname "$(readlink -f "$0")")"
 
-export PYTHONPATH="$HERE/usr/lib/python:$HERE/usr/lib/maschera:$HERE/usr/lib/maschera/tools"
+export PYTHONPATH="$HERE/usr/lib/python:$HERE/usr/lib/maschera"
 export PYTHONDONTWRITEBYTECODE=1
 # ⚠️ Kein Nachladen von aussen. Die Modelldateien liegen mit; ohne diese
 # beiden Zeilen versucht `transformers` bei jedem Start, den Hub zu

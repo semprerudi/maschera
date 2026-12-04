@@ -61,7 +61,7 @@ def _von_pypi(name: str, fassung: str) -> tuple[str, str] | None:
     try:
         with urllib.request.urlopen(netz, timeout=30) as a:
             daten = json.loads(a.read().decode("utf-8"))
-    except Exception:
+    except Exception:  # noqa: BLE001, ohne Antwort von PyPI kein Rad, der Aufrufer meldet es
         return None
     # Ein Rad ohne Einschraenkung auf die Fassung von Python, sonst der
     # Quelltext. `py3-none-any` zuerst — das trifft die reinen

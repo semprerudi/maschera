@@ -23,7 +23,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from core import injector as inj  # noqa: E402
+from packs.ch.generators import injector as inj
 
 failures: list[str] = []
 
@@ -104,7 +104,7 @@ check(tr_l and ha_l, "'ORG@de' liefert eine leere Zone")
 print(f"   OK   'ORG@de' ebenso geteilt: {len(tr_l)} / {len(ha_l)}")
 
 # Und die Probe aufs Ganze: echte Ziehungen, nicht nur die Filterfunktion.
-import random as _random  # noqa: E402
+import random as _random
 
 def _zieh(zone, n=1500):
     inj.setze_zone(zone)

@@ -17,10 +17,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from core.alignment import IGNORE_INDEX, align, decode, verify_roundtrip  # noqa: E402
-from core.injector import generate  # noqa: E402
-from core.masking import Span  # noqa: E402
-from packs import load_pack  # noqa: E402
+from core.alignment import IGNORE_INDEX, align, decode, verify_roundtrip
+from packs.ch.generators.injector import generate
+from core.masking import Span
+from packs import load_pack
 
 PACK = load_pack("ch")
 LABELS = PACK.get_labels()
@@ -101,7 +101,7 @@ check(inside == ["B-AHVN13", "I-AHVN13", "I-AHVN13", "I-AHVN13"],
 back = decode(offsets, a.labels)
 check(len(back) == 1 and text[back[0].start:back[0].end] == "756.9217.0769.85",
       f"Decode liefert {[text[s.start:s.end] for s in back]}")
-print(f"    OK   4 Teilstuecke -> B,I,I,I -> zurueck zu einer Spanne")
+print("    OK   4 Teilstuecke -> B,I,I,I -> zurueck zu einer Spanne")
 
 # ---------------------------------------------------------------------------
 print("\n3. Grenzkonflikt wird gezaehlt, nicht verschwiegen")

@@ -291,10 +291,11 @@ def erkennungsregeln() -> str:
 
 def endpunkte() -> str:
     zeilen = [KOPF, "# Endpunkte\n\n",
-              "Aus den Dekoratoren in `app/app.py` und `app/serve.py`. Der "
+              "Aus den Dekoratoren in `app/app.py` und `app/dienst_*.py`. Der "
               "Vertrag steht in [07_api.md](../07_api.md).\n\n",
               "| Methode | Pfad | Datei | Beschreibung |\n|---|---|---|---|\n"]
-    for rel in ("app/app.py", "app/serve.py"):
+    for rel in ("app/app.py", "app/serve.py",
+                *sorted(f"app/{p.name}" for p in (WURZEL / "app").glob("dienst_*.py"))):
         baum = ast.parse((WURZEL / rel).read_text(encoding="utf-8"))
         for f in ast.walk(baum):
             if not isinstance(f, ast.FunctionDef):
@@ -319,10 +320,11 @@ def endpunkte() -> str:
 
 def _i18n() -> dict:
     """Die Beschriftungen, von node gelesen: sie sind JavaScript."""
-    quelle = (WURZEL / "app/static/maschera.js").read_text(encoding="utf-8")
+    from oberflaeche_quelle import js_text
+    quelle = js_text()
     t = re.search(r"^const I18N = \{.*?^\};", quelle, re.S | re.M)
     if not t:
-        raise SystemExit("I18N nicht gefunden in maschera.js")
+        raise SystemExit("I18N nicht gefunden in app/static/js/")
     skript = (t.group(0) + "\nprocess.stdout.write(JSON.stringify(I18N, "
               "(k, v) => typeof v === 'function' ? String(v) : v));")
     lauf = subprocess.run(["node", "-e", skript], capture_output=True,
@@ -351,7 +353,7 @@ def texte() -> str:
     for s in sprachen:
         schluessel += [k for k in i18n[s] if k not in schluessel]
     zeilen = [KOPF, "# Beschriftungen\n\n",
-              "Quelle: `I18N` in `app/static/maschera.js`. Hilfe und Impressum "
+              "Quelle: `I18N` in `app/static/js/texte.js`. Hilfe und Impressum "
               "stehen in `app/static/seiten.js`.\n\n",
               f"{len(schluessel)} Schlüssel in {len(sprachen)} Sprachen.\n\n",
               "| Schlüssel | " + " | ".join(sprachen) + " |\n",

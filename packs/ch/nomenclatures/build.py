@@ -28,6 +28,7 @@ import sys
 import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 HERE = Path(__file__).resolve().parent
 RAW = HERE / "raw"
@@ -199,7 +200,7 @@ def write(name: str, entries: list, meta: dict) -> Path:
             rec = {**e, "name": norm(e["name"])}
             if rec["name"]:
                 seen[tuple(sorted(rec.items()))] = rec
-        unique = sorted(seen.values(), key=lambda r: (sortkey(r["name"]), r["name"]))
+        unique: list[Any] = sorted(seen.values(), key=lambda r: (sortkey(r["name"]), r["name"]))
         DIST.mkdir(parents=True, exist_ok=True)
         path = DIST / f"{name}.json"
         path.write_text(
@@ -328,7 +329,7 @@ def build_heimatorte() -> tuple[str, list[dict], dict] | None:
     NS = "{http://www.ech.ch/xmlns/eCH-0135/1}"
     root = ET.parse(path).getroot()
 
-    def text(el, tag):
+    def text(el: Any, tag: str) -> str | None:
         found = el.find(f"{NS}{tag}")
         return found.text if found is not None else None
 

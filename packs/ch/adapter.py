@@ -15,9 +15,24 @@ from pathlib import Path
 import yaml
 
 PACK_DIR = Path(__file__).parent
+NAME = PACK_DIR.name
+
+
+def get_validators() -> dict:
+    """Tag -> Pruefsummenfunktion. Der Kern fragt hier, nie im Pack selbst."""
+    from packs.ch.validators.checksums import VALIDATORS
+    return VALIDATORS
+
+
+def get_generators() -> dict:
+    """Tag -> Generator fuer Uebungstexte (nur fuer das Training)."""
+    from packs.ch.generators.identifiers import GENERATORS
+    return GENERATORS
 VALID_STAGES = {1, 2, 3}
 VALID_ACTIONS = {"mask", "tag_only"}
 VALID_BUDGETS = {"R", "A", "P"}
+VALID_SCHWERE = {"direkt", "quasi", "kontext"}
+VALID_WEITER = {None, "wert", "teile"}
 
 
 @dataclass(frozen=True)
@@ -31,6 +46,10 @@ class Tag:
     note: str | None
     placeholder: str | None  # lesbare Bezeichnung, nur bei action == mask
     index: int  # 1-basierte Position im eingefrorenen Labelvertrag
+    # Seit 2.7.0 Daten statt Mengen im Kern (Kopf von taxonomy.yaml).
+    schwere: str = "kontext"
+    kennung: bool = False
+    weiterverfolgen: str | None = None
 
 
 @lru_cache(maxsize=1)
@@ -54,6 +73,9 @@ def get_tags() -> tuple[Tag, ...]:
             note=entry.get("note"),
             placeholder=entry.get("placeholder"),
             index=i,
+            schwere=entry.get("schwere", "kontext"),
+            kennung=entry.get("kennung", False),
+            weiterverfolgen=entry.get("weiterverfolgen"),
         )
         for i, entry in enumerate(raw, start=1)
     )
@@ -142,6 +164,11 @@ def get_placeholders() -> dict[str, str]:
     return {t.tag: t.placeholder for t in get_tags() if t.placeholder}
 
 
+def get_gruppen() -> dict[str, list[str]]:
+    """Gruppe -> Tags in der Reihenfolge der Oberflaeche (seit 2.7.0)."""
+    return {g: list(t) for g, t in (_load_taxonomy().get("gruppen") or {}).items()}
+
+
 def validate() -> list[str]:
     """Prüft den Labelvertrag. Leere Liste = alles in Ordnung."""
     problems: list[str] = []
@@ -157,6 +184,12 @@ def validate() -> list[str]:
             problems.append(f"{t.tag}: unbekannte Stufe {t.stage}")
         if t.action not in VALID_ACTIONS:
             problems.append(f"{t.tag}: unbekannte Aktion {t.action!r}")
+        if t.schwere not in VALID_SCHWERE:
+            problems.append(f"{t.tag}: unbekannte Schwere {t.schwere!r}")
+        if t.weiterverfolgen not in VALID_WEITER:
+            problems.append(f"{t.tag}: unbekanntes weiterverfolgen {t.weiterverfolgen!r}")
+        if not isinstance(t.kennung, bool):
+            problems.append(f"{t.tag}: kennung muss true oder false sein")
         if t.stage == 1:
             if t.budget is not None:
                 problems.append(f"{t.tag}: Stufe 1 darf kein Budget tragen")
@@ -214,4 +247,13 @@ def validate() -> list[str]:
     if len(set(labels)) != len(labels):
         problems.append("Labelliste enthält Duplikate")
 
+    # Jedes Tag in genau einer Gruppe der Oberflaeche, keine fremden Namen.
+    in_gruppen = [t for liste in get_gruppen().values() for t in liste]
+    doppelt = {t for t in in_gruppen if in_gruppen.count(t) > 1}
+    if doppelt:
+        problems.append(f"Tags in mehr als einer Gruppe: {sorted(doppelt)}")
+    if set(in_gruppen) != set(names):
+        problems.append(f"Gruppen passen nicht zu den Tags: ohne Gruppe "
+                        f"{sorted(set(names) - set(in_gruppen))}, unbekannt "
+                        f"{sorted(set(in_gruppen) - set(names))}")
     return problems

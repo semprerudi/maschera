@@ -101,24 +101,9 @@ def is_valid_uid(value: str) -> bool:
 # Modulo 97  ->  IBAN  (ISO 13616)
 # ---------------------------------------------------------------------------
 
-def is_valid_iban(value: str, countries: tuple[str, ...] = ("CH", "LI")) -> bool:
-    """IBAN nach ISO 13616. Standardmässig auf CH/LI beschränkt (21 Zeichen)."""
-    iban = _NON_ALNUM.sub("", value).upper()
-    if len(iban) < 15 or len(iban) > 34:
-        return False
-    if not iban[:2].isalpha() or not iban[2:4].isdigit():
-        return False
-    if countries and iban[:2] not in countries:
-        return False
-    if iban[:2] in ("CH", "LI") and len(iban) != 21:
-        return False
-    rearranged = iban[4:] + iban[:4]
-    numeric = "".join(
-        str(ord(c) - 55) if c.isalpha() else c for c in rearranged
-    )
-    if not numeric.isdigit():
-        return False
-    return int(numeric) % 97 == 1
+# Die Pruefung selbst ist international und liegt im Kern (seit 2.7.0);
+# hier steht sie fuer VALIDATORS und die Generatoren weiter unter ihrem Namen.
+from core.pruefsummen import is_valid_iban  # noqa: E402
 
 
 # ---------------------------------------------------------------------------

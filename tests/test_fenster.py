@@ -56,17 +56,17 @@ def check(ok: bool, msg: str) -> None:
         print(f"   FEHL {msg}")
 
 
-import importlib.util  # noqa: E402
+import importlib.util
 
 _spec = importlib.util.spec_from_file_location(
     "fenster", WURZEL / "app" / "fenster.py")
 fenster = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(fenster)
 
-from core import einstellungen as est  # noqa: E402
+from core import einstellungen as est
 
-check(str(est.PFAD).startswith(_temp.name),
-      f"die Pruefung zeigt auf {est.PFAD} — das ist NICHT das temporaere "
+check(str(est.pfad()).startswith(_temp.name),
+      f"die Pruefung zeigt auf {est.pfad()} — das ist NICHT das temporaere "
       f"Verzeichnis. Abbruch, bevor etwas geschrieben wird.")
 if failures:
     raise SystemExit(1)
@@ -107,7 +107,7 @@ halter.close()
 # der Start bei belegtem Port wortlos ab. Geprueft wird die Quelle von
 # `main()`: bei belegtem Port kein Qt, sondern `naechster_freier`, und die
 # Wahl wird gesichert.
-import inspect as _insp  # noqa: E402
+import inspect as _insp
 _main = _insp.getsource(fenster.main)
 _zweig = _main[_main.index("grund = belegt(wirt, port)"):]
 _zweig = _zweig[:_zweig.index('adresse = f"http://')]
@@ -137,7 +137,7 @@ check(nachher["adresse"] == "127.0.0.1",
 # die GANZE Datei, nicht nur zwei Felder.
 check(nachher.get("dienste") == vorher.get("dienste"),
       "beim Sichern von Adresse und Port sind die Dienste verschwunden")
-print(f"   OK   4141 -> 5099, gesichert und wieder gelesen")
+print("   OK   4141 -> 5099, gesichert und wieder gelesen")
 
 
 print("\n4. Ein unmoeglicher Port wird abgewiesen")
@@ -155,7 +155,7 @@ print("   OK   5 unmoegliche Werte abgewiesen")
 print("\n5. Das Fenster nimmt keinen Zufallsport")
 # ⚠️ Quelltextpruefung, weil der Fehler genau so aussah: eine Funktion,
 # die sich einen Port GIBT, statt den eingestellten zu NEHMEN.
-QUELLE = (WURZEL / "app" / "fenster.py").read_text(encoding="utf-8")
+QUELLE = "\n".join(_p.read_text(encoding="utf-8") for _p in [WURZEL / "app" / "fenster.py", *sorted((WURZEL / "app").glob("fenster_*.py"))])
 check("einstellungen" in QUELLE,
       "fenster.py liest die gespeicherten Einstellungen nicht")
 check("bind((\"127.0.0.1\", 0))" not in QUELLE
@@ -181,7 +181,7 @@ print("\n6. Der Vorgabeport hat GENAU EINEN Verwalter")
 #   Verpackung (Dockerfile, EXPOSE und Portabbildungen brauchen eine
 #   compose, AppRun)        Zahl — Docker kennt kein Python. Sie duerfen
 #                           sie tragen, muessen aber die AKTUELLE sein.
-import re  # noqa: E402
+import re
 
 QUELLE_DATEI = WURZEL / "core" / "einstellungen.py"
 PORT = est.VORGABE_PORT
@@ -273,7 +273,6 @@ print("\n7. Die Fassungsnummer hat GENAU EINEN Verwalter")
 # `tools/paket/fassung.fish`. Jede zweite Stelle faellt erst auf, wenn
 # jemand die Nummer erhoeht.
 QUELLE_V = WURZEL / "app" / "serve.py"
-import re as _re  # noqa: E402
 
 _t = QUELLE_V.read_text(encoding="utf-8")
 _m = _re.search(r'^VERSION = "([^"]+)"', _t, _re.M)
@@ -371,7 +370,7 @@ print("\n10. Kein Name wird vor seinem Import im selben Rumpf benutzt")
 # Diese Dateien importieren absichtlich spaet — `serve` zieht torch nach,
 # der Startbildschirm soll vorher dastehen —, also ist das Muster hier
 # haeufig.
-import ast as _ast                                              # noqa: E402
+import ast as _ast
 
 
 def _eigener_rumpf(knoten):
@@ -425,7 +424,7 @@ print("\n11. Der Prozess heisst maschera und nicht python")
 #
 # ⚠️ Und er prueft ihn im UNTERPROZESS. Im Laeufer selbst waere der Name
 # danach dauerhaft geaendert.
-import subprocess as _sp7f                                      # noqa: E402
+import subprocess as _sp7f
 _r7f = _sp7f.run(
     [sys.executable, "-c",
      "import sys; sys.path.insert(0, %r);"
@@ -446,26 +445,31 @@ else:
 # ⚠️ Und JEDER Einstieg muss ihn rufen. Drei Einstiege, drei Prozesse:
 # das Fenster, die Oberflaeche und der nackte Kern. Wer einen vergisst,
 # hat auf genau dem Weg wieder ein `python`.
-for _e in ("fenster.py", "app.py", "serve.py"):
-    _q = (WURZEL / "app" / _e).read_text(encoding="utf-8")
-    _code = ohne_kommentare(_q)
-    check("prozess.benenne()" in _code,
-          f"app/{_e} benennt den Prozess nicht — auf diesem Weg heisst er "
-          f"weiter `python`, und `killall python` trifft alles andere mit")
+#
+# Seit 2.7.0 fuer app.py und serve.py am Verhalten: gestartet, und der
+# Kernname aus `/proc` muss `maschera` sein (`tests/start_probe.py`). Das
+# Fenster braucht einen Bildschirm; dort bleibt es beim Quelltext.
+sys.path.insert(0, str(WURZEL / "tests"))
+from start_probe import starte as _starte11
+for _e in ("app.py", "serve.py"):
+    _aus11, _name11 = _starte11(f"app/{_e}")
+    if sys.platform.startswith("linux"):
+        check(_name11 == "maschera",
+              f"app/{_e} heisst als Prozess {_name11!r}, nicht 'maschera' — "
+              f"`killall python` trifft dann alles andere mit: {_aus11[-200:]!r}")
+check("prozess.benenne()" in ohne_kommentare(
+          (WURZEL / "app" / "fenster.py").read_text(encoding="utf-8")),
+      "app/fenster.py benennt den Prozess nicht")
 if not failures:
     print("   OK   Kernname 'maschera', drei Einstiege rufen es")
 
-print("\n12. Jede Verpackung nimmt dieselben tools/-Dateien mit")
-# `evaluate_model` wird erst IM RUMPF von `Zustand.__init__` geholt, wenn
-# ein Modell gesetzt ist. Nach einem blossen `import serve` steht es nicht
-# in `sys.modules` — wer die noetigen Dateien so ermittelt, findet zwei
-# von drei. Der Fehler faellt dann nicht beim Bauen auf, sondern beim
-# ersten Start.
-#
-# Geprueft wird STATISCH und ueber ALLE Verpackungen: jeder Import aus
-# `tools/` in `app/*.py`, auch der verzoegerte, muss in jeder Verpackung
-# stehen.
-import ast as _ast7g                                            # noqa: E402
+print("\n12. Der Dienst importiert nichts aus tools/, keine Verpackung nimmt etwas daraus mit")
+# Bis 2.6.0 holte `app/serve.py` Dokumentleser, Mitschreiber und torch-
+# Laeufer aus `tools/`, und jede Verpackung musste genau diese drei Dateien
+# mitnehmen; `evaluate_model` erst im Rumpf von `Zustand.__init__`, also nur
+# STATISCH zu finden. Seit 2.7.0 liegen sie in `core/` (Gesamtanalyse G1).
+# Geprueft wird weiter statisch, auch verzoegerte Importe.
+import ast as _ast7g
 _tools = {_p.stem for _p in (WURZEL / "tools").glob("*.py")}
 _noetig = set()
 for _d in sorted((WURZEL / "app").glob("*.py")):
@@ -479,24 +483,19 @@ for _d in sorted((WURZEL / "app").glob("*.py")):
                 _n = _a.name.split(".")[0]
                 if _n in _tools:
                     _noetig.add(_n + ".py")
-check(len(_noetig) >= 3,
-      f"nur {sorted(_noetig)} aus tools/ gefunden — die Ableitung greift "
-      f"nicht mehr")
-# Jede Verpackung kopiert ihre eigene Auswahl aus `tools/` und kann sie
-# einzeln verlieren. Die AppImage steht nicht dabei — sie packt den ganzen
-# Baum ein. Das Arch-Paket wird geprueft, wo es vorliegt. Windows nimmt
-# seit 0.9.58 ebenfalls nur noch die Auswahl mit (`WERKZEUGE`).
-_verpackungen = ["Dockerfile", "ch.maschera.Maschera.yml",
-                 "windows_bauen.py"]
+check(not _noetig, f"app/ importiert aus tools/: {sorted(_noetig)}")
+for _d in sorted((WURZEL / "app").glob("*.py")):
+    check('WURZEL / "tools"' not in ohne_kommentare(_d.read_text(encoding="utf-8")),
+          f"{_d.name} legt tools/ noch auf den Suchpfad")
+# Keine Verpackung kopiert noch einzelne Dateien aus `tools/`.
+_verpackungen = ["Dockerfile", "ch.maschera.Maschera.yml", "windows_bauen.py",
+                 "macos_bauen.py", "appimage_bauen.fish"]
 if (WURZEL / "tools" / "paket" / "PKGBUILD").is_file():
     _verpackungen.append("PKGBUILD")
 for _verpackung in _verpackungen:
-    _q = (WURZEL / "tools" / "paket" / _verpackung).read_text(encoding="utf-8")
-    _code = ohne_kommentare(_q)
-    _fehlt = sorted(n for n in _noetig if n not in _code)
-    check(not _fehlt,
-          f"{_verpackung} nimmt {_fehlt} nicht mit — das faellt nicht beim "
-          f"Bauen auf, sondern beim ersten Start")
+    _code = ohne_kommentare((WURZEL / "tools" / "paket" / _verpackung).read_text(encoding="utf-8"))
+    _mit = [n for n in ("dokumente.py", "filter_document.py", "evaluate_model.py") if n in _code]
+    check(not _mit, f"{_verpackung} nimmt noch {_mit} aus tools/ mit")
 
 # Und was draussen bleibt. Die Liste steht EINMAL, in
 # `tools/paket/draussen.txt`. Bis 0.9.58 trug jede Verpackung ihre eigene:
@@ -505,13 +504,17 @@ for _verpackung in _verpackungen:
 _draussen = [_z.strip() for _z in (WURZEL / "tools/paket/draussen.txt")
              .read_text(encoding="utf-8").splitlines()
              if _z.strip() and not _z.strip().startswith("#")]
-check(len(_draussen) >= 7,
+# Sechs seit 2.7.0: `core/injector.py` ist nach `packs/ch/generators/`
+# gezogen und geht mit `packs/*/generators` hinaus, ohne eigene Zeile.
+check(len(_draussen) >= 6,
       f"draussen.txt fuehrt nur {len(_draussen)} Eintraege — geleert?")
+check("packs/*/generators" in _draussen,
+      "draussen.txt laesst die Generatoren samt injector.py nicht draussen")
 # Windows liest die Liste selbst — also AUSFUEHREN und nachsehen, was im
 # Zwischenstand liegt. Ein Blick in den Quelltext saehe nur, dass die
 # Liste genannt wird, nicht dass sie wirkt (Gegenprobe gemacht).
-import importlib.util as _ilu  # noqa: E402
-import tempfile as _tf  # noqa: E402
+import importlib.util as _ilu
+import tempfile as _tf
 _spec = _ilu.spec_from_file_location(
     "_windows_bauen", WURZEL / "tools/paket/windows_bauen.py")
 _wbm = _ilu.module_from_spec(_spec)
@@ -521,9 +524,10 @@ with _tf.TemporaryDirectory() as _tmp:
     _wbm.zusammenstellen(_ziel)
     _drin = [_e for _e in _draussen if list(_ziel.glob(_e))]
     check(not _drin, f"der Windows-Zwischenstand enthaelt {_drin}")
-    _werkzeuge = sorted(_p.name for _p in (_ziel / "tools").iterdir())
-    check(_werkzeuge == sorted(_noetig),
-          f"Windows nimmt aus tools/ {_werkzeuge} mit, noetig {sorted(_noetig)}")
+    check(not (_ziel / "tools").exists(), "Windows nimmt tools/ noch mit")
+    check((_ziel / "core" / "dokumente.py").is_file()
+          and (_ziel / "core" / "mitschreiber.py").is_file(),
+          "Windows nimmt den Dokumentleser oder den Mitschreiber nicht mit")
     _cache = [str(_p) for _p in _ziel.rglob("__pycache__")]
     check(not _cache, f"Bytecode im Windows-Zwischenstand: {_cache[:2]}")
 _hand = ["appimage_bauen.fish", "ch.maschera.Maschera.yml", "../../.dockerignore"]
@@ -569,7 +573,7 @@ for _verpackung in ("appimage_bauen.fish", "ch.maschera.Maschera.yml",
 # Ohne `.git` (Quellexport, Pruefordner der Gegenpruefung) die Dateien unter
 # `tools/paket/` selbst, ohne `.env`: ein Export traegt keine ignorierten
 # Dateien, aber eine Maschine kann eine angelegt haben (Gegenpruefung 27.11.2026).
-import subprocess as _sp7g                                   # noqa: E402
+import subprocess as _sp7g
 _git7g = _sp7g.run(["git", "ls-files"], cwd=WURZEL, capture_output=True, text=True)
 if _git7g.returncode == 0:
     _verfolgt = _git7g.stdout.split()
@@ -602,6 +606,14 @@ for _rel in _verfolgt:
 check(_verkuendet >= 1,
       "keine Fassungsangabe in tools/paket/ gefunden — metainfo.xml traegt "
       "eine, die Suche greift nicht mehr")
+# SECURITY.md nennt die unterstuetzte Reihe (`2.7.x`). Sie stand auf 2.5.x,
+# waehrend README und VERSION schon 2.7.0 sagten (Gegenpruefung 4.12.2026,
+# G27). Jede Reihe, die SECURITY.md nennt, ist die von VERSION.
+_reihe = ".".join(_soll.split("-")[0].split(".")[:2]) + ".x"
+_sec = (WURZEL / "SECURITY.md").read_text(encoding="utf-8")
+_genannt = set(_re.findall(r"\b\d+\.\d+\.x\b", _sec))
+check(_genannt == {_reihe},
+      f"SECURITY.md nennt {sorted(_genannt)}, VERSION {_soll} gehoert zu {_reihe}")
 if not failures:
     print(f"   OK   {len(_noetig)} tools/-Dateien in "
           f"{len(_verpackungen)} Verpackungen, "
@@ -616,10 +628,14 @@ print("\n13. Wer aus der Maske ein Symbol macht, legt sie aufs Quadrat")
 # anfasst UND daraus ein Symbol macht, muss quadrieren. Ausgenommen sind
 # `app/static/`, `site/bilder/` und `tests/` — dort wird sie als Bild
 # eingebettet (die Webseite traegt seit 2.0 eine Kopie von `maske.svg`)
-# beziehungsweise nur besprochen.
+# beziehungsweise nur besprochen. Seit 2.7.0 (Schritt 3) auch
+# `app/fenster_start.py`: die Startseite bettet die Maske als <svg> ins
+# HTML, wie `app/static/`; das Symbol baut `fenster_tray.py`.
 _symbol = []
 for _rel in _verfolgt:
     if _rel.startswith(("app/static/", "site/bilder/", "tests/")):
+        continue
+    if _rel == "app/fenster_start.py":
         continue
     _q = (WURZEL / _rel).read_text(encoding="utf-8", errors="replace")
     if "maske.svg" not in _q:
@@ -648,7 +664,7 @@ print("\n14. Kein Bauskript ueberschreibt die Einstellungen des Anwenders")
 # eingetragen hat. Ein Bauskript, das sie mit `>` neu schreibt, loescht
 # das — und meldet dabei «geschrieben». Ein Werkzeug, das etwas zerstoert
 # und OK meldet, ist schlimmer als eines, das abbricht.
-import re as _re2  # noqa: E402
+import re as _re2
 
 _gefahr = []
 for _p in sorted((WURZEL / "tools" / "paket").glob("*.fish")):
@@ -753,7 +769,7 @@ print("\n16. Das Herunterladen tut im eigenen Fenster etwas")
 # was sie nicht kennt, wirft — und `setPath` kennt sie ausdruecklich
 # NICHT, denn genau der Aufruf ist der Fehler.
 try:
-    from webview.platforms import qt as _schicht2  # noqa: F401
+    from webview.platforms import qt as _schicht2
 except ImportError as e:
     print(f"   uebersprungen — keine Qt-Schicht ({e})")
 else:
@@ -856,7 +872,7 @@ print("\n17. Das Ablagefach — und was ohne Ablagefach passiert")
 # Unter GNOME gibt es ohne AppIndicator-Erweiterung keines. Versteckt sich
 # die App dorthin, wo kein Symbol erscheint, ist sie WEG. Deshalb prueft
 # dieser Punkt vor allem den Fall «kein Ablagefach».
-from core import einstellungen as _E  # noqa: E402
+from core import einstellungen as _E
 
 # Seit 0.9.58 sind Ablagefach und Widget vorgabemaessig AN (Wunsch des
 # Anwenders: sie sollen ab dem ersten Start wirken). Das ist nur deshalb
@@ -890,8 +906,7 @@ check(_E.WIDGET_BREITE == _E.GEMESSENE_MINDESTBREITE + _E.WIDGET_RAHMEN,
 # ⚠️ Die Untergrenze des Fensters darf nicht unter die Oeffnungsbreite
 # fallen — sonst laesst es sich unter die gemessene Grenze ziehen.
 _m_widget = _re.search(r"breite = einstellungen\.WIDGET_BREITE(.*?)on_top=True",
-                       (WURZEL / "app" / "fenster.py").read_text(
-                           encoding="utf-8"), _re.S)
+                       "\n".join(_p.read_text(encoding="utf-8") for _p in [WURZEL / "app" / "fenster.py", *sorted((WURZEL / "app").glob("fenster_*.py"))]), _re.S)
 check(_m_widget is not None, "der Widget-Zweig ist nicht mehr zu finden")
 if _m_widget:
     _mg = _re.search(r"min_size=\((\w+|\d+),", _m_widget.group(1))
@@ -919,7 +934,7 @@ check(fenster.tray_moeglich() is False,
 # Geprueft wird nicht die ZAHL allein, sondern dass jedes Wort auch
 # gesetzt wird. Woerter zu fuehren, die nichts beschriften, ist dieselbe
 # Klasse wie eine Zusage im Kommentar.
-_quelle_f = (WURZEL / "app" / "fenster.py").read_text(encoding="utf-8")
+_quelle_f = "\n".join(_p.read_text(encoding="utf-8") for _p in [WURZEL / "app" / "fenster.py", *sorted((WURZEL / "app").glob("fenster_*.py"))])
 for _spr, _worte in fenster.TRAY_WORTE.items():
     check(len(_worte) == 2,
           f"TRAY_WORTE[{_spr}] fuehrt {len(_worte)} Woerter — erwartet "
@@ -973,8 +988,8 @@ check(_beim_schliessen(True, True) is True,
 # ⚠️ Und dass `main()` diesen Entscheid WIRKLICH so faellt, statt ihn nur
 # hier nachzubauen: eine Pruefung, die ihre eigene Nachbildung prueft,
 # ist keine. Deshalb der Blick in den Quelltext.
-_quelle = (WURZEL / "app" / "fenster.py").read_text(encoding="utf-8")
-_m_schliessen = _re.search(r"def beim_schliessen\(\):(.*?)fenster\.events",
+_quelle = "\n".join(_p.read_text(encoding="utf-8") for _p in [WURZEL / "app" / "fenster.py", *sorted((WURZEL / "app").glob("fenster_*.py"))])
+_m_schliessen = _re.search(r"def beim_schliessen\(\)(?:\s*->\s*\w+)?:(.*?)fenster\.events",
                            _quelle, _re.S)
 check(_m_schliessen is not None, "`main()` haengt nichts an `closing`")
 if _m_schliessen:
@@ -999,7 +1014,7 @@ if _m_schliessen:
 # ⚠️ DER MENUEEINTRAG DARF NICHT MEHR AUF `self.close` ZEIGEN. Genau das
 # war die Falle: `close()` laeuft in den Behandler, der abbricht.
 _m_tray = _re.search(
-    r"def tray_richten\(.*?def __init__\(self, fenster\):(.*?)sicht\.__init__ =",
+    r"def tray_richten\(.*?def __init__\(self(?::\s*\w+)?, fenster(?::\s*\w+)?\)(?:\s*->\s*\w+)?:(.*?)sicht\.__init__ =",
     _quelle, _re.S)
 check(_m_tray is not None, "`tray_richten()` richtet kein __init__ mehr ein")
 if _m_tray:
@@ -1155,8 +1170,8 @@ print("\n18. Die Ausgabe ueberlebt einen weggebrochenen Leser")
 # wirklich weggeht. Eine Attrappe, die `BrokenPipeError` wirft, pruefte
 # nur, dass wir `BrokenPipeError` abfangen — nicht, dass der Fall damit
 # erledigt ist.
-import subprocess  # noqa: E402
-import textwrap  # noqa: E402
+import subprocess
+import textwrap
 
 _prog = textwrap.dedent(f"""
     import sys, time
@@ -1210,7 +1225,7 @@ print("\n19. Nur EIN MASCHERA")
 # Portpruefung allein genuegt nicht: sie merkt den vergebenen Port und
 # folgert «nimm einen anderen» — jedes Fenster suchte sich dann seinen
 # eigenen Port.
-from core import einmalig  # noqa: E402
+from core import einmalig
 
 _sockel = Path(_temp.name) / "probe.sock"
 
@@ -1244,8 +1259,32 @@ if _m_main is not None:
     check(_vor_modell.index("laeuft_schon()") < _vor_modell.index("belegt(wirt, port)"),
           "die Frage nach der laufenden App kommt erst nach der Portpruefung "
           "— dann fragt der Dialog wieder nach einem anderen Port")
+# G12 (Gesamtanalyse 1.12.2026): der Sockel liegt in einem privaten Ordner
+# und hat 0600. Ein Ordner, der anderen offensteht, zaehlt nicht.
+import stat as _stat19
+if os.name != "nt":
+    check(_stat19.S_IMODE(_sockel.stat().st_mode) == 0o600,
+          f"Sockel hat {oct(_stat19.S_IMODE(_sockel.stat().st_mode))} statt 0600")
+    _offen = Path(_temp.name) / "offen"
+    _offen.mkdir()
+    _offen.chmod(0o777)
+    try:
+        einmalig._horche_auf(_offen / "x.sock", False)
+        check(False, "Horcher in einem offenen Ordner gestartet")
+    except OSError:
+        pass
+    check(einmalig._verbinde(_offen / "x.sock", False) is None,
+          "Verbindung in einen offenen Ordner gilt als laufende App")
+    _xdg = os.environ.pop("XDG_RUNTIME_DIR", None)
+    try:
+        _r19 = einmalig.sockelpfad()
+    finally:
+        if _xdg is not None:
+            os.environ["XDG_RUNTIME_DIR"] = _xdg
+    check(_r19.parent.name == f"maschera-{os.getuid()}" and _r19.name == "maschera.sock",
+          f"Rueckfall nicht im eigenen Ordner: {_r19}")
 if not failures:
-    print("   OK   erkannt, gemeldet, Leiche raeumt sich weg")
+    print("   OK   erkannt, gemeldet, Leiche raeumt sich weg, Sockel privat")
 
 
 print("\n20. Das Fenster traegt die Maske, nicht das W")
@@ -1380,7 +1419,7 @@ print("\n23. Die Bruecken zur Seite zeigen nur ihre Methoden")
 #
 # Geprueft wird am echten Objekt, nicht am Quelltext: jedes Feld, das nicht
 # mit `_` beginnt, ist ein Fehler — auch eines, das heute harmlos ist.
-import threading as _th23                                          # noqa: E402
+import threading as _th23
 _b = fenster.Onboarding({}, Path(_temp.name), _th23.Event())
 _b._fenster = object()
 _offen = sorted(n for n in vars(_b) if not n.startswith("_"))
@@ -1431,8 +1470,8 @@ print("\n24. Unter Windows: Infobereich und Hervorholen ohne Qt")
 # Wunsch eines zweiten Starts. Geprueft an strengen Attrappen: `pystray`
 # und `PIL` werden fuer diesen Punkt ersetzt, das Fenster merkt sich, was
 # mit ihm geschah.
-import time                                                     # noqa: E402
-import types as _ty24                                              # noqa: E402
+import time
+import types as _ty24
 
 
 class _Fenster24:
@@ -1537,7 +1576,7 @@ _appimage25 = ohne_kommentare((WURZEL / "tools/paket/appimage_bauen.fish")
 # er hier fest, wuerde ein neues Modell (ch-v66, 25.11.2026) die Sperre in
 # `.dockerignore` am alten Namen pruefen und gruen bleiben, waehrend die
 # Pickle-Datei des neuen ins Abbild reist.
-import re as _re25  # noqa: E402
+import re as _re25
 _mod25 = _re25.search(r"ENV MASCHERA_MODELL=runs/(\S+)",
                       (WURZEL / "tools/paket/Dockerfile").read_text(encoding="utf-8"))
 check(_mod25 is not None, "Dockerfile setzt MASCHERA_MODELL nicht")
@@ -1581,7 +1620,7 @@ print("\n28. Der Hilfsprozess der Standardbibliothek wird erkannt, fremder Code 
 # wird GENAU dieser eine Aufruf; er wird aufgerufen, nicht als Text ausgefuehrt.
 # Wer die Programmdatei mit eigenem Code in `-c` startet, bekommt ihn nicht
 # ausgefuehrt — das waere ein Weg, Namen und Rechte dieser App zu borgen.
-import importlib.util as _ilu28                                    # noqa: E402
+import importlib.util as _ilu28
 _sp28 = _ilu28.spec_from_file_location(
     "_windows_start", WURZEL / "tools/paket/windows_start.py")
 _ws = _ilu28.module_from_spec(_sp28)
@@ -1616,7 +1655,7 @@ print("\n27. Was das AppRun an fenster.py weitergibt, kennt fenster.py")
 # Geprueft wird die EIGENSCHAFT: jede `--option` im Aufruf von `fenster.py`
 # gibt es dort. Und die Uebersteuerung selbst, am echten Aufruf.
 _optionen = set(re.findall(r'add_argument\(\s*"(--[\w-]+)"',
-                           (WURZEL / "app/fenster.py").read_text(encoding="utf-8")))
+                           "\n".join(_p.read_text(encoding="utf-8") for _p in [WURZEL / "app" / "fenster.py", *sorted((WURZEL / "app").glob("fenster_*.py"))])))
 check({"--model", "--im-browser"} <= _optionen,
       f"die Optionen von fenster.py nicht gefunden: {sorted(_optionen)}")
 _apprun = ohne_kommentare((WURZEL / "tools/paket/AppRun").read_text(encoding="utf-8"))
@@ -1709,11 +1748,63 @@ else:
             check(_jobs26.get("release", {}).get("if")
                   == "github.event_name == 'push'",
                   "release.yml legt auch im Probelauf ein Release an")
-            _bau26 = next((_st for _st in _jobs26.get("docker", {})
-                           .get("steps", []) if _st.get("id") == "bau"), {})
-            check(_bau26.get("with", {}).get("push")
-                  == "${{ github.event_name == 'push' }}",
+            _schritte26 = {_st.get("id"): _st for _st in _jobs26.get("docker", {})
+                           .get("steps", []) if _st.get("id")}
+            _bau26 = _schritte26.get("bau", {})
+            _probe26 = _schritte26.get("probe", {})
+            check(_bau26.get("if") == "github.event_name == 'push'"
+                  and _probe26.get("if") == "github.event_name != 'push'"
+                  and _probe26.get("with", {}).get("load") is True
+                  and "push" not in _probe26.get("with", {})
+                  and "outputs" not in _probe26.get("with", {}),
                   "release.yml pusht das Abbild auch im Probelauf")
+            # G21 (Gesamtanalyse 1.12.2026): im Job `docker` geht das Abbild
+            # nur unter seinem Digest hinaus. Namen und Signatur kommen im
+            # Job `abbild`, und der wartet auf das Release.
+            check("push-by-digest=true" in str(_bau26.get("with", {}).get("outputs", ""))
+                  and "tags" not in _bau26.get("with", {}),
+                  "release.yml setzt im Job docker schon Namen auf das Abbild")
+            _abbild26 = _jobs26.get("abbild", {})
+            check("release" in _abbild26.get("needs", [])
+                  and _abbild26.get("if") == "github.event_name == 'push'",
+                  "release.yml benennt das Abbild nicht erst nach dem Release")
+            _lauf26 = " ".join(_st.get("run", "") for _st in _abbild26.get("steps", []))
+            check(":latest" in _lauf26 and "cosign sign" in _lauf26 and "cosign verify" in _lauf26,
+                  "release.yml: Job abbild setzt :latest nicht oder signiert nicht")
+            check("id-token" not in _jobs26.get("docker", {}).get("permissions", {}),
+                  "release.yml: Job docker hat noch das Recht zum Signieren")
+            # G15 (seit 2.6.0): trivy haelt vor dem Benennen an, mit fester
+            # Fassung und Pruefsumme statt einer Action.
+            _tr26 = next((_st for _st in _jobs26.get("docker", {}).get("steps", [])
+                          if "trivy" in str(_st.get("name", ""))), {})
+            _env26 = _tr26.get("env", {})
+            # SHA256SUMS signiert und SBOM fuer alle Pakete (seit 2.6.0).
+            _rel26 = " ".join(_st.get("run", "") + str(_st.get("with", {}))
+                              for _st in _jobs26.get("release", {}).get("steps", []))
+            check("cosign sign-blob" in _rel26 and "cosign verify-blob" in _rel26
+                  and _jobs26.get("release", {}).get("permissions", {}).get("id-token") == "write",
+                  "release.yml: SHA256SUMS wird nicht signiert")
+            for _art26 in ("windows", "macos-arm64", "macos-x86_64"):
+                check(f"-{_art26}.spdx.json" in _rel26, f"release.yml: keine SBOM fuer {_art26}")
+            # G21 (Gegenpruefung 4.12.2026): kein Paket ohne gruene
+            # Pruefungen auf dem Tag. Jeder Bau wartet auf `tests`, und
+            # `tests` ist die Testsuite samt ruff aus tests.yml.
+            check(_jobs26.get("tests", {}).get("uses") == "./.github/workflows/tests.yml",
+                  "release.yml: kein Job tests aus tests.yml")
+            for _bau in ("pakete", "appimage", "flatpak", "docker"):
+                _n26 = _jobs26.get(_bau, {}).get("needs", [])
+                check("tests" in (_n26 if isinstance(_n26, list) else [_n26]),
+                      f"release.yml: Job {_bau} baut ohne gruene Pruefungen")
+            # Das Grundabbild auf einem Digest, nicht nur auf dem Tag.
+            _df26 = (WURZEL / "tools/paket/Dockerfile").read_text(encoding="utf-8")
+            _from26 = re.findall(r"^FROM (\S+)", _df26, re.M)
+            check(_from26 and all(re.search(r"@sha256:[0-9a-f]{64}$", _f) for _f in _from26),
+                  f"Dockerfile: Grundabbild nicht auf einen Digest festgelegt: {_from26}")
+            check(re.fullmatch(r"\d+\.\d+\.\d+", str(_env26.get("TRIVY_FASSUNG", "")))
+                  and re.fullmatch(r"[0-9a-f]{64}", str(_env26.get("TRIVY_SHA256", "")))
+                  and "sha256sum -c" in _tr26.get("run", "")
+                  and "--exit-code 1" in _tr26.get("run", ""),
+                  "release.yml: trivy fehlt, ohne feste Fassung, Pruefsumme oder Abbruch")
             check("pull: true" in _text26,
                   "release.yml baut das Abbild ohne `pull: true`")
         if _wf.name == "abbild-signieren.yml":
@@ -1733,9 +1824,13 @@ else:
                                                            "packages", "id-token"},
                   f"abbild-signieren.yml: Rechte des Jobs {_job.get('permissions')}")
         if _wf.name == "tests.yml":
-            check(_ausl <= {"push", "pull_request"} and _ausl,
-                  f"der Testlauf startet bei etwas anderem als Push und "
-                  f"Pull Request: {_aus}")
+            # `workflow_call`: der Job `tests` in release.yml ruft ihn auf
+            # (G21, Gegenpruefung 4.12.2026).
+            check(_ausl == {"push", "pull_request", "workflow_call"},
+                  f"der Testlauf startet bei etwas anderem als Push, "
+                  f"Pull Request und dem Release: {_aus}")
+            check({"ruff", "tests"} <= set(_w.get("jobs", {})),
+                  "tests.yml: Job tests oder ruff fehlt")
 # 4. Dependabot hebt Untergrenzen NICHT auf die neueste Fassung an. Die
 #    Untergrenzen in den Requirements sind die kleinste Fassung ohne bekannte
 #    Luecke; ohne `increase-if-necessary` machte Dependabot am ersten Tag
@@ -1774,7 +1869,7 @@ print("\n30. Herunterladen ist im eigenen Fenster eingeschaltet")
 # pywebview 6 verbindet `downloadRequested` nur mit `ALLOW_DOWNLOADS`, und
 # die Vorgabe ist `False`.
 _vor30 = len(failures)
-_quelle30 = (WURZEL / "app" / "fenster.py").read_text(encoding="utf-8")
+_quelle30 = "\n".join(_p.read_text(encoding="utf-8") for _p in [WURZEL / "app" / "fenster.py", *sorted((WURZEL / "app").glob("fenster_*.py"))])
 _setzen30 = _quelle30.find('for _schalter in ("ALLOW_DOWNLOADS", "OPEN_EXTERNAL_LINKS_IN_BROWSER"):')
 _fenster30 = _quelle30.find("webview.create_window(")
 check(_setzen30 > 0 and re.search(r'webview\.settings\[_schalter\] = True', _quelle30) is not None,
@@ -1796,16 +1891,40 @@ print("\n31. Keine Telemetrie von Bibliotheken")
 # Laden oeffnete HTTPS zu Microsoft (1DS). Zwei Hebel: der Schalter vor jedem
 # fremden Import an JEDEM Einstieg, und PyMuPDF unter 2.
 _vor31 = len(failures)
-_schalter31 = 'os.environ.setdefault("ORT_DISABLE_TELEMETRY", "1")'
-for _f31 in ("app/app.py", "app/fenster.py", "app/serve.py", "app/wsgi.py",
-             "tools/paket/windows_start.py"):
-    _q31 = (WURZEL / _f31).read_text(encoding="utf-8")
-    _pos31 = _q31.find(_schalter31)
-    # Der erste Import, der nicht aus der Standardbibliothek kommt.
-    _fremd31 = re.search(r"^(?:from|import) (?!__future__|argparse|json|os|re|socket|sys|threading|time|pathlib|runpy|tempfile|bisect)\w", _q31, re.M)
-    check(_pos31 > 0, f"{_f31}: ORT_DISABLE_TELEMETRY wird nicht gesetzt")
-    check(_fremd31 is None or 0 < _pos31 < _fremd31.start(),
-          f"{_f31}: ORT_DISABLE_TELEMETRY steht erst nach einem fremden Import")
+# Seit 2.7.0 am Verhalten (G17): jeder Einstieg wird in einem sauberen
+# Unterprozess geladen, und ein Importhaken haelt beim ERSTEN Paket, das
+# weder aus der Standardbibliothek noch von MASCHERA kommt, fest, ob die
+# Schalter aus `core/umgebung.py` schon gesetzt sind. Die Textsuche davor
+# sah nur, ob die Zeile vor der ersten `import`-Zeile stand.
+from core.umgebung import SCHALTER as _sch31
+_haken31 = """
+import os, sys, runpy
+EIGEN = {"app", "core", "packs", "serve", "__future__", "_distutils_hack"}
+SCH = %r
+class Haken:
+    def find_spec(self, name, pfad=None, ziel=None):
+        kopf = name.split(".")[0]
+        if (kopf not in sys.stdlib_module_names and kopf not in EIGEN
+                and not kopf.startswith(("dienst_", "fenster_"))
+                and not hasattr(Haken, "erst")):
+            Haken.erst = (name, sorted(k for k in SCH if os.environ.get(k) != SCH[k]))
+        return None
+sys.meta_path.insert(0, Haken())
+# wsgi laeuft unter gunicorn als Paketmodul `app.wsgi`, die anderen als Datei.
+if sys.argv[1].endswith("wsgi.py"):
+    runpy.run_module("app.wsgi", run_name="pruefung")
+else:
+    runpy.run_path(sys.argv[1], run_name="pruefung")
+print("ERST", getattr(Haken, "erst", ("keiner", [])))
+""" % (_sch31,)
+for _f31 in ("app/app.py", "app/fenster.py", "app/serve.py", "app/wsgi.py"):
+    _env31 = {k: v for k, v in os.environ.items() if k not in _sch31 and not k.startswith("MASCHERA_")}
+    _env31["MASCHERA_OHNE_MODELL"] = "1"
+    _r31 = _sp7f.run([sys.executable, "-c", _haken31, _f31], cwd=WURZEL, env=_env31,
+                     capture_output=True, text=True, timeout=180)
+    _zeile31 = next((z for z in _r31.stdout.splitlines() if z.startswith("ERST ")), "")
+    check(_r31.returncode == 0 and _zeile31.endswith(", [])"),
+          f"{_f31}: beim ersten fremden Import fehlten Schalter: {_zeile31 or _r31.stderr[-300:]!r}")
 check(re.search(r"^export ORT_DISABLE_TELEMETRY=1$",
                 (WURZEL / "tools/paket/AppRun").read_text(encoding="utf-8"), re.M) is not None,
       "AppRun setzt ORT_DISABLE_TELEMETRY nicht")
@@ -1850,7 +1969,7 @@ check("pip3 install --no-index --no-deps" in _fp31,
 check(re.search(r"pymupdf-2\.\d+[^\"]*\.whl", _fp31) is not None, "Flatpak traegt nicht PyMuPDF 2.x")
 check(not re.search(r"onnxruntime|pymupdf_layout|pymupdf-layout|pymupdf4llm", _fp31),
       "Flatpak traegt onnxruntime oder die Zusatzpakete von PyMuPDF")
-for _f31 in ("tools/dokumente.py", "tests/test_scan_pdf.py"):
+for _f31 in ("core/dokumente.py", "tests/test_scan_pdf.py"):
     check(not re.search(r"^\s*import fitz", (WURZEL / _f31).read_text(encoding="utf-8"), re.M),
           f"{_f31}: Rueckgriff auf `import fitz` (nur `fitz` hatten Fassungen vor 1.24)")
 # pywebview festgelegt (6.x schaltete Downloads still ab).
@@ -1862,7 +1981,7 @@ for _f31 in ("tools/paket/requirements-appimage.txt", "tools/paket/requirements-
     check(_angaben31 and all(">=6.2.1,<7" in a for a in _angaben31),
           f"{_f31}: pywebview nicht auf >=6.2.1,<7 festgelegt ({_angaben31})")
 if len(failures) == _vor31:
-    print("   OK   Schalter an fuenf Einstiegen, AppRun, Dockerfile; pymupdf >=2.2 nur mit --no-deps; pywebview festgelegt")
+    print("   OK   Schalter an vier Einstiegen (am Verhalten), AppRun, Dockerfile; pymupdf >=2.2 nur mit --no-deps; pywebview festgelegt")
 
 print("\n32. Kein Zusatzindex: torch einzeln vom CPU-Index, alles andere von PyPI")
 # Befund Lockpick, 28.10.2026: `--extra-index-url download.pytorch.org` in
@@ -1949,7 +2068,7 @@ _rel33 = (WURZEL / ".github/workflows/release.yml").read_text(encoding="utf-8")
 check("aus/MASCHERA-latest-x86_64.dmg" in _rel33,
       "release.yml: das Intel-DMG kommt nicht ins Release")
 # Die App findet ein mitgeliefertes ONNX-Modell vor jeder Suche nach `runs/`.
-_fe33 = (WURZEL / "app/fenster.py").read_text(encoding="utf-8")
+_fe33 = "\n".join(_p.read_text(encoding="utf-8") for _p in [WURZEL / "app" / "fenster.py", *sorted((WURZEL / "app").glob("fenster_*.py"))])
 _p_onnx, _p_man = _fe33.find("suche_onnx("), _fe33.find("_gefunden = _modell.suche(")
 check(0 < _p_onnx < _p_man, "fenster.py: suche_onnx steht nicht vor der Suche nach runs/")
 # Der Leser der Programmdateien erkennt, was er erkennen soll.
@@ -2029,6 +2148,129 @@ check("for muster in draussen():" in _wb35.split("def importe", 1)[-1].split("\n
       "windows_bauen.importe liest die Werkstattdateien aus draussen.txt mit")
 if len(failures) == _vor35:
     print("   OK   kein Zugriffsprotokoll, Schalter in allen Startern, pip und gunicorn weg, Importe ohne Werkstatt")
+
+print("\n36. Gesamtanalyse 1.12.2026 (G10): Startfehler im Fenster maskiert, mit CSP")
+_vor36 = len(failures)
+_seite36 = fenster.startfehler_html(RuntimeError("<script>alert(1)</script> & <img src=x onerror=y>"))
+check("<script>" not in _seite36 and "<img" not in _seite36,
+      f"Fehlertext als HTML eingesetzt: {_seite36[-160:]}")
+check("&lt;script&gt;" in _seite36, "Fehlertext fehlt oder anders maskiert")
+check("Content-Security-Policy" in _seite36 and "default-src 'none'" in _seite36,
+      "Fehlerseite ohne eigene CSP")
+_haupt36 = _insp.getsource(fenster.main)
+check("load_html(startfehler_html(e))" in _haupt36 and "f\"pre-wrap'>{e}" not in _haupt36,
+      "main setzt den Fehlertext wieder selbst ins HTML")
+if len(failures) == _vor36:
+    print("   OK   <script> maskiert, CSP default-src 'none'")
+
+print("\n37. Gesamtanalyse 1.12.2026 (G5): ruff mit festen Regeln und festem Job")
+_vor37 = len(failures)
+import tomllib as _toml37
+_py37 = _toml37.loads((WURZEL / "pyproject.toml").read_text(encoding="utf-8"))
+_wahl37 = set(_py37.get("tool", {}).get("ruff", {}).get("lint", {}).get("select", []))
+check({"F", "E9"} <= _wahl37, f"pyproject.toml: ruff prueft nicht F und E9: {_wahl37}")
+import yaml as _yaml37
+_tw37 = _yaml37.safe_load((WURZEL / ".github/workflows/tests.yml").read_text(encoding="utf-8"))
+_lauf37 = " ".join(_st.get("run", "") for _st in _tw37.get("jobs", {}).get("ruff", {}).get("steps", []))
+check(re.search(r"ruff==\d+\.\d+\.\d+", _lauf37) and "ruff check" in _lauf37,
+      "tests.yml: kein Job ruff mit fester Fassung")
+if len(failures) == _vor37:
+    print("   OK   F und E9, Job ruff mit fester Fassung")
+
+print("\n38. AppImage: Update-Angabe im GitHub-Format, damit Paketmanager die Quelle kennen")
+# Rueckmeldung 2.12.2026: Gear Lever und der CachyOS-Paketinstaller merkten
+# sich die GitHub-Quelle nicht. Sie lesen `gh-releases-zsync|…`, nicht
+# `zsync|https://…`.
+_vor38 = len(failures)
+_ai38 = (WURZEL / "tools/paket/appimage_bauen.fish").read_text(encoding="utf-8")
+check('"gh-releases-zsync|$gh[2]|$gh[3]|latest|$STABIL.zsync"' in _ai38 and '-u "$ANGABE"' in _ai38,
+      "appimage_bauen.fish setzt keine gh-releases-zsync-Angabe")
+_rw38 = (WURZEL / ".github/workflows/release.yml").read_text(encoding="utf-8")
+check(re.search(r"MASCHERA_UPDATE_URL: https://github\.com/[^/]+/[^/]+/releases/latest/download\s", _rw38),
+      "release.yml baut die AppImage nicht mit der GitHub-Adresse")
+if len(failures) == _vor38:
+    print("   OK   gh-releases-zsync aus der GitHub-Adresse")
+
+print("\n39. Bruecke im eigenen Fenster ohne new Function (CSP script-src 'self')")
+# Befund 3.12.2026: `_createApi` brach an der eigenen CSP mit einem
+# EvalError ab; `pywebview.api.neustart` fehlte, `pywebviewready` kam nie.
+_vor39 = len(failures)
+import fenster_bruecke as _fb39
+try:
+    import webview as _wv39
+    _api39 = Path(_wv39.__file__).parent / "js" / "api.js"
+except ImportError:
+    _api39 = None
+if _api39 is None or not _api39.exists():
+    print("   UEBERSPRUNGEN  pywebview fehlt, gegen die Fassung nichts geprueft")
+else:
+    _js39, _ok39 = _fb39.ohne_eval(_api39.read_text(encoding="utf-8"))
+    check(_ok39 and "new Function" not in _js39,
+          "api.js der installierten pywebview baut die Bruecke noch mit new Function")
+    check("_jsApiCallback(name," in _js39 and "_checkValue(name," in _js39,
+          "Ersatz ruft _checkValue/_jsApiCallback nicht mit dem Namen")
+# Das Einhaengen am Verhalten, ohne Bildschirm: eine Attrappe von
+# `webview.util` liefert Text mit der Stelle, und nach `einrichten()` kommt
+# er ohne `new Function` zurueck; ein zweites `einrichten()` haengt nicht
+# doppelt ein, und ohne `util.load_js_files` meldet es sich mit False.
+import types as _ty39
+_roh39 = "x = new Function(sanitize_params(params), funcBody);"
+_wv39 = _ty39.SimpleNamespace(util=_ty39.SimpleNamespace(load_js_files=lambda *a, **k: (_roh39, "ende")))
+check(_fb39.einrichten(_wv39) and _fb39.einrichten(_wv39), "einrichten() meldet keinen Erfolg")
+_js39b, _ende39 = _wv39.util.load_js_files(None, "qtwebengine")
+check("new Function" not in _js39b and _ende39 == "ende" and _js39b.count("_jsApiCallback") == 1,
+      f"eingehaengte load_js_files liefert {_js39b[:80]!r}")
+check(_fb39.einrichten(_ty39.SimpleNamespace()) is False, "ohne util meldet einrichten() Erfolg")
+_qs39 = (WURZEL / "app/fenster.py").read_text(encoding="utf-8")
+check("fenster_bruecke.einrichten(webview)" in _qs39
+      and _qs39.index("fenster_bruecke.einrichten(webview)") < _qs39.index("webview.start("),
+      "fenster.py richtet die Bruecke nicht vor webview.start ein")
+_csp39 = (WURZEL / "app/dienst_waechter.py").read_text(encoding="utf-8")
+check("unsafe-eval" not in _csp39, "CSP erlaubt unsafe-eval")
+check(len(re.findall(r"create_window\((?:(?!create_window).)*?text_select=True,\n", _qs39, re.S)) == 2,
+      "create_window ohne text_select=True: pywebview sperrt sonst die Textauswahl per Inline-Stil")
+if len(failures) == _vor39:
+    print("   OK   Bruecke ohne eval, CSP bleibt streng")
+
+print("\n40. Testlaeufer: --nur waehlt aus, --streng macht Uebersprungenes zum Fehler")
+# Gesamtanalyse G18: ein Lauf mit uebersprungenen Pruefungen endete mit 0
+# und sah in der CI gruen aus. Dort ist das gewollt (kein Modell, keine
+# Namenslisten), vor einer Auslieferung nicht. Am Verhalten geprueft: ohne
+# `node` im Pfad wird die Oberflaechenpruefung uebersprungen.
+_vor40 = len(failures)
+import subprocess as _sp40
+import tempfile as _tf40
+with _tf40.TemporaryDirectory() as _leer40:
+    _env40 = {**os.environ, "PATH": _leer40}
+    _lauf40 = lambda *a: _sp40.run(
+        [sys.executable, str(WURZEL / "tools/run_tests.py"), "--nur", "Oberflaechenlogik", *a],
+        cwd=WURZEL, env=_env40, capture_output=True, text=True)
+    _mild40, _streng40 = _lauf40(), _lauf40("--streng")
+check(_mild40.returncode == 0 and "uebersprungen" in _mild40.stdout,
+      f"ohne --streng: rc={_mild40.returncode}, {_mild40.stdout[-200:]!r}")
+check(_streng40.returncode == 1, f"mit --streng: rc={_streng40.returncode} statt 1")
+check("Alle 1 Pruefungen" not in _mild40.stdout and "1 uebersprungen" in _mild40.stdout,
+      "--nur waehlte nicht genau eine Pruefung")
+if len(failures) == _vor40:
+    print("   OK   --nur waehlt aus, Ueberspringen ist mit --streng ein Fehler")
+
+print("\n41. Ballast der Python-Umgebung: eine Liste, beide Bauwege lesen sie")
+# G22: torch/test und torch/include (rund 170 MB) lagen in Abbild und
+# AppImage, geladen werden sie nie. Die Liste steht EINMAL; ein Eintrag,
+# den es in der installierten Fassung nicht mehr gibt, waere still wirkungslos.
+_vor41 = len(failures)
+_bl41 = [z.strip() for z in (WURZEL / "tools/paket/ballast.txt").read_text(encoding="utf-8").splitlines()
+         if z.strip() and not z.lstrip().startswith("#")]
+check(_bl41, "ballast.txt ist leer")
+check("/bau/ballast.txt" in (WURZEL / "tools/paket/Dockerfile").read_text(encoding="utf-8"),
+      "das Dockerfile liest ballast.txt nicht")
+check("tools/paket/ballast.txt" in (WURZEL / "tools/paket/appimage_bauen.fish").read_text(encoding="utf-8"),
+      "appimage_bauen.fish liest ballast.txt nicht")
+# Ob die Eintraege in der CPU-Fassung der Pakete stehen, laesst sich hier
+# nicht pruefen (die Entwicklungsumgebung hat eine andere torch-Fassung);
+# gemessen wird es am gebauten Abbild (UEBERGABE v602).
+if len(failures) == _vor41:
+    print(f"   OK   {len(_bl41)} Eintraege, Dockerfile und AppImage lesen sie")
 
 print()
 if failures:

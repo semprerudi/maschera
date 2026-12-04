@@ -17,17 +17,29 @@ etwas zu bewirken.
 """
 from __future__ import annotations
 
+from typing import Any
+
 import json
+from pathlib import Path
 import re
 
 from core import hinweise, pfade
 
-PFAD = pfade.konfig("einstellungen.json")
+# Aufgeloest beim Aufruf, nicht beim Import (seit 2.7.0, Gesamtanalyse G4):
+# ein spaeter gesetztes XDG_CONFIG_HOME galt sonst nicht fuer das Schreiben.
+# `PFAD` bleibt als Uebersteuerung, die Pruefungen setzen ihn auf einen
+# Wegwerfordner; `None` heisst «der Ort nach XDG».
+PFAD: Path | None = None
+
+
+def pfad() -> Path:
+    """Wohin gelesen und geschrieben wird."""
+    return PFAD if PFAD is not None else pfade.konfig("einstellungen.json")
 
 MAX_DIENSTE = 20
 ERLAUBTE_SCHEMATA = ("https://", "http://")
 
-# Die erlaubten Schriftgroessen. Dieselbe Liste steht in `maschera.js`,
+# Die erlaubten Schriftgroessen. Dieselbe Liste steht in `app/static/js/`,
 # im Auswahlfeld von `index.html` und im Vertrag `docs/API_OBERFLAECHE.md`;
 # `tests/test_api.py` Punkt 17 haelt die vier Stellen zusammen.
 GROESSEN = (70, 80, 90, 100, 110, 125, 140)
@@ -145,7 +157,7 @@ class Abgelehnt(hinweise.Abgelehnt):
     """Eine Einstellung, die so nicht gespeichert werden darf."""
 
 
-def _dienste(roh) -> list[dict]:
+def _dienste(roh: Any) -> list[dict]:
     """WACHE — das Schema der Adresse wird geprueft, nicht nur die Form.
 
     Diese URL landet in `window.open`. Ein Eintrag `javascript:…` liefe dort
@@ -208,7 +220,7 @@ def _dienste(roh) -> list[dict]:
     return sauber
 
 
-def pruefe(roh) -> dict:
+def pruefe(roh: Any) -> dict:
     if not isinstance(roh, dict):
         raise Abgelehnt("Kein Objekt.", schluessel="einst_kein_objekt")
 
@@ -330,7 +342,7 @@ def lade() -> dict:
     weiter.
     """
     try:
-        roh = json.loads(PFAD.read_text(encoding="utf-8"))
+        roh = json.loads(pfad().read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return pruefe(VORGABE)
     try:
@@ -339,7 +351,7 @@ def lade() -> dict:
         return pruefe(VORGABE)
 
 
-def speichere(roh) -> dict:
+def speichere(roh: Any) -> dict:
     sauber = pruefe(roh)
     # ⚠️ NUR BEIM SPEICHERN, nicht in `pruefe()`. Ohne Dienst weiss
     # «Kopieren und oeffnen» nicht, wohin (Issue #11: alle entfernt,
@@ -350,7 +362,7 @@ def speichere(roh) -> dict:
     if not sauber["dienste"]:
         raise Abgelehnt("Mindestens ein Dienst ist noetig.",
                         schluessel="dienste_leer")
-    PFAD.parent.mkdir(parents=True, exist_ok=True)
-    PFAD.write_text(json.dumps(sauber, ensure_ascii=False, indent=2) + "\n",
+    pfad().parent.mkdir(parents=True, exist_ok=True)
+    pfad().write_text(json.dumps(sauber, ensure_ascii=False, indent=2) + "\n",
                     encoding="utf-8")
     return sauber

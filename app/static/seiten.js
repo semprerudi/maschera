@@ -7,11 +7,11 @@
  *
  * 2. Das Impressum traegt den Namen des Entwicklers, und
  *    die Veroeffentlichungswache weist Personennamen zurueck. Die Ausnahme
- *    dafuer schluesselt auf (Datei, gefundener Text) — in `maschera.js`
+ *    dafuer schluesselt auf (Datei, gefundener Text) — in `app/static/js/`
  *    waere sie fuer Tausende Zeilen gueltig und die Wache dort blind. Hier
  *    traegt sie eine kleine Datei mit genau diesem Zweck.
  *
- * Sie wird VOR `maschera.js` geladen und legt ihren Inhalt an `globalThis`
+ * Sie wird VOR `app/static/js/` geladen und legt ihren Inhalt an `globalThis`
  * ab — das ist im Browser und unter node dasselbe. Ein `export` waere im
  * Browser ein Modul und damit ein anderer Ladeweg.
  *
@@ -464,6 +464,24 @@ const IMPRESSUM_DE = [
       + "dir. Eine Haftung für Schäden aus der Verwendung ist im "
       + "gesetzlich zulässigen Rahmen ausgeschlossen."],
 
+  ["h", "Datenquellen und Werke Dritter"],
+  ["p", "Die Namenslisten, aus denen die Übungstexte für das Modell "
+      + "entstehen, stammen aus offenen Daten: Nach- und Vornamen vom "
+      + "Bundesamt für Statistik (BFS); Ortschaften, Postleitzahlen und "
+      + "Strassen vom Bundesamt für Landestopografie (swisstopo); "
+      + "Heimatorte vom Bundesamt für Justiz (BJ/EJPD), eCH-0135; "
+      + "Firmennamen aus Zefix, Eidgenössisches Amt für das "
+      + "Handelsregister (EHRA), über LINDAS, Bedingung "
+      + "«Provide-the-Source»; Berufe vom BFS, CH-ISCO-19 mit dem "
+      + "Berufsverzeichnis v1.2.4. Für Englisch nutzt MASCHERA die "
+      + "ESCO-Klassifikation der Europäischen Kommission. Beide "
+      + "Berufslisten sind angepasst (gefiltert und ergänzt)."],
+  ["p", "Das Modell baut auf mmBERT-base von jhu-clsp auf (MIT). Teile "
+      + "des Codes gehen auf rizzo-pii von Simone Rizzo zurück (MIT). "
+      + "Mitgeliefert werden unter anderem PyMuPDF (AGPL-3.0), PyQt6 "
+      + "(GPL-3.0) und die Schriften IBM Plex und Barlow Condensed (SIL "
+      + "Open Font License)."],
+
   ["h", "Lizenz und Quelltext"],
   ["p", "Der Quelltext ist einsehbar; die Adresse steht im Menü unter "
       + "«GitHub». Verwendete Werke Dritter sind dort mit ihren Lizenzen "
@@ -502,6 +520,23 @@ const IMPRESSUM_FR = [
       + "Toute responsabilité pour des dommages résultant de "
       + "l’utilisation est exclue dans les limites légales."],
 
+  ["h", "Sources de données et œuvres de tiers"],
+  ["p", "Les listes de noms dont sont tirés les textes d’entraînement du "
+      + "modèle proviennent de données ouvertes : noms et prénoms de "
+      + "l’Office fédéral de la statistique (OFS) ; localités, numéros "
+      + "postaux et rues de l’Office fédéral de topographie (swisstopo) ; "
+      + "lieux d’origine de l’Office fédéral de la justice (OFJ/DFJP), "
+      + "eCH-0135 ; noms d’entreprises de Zefix, Office fédéral du "
+      + "registre du commerce (OFRC), via LINDAS, condition "
+      + "« Provide-the-Source » ; professions de l’OFS, CH-ISCO-19 avec "
+      + "l’index des professions v1.2.4. Pour l’anglais, MASCHERA utilise "
+      + "la classification ESCO de la Commission européenne. Les deux "
+      + "listes de professions sont adaptées (filtrées et complétées)."],
+  ["p", "Le modèle repose sur mmBERT-base de jhu-clsp (MIT). Une partie "
+      + "du code provient de rizzo-pii de Simone Rizzo (MIT). Sont "
+      + "notamment fournis PyMuPDF (AGPL-3.0), PyQt6 (GPL-3.0) et les "
+      + "polices IBM Plex et Barlow Condensed (SIL Open Font License)."],
+
   ["h", "Licence et code source"],
   ["p", "Le code source est consultable ; l’adresse figure au menu sous "
       + "« GitHub ». Les œuvres de tiers utilisées y sont listées avec "
@@ -539,6 +574,23 @@ const IMPRESSUM_IT = [
       + "responsabilità per danni derivanti dall’uso è esclusa nei limiti "
       + "di legge."],
 
+  ["h", "Fonti dei dati e opere di terzi"],
+  ["p", "Gli elenchi di nomi da cui nascono i testi di addestramento del "
+      + "modello provengono da dati aperti: cognomi e nomi dall’Ufficio "
+      + "federale di statistica (UST); località, numeri postali e vie "
+      + "dall’Ufficio federale di topografia (swisstopo); luoghi di "
+      + "attinenza dall’Ufficio federale di giustizia (UFG/DFGP), "
+      + "eCH-0135; nomi di aziende da Zefix, Ufficio federale del "
+      + "registro di commercio (UFRC), tramite LINDAS, condizione "
+      + "«Provide-the-Source»; professioni dall’UST, CH-ISCO-19 con "
+      + "l’indice delle professioni v1.2.4. Per l’inglese MASCHERA usa "
+      + "la classificazione ESCO della Commissione europea. Entrambi gli "
+      + "elenchi di professioni sono adattati (filtrati e completati)."],
+  ["p", "Il modello si basa su mmBERT-base di jhu-clsp (MIT). Parti del "
+      + "codice risalgono a rizzo-pii di Simone Rizzo (MIT). Sono "
+      + "forniti tra l’altro PyMuPDF (AGPL-3.0), PyQt6 (GPL-3.0) e i "
+      + "caratteri IBM Plex e Barlow Condensed (SIL Open Font License)."],
+
   ["h", "Licenza e codice sorgente"],
   ["p", "Il codice sorgente è consultabile; l’indirizzo si trova nel menu "
       + "sotto «GitHub». Le opere di terzi utilizzate vi sono elencate con "
@@ -573,6 +625,24 @@ const IMPRESSUM_EN = [
       + "it on is up to you. Liability for damages arising from use is "
       + "excluded to the extent permitted by law."],
 
+  ["h", "Data sources and third-party works"],
+  ["p", "The name lists from which the model’s practice texts are made "
+      + "come from open data: surnames and given names from the Swiss "
+      + "Federal Statistical Office (BFS); localities, postcodes and "
+      + "streets from the Federal Office of Topography (swisstopo); "
+      + "places of origin from the Federal Office of Justice (BJ/EJPD), "
+      + "eCH-0135; company names from Zefix, Federal Commercial Registry "
+      + "Office (EHRA), via LINDAS, terms «Provide-the-Source»; job "
+      + "titles from the BFS, CH-ISCO-19 with the occupation index "
+      + "v1.2.4. For English, MASCHERA uses the ESCO classification of "
+      + "the European Commission. Both job lists are adapted (filtered "
+      + "and extended)."],
+  ["p", "The model is built on mmBERT-base by jhu-clsp (MIT). Parts of "
+      + "the code go back to rizzo-pii by Simone Rizzo (MIT). Shipped "
+      + "with it are, among others, PyMuPDF (AGPL-3.0), PyQt6 (GPL-3.0) "
+      + "and the fonts IBM Plex and Barlow Condensed (SIL Open Font "
+      + "License)."],
+
   ["h", "Licence and source code"],
   ["p", "The source code is open to inspection; the address is in the menu "
       + "under «GitHub». Third-party works used are listed there with "
@@ -583,7 +653,7 @@ const IMPRESSUM_EN = [
  *
  * Je Sprache sechs Seiten: fuenf Staerken und der Schluss. Eine Seite ist
  * `[titel, text]`; Bild, Punkte, Knoepfe und «Nicht mehr anzeigen» baut
- * `willkommenZeigen()` in `maschera.js`. Seite 2 traegt dazu Titel und Text
+ * `willkommenZeigen()` in `js/start.js`. Seite 2 traegt dazu Titel und Text
  * fuer einen Server, `[titel, text, titelServer, textServer]`, weil «100%
  * lokal» dort nicht stimmt (Feedback 25.10.2026); ihr Bild heisst dann
  * `2s-…`. Das Bild der Seite n liegt unter
@@ -596,7 +666,7 @@ const WILLKOMMEN_DE = [
   ["Maskieren, KI fragen, zurückholen",
    "MASCHERA ersetzt Namen, Adressen und Nummern durch Platzhalter, bevor "
    + "dein Text zu einer KI geht. Die Antwort fügst du wieder ein, und "
-   + "MASCHERA setzt die echten Werte zurück. Die KI sieht deine Daten nie."],
+   + "MASCHERA setzt die echten Werte zurück. Die KI sieht nur den maskierten Text, den du geprüft hast."],
   ["100% lokal, funktioniert auch ohne Internet",
    "Erkennung und Modell laufen auf deinem Gerät, ohne Grafikkarte. Auf dem "
    + "Server arbeitet MASCHERA nur im Arbeitsspeicher und speichert weder "
@@ -630,7 +700,7 @@ const WILLKOMMEN_FR = [
   ["Masquer, demander à l’IA, récupérer",
    "MASCHERA remplace les noms, adresses et numéros par des marqueurs avant "
    + "que ton texte parte vers une IA. Tu recolles la réponse, et MASCHERA y "
-   + "remet les vraies valeurs. L’IA ne voit jamais tes données."],
+   + "remet les vraies valeurs. L’IA ne voit que le texte masqué que tu as vérifié."],
   ["100% local, fonctionne aussi sans Internet",
    "La détection et le modèle tournent sur ton appareil, sans carte "
    + "graphique. Sur le serveur, MASCHERA travaille uniquement en mémoire vive "
@@ -664,7 +734,7 @@ const WILLKOMMEN_IT = [
   ["Mascherare, chiedere all’IA, recuperare",
    "MASCHERA sostituisce nomi, indirizzi e numeri con segnaposto prima che il "
    + "tuo testo vada a un’IA. Incolli di nuovo la risposta, e MASCHERA "
-   + "rimette i valori reali. L’IA non vede mai i tuoi dati."],
+   + "rimette i valori reali. L’IA vede solo il testo mascherato che hai controllato."],
   ["100% locale, funziona anche senza Internet",
    "Il riconoscimento e il modello girano sul tuo dispositivo, senza scheda "
    + "grafica. Sul server MASCHERA lavora solo nella memoria di lavoro e non "
@@ -697,7 +767,7 @@ const WILLKOMMEN_EN = [
   ["Mask, ask the AI, restore",
    "MASCHERA replaces names, addresses and numbers with placeholders before "
    + "your text goes to an AI. You paste the answer back, and MASCHERA puts "
-   + "the real values back in. The AI never sees your data."],
+   + "the real values back in. The AI only sees the masked text you have checked."],
   ["100% local, works without internet too",
    "Detection and model run on your device, without a graphics card. On the "
    + "server, MASCHERA works in memory only and stores no documents, no "

@@ -40,9 +40,9 @@ except ImportError:
     print("UEBERSPRUNGEN: Flask nicht installiert.")
     raise SystemExit(0)
 
-from app import baue_mit_oberflaeche  # noqa: E402
-from dokumente import lies  # noqa: E402
-from serve import Zustand  # noqa: E402
+from app import baue_mit_oberflaeche
+from dokumente import lies
+from serve import Zustand
 
 failures: list[str] = []
 TMP = Path(tempfile.mkdtemp(prefix="maschera-scan-"))
@@ -131,12 +131,14 @@ check("AHVN13" in tags, f"gefunden: {sorted(tags)}")
 print(f"   OK   {len(d['spans'])} Fundstellen: {', '.join(sorted(tags))}")
 
 print("5. Die Oberflaeche zeigt den Grund, nicht nur den Status")
-js = c.get("/maschera.js").get_data(as_text=True)
+from oberflaeche_quelle import js_dateien
+js = "\n".join(c.get(f"/js/{p.name}").get_data(as_text=True)
+               for p in js_dateien())
 check("e.hinweise" in js,
-      "maschera.js liest die Hinweise aus dem Fehlerkoerper nicht")
+      "die Oberflaeche liest die Hinweise aus dem Fehlerkoerper nicht")
 check("hinweise = d.hinweise" in js.replace(" ", "").replace("\n", "")
       or "d.hinweise" in js,
-      "maschera.js kennt das Feld `hinweise` im Fehlerfall nicht")
+      "die Oberflaeche kennt das Feld `hinweise` im Fehlerfall nicht")
 print("   OK   Hinweise werden ausgewertet")
 
 print("6. Brotli erreicht MuPDF nicht: die rohe Datei")
@@ -144,7 +146,7 @@ print("6. Brotli erreicht MuPDF nicht: die rohe Datei")
 # Brotli-Strom laesst MuPDF aber haengen, deshalb laeuft der ganze Weg in
 # eigenen Prozessen: gibt die Wache nach, wird die Pruefung rot und bleibt
 # nicht stehen.
-from dokumente import (inhalt_brotli_verdacht, pdf_entschaerfen,  # noqa: E402
+from dokumente import (inhalt_brotli_verdacht, pdf_entschaerfen,
                        pdf_verdeckter_filter)
 
 for _probe in (b"<</Filter/BrotliDecode>>", b"<</Filter/Br>>", b"<</F/Br>>",
@@ -501,8 +503,8 @@ check((r.get_json() or {}).get("fehler_schluessel") == "pdf_brotli",
 print(f"   OK   {len(_FAELLE)} Faelle abgewiesen, {len(_gesund)} gesunde gelesen")
 
 print("9. Der PDF-Leser laeuft in einem eigenen Prozess (seit 2.5.1)")
-import dokumente as _d9  # noqa: E402
-from core.hinweise import Abbruch as _A9  # noqa: E402
+import dokumente as _d9
+from core.hinweise import Abbruch as _A9
 _alt9 = (_d9._leser_befehl, _d9.PDF_ZEITLIMIT)
 try:
     # Ein Leser, der haengt: nach dem Zeitlimit eine Absage, kein Haenger.

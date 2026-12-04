@@ -24,22 +24,13 @@ import os
 import sys
 from pathlib import Path
 
-# ⚠️ ZUERST, vor jedem fremden Import (Befund 26.10.2026): onnxruntime 1.31
-# schickt sonst beim Laden Telemetrie an Microsoft (1DS, gemessen: HTTPS zu
-# mobile.events.data.microsoft.com). Es kam ungefragt ueber PyMuPDF 2.0 in
-# die Pakete. «Kein Nachladen von aussen» gilt auch fuer Bibliotheken.
-os.environ.setdefault("ORT_DISABLE_TELEMETRY", "1")
-# Dasselbe fuer Hugging Face: das Modell liegt immer lokal. Gemessen fragt
-# `from_pretrained` mit einem lokalen Ordner nicht nach (27.11.2026); die
-# Schalter halten das fest, auch wenn sich die Bibliothek aendert. AppImage
-# und Docker setzen sie schon, Flatpak, Windows und macOS bisher nicht.
-os.environ.setdefault("HF_HUB_OFFLINE", "1")
-os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
-os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
 
 WURZEL = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(WURZEL))
-sys.path.insert(0, str(WURZEL / "tools"))
+# ⚠️ ZUERST, vor jedem fremden Import: Telemetrie und Netz der Bibliotheken
+# aus. Begruendung und Liste in `core/umgebung.py`.
+from core import umgebung  # noqa: E402
+umgebung.abschotten()
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 # `app.app`, nicht `app`. `app/` liegt auf dem Suchpfad UND ist als

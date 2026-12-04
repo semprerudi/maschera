@@ -16,10 +16,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from core.injector import generate, load_templates  # noqa: E402
-from core.recognizers import recognize  # noqa: E402
-from packs import load_pack  # noqa: E402
-from packs.ch.validators.checksums import VALIDATORS  # noqa: E402
+from packs.ch.generators.injector import generate, load_templates
+from core.recognizers import recognize
+from packs import load_pack
+from packs.ch.validators.checksums import VALIDATORS
 
 PACK = load_pack("ch")
 N = 800
@@ -86,7 +86,7 @@ print("\n5. Kohaerenz von PLZ und Ort innerhalb einer Adresse")
 # Gegen die TATSAECHLICH benutzte Wertquelle pruefen, nicht gegen den
 # Notvorrat. Sind Nomenklaturen geladen, stammen die Paare von dort; ein Test,
 # der stur den Notvorrat als Wahrheit nimmt, meldet dann Fehler, wo keine sind.
-from core.injector import SEED_LOCALITY, _nomenclatures  # noqa: E402
+from packs.ch.generators.injector import SEED_LOCALITY, _nomenclatures
 
 lookup: dict[str, set] = {}
 for plz, ort in SEED_LOCALITY:
@@ -209,8 +209,8 @@ print(f"   OK   {natuerlich} natuerlich, {register} Register-Reihenfolge "
 # Haelften: der Slot {KOEDER} taggt FULLNAME, und jeder Koeder steht auch in
 # der Berufsliste. Fehlte er dort, lernte das Modell «Schreiner» nur als Namen.
 print("\n10. Berufe: {KOEDER} ist FULLNAME, jeder Koeder auch ein Beruf")
-import random  # noqa: E402
-from core import injector  # noqa: E402
+import random
+from packs.ch.generators import injector
 vorlage = {"id": "probe_koeder", "lang": "de",
            "text": "Gruss\n{GIVENNAME} {KOEDER}\n{JOBTITLE}, {ORG}\n"}
 ex = injector.inject(vorlage, random.Random(1))
@@ -232,6 +232,53 @@ if berufe:
           f"alle Koeder auch als Beruf")
 else:
     print("UEBERSPRUNGEN: berufe.json fehlt (build.py --build); nur der Slot geprueft")
+
+print("Messung ohne Namenslisten")
+# Gesamtanalyse 1.12.2026 (G19): fehlte `dist/`, mass `mess_synthetisch.py`
+# still den Notvorrat und druckte Zahlen, die mit dem README nichts zu tun
+# haben. Jetzt bricht sie ab, bevor ein Modell geladen wird.
+import contextlib as _ctx
+import io as _io
+import tempfile as _tmp
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+import mess_synthetisch as _ms
+from packs.ch.generators import injector as _inj
+_alt_dist, _alt_argv = _inj.DIST, sys.argv
+try:
+    with _tmp.TemporaryDirectory() as _leer:
+        _inj.DIST = Path(_leer)
+        sys.argv = ["mess_synthetisch.py", "--model", "gibt-es-nicht", "--n", "1"]
+        _fehl = _io.StringIO()
+        with _ctx.redirect_stderr(_fehl):
+            _rc = _ms.main()
+    if _rc != 2 or "build.py" not in _fehl.getvalue():
+        failures.append(f"Messung ohne dist/ lief weiter: rc={_rc}")
+    else:
+        print("   OK   Abbruch mit Hinweis auf build.py")
+finally:
+    _inj.DIST, sys.argv = _alt_dist, _alt_argv
+
+# 3.12.2026: «nicht leer» genuegte nicht. Ein dist/ mit einem fremden Eintrag
+# oder einer fehlenden Liste mass still den Notvorrat (0.10 % statt 0.14 %).
+import json as _json
+with _tmp.TemporaryDirectory() as _d:
+    _d = Path(_d)
+    (_d / "fremd").write_text("x")
+    _a = _ms.nomenklatur_fehlt(_d)
+    (_d / "_fingerabdruck.json").write_text(_json.dumps(
+        {"gebaut": "2026-01-01", "werte": {"vornamen": "a", "strassen": "b"}}))
+    (_d / "vornamen.json").write_text("{}")
+    _b = _ms.nomenklatur_fehlt(_d)
+    (_d / "strassen.json").write_text("{}")
+    _c = _ms.nomenklatur_fehlt(_d)
+if not _a or "_fingerabdruck" not in _a:
+    failures.append(f"dist/ mit fremdem Eintrag galt als vollstaendig: {_a!r}")
+elif not _b or "strassen" not in _b:
+    failures.append(f"dist/ ohne strassen.json galt als vollstaendig: {_b!r}")
+elif _c is not None:
+    failures.append(f"vollstaendiges dist/ abgewiesen: {_c!r}")
+else:
+    print("   OK   unvollstaendige Namenslisten halten die Messung an")
 
 print()
 if failures:

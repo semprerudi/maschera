@@ -57,7 +57,7 @@ viele lehren das Modell den Rahmen statt der Entität.
 
 Vorlagen werden von einem lokalen Sprachmodell geschrieben
 (`tools/generate_templates.py`) oder von Hand, und jede läuft durch
-dieselben Wachen (`core/injector.py`), vor dem Training trotzdem lesen:
+dieselben Wachen (`packs/ch/generators/injector.py`), vor dem Training trotzdem lesen:
 die Wachen prüfen die Form, nicht den Sinn.
 
 ## Slot-Grammatik
@@ -250,8 +250,9 @@ Am Datensatz gemessen: 40 000 Beispiele, längste Sequenz 285 Token, keine
 Abschneidung bei 512. `max_length` ist eine Obergrenze und reserviert keinen
 Speicher, weil je Stapel nur auf dessen längste Sequenz aufgefüllt wird.
 
-Die Rechenzeit liegt für 2 Epochen bei rund 48 Minuten auf einer GPU mit 8 GB
-Speicher. Die Anwendung braucht keine GPU.
+Die Rechenzeit lag für 2 Epochen bei rund 48 Minuten auf einer GPU, gemessen am 29.8.2026
+mit dem Datensatz v63. Spätere Datensätze sind grösser; die Zahl ist ein Anhaltspunkt und
+wird nicht laufend nachgemessen. Die Anwendung braucht keine GPU.
 
 ### Was ein Neulauf liefert
 

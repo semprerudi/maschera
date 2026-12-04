@@ -2,9 +2,9 @@
 
 # Beschriftungen
 
-Quelle: `I18N` in `app/static/maschera.js`. Hilfe und Impressum stehen in `app/static/seiten.js`.
+Quelle: `I18N` in `app/static/js/texte.js`. Hilfe und Impressum stehen in `app/static/seiten.js`.
 
-399 Schlüssel in 4 Sprachen.
+411 Schlüssel in 4 Sprachen.
 
 | Schlüssel | de | fr | it | en |
 |---|---|---|---|---|
@@ -115,6 +115,7 @@ Quelle: `I18N` in `app/static/maschera.js`. Hilfe und Impressum stehen in `app/s
 | `bspdFrage` | {} dauerhaft im Klartext lassen? Das ist ein besonders schützenswertes Personendatum. | Laisser {} en clair durablement ? C'est une donnée sensible. | Lasciare {} in chiaro? È un dato personale degno di particolare protezione. | Keep {} in the clear permanently? This is sensitive personal data. |
 | `starrHinweis` | Bleibt ohnehin im Klartext. Nicht umlegbar. | Reste en clair de toute façon. | Resta comunque in chiaro. | Stays in the clear anyway. |
 | `unbekannteTags` | Gespeicherte Tags, die es nicht mehr gibt: {} | Types enregistrés qui n’existent plus : {} | Tipi salvati che non esistono più: {} | Saved types that no longer exist: {} |
+| `klartextKaputt` | Die Datei mit den Klartext-Tags lässt sich nicht lesen (klartext.json). Bis zum nächsten Speichern wird alles maskiert. | Le fichier des types en clair est illisible (klartext.json). Jusqu’au prochain enregistrement, tout est masqué. | Il file dei tipi in chiaro non è leggibile (klartext.json). Fino al prossimo salvataggio si maschera tutto. | The file with the plain-text types cannot be read (klartext.json). Until it is saved again, everything is masked. |
 | `einpflegen04` | Vokabular einpflegen | Appliquer le vocabulaire | Applica il vocabolario | Apply vocabulary |
 | `leerenA` | Leeren | Vider | Svuota | Clear |
 | `antwortPlatz` | Antwort deines KI-Werkzeugs hier einfügen (Ctrl+V) … | Colle ici la réponse de ton outil d’IA (Ctrl+V) … | Incolla qui la risposta del tuo strumento IA (Ctrl+V) … | Paste your AI tool’s answer here (Ctrl+V) … |
@@ -163,6 +164,14 @@ Quelle: `I18N` in `app/static/maschera.js`. Hilfe und Impressum stehen in `app/s
 | `einfuegen` | Einfügen | Coller | Incolla | Paste |
 | `einfuegenHinweis` | Zwischenablage gesperrt. Bitte Ctrl+V drücken. | Presse-papiers bloqué. Utilise Ctrl+V. | Appunti bloccati. Usa Ctrl+V. | Clipboard blocked. Press Ctrl+V. |
 | `drop_ohne_datei` | Aus diesem Programm kommt keine Datei an. Ziehe die Nachricht zuerst auf den Schreibtisch und dann hierher. | Ce programme ne fournit aucun fichier. Glisse d’abord le message sur le bureau, puis ici. | Da questo programma non arriva alcun file. Trascina prima il messaggio sulla scrivania, poi qui. | This program does not hand over a file. Drag the message to the desktop first, then here. |
+| `fehlerSchritte` | Beschreibe kurz, was du getan hast, was du erwartet hast und was passiert ist. Die Angaben unten helfen, den Fehler nachzustellen; sie enthalten keinen Text, keinen Pfad und keinen Rechnernamen. | Décris brièvement ce que tu as fait, ce que tu attendais et ce qui s’est passé. Les indications ci-dessous aident à reproduire l’erreur ; elles ne contiennent ni texte, ni chemin, ni nom d’ordinateur. | Descrivi brevemente cosa hai fatto, cosa ti aspettavi e cosa è successo. Le indicazioni qui sotto aiutano a riprodurre l’errore; non contengono testo, percorsi né il nome del computer. | Describe briefly what you did, what you expected and what happened. The details below help to reproduce the bug; they contain no text, no path and no computer name. |
+| `fehlerWarnung` | Nie echte Dokumente oder echte Personendaten einfügen, auch nicht teilweise. Zeigt sich ein Leck, ein erfundenes Beispiel bauen, das denselben Fehler zeigt. | Ne jamais coller de vrais documents ni de vraies données personnelles, même en partie. En cas de fuite, construire un exemple inventé qui montre la même erreur. | Mai incollare documenti veri o veri dati personali, nemmeno in parte. Se c’è una fuga di dati, costruire un esempio inventato che mostri lo stesso errore. | Never paste real documents or real personal data, not even partly. If something leaked, build a made-up example that shows the same bug. |
+| `fehlerKopierenOeffnen` | Kopieren und GitHub öffnen | Copier et ouvrir GitHub | Copia e apri GitHub | Copy and open GitHub |
+| `fehlerNurKopieren` | Nur kopieren | Copier seulement | Copia soltanto | Copy only |
+| `systeminfoKopiert` | Kopiert. Auf GitHub in das Feld «Systeminfo» einfügen. | Copié. À coller sur GitHub dans le champ « Systeminfo ». | Copiato. Da incollare su GitHub nel campo «Systeminfo». | Copied. Paste it on GitHub into the field «System info». |
+| `fehlerSicherheit` | Eine Sicherheitslücke bitte nicht öffentlich melden, sondern privat: | Une faille de sécurité ne se signale pas publiquement, mais en privé : | Una falla di sicurezza non va segnalata pubblicamente, ma in privato: | Please do not report a security issue publicly, but privately: |
+| `fehlerSicherheitLink` | vertrauliche Meldung | signalement confidentiel | segnalazione confidenziale | confidential report |
+| `fehlerOhneKonto` | Ohne GitHub-Konto: über «Kontakt» im Menü. | Sans compte GitHub : par « Contact » dans le menu. | Senza account GitHub: tramite «Contatto» nel menu. | Without a GitHub account: via «Contact» in the menu. |
 | `mVersionen` | Versionshinweise | Notes de version | Note di rilascio | Release notes |
 | `versionenLeer` | Die Versionshinweise fehlen in diesem Paket. | Les notes de version manquent dans ce paquet. | Le note di rilascio mancano in questo pacchetto. | The release notes are missing from this package. |
 | `mUpdate` | Nach Updates suchen | Rechercher des mises à jour | Cerca aggiornamenti | Check for updates |
@@ -198,6 +207,7 @@ Quelle: `I18N` in `app/static/maschera.js`. Hilfe und Impressum stehen in `app/s
 | `tplSuchen` | Suchen … | Chercher … | Cerca … | Search … |
 | `tplNichts` | Keine Vorlage passt. | Aucun modèle ne correspond. | Nessun modello corrisponde. | No template matches. |
 | `tplLeer` | Noch keine lokale Vorlage gespeichert | Aucun modèle local enregistré | Nessun modello locale salvato | No local template saved yet |
+| `tplKaputt` | Die Vorlagendatei lässt sich nicht lesen (vorlagen.json). Neu speichern ersetzt sie. | Le fichier des modèles est illisible (vorlagen.json). Un nouvel enregistrement le remplace. | Il file dei modelli non è leggibile (vorlagen.json). Un nuovo salvataggio lo sostituisce. | The template file cannot be read (vorlagen.json). Saving again replaces it. |
 | `tplName` | Name der Vorlage | Nom du modèle | Nome del modello | Template name |
 | `tplWarnung` | Vorlagen liegen dauerhaft im Klartext auf der Platte. Keine Personendaten in eine Vorlage schreiben. | Les modèles restent en clair sur le disque. N'y écrivez pas de données personnelles. | I modelli restano in chiaro sul disco. Non scrivervi dati personali. | Templates stay in plain text on disk. Do not put personal data into a template. |
 | `tplWeg` | Vorlage «{}» löschen? | Supprimer le modèle « {} » ? | Eliminare il modello «{}»? | Delete template “{}”? |
@@ -273,7 +283,7 @@ Quelle: `I18N` in `app/static/maschera.js`. Hilfe und Impressum stehen in `app/s
 | `hinweise.wortgrenzen` | {anzahl} Modellspannen lagen mitten in einem Wort und wurden auf Wortgrenzen gezogen. | {anzahl} segments du modèle tombaient au milieu d’un mot et ont été étendus aux limites de mots. | {anzahl} intervalli del modello cadevano dentro una parola e sono stati estesi ai confini di parola. | {anzahl} model spans fell inside a word and were extended to word boundaries. |
 | `hinweise.mehrere_nachrichten` | {anzahl} Nachrichten in der Datei. Nur die erste wird verarbeitet. | {anzahl} messages dans le fichier. Seul le premier est traité. | {anzahl} messaggi nel file. Viene elaborato solo il primo. | {anzahl} messages in the file. Only the first one is processed. |
 | `hinweise.vorlieben` | Aus den gespeicherten Vorlieben im Klartext: {tags} | D’après les préférences enregistrées, en clair : {tags} | Dalle preferenze salvate, in chiaro: {tags} | From the saved preferences, in the clear: {tags} |
-| `hinweise.ohne_woerterbuch` | Ohne Wörterbuch: endgültig anonymisiert, keine Rückwandlung möglich. | Sans dictionnaire : anonymisé définitivement, aucun retour possible. | Senza dizionario: anonimizzato definitivamente, nessun ritorno possibile. | Without a dictionary: anonymised for good, no way back. |
+| `hinweise.ohne_woerterbuch` | Ohne Wörterbuch: keine Rückwandlung möglich. Übersehene Angaben bleiben trotzdem im Text, also vor dem Weitergeben prüfen. | Sans dictionnaire : aucun retour possible. Les données manquées restent dans le texte, vérifie avant de partager. | Senza dizionario: nessun ritorno possibile. I dati sfuggiti restano nel testo, controlla prima di condividere. | Without a dictionary: no way back. Anything missed stays in the text, so check before sharing. |
 | `hinweise.eigene_regeln` | Eigene Regeln angewendet ({anzahl}): {namen} | Règles personnelles appliquées ({anzahl}) : {namen} | Regole proprie applicate ({anzahl}): {namen} | Own rules applied ({anzahl}): {namen} |
 | `hinweise.schreibweise` | {platzhalter} unterscheidet sich von {treffer} nur in der Schreibweise. Nicht ersetzt. | {platzhalter} ne diffère de {treffer} que par la casse. Non remplacé. | {platzhalter} differisce da {treffer} solo per maiuscole e minuscole. Non sostituito. | {platzhalter} differs from {treffer} only in capitalisation. Not replaced. |
 | `hinweise.anhang_uebersprungen` | Anhang übersprungen: {name} | Pièce jointe ignorée : {name} | Allegato saltato: {name} | Attachment skipped: {name} |
@@ -309,6 +319,7 @@ Quelle: `I18N` in `app/static/maschera.js`. Hilfe und Impressum stehen in `app/s
 | `hinweise.t_feldbefehle` | Feldbefehle (etwa Links) | codes de champ (p. ex. liens) | codici di campo (p. es. link) | field codes (such as links) |
 | `hinweise.t_autoren` | Autoren der Änderungsverfolgung | auteurs du suivi des modifications | autori del rilevamento modifiche | authors of tracked changes |
 | `hinweise.t_alttexte` | Alternativtexte von Bildern | textes alternatifs des images | testi alternativi delle immagini | alternative text of images |
+| `hinweise.t_unlesbar` | Teile, die sich nicht entpacken liessen | parties impossibles à décompresser | parti che non si sono potute decomprimere | parts that could not be unpacked |
 | `meldungen.adresse_fehlt` | Feld `adresse` fehlt oder ist leer. | Le champ `adresse` est absent ou vide. | Il campo `adresse` manca o è vuoto. | Field `adresse` is missing or empty. |
 | `meldungen.adresse_zu_lang` | Adresse länger als {hoechstens} Zeichen. | Adresse de plus de {hoechstens} caractères. | Indirizzo più lungo di {hoechstens} caratteri. | Address longer than {hoechstens} characters. |
 | `meldungen.datei_ohne_text` | Datei ergab keinen Text. | Le fichier n’a donné aucun texte. | Il file non ha prodotto alcun testo. | The file yielded no text. |
@@ -333,6 +344,7 @@ Quelle: `I18N` in `app/static/maschera.js`. Hilfe und Impressum stehen in `app/s
 | `meldungen.fremde_seite` | Anfrage von einer fremden Webseite abgelehnt. | Requête d’un site web étranger refusée. | Richiesta da un sito web estraneo rifiutata. | Request from a foreign website refused. |
 | `meldungen.format_unbekannt` | Format {endung} wird nicht gelesen. Möglich: {moeglich} | Le format {endung} n’est pas lu. Possible : {moeglich} | Il formato {endung} non viene letto. Possibili: {moeglich} | Format {endung} is not read. Possible: {moeglich} |
 | `meldungen.keine_datei` | Keine Datei erhalten. | Aucun fichier reçu. | Nessun file ricevuto. | No file received. |
+| `meldungen.mehrere_dateien` | Bitte nur eine Datei auf einmal. | Un seul fichier à la fois, s’il te plaît. | Un solo file alla volta, per favore. | Please send one file at a time. |
 | `meldungen.klartext_gelesen` | Diese Tags bleiben dauerhaft im Klartext. | Ces types restent durablement en clair. | Questi tipi restano permanentemente in chiaro. | These types stay in plain text permanently. |
 | `meldungen.klartext_gespeichert` | Gespeichert. Diese Tags bleiben dauerhaft im Klartext, auch in künftigen Dokumenten. | Enregistré. Ces types restent durablement en clair, dans les documents à venir également. | Salvato. Questi tipi restano permanentemente in chiaro, anche nei documenti futuri. | Saved. These types stay in plain text permanently, in future documents as well. |
 | `meldungen.nicht_gespeichert` | Nicht gespeichert. Die Datei im Einstellungsordner liess sich nicht schreiben. | Non enregistré. Le fichier du dossier de réglages n'a pas pu être écrit. | Non salvato. Impossibile scrivere il file nella cartella delle impostazioni. | Not saved. The file in the settings folder could not be written. |

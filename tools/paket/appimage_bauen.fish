@@ -105,6 +105,10 @@ end
 rm -rf $BAU/usr/python/lib/python3.*/site-packages/pip \
        $BAU/usr/python/lib/python3.*/site-packages/pip-*.dist-info \
        $BAU/usr/python/bin/pip $BAU/usr/python/bin/pip3*
+# Was die Laufzeit nie laedt, aus `ballast.txt`, wie im Dockerfile (G22).
+for teil in (string match -rv '^#|^$' < tools/paket/ballast.txt)
+    rm -rf $BAU/usr/lib/python/$teil
+end
 echo "   ok    torch $torchfassung"
 
 echo "── 4. MASCHERA selbst"
@@ -115,18 +119,15 @@ echo "── 4. MASCHERA selbst"
 for teil in app core packs
     cp -a $teil $BAU/usr/lib/maschera/
 end
-mkdir -p $BAU/usr/lib/maschera/tools
-for datei in dokumente.py filter_document.py evaluate_model.py
-    cp -a tools/$datei $BAU/usr/lib/maschera/tools/
-end
+# Aus `tools/` nichts mehr: der Dienst liest seit 2.7.0 nur `app`, `core`
+# und `packs` (Gesamtanalyse G1).
 # Was die Laufzeit nicht liest — die Liste steht in `draussen.txt`.
 rm -rf $BAU/usr/lib/maschera/packs/*/nomenclatures \
        $BAU/usr/lib/maschera/packs/*/templates \
        $BAU/usr/lib/maschera/packs/*/macros.yaml \
        $BAU/usr/lib/maschera/packs/*/generators \
        $BAU/usr/lib/maschera/packs/*/eval \
-       $BAU/usr/lib/maschera/packs/*/pack.yaml \
-       $BAU/usr/lib/maschera/core/injector.py
+       $BAU/usr/lib/maschera/packs/*/pack.yaml
 find $BAU/usr/lib/maschera -name __pycache__ -type d -exec rm -rf {} + 2>/dev/null
 
 mkdir -p $BAU/usr/lib/maschera/runs
@@ -241,12 +242,22 @@ if test -z "$UPDATE_URL"; and test -f $STAMM/tools/paket/.env
 end
 
 set -l STABIL MASCHERA-latest-x86_64.AppImage
+# Zeigt die Adresse auf die Releases eines GitHub-Repositoriums, steht die
+# Angabe im Format `gh-releases-zsync|Besitzer|Repo|latest|Datei` (seit
+# 2.6.0). Daraus lesen Gear Lever und der CachyOS-Paketinstaller die
+# GitHub-Quelle und merken sie sich; mit `zsync|https://…` sahen sie nur eine
+# Adresse (Rueckmeldung 2.12.2026). Jede andere Adresse bleibt `zsync|…`.
+set -l ANGABE "zsync|$UPDATE_URL/$STABIL.zsync"
+set -l gh (string match -r '^https://github\.com/([^/]+)/([^/]+)/releases/latest/download/?$' -- $UPDATE_URL)
+if test (count $gh) -eq 3
+    set ANGABE "gh-releases-zsync|$gh[2]|$gh[3]|latest|$STABIL.zsync"
+end
 if test -n "$UPDATE_URL"
-    echo "   Update-Adresse: $UPDATE_URL/$STABIL.zsync"
+    echo "   Update-Angabe: $ANGABE"
     # ⚠️ `--file-url` RELATIV. Die `.zsync` traegt intern eine `URL:`-Zeile;
     # steht dort ein absoluter Name, zeigt sie beim Umzug ins Leere.
     env ARCH=x86_64 appimagetool \
-        -u "zsync|$UPDATE_URL/$STABIL.zsync" \
+        -u "$ANGABE" \
         --file-url "$STABIL" \
         $BAU $ZIEL
     or exit 1

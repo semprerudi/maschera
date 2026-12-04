@@ -27,9 +27,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from core.alignment import align, decode  # noqa: E402
-from core.injector import generate  # noqa: E402
-from packs import load_pack  # noqa: E402
+from core.alignment import align, decode
+from packs.ch.generators.injector import generate
+from packs import load_pack
 
 # Zeichen und Formen, bei denen es erfahrungsgemaess knirscht
 TRICKY = [
@@ -68,7 +68,7 @@ def main() -> int:
     print(f"Modell: {args.model}")
     try:
         tok = AutoTokenizer.from_pretrained(args.model)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001, jeder Ladefehler wird mit Grund gemeldet
         raise SystemExit(
             f"Tokenizer nicht ladbar: {exc}\n\n"
             "Falls der Name nicht stimmt: auf huggingface.co suchen und mit "

@@ -1,5 +1,170 @@
 # Änderungen
 
+## 2.7.0 (4.12.2026)
+
+### Erkennung (Rückmeldung 2.12.2026)
+- Aktenzeichen wurden oft nur in Stücken maskiert: von «526.4-1441/3/2/1» blieben die
+  Ziffern stehen, verdeckt waren Strich und Schrägstrich. Trifft das Modell ein Stück einer
+  Kennung, wird es jetzt auf die ganze Nummer ausgedehnt; ein blosses Satzzeichen fällt weg.
+  Dazu ein Muster für jede Form hinter ihrem Etikett («Aktenzeichen», «Az.», «N° de
+  dossier», «numero d'incarto» …), auch auf der Zeile darunter. Eine neue Prüfachse deckt
+  540 Formen ab.
+- Modelltreffer verlieren Satzzeichen am Rand («, TPL Rechtsetzung» wird «TPL Rechtsetzung»),
+  und ein Treffer aus einem blossen Punkt wird nicht mehr maskiert.
+- Rollenkürzel wie «PL» oder «PO» heissen Funktion (`JOBTITLE`), nicht Organisation. Ein
+  Personenkürzel direkt nach einem Namen («Petra Arnold, PA») heisst Name, nicht E-Mail.
+- Weniger zu viel maskiert: ein Artikel, eine Anrede oder ein allgemeines Personenwort allein
+  («Der», «Le», «Mme», «Kollegin», «Consœur») wird nicht mehr maskiert, ausser direkt neben
+  einem Namen («Tom Le»). Kürzel in Grossbuchstaben bleiben («ET»). Schwelle für Strassen
+  0,10 statt 0,30: zwei Lecks weniger in den Übungstexten. Die Messung weist «falsche Art»
+  und «wirklich zu viel» getrennt aus.
+- Messung: Satzzeichen neben einem Platzhalter (Anführungszeichen, Bindestrich, Komma) zählen
+  nicht mehr als Leck, nur offene Buchstaben und Ziffern. Mit 2000 Übungstexten: Leckrate
+  0,14 % (347 Lecks; nach alter Zählung 403, bei 2.5.1 398), Gesamtnote 0,902 statt 0,899,
+  2685 statt 2767 Stellen zu viel maskiert. Kein Buchstabe und keine Ziffer bleibt durch die
+  neuen Regeln neu offen (über alle 2000 Texte verglichen).
+- Ein Beruf, den das Modell erkennt, bleibt maskiert, auch wenn eine Organisation daneben
+  einen Teil davon beansprucht. Vorher fiel er ganz weg und sein Anfang («Sostituto
+  verificatore», «Analyste») stand im Klartext. Synthetisch sinken die Lecks von 343 auf 59
+  (Leckrate 0,14 → 0,08 %), im Protokoll-Prüfset von 24 auf 20; auf den Golddokumenten
+  bleibt es bei 6, mit vier Übermaskierungen mehr.
+- Schwellen für Alter (0,30) und Orte (0,40), gewichtet kalibriert: ein Alter wie «(65)» hinter
+  einem Namen blieb im Klartext. Synthetisch 59 → 35 Lecks, Gold und Protokolle unverändert.
+- Gliederungswörter von Sitzungsunterlagen («Traktanden», «Protokoll», «Beilagen»,
+  «procès-verbal», «verbale», «agenda» …) werden allein nicht mehr maskiert, auch in
+  Grossbuchstaben, und Feldbezeichnungen wie «Vorsitz» auch direkt vor einem Namen. In einem
+  längeren Namen bleiben sie Teil davon.
+- Ein Name nach einem Titel oder einer Anrede («Dr. Marco Berset», «Prof. Elena Rossi»,
+  «Maître Olivier Favre», «l'Avv. Matteo Fontana», «Herr Dr. Peter Muster») heisst Name,
+  auch wenn das Modell Organisation oder Funktion sagt. Vorher war er zwar maskiert, stand
+  aber ganz im Klartext, sobald Organisationen im Klartext bleiben sollten. Ebenso ein
+  einzelnes Wort als Organisation direkt nach einem Vornamen, und ein Kürzel aus den
+  Anfangsbuchstaben des Namens davor («Beatrix Ammann (BA)»). Ein Punkt am Anfang eines
+  Treffers fällt weg. Gold 6 Lecks wie vorher, Gesamtnote 0,754 → 0,757; synthetisch 35
+  Lecks wie vorher, Gesamtnote 0,899 → 0,900 (Gegenprüfung 4.12.2026).
+- Die Sicherheit einer Fundstelle bleibt sichtbar, wenn ihre Art nachträglich korrigiert
+  wurde (vorher leer).
+
+### Oberfläche (Rückmeldung 2.12.2026)
+- Viele Leerzeilen hintereinander, wie sie Mails und PDF mitbringen, werden zu einem Absatz
+  zusammengefasst: höchstens eine Leerzeile am Stück, auch Zeilen aus blossen Leerzeichen.
+  01 zeigt danach denselben Text.
+- Im sehr schmalen, hohen Fenster wird eine Kachel nicht höher als im Hochformat 3 zu 5.
+- «Fehler melden» öffnet einen Dialog statt GitHub: was in eine Meldung gehört, die Warnung vor
+  echten Personendaten und die Systeminfo. «Kopieren und GitHub öffnen» kopiert sie und öffnet
+  eine Vorlage für die Meldung; die Systeminfo geht nicht in der Adresse mit. Der eigene
+  Eintrag «Systeminfo» aus 2.6.0 ist darin aufgegangen.
+- Im eigenen Fenster funktioniert «Speichern und neu starten» wieder. Die Verbindung zwischen
+  Fenster und Oberfläche brach an der eigenen Sicherheitsregel ab, und der Knopf sagte nur
+  «gilt nach dem Neustart». Die Regel bleibt streng; geändert ist die Verbindung.
+
+Umbau ohne sichtbare Änderung, aus der Gesamtanalyse (G1 bis G3). Dazu alles aus 2.6.0, das
+nicht einzeln veröffentlicht wurde.
+
+### Aufbau
+- Dokumentleser (`core/dokumente.py`), Mitschreiber (`core/mitschreiber.py`) und torch-Läufer
+  (`core/inference.py`) liegen im Kern. Der Dienst importiert nichts mehr aus `tools/`, und
+  keine Verpackung nimmt einzelne Dateien daraus mit.
+- `app/serve.py` ist von 1336 auf rund 400 Zeilen geschrumpft: die Wachen vor und nach jedem
+  Endpunkt, die Antworthilfen und die Endpunkte in drei Gruppen (System, Maskieren,
+  Einstellungen) stehen in eigenen Dateien `app/dienst_*.py`.
+- `app/fenster.py` ist von 1974 auf rund 500 Zeilen geschrumpft: Startseite, Infobereich und
+  Neustart, der Dialog «Modell holen» und die Portwahl stehen in `app/fenster_*.py`.
+- `app/static/maschera.js` (8044 Zeilen) ist in neun Teile unter `app/static/js/` zerlegt:
+  Beschriftungen, Grundlagen, maskierter Text und Kontextmenü, Einstellungen, Menü,
+  Ansicht, Horcher, Vokabular, Start. Sie laufen als gewöhnliche Skripte wie vorher die
+  eine Datei; die Reihenfolge steht nur in `index.html`.
+- Kern und Dienst importieren den Schweizer Pack nicht mehr fest: Prüfsummen, Generatoren
+  und Verzeichnis kommen über den Pack-Lader, die IBAN-Prüfung liegt als internationale
+  Regel im Kern. Ein zweiter Pack bringt den Schweizer nicht mehr mit. Was der Kern je Tag
+  wissen muss (Gewicht eines Lecks, Kennung, Weiterverfolgen im Dokument), steht als Feld
+  in `taxonomy.yaml` statt als Liste im Code; der Generator für Übungstexte liegt im Pack.
+  Auch die Gruppen der Tags (Person, Anschrift, Amtlich …) kommen aus dem Pack über
+  `/api/tags`; die Oberfläche kennt keinen Tag mehr beim Namen, um ihn einzuordnen.
+- `tools/kalibriere_schwellen.py` schlägt Schwellen nach dem Gewicht der Lecks vor, wie die
+  Leckrate rechnet, nicht nach ihrer blossen Zahl.
+- `tools/run_tests.py` kennt `--nur`, `--streng` und `--abdeckung`. Vor einer Auslieferung
+  hält eine übersprungene Prüfung an, statt als bestanden zu gelten.
+- Die synthetische Messung verlangt jede Namensliste, die der Fingerabdruck nennt, und gibt
+  den Fingerabdruck aus; vorher lief sie mit unvollständigen Listen still weiter.
+- Der Start von der Kommandozeile steht einmal (`app/dienst_start.py`) statt in `app.py` und
+  `serve.py` doppelt. Geprüft wird er am Verhalten: die Einstiege werden wirklich gestartet,
+  ebenso der WSGI-Einstieg für den Serverbetrieb.
+- Die Abdeckung der Prüfungen ist messbar (`run_tests.py --abdeckung`, auch in
+  Unterprozessen): 79 % von `app`, `core` und `packs`; am wenigsten das Desktop-Fenster.
+- Die Orte von Einstellungen, Vorlagen, Klartext-Vorlieben und Regeln werden beim Zugriff
+  bestimmt statt beim Laden des Programms. Die Schalter gegen Telemetrie und Netz der
+  Bibliotheken stehen einmal (`core/umgebung.py`) statt in vier Einstiegen, und geprüft wird,
+  dass sie beim ersten fremden Paket wirklich gesetzt sind.
+- ruff prüft zusätzlich Importe nach Code, pauschale `except` und überflüssige `noqa`;
+  265 veraltete Unterdrückungen sind weg, die übrigen tragen ihren Grund.
+- Die Schnittstelle eines Packs steht als Typ (`packs.Pack`), und jede Signatur in `app/`,
+  `core/` und `packs/` trägt Typen; ruff hält das fest, und mypy prüft, dass sie zueinander
+  passen. Dabei fielen falsche ältere Angaben auf und sind korrigiert.
+- Ein Release baut erst, wenn die Testsuite und ruff auf genau dem getaggten Commit grün
+  sind. Vor der Auslieferung laufen die Prüfungen zusätzlich auf dem öffentlichen Stand: eine
+  Oberflächenprüfung las eine Datei, die nur im Entwicklungsbaum liegt, und war in jedem
+  frischen Klon rot (Gegenprüfung 4.12.2026).
+- Docker-Abbild und AppImage lassen Testprogramme und Header von torch weg (rund 170 MB),
+  die MASCHERA nie lädt.
+- Neue Prüfung im echten Browser: Konsole ohne Fehler, versteckte Teile wirklich unsichtbar,
+  Tabulatortaste bleibt im Dialog, Fokusrahmen, Beispiel maskiert, Handybreite ohne
+  seitliches Rollen.
+- Die Sicherheitsregel nennt keine IPv6-Adresse mehr als Quelle; der Browser meldete sie bei
+  jedem Laden als ungültig.
+
+## 2.6.0 (nicht einzeln veröffentlicht)
+
+Korrekturen aus zwei Gesamtanalysen durch zweite Modelle: Google Gemini Neon in Antigravity
+und lokal Qwen3.8-27B in Unsloth Studio. Nachgestellt und umgesetzt mit Claude Code
+(Claude Opus 5.5). Jeder Befund wurde am Code nachgeprüft und hat eine eigene Prüfung.
+
+### Erkennung
+- Eine AHV-Nummer mit falscher Prüfziffer wird maskiert, wenn ein AHV-Etikett auf derselben
+  Zeile steht («AHV-Nr.», «N° AVS», «Sozialversicherungsnummer»). Ein Tippfehler macht sie
+  nicht zu etwas anderem. Ohne Etikett entscheidet weiter die Prüfziffer.
+- Eigene Regeln brechen nach 2 Sekunden je Regel und Text ab, statt den Dienst aufzuhalten
+  (`(xy|xyxy)+!` kam an allen Vorprüfungen vorbei). Die Vorprüfung beim Speichern
+  erkennt auch wiederholte Stücke aus mehreren Zeichen.
+
+### Dokumente
+- Word: Ein Teil, der sich nicht entpacken lässt, wird als nicht gelesen gemeldet, statt
+  dass die Hinweise auf Kopfzeilen, Kommentare und Links still wegfallen.
+- Mehrere Dateien in einer Anfrage werden abgewiesen, statt still nur die erste zu lesen.
+
+### Sicherheit
+- Die Fehlerseite des Desktop-Fensters setzt den Fehlertext nicht mehr als HTML ein und
+  hat eine eigene Content Security Policy.
+- Der torch-Läufer bricht ohne Labelvertrag ab. Beim Start werden Vertrag, Tokenizer und
+  Konfiguration des Modells gegen die Prüfsummen im Manifest gehalten.
+- Der Sockel für den Einmal-Start liegt in einem privaten Ordner (0700, Sockel 0600).
+- Die Herkunft einer Anfrage wird ohne Rücksicht auf Gross- und Kleinschreibung verglichen.
+
+### Oberfläche
+- Ohne Wörterbuch heisst es nicht mehr «endgültig anonymisiert», und die Willkommensseite
+  verspricht nicht mehr, die KI sehe deine Daten nie. Beides ist ehrlicher: was übersehen
+  wurde, steht weiter im Text.
+- Das Impressum nennt die Datenquellen der Namenslisten und die Werke Dritter.
+- Mit der Tastatur zeigt ein Rahmen, welches Textfeld den Fokus hat; in Dialogen bleibt
+  Tab im Dialog.
+- Neu im Menü: «Systeminfo» für Fehlerberichte (Fassung, Paket, System, Modell; kein Text,
+  kein Pfad).
+- Eine kaputte Datei mit Vorlagen oder Klartext-Tags wird angezeigt, statt wie keine
+  auszusehen.
+
+### Bau und Auslieferung
+- Das Docker-Abbild bekommt seine Namen erst, wenn das Release steht; trivy hält das
+  Release bei einer Lücke mit Korrektur an. Das Grundabbild steht auf einem festen Digest.
+- `SHA256SUMS` ist mit cosign signiert; SBOMs auch für Windows und beide Mac-Pakete.
+- Die AppImage trägt ihre Update-Angabe im GitHub-Format (`gh-releases-zsync`). Gear Lever
+  und der CachyOS-Paketinstaller merken sich damit die GitHub-Quelle.
+- `ruff` prüft bei jedem Push.
+- Die synthetische Messung bricht ohne gebaute Namenslisten ab, statt den Notvorrat zu messen.
+
+### Dokumentation
+- Neu: `CONTRIBUTING.md` und ein Vorgehen zum Zurückziehen eines Releases.
+- Etwa fünfzehn Stellen, an denen Doku und Code auseinanderlagen, korrigiert.
+
 ## 2.5.1 (28.11.2026)
 
 Korrekturen aus unabhängigen Gegenprüfungen durch ein zweites Modell, Google Gemini 4 Neon High in

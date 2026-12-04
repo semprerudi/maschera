@@ -1,0 +1,564 @@
+/* MASCHERA, Oberflaeche: Das Burgermenue: Seiten, Fehler melden, Versionshinweise, Dienstmenue.
+ *
+ * Teil von `app/static/js/`; Reihenfolge und Begruendung in
+ * `grund.js` und `index.html`.
+ */
+
+"use strict";
+
+/* ========================================================================
+ * Das Burgermenue
+ *
+ * Die ADRESSEN stehen in `app/static/adressen.json` und nur dort. Wer eine
+ * aendert, aendert eine Zeile in einer Datei und fasst keinen Code an.
+ *
+ * Die BESCHRIFTUNGEN stehen nicht dort, sondern in `TEXTE` — vier Sprachen.
+ *
+ * Die Datei kommt vom EIGENEN Server, wie `maske.svg`. Das ist kein
+ * Nachladen von aussen.
+ * ====================================================================
+ */
+
+async function ladeAdressen() {
+  try {
+    const a = await fetch("adressen.json");
+    if (!a.ok) throw serverFehler({}, a.status);
+    const d = await a.json();
+    z.adressen = Array.isArray(d.eintraege) ? d.eintraege : [];
+  } catch (e) {
+    // ⚠️ Kein lautes Scheitern: ein fehlendes Menue ist aergerlich, aber
+    // es haelt niemanden vom Maskieren ab. Der Knopf verschwindet dann.
+    z.adressen = [];
+  }
+}
+
+/* Im eigenen Fenster laeuft die Oberflaeche unter pywebview, und das
+ * setzt `window.pywebview`. Nur dort ergibt «Im Browser oeffnen» einen
+ * Sinn — im Browser waere es ein Knopf, der die Seite noch einmal
+ * daneben aufmacht. */
+/* Laeuft die Erkennung auf dem Geraet des Browsers? Solange `/api/zustand`
+ * nicht geantwortet hat, ja: dann liegt noch der Startbildschirm darueber. */
+function auchLokal() {
+  return !z.zustand || z.zustand.lokal !== false;
+}
+
+function imEigenenFenster() {
+  return typeof window !== "undefined" && !!window.pywebview;
+}
+
+/* Ein Dienst wird als VERWEIS geoeffnet, wo `window.open` nicht verlaesslich
+ * ist: im eigenen Fenster unter macOS und Windows. Unter Linux (Qt) und im
+ * Browser geht `window.open`. */
+function dienstUeberVerweis() {
+  const plattform = typeof navigator !== "undefined"
+    ? String(navigator.platform || "") : "";
+  return imEigenenFenster() && !/linux/i.test(plattform);
+}
+
+/* Genau das, was ein Menue-Link ist: `<a target="_blank" rel="noopener …">`.
+ * Die Anwendung oeffnet ihn selbst im Standardbrowser. Der Verweis wird
+ * angelegt, angeklickt und wieder entfernt — alles in einem Zug, damit die
+ * Nutzergeste noch gilt. */
+function dienstOeffnenAlsVerweis(url) {
+  const a = document.createElement("a");
+  a.href = url;
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+  a.style.display = "none";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+/* Das Symbol im Infobereich baut `app/fenster.py` unter Linux mit Qt und
+ * unter Windows mit `pystray`. Unter macOS gibt es keines; ein Schalter
+ * dafuer liesse sich bedienen und bewirkte nichts. */
+function ablagefachMoeglich() {
+  const plattform = typeof navigator !== "undefined"
+    ? String(navigator.platform || "") : "";
+  return imEigenenFenster() && /linux|win/i.test(plattform);
+}
+
+/* Hilfe und Impressum stehen in `seiten.js`. Die Begruendung steht dort
+ * im Kopf.
+ *
+ * Unter node gibt es kein `<script>` davor, also wird sie hier nachgeladen.
+ * Im Browser ist sie da, und `require` gibt es nicht — die Abfrage deckt
+ * beide Faelle ohne einen zweiten Ladeweg.
+ */
+if (typeof globalThis.MASCHERA_SEITEN === "undefined"
+    && typeof require === "function") {
+  require("./seiten.js");
+}
+const SEITEN = globalThis.MASCHERA_SEITEN;
+
+/* Ein Stueck Text in einen Knoten haengen — Zeichenkette oder Liste.
+ *
+ * `createTextNode` und `el()`, NIE `innerHTML`. Deshalb kommt die
+ * Auszeichnung als Daten und nicht als Zeichen im Text: ein Zerleger fuer
+ * `**fett**` haette am Ende doch Markup gebaut.
+ */
+/* `{mb}` kommt aus `/api/zustand` und steht NICHT im Text.
+ *
+ * Die Obergrenze ist `MAX_UPLOAD` in `app/serve.py`. Der Hilfetext NENNT
+ * sie, er kennt sie nicht — sonst stuende nach dem naechsten Verschieben der
+ * Grenze in der Hilfe etwas anderes als im Server.
+ *
+ * Faellt die Antwort aus, bleibt `{mb}` stehen statt einer erfundenen Zahl:
+ * eine sichtbare Luecke ist besser als eine falsche Zusage.
+ */
+function seitenWert(text) {
+  const mb = z.zustand && z.zustand.max_mb;
+  return mb ? String(text).replace("{mb}", String(mb)) : String(text);
+}
+
+function textHinein(knoten, inhalt) {
+  if (!Array.isArray(inhalt)) {
+    knoten.textContent = inhalt == null ? "" : seitenWert(inhalt);
+    return knoten;
+  }
+  for (const stueck of inhalt) {
+    if (Array.isArray(stueck)) {
+      // ["b", "…"] — mehr Arten gibt es nicht, und mehr braucht es nicht.
+      knoten.append(el(stueck[0], null, seitenWert(stueck[1])));
+    } else {
+      knoten.append(document.createTextNode(seitenWert(stueck)));
+    }
+  }
+  return knoten;
+}
+
+/* Das Kopfstueck der beiden Einseiter: Maske, Wortmarke, Untertitel.
+ *
+ * Fuer BEIDE Seiten: sie teilen sich die Huelle des Einstellungsdialogs.
+ * Der Untertitel kommt aus `spruch1`/`spruch2` — denselben Schluesseln, die
+ * der Startbildschirm benutzt.
+ */
+function seitenKopf(st) {
+  const kopf = el("div", "seite-kopf");
+  const bild = el("img", "maske");
+  bild.src = maskeAdresse();
+  bild.alt = "";
+  const rechts = el("div");
+  // Die Wortmarke in drei Stuecken — das CH steht fett, wie ueberall.
+  const marke = el("div", "marke");
+  marke.append(document.createTextNode("MAS"), el("b", null, "CH"),
+               document.createTextNode("ERA"));
+  const spruch = el("p", "spruch");
+  spruch.append(document.createTextNode(st.spruch1), el("br"),
+                document.createTextNode(st.spruch2));
+  rechts.append(marke, spruch);
+  kopf.append(bild, rechts);
+  return kopf;
+}
+
+/* Einen Einseiter zeichnen. `welche` ist `hilfe` oder `impressum`.
+ *
+ * Gebaut mit `createElement` und `textContent`. Der Grundsatz «nie
+ * `innerHTML` mit Serverdaten» kennt keine Ausnahme, und eine Ausnahme «das
+ * hier ist ja eigener Text» ist der Anfang der naechsten.
+ */
+function seiteZeigen(welche) {
+  const st = t();
+  const bloecke = (SEITEN[welche] || {})[z.sprache]
+                  || (SEITEN[welche] || {}).de || [];
+  $("seite-titel").textContent = st[welche === "hilfe" ? "mHilfe"
+                                                      : "mImpressum"];
+  const rumpf = $("seite-rumpf");
+  rumpf.replaceChildren();
+  rumpf.append(seitenKopf(st));
+
+  for (const [art, inhalt] of bloecke) {
+    if (art === "h") {
+      rumpf.append(el("h3", "seite-h", inhalt));
+    } else if (art === "p") {
+      rumpf.append(textHinein(el("p", "seite-p"), inhalt));
+    } else if (art === "rot") {
+      // Rot heisst hier dasselbe wie ueberall: «geht hinaus». Der Hinweis steht
+      // zwischen 03 und 04, weil das der einzige Moment ist, in dem der Anwender
+      // das Werkzeug verlaesst — und er ist der einzige rote Absatz der Hilfe.
+      // Waere er einer von vielen, sagte die Farbe nichts mehr.
+      rumpf.append(textHinein(el("p", "seite-rot"), inhalt));
+    } else if (art === "ul") {
+      const liste = el("ul", "seite-liste");
+      for (const zeile of inhalt) {
+        liste.append(textHinein(el("li"), zeile));
+      }
+      rumpf.append(liste);
+    } else if (art === "tab") {
+      const tab = el("div", "seite-tab");
+      for (const [links, rechts] of inhalt) {
+        tab.append(textHinein(el("div", "seite-tab-links"), links),
+                   textHinein(el("div", "seite-tab-rechts"), rechts));
+      }
+      rumpf.append(tab);
+    }
+  }
+  dialogVonOben($("seite"), rumpf);
+}
+
+/* Die grosse Ablageflaeche (seit 2.2, Feedback 23.10.2026): die Zeile oben
+ * in 01 war zu klein, man musste genau zielen. Sobald eine Datei ueber das
+ * Fenster gezogen wird, waechst eine eigene Ebene von der Lage der Zeile
+ * auf die ganze Flaeche von der Zeile bis zum unteren Rand des Textfelds.
+ *
+ * Eine Ebene UEBER der Kachel, kein Umbau: aendert sich das Layout, springt
+ * alles darunter. Lage und Groesse kommen gemessen aus dem Skript, die
+ * Bewegung aus der `transition` in `maschera.css`.
+ */
+// Das Netz, wenn weder `drop` noch `dragend` noch das Verlassen des
+// Fensters kommt (etwa ein Abbruch mit Escape in manchen Anzeigeschichten).
+const ZIEH_NETZ_MS = 2000;
+
+function ablageGrossLage(von, kachel) {
+  const r = von.getBoundingClientRect();
+  return { top: r.top - kachel.top, left: r.left - kachel.left,
+           width: r.width, height: r.height };
+}
+function ablageGrossSetzen(ebene, l) {
+  ebene.style.top = l.top + "px"; ebene.style.left = l.left + "px";
+  ebene.style.width = l.width + "px"; ebene.style.height = l.height + "px";
+}
+function ablageGrossAuf() {
+  const ebene = $("ablage-gross");
+  if (!ebene.hidden) return;
+  clearTimeout(z.ablageGrossUhr);
+  const kachel = $("b01").getBoundingClientRect();
+  const zeile = $("ablagezeile");
+  const rumpf = $("orig").parentElement;
+  const start = ablageGrossLage(zeile, kachel);
+  const unten = ablageGrossLage(rumpf, kachel);
+  ebene.classList.remove("auf");
+  ablageGrossSetzen(ebene, start);
+  ebene.hidden = false;
+  void ebene.offsetWidth;              // Startlage gilt, bevor sie waechst
+  ebene.classList.add("auf");
+  ablageGrossSetzen(ebene, { top: start.top, left: start.left, width: start.width,
+                             height: unten.top + unten.height - start.top });
+}
+function ablageGrossZu() {
+  const ebene = $("ablage-gross");
+  if (ebene.hidden) return;
+  ebene.classList.remove("auf", "drueber");
+  const zeile = $("ablagezeile");
+  ablageGrossSetzen(ebene, ablageGrossLage(zeile, $("b01").getBoundingClientRect()));
+  clearTimeout(z.ablageGrossUhr);
+  z.ablageGrossUhr = setTimeout(() => { ebene.hidden = true; }, 180);
+}
+
+function seiteSchliessen() { $("seite").hidden = true; }
+
+/* Ein Klick auf den Hintergrund schliesst einen Dialog, aber nur, wenn der
+ * Druck UND das Loslassen dort liegen (Feedback 23.10.2026). Wer in einem
+ * Feld Text markiert und die Maus dabei ueber den Rand zieht, loest sonst
+ * beim Loslassen einen `click` am gemeinsamen Vorfahren aus, also am
+ * Hintergrund, und der Dialog schloss mitten im Markieren.
+ */
+function hintergrundSchliesst(hg, schliessen) {
+  let unten = false;
+  hg.addEventListener("pointerdown", (e) => { unten = e.target === hg; });
+  hg.addEventListener("click", (e) => {
+    const dort = unten && e.target === hg;
+    unten = false;
+    if (dort) schliessen();
+  });
+}
+
+/* «Nach Updates suchen»: fragt `POST /api/neueste` und zeigt das Ergebnis in
+ * derselben Huelle wie Hilfe und Impressum. Gefragt wird NUR hier, auf Klick.
+ * Der Verweis zur Download-Seite steht in jedem Fall da — auch wenn GitHub
+ * nicht erreichbar ist, ist der Weg zur neuesten Fassung bekannt.
+ */
+async function neuesteZeigen(seite) {
+  const st = t();
+  $("seite-titel").textContent = st.mUpdate;
+  const rumpf = $("seite-rumpf");
+  rumpf.replaceChildren();
+  rumpf.append(seitenKopf(st));
+  const zeile = el("p", "seite-p", st.neuesteSucht);
+  rumpf.append(zeile);
+  const verweis = el("a", "seite-p", st.neuesteSeite);
+  verweis.href = seite;
+  verweis.target = "_blank";
+  verweis.rel = "noopener noreferrer";
+  dialogVonOben($("seite"), rumpf);
+  try {
+    const a = await fetch("/api/neueste", { method: "POST" });
+    const d = await a.json().catch(() => ({}));
+    if (!a.ok) throw serverFehler(d, a.status);
+    const satz = (d.neuer ? st.neuesteNeu : st.neuesteAktuell)
+      .replace("{neueste}", String(d.neueste || ""))
+      .replace("{aktuell}", String(d.aktuell || ""));
+    zeile.textContent = satz;
+  } catch (e) {
+    zeile.className = "seite-p fehler-text";
+    zeile.textContent = fehlerText(e);
+  }
+  if (seite) rumpf.append(verweis);
+}
+
+/* «Fehler melden» (seit 2.7.0, Rueckmeldung 2.12.2026): ein Dialog statt
+ * eines Verweises. Er sagt, was in eine Meldung gehoert, warnt vor echten
+ * Personendaten und zeigt die Systeminfo (Gesamtanalyse G23), bevor sie
+ * kopiert wird. Nur Felder aus `/api/zustand` und die Sprache der
+ * Oberflaeche; kein Text, kein Pfad. Der Modellname ist der Ordnername.
+ * Die Systeminfo geht NICHT in der Adresse mit: so verlaesst nichts den
+ * Rechner, bevor die Meldung auf GitHub abgeschickt wird. Die Adressen
+ * stehen in `adressen.json`. */
+function systeminfoText(d) {
+  const modell = d.modell ? String(d.modell).split(/[\\/]/).pop() : "ohne Modell";
+  return [
+    `MASCHERA ${d.version || "?"}`,
+    `Paket: ${d.paket || "?"}`,
+    `System: ${d.system || "?"}, Python ${d.python || "?"}`,
+    `Modell: ${modell}, Labelvertrag ${String(d.label_hash || "?").slice(0, 8)}, ${d.tags || "?"} Tags`,
+    `Oberfläche: ${z.sprache}`,
+  ].join("\n");
+}
+
+async function fehlerMeldenZeigen(eintrag) {
+  const st = t();
+  $("seite-titel").textContent = st.mFehler;
+  const rumpf = $("seite-rumpf");
+  rumpf.replaceChildren();
+  rumpf.append(seitenKopf(st));
+  rumpf.append(el("p", "seite-p", st.fehlerSchritte));
+  rumpf.append(el("p", "seite-p fehler-warnung", st.fehlerWarnung));
+  const kasten = el("pre", "systeminfo", "…");
+  rumpf.append(kasten);
+  const bescheid = el("p", "seite-p", "");
+  const kopiere = async () => {
+    try { await navigator.clipboard.writeText(kasten.textContent); }
+    catch (e) { return; }
+    bescheid.textContent = st.systeminfoKopiert;
+  };
+  const zeile = el("div", "fehler-knoepfe");
+  // Ein echter Verweis wie die anderen Menueeintraege: so oeffnet ihn auch das
+  // eigene Fenster im Browser. Kopiert wird beim Klick, davor.
+  const oeffnen = el("a", "tat haupt", st.fehlerKopierenOeffnen);
+  oeffnen.href = eintrag.url || "";
+  oeffnen.target = "_blank";
+  oeffnen.rel = "noopener noreferrer";
+  oeffnen.addEventListener("click", () => { kopiere(); });
+  const nur = el("button", "tat", st.fehlerNurKopieren);
+  nur.type = "button";
+  nur.addEventListener("click", kopiere);
+  zeile.append(oeffnen, nur);
+  rumpf.append(zeile, bescheid);
+  if (eintrag.sicherheit) {
+    const s = el("p", "seite-p", st.fehlerSicherheit + " ");
+    const a = el("a", null, st.fehlerSicherheitLink);
+    a.href = eintrag.sicherheit;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    s.append(a);
+    rumpf.append(s);
+  }
+  rumpf.append(el("p", "seite-p", st.fehlerOhneKonto));
+  dialogVonOben($("seite"), rumpf);
+  try {
+    const a = await fetch("/api/zustand");
+    const d = await a.json().catch(() => ({}));
+    if (!a.ok) throw serverFehler(d, a.status);
+    kasten.textContent = systeminfoText(d);
+  } catch (e) {
+    kasten.textContent = fehlerText(e);
+  }
+}
+
+/* «Versionshinweise» (seit 2.5): derselbe Text wie die Releases auf
+ * GitHub, in vier Sprachen. Er reist in `versionshinweise.json` mit dem Paket
+ * und kommt vom EIGENEN Server, wie `adressen.json`; nach draussen geht
+ * nichts. Gefuehrt wird die Datei von `tools/versionshinweise.py`.
+ *
+ * Der Text ist Markdown in einer kleinen Teilmenge. Gebaut wird er mit
+ * `createElement` und `textContent`, nie mit `innerHTML`, auch wenn er aus
+ * dem eigenen Paket kommt (siehe `seiteZeigen`).
+ */
+function mdZeile(knoten, text) {
+  // **fett**, *schraeg*, `code`. Was nicht passt, bleibt Text.
+  const teile = String(text).split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*\s][^*]*\*)/);
+  for (const t of teile) {
+    if (!t) continue;
+    if (t.startsWith("**") && t.endsWith("**") && t.length > 4) {
+      knoten.append(el("b", null, t.slice(2, -2)));
+    } else if (t.startsWith("`") && t.endsWith("`") && t.length > 2) {
+      knoten.append(el("code", null, t.slice(1, -1)));
+    } else if (t.startsWith("*") && t.endsWith("*") && t.length > 2) {
+      knoten.append(el("em", null, t.slice(1, -1)));
+    } else {
+      knoten.append(document.createTextNode(t));
+    }
+  }
+  return knoten;
+}
+
+function mdBloecke(ziel, text) {
+  for (const absatz of String(text || "").split(/\n\s*\n/)) {
+    const zeilen = absatz.split("\n");
+    if (!absatz.trim()) continue;
+    if (zeilen[0].startsWith("## ")) {
+      ziel.append(mdZeile(el("h4", "versionen-h"), zeilen[0].slice(3)));
+      zeilen.shift();
+      if (!zeilen.length) continue;
+    }
+    if (/^- /.test(zeilen[0])) {
+      // Eine Aufzaehlung; eingerueckte Folgezeilen gehoeren zum Punkt davor.
+      const liste = el("ul", "seite-liste");
+      let punkt = null;
+      for (const z0 of zeilen) {
+        if (/^- /.test(z0)) {
+          punkt = z0.slice(2);
+          liste.append(el("li"));
+        } else {
+          punkt += " " + z0.trim();
+        }
+        liste.lastChild.replaceChildren();
+        mdZeile(liste.lastChild, punkt);
+      }
+      ziel.append(liste);
+    } else {
+      ziel.append(mdZeile(el("p", "seite-p"),
+                          zeilen.map((x) => x.trim()).join(" ")));
+    }
+  }
+}
+
+async function versionenZeigen() {
+  const st = t();
+  $("seite-titel").textContent = st.mVersionen;
+  const rumpf = $("seite-rumpf");
+  rumpf.replaceChildren();
+  rumpf.append(seitenKopf(st));
+  dialogVonOben($("seite"), rumpf);
+  let liste = [];
+  try {
+    const a = await fetch("versionshinweise.json");
+    if (!a.ok) throw serverFehler({}, a.status);
+    const d = await a.json();
+    liste = Array.isArray(d.fassungen) ? d.fassungen : [];
+  } catch (e) {
+    liste = [];
+  }
+  if (!liste.length) {
+    rumpf.append(el("p", "seite-p fehler-text", st.versionenLeer));
+    return;
+  }
+  for (const f of liste) {
+    const block = el("section", "versionen-fassung");
+    const kopf = el("h3", "seite-h versionen-titel", "MASCHERA " + f.fassung);
+    if (f.datum) {
+      const [j, m, tg] = String(f.datum).split("-");
+      kopf.append(el("span", "versionen-datum",
+                     `${Number(tg)}.${Number(m)}.${j}`));
+    }
+    block.append(kopf);
+    mdBloecke(block, f[z.sprache] || f.en || f.de);
+    rumpf.append(block);
+  }
+}
+
+function zeichneBurger() {
+  const knopf = $("knopf-burger");
+  const menu = $("burgermenu");
+  const st = t();
+  knopf.title = st.menu;
+  menu.replaceChildren();
+
+  const sichtbar = z.adressen.filter(
+    (e) => e && e.schluessel
+           && (e.dialog ? true
+                        : e.selbst ? imEigenenFenster()
+                                   : e.url !== undefined));
+  // Ohne Eintraege kein Knopf — ein Menue, das leer aufgeht, ist ein Fehler.
+  knopf.hidden = !sichtbar.length;
+  if (!sichtbar.length) { menu.hidden = true; return; }
+
+  for (const e of sichtbar) {
+    const wort = st[e.schluessel] || e.schluessel;
+    // Ein Eintrag mit `dialog` fuehrt NICHT hinaus, sondern oeffnet eine Seite
+    // im Fenster. Hilfe und Impressum liegen im Paket: ein Werkzeug, das damit
+    // wirbt, dass nichts hinausgeht, darf seine eigene Hilfe nicht von einem
+    // fremden Server holen.
+    if (e.dialog) {
+      const b = el("button", null);
+      b.type = "button";
+      b.append(zeichenSinnbild(e.bild, MENUEBILDER),
+               document.createTextNode(wort));
+      b.addEventListener("click", () => {
+        burgerAuf(false);
+        if (e.dialog === "willkommen") willkommenZeigen(0);
+        else if (e.dialog === "anleitung") anleitungZeigen(0);
+        else if (e.dialog === "versionen") versionenZeigen();
+        else if (e.dialog === "fehler") fehlerMeldenZeigen(e);
+        else seiteZeigen(e.dialog);
+      });
+      menu.append(b);
+      continue;
+    }
+    // «Nach Updates suchen» fuehrt nicht hinaus, sondern fragt ueber den
+    // eigenen Server nach und zeigt das Ergebnis im Fenster.
+    if (e.aktion === "neueste") {
+      const b = el("button", null);
+      b.type = "button";
+      b.append(zeichenSinnbild(e.bild, MENUEBILDER),
+               document.createTextNode(wort));
+      b.addEventListener("click", () => {
+        burgerAuf(false);
+        neuesteZeigen(e.url || "");
+      });
+      menu.append(b);
+      continue;
+    }
+    const ziel = e.selbst ? window.location.href : (e.url || "");
+    if (!ziel) {
+      // Ein Eintrag OHNE Adresse steht grau da und sagt, warum — ein Knopf,
+      // der beim Klick nichts tut, liest sich als Fehler.
+      const b = el("button", "tot");
+      b.type = "button";
+      b.disabled = true;
+      b.append(zeichenSinnbild(e.bild, MENUEBILDER),
+               document.createTextNode(wort),
+               el("span", "spaeter", st.mHilfeBald));
+      menu.append(b);
+      continue;
+    }
+    // Ein echter Verweis und kein Knopf mit `location`: so laesst er sich mit
+    // der mittleren Maustaste oder dem eigenen Rechtsklickmenue behandeln, wie
+    // auf jeder Seite.
+    const a = el("a", null);
+    a.append(zeichenSinnbild(e.bild, MENUEBILDER),
+             document.createTextNode(wort));
+    a.href = ziel;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.addEventListener("click", () => burgerAuf(false));
+    menu.append(a);
+  }
+  menu.hidden = !z.burgerOffen;
+  knopf.setAttribute("aria-expanded", String(z.burgerOffen));
+}
+
+function burgerAuf(offen) {
+  z.burgerOffen = offen;
+  zeichneBurger();
+}
+
+function zeichneDienstmenu() {
+  const menu = $("dienstmenu");
+  menu.replaceChildren();
+  for (const d of dienstAlphabetisch(z.dienste)) {
+    const b = el("button", d.id === z.dienst ? "aktiv" : null, d.name);
+    b.type = "button";
+    b.addEventListener("click", () => {
+      z.dienst = d.id;
+      menu.hidden = true;
+      $("knopf-dienstmenu").setAttribute("aria-expanded", "false");
+      zeichne();
+      // Sofort merken, nicht erst beim naechsten Schliessen der Einstellungen:
+      // sonst stuende nach dem Neuladen wieder der alte Dienst da.
+      sichereEinstellungen().catch(() => {});
+    });
+    menu.append(b);
+  }
+}

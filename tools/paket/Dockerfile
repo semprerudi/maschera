@@ -9,13 +9,19 @@
 # MIT torch: im Paket laeuft derselbe Laeufer, mit dem gemessen wird.
 # Begruendung in `tools/paket/requirements-paket.txt`.
 
-FROM python:3.13-slim AS bau
+# Fest auf den Digest (seit 2.6.0, Gesamtanalyse G15): derselbe Tag kann
+# morgen ein anderes Abbild sein. Dependabot (`docker` in dependabot.yml)
+# schlaegt neue Digests vor; der Bau holt mit `apt-get upgrade` trotzdem die
+# Sicherheitsupdates von Debian.
+FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS bau
 
 # Die Laufzeitliste des Pakets, `requirements-paket.txt`, nicht
 # `requirements.txt`. Warum es zwei Listen gibt, sagt ihr eigener Kopf.
 COPY tools/paket/requirements-paket.txt /bau/requirements.txt
 # PyMuPDF ohne Abhaengigkeiten, sonst kaeme onnxruntime mit (EN-033).
 COPY requirements-pdf.txt /bau/requirements-pdf.txt
+# Was die Laufzeit nie laedt, kommt nach dem Einrichten weg (G22).
+COPY tools/paket/ballast.txt /bau/ballast.txt
 #
 # torch kommt EINZELN vom CPU-Index, ohne Abhaengigkeiten, und wird als
 # Datei mitgegeben; alles andere nur von PyPI. Ein Zusatzindex haette fuer
@@ -33,10 +39,12 @@ RUN python -m venv /opt/venv \
  && /opt/venv/bin/pip install --no-cache-dir --no-deps -r /bau/requirements-pdf.txt \
  && /opt/venv/bin/python -c "import torch, sys; v = torch.__version__; \
 print('torch', v); sys.exit(0 if '+cpu' in v else 1)" \
- && /opt/venv/bin/python -m pip uninstall -y pip
+ && /opt/venv/bin/python -m pip uninstall -y pip \
+ && cd /opt/venv/lib/python3.13/site-packages \
+ && grep -v -e '^#' -e '^$' /bau/ballast.txt | xargs rm -rf
 
 
-FROM python:3.13-slim
+FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
 
 COPY --from=bau /opt/venv /opt/venv
 # pip wird im Betrieb nie aufgerufen. Es bringt eigene Kopien von urllib3,
@@ -93,17 +101,9 @@ WORKDIR /maschera
 COPY --chown=maschera:maschera runs/ch-v71f/ runs/ch-v71f/
 COPY --chown=maschera:maschera packs/ packs/
 COPY --chown=maschera:maschera core/ core/
-# DREI Dateien aus `tools/`: `app/serve.py` legt `tools/` auf den
-# Suchpfad und importiert von dort `dokumente` und `filter_document`, und
-# `evaluate_model` erst IM RUMPF von `Zustand.__init__`, wenn ein Modell
-# gesetzt ist. Fehlt eine, stirbt der Container erst beim Start, nicht beim
-# Bauen.
-#
-# Gemessen wird STATISCH: jeden Import in `app/*.py` ansehen, auch die
-# verzoegerten. `tests/test_fenster.py` Punkt 12 tut das und haelt diese
-# Zeile gegen die anderen Verpackungen.
-COPY --chown=maschera:maschera tools/dokumente.py tools/filter_document.py \
-     tools/evaluate_model.py tools/
+# Aus `tools/` nichts: seit 2.7.0 liegen Dokumentleser, Mitschreiber und
+# torch-Laeufer in `core/`. `tests/test_fenster.py` Punkt 12 haelt fest, dass
+# `app/` nichts aus `tools/` importiert.
 COPY --chown=maschera:maschera app/ app/
 # Die Lizenztexte — das Abbild steht unter AGPL-3.0.
 COPY --chown=maschera:maschera LICENSE LICENSE-AGPL-3.0.txt LIZENZ.md \
@@ -159,6 +159,8 @@ u.urlopen('http://127.0.0.1:4141/api/zustand', timeout=4)" || exit 1
 ENV MASCHERA_MODELL=runs/ch-v71f
 # Keine Telemetrie von onnxruntime (Befund 26.10.2026, siehe app/serve.py).
 ENV ORT_DISABLE_TELEMETRY=1
+# «Systeminfo» im Menue nennt die Paketart (seit 2.6.0).
+ENV MASCHERA_DOCKER=1
 ENTRYPOINT ["gunicorn"]
 # ⚠️ Kein `--access-logfile`: jede Anfrage mit Adresse, Pfad und Zeit kaeme
 # sonst ins Docker-Protokoll auf der Platte, entgegen NFA-031 («kein

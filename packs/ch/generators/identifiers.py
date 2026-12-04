@@ -11,6 +11,8 @@ im Dokument steht und vom Modell gelernt werden muss.
 from __future__ import annotations
 
 import random
+from collections.abc import Callable
+from typing import cast
 
 from packs.ch.validators.checksums import (
     ean13,
@@ -35,7 +37,7 @@ _PLACEHOLDER_CLEARING = ("00700", "00243", "09000", "00779", "08390")
 
 
 def gen_ahvn13(rng: random.Random | None = None, formatted: bool = True) -> str:
-    rng = rng or random
+    rng = cast(random.Random, rng or random)  # das Modul hat dieselben Methoden
     body = "756" + "".join(str(rng.randint(0, 9)) for _ in range(9))
     full = body + str(ean13(body))
     if not formatted:
@@ -45,14 +47,14 @@ def gen_ahvn13(rng: random.Random | None = None, formatted: bool = True) -> str:
 
 def gen_gln(rng: random.Random | None = None, formatted: bool = True) -> str:
     """GLN einer Medizinalperson. Präfix 76 = Schweizer GS1-Bereich."""
-    rng = rng or random
+    rng = cast(random.Random, rng or random)  # das Modul hat dieselben Methoden
     body = "76" + "".join(str(rng.randint(0, 9)) for _ in range(10))
     # GLN hat keine übliche Trennschreibweise, `formatted` nur für API-Symmetrie
     return body + str(ean13(body))
 
 
 def gen_uid(rng: random.Random | None = None, formatted: bool = True) -> str:
-    rng = rng or random
+    rng = cast(random.Random, rng or random)  # das Modul hat dieselben Methoden
     while True:
         body = "".join(str(rng.randint(0, 9)) for _ in range(8))
         check = uid_check_digit(body)
@@ -70,7 +72,7 @@ def gen_iban(
     formatted: bool = True,
 ) -> str:
     """CH/LI-IBAN: 2 Land + 2 Prüf + 5 Clearing + 12 Kontoteil = 21 Zeichen."""
-    rng = rng or random
+    rng = cast(random.Random, rng or random)  # das Modul hat dieselben Methoden
     clearing = rng.choice(_PLACEHOLDER_CLEARING)
     account = "".join(str(rng.randint(0, 9)) for _ in range(12))
     bban = clearing + account
@@ -84,7 +86,7 @@ def gen_iban(
 
 
 def gen_qr_reference(rng: random.Random | None = None, formatted: bool = True) -> str:
-    rng = rng or random
+    rng = cast(random.Random, rng or random)  # das Modul hat dieselben Methoden
     body = "".join(str(rng.randint(0, 9)) for _ in range(26))
     full = body + str(mod10_recursive(body))
     if not formatted:
@@ -94,7 +96,7 @@ def gen_qr_reference(rng: random.Random | None = None, formatted: bool = True) -
 
 
 def gen_creditcard(rng: random.Random | None = None, formatted: bool = True) -> str:
-    rng = rng or random
+    rng = cast(random.Random, rng or random)  # das Modul hat dieselben Methoden
     prefix = rng.choice(("4", "51", "52", "53", "54", "55"))
     length = 16
     body = prefix + "".join(
@@ -106,7 +108,7 @@ def gen_creditcard(rng: random.Random | None = None, formatted: bool = True) -> 
     return " ".join(full[i : i + 4] for i in range(0, len(full), 4))
 
 
-GENERATORS = {
+GENERATORS: dict[str, Callable[[random.Random], str]] = {
     "AHVN13": gen_ahvn13,
     "GLN": gen_gln,
     "UID": gen_uid,

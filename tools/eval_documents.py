@@ -402,7 +402,7 @@ def main() -> int:
         # einer Maschine, laeuft die Auswertung ohne die Benutzerregeln, und ein
         # Benutzertag faellt von 1.000 auf 0.000 — sichtbar nur daran, dass eine
         # Zeile FEHLT. Eine fehlende Zeile liest niemand.
-        print(f"⚠ KEINE eigenen Regeln geladen ({user_rules.VORGABE}).")
+        print(f"⚠ KEINE eigenen Regeln geladen ({user_rules.vorgabe()}).")
         print("  Die Zahlen sind NICHT mit Laeufen vergleichbar, die welche")
         print("  hatten — X_-Tags koennen dann gar nicht entstehen.")
     if scorer is None:

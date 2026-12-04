@@ -43,10 +43,10 @@ from pathlib import Path
 WURZEL = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(WURZEL), str(WURZEL / "tools")]
 
-from core.inference import filter_text  # noqa: E402
-from dokumente import mail_zu_text  # noqa: E402
-from packs import load_pack  # noqa: E402
-from packs.ch.validators import checksums as C  # noqa: E402
+from core.inference import filter_text
+from dokumente import mail_zu_text
+from packs import load_pack
+from packs.ch.validators import checksums as C
 
 failures: list[str] = []
 
@@ -93,6 +93,11 @@ _visa += str(C.luhn_check_digit(_visa))
 _amex = "37828224631000"
 _amex += str(C.luhn_check_digit(_amex))
 _ib = _iban("00762011623852957")
+# Eine AHV-Nummer mit Tippfehler in der Pruefziffer ist weiter eine
+# AHV-Nummer: mit Etikett wird sie maskiert (Gesamtanalyse 1.12.2026, lokaler
+# Pruefer G9). Die Achse «Pruefziffer falsch» laeuft durch alle Trenner.
+_ahv_falsch = _ahv[:-1] + str((int(_ahv[-1]) + 1) % 10)
+check(not C.is_valid_ahvn13(_ahv_falsch), "Generator: falsche AHV-Pruefziffer ist gueltig")
 for _gueltig, _was in ((C.is_valid_ahvn13(_ahv), "AHV"), (C.is_valid_uid("CHE" + _uid), "UID"),
                        (C.is_valid_gln(_gln), "GLN"), (C.is_valid_qr_reference(_qr), "QR"),
                        (C.is_valid_creditcard(_visa), "Visa"), (C.is_valid_creditcard(_amex), "Amex"),
@@ -104,6 +109,7 @@ for _gueltig, _was in ((C.is_valid_ahvn13(_ahv), "AHV"), (C.is_valid_uid("CHE" +
 # steht in AHV- und Telefonnummern, in einer UID oder QR-Referenz nicht.
 NUMMERN = [
     (("AHV-Nr.", "No AVS", "N. AVS", "AHV no."), _ahv, [3, 4, 4, 2], "", ALLE),
+    (("AHV-Nr.", "No AVS", "N. AVS", "AHV no."), _ahv_falsch, [3, 4, 4, 2], "", ALLE),
     (("UID", "IDE", "IDI", "UID"), _uid, [3, 3, 3], "CHE", ["", ".", "-"] + LEER + STRICHE),
     (("IBAN", "IBAN", "IBAN", "IBAN"), _ib, [4, 4, 4, 4, 4, 1], "", ALLE),
     (("GLN", "numéro GLN", "numero GLN", "GLN"), _gln, [4, 4, 4, 1], "",
@@ -135,8 +141,13 @@ for etiketten, wert, laengen, vorn, trenner in NUMMERN:
             text = satz.format(e=etikett, v=v)
             maskiert = filter_text(text, PACK, None).masked
             _n1 += 1
-            check(not re.search(r"\d", _PH.sub("", maskiert)),
-                  f"Nummer {etikett} {s!r}: {text!r} -> {maskiert!r}")
+            # Ohne den Wert in der Meldung: auch erfundene Karten- und
+            # Kontonummern gehoeren nicht ins Protokoll (CodeQL
+            # py/clear-text-logging-sensitive-data). Art, Etikett und Trenner
+            # genuegen, um die Form nachzubauen.
+            rest = len(re.findall(r"\d", _PH.sub("", maskiert)))
+            check(rest == 0, f"Nummer {etikett} (Gruppen {laengen}, Vorsatz {vorn!r}) "
+                             f"mit Trenner {s!r}: {rest} Ziffern im Klartext")
 if not failures:
     print(f"   OK   {_n1} Formen, keine Ziffer im Klartext")
 
@@ -336,6 +347,33 @@ with tempfile.TemporaryDirectory() as _ordner:
             check(aus != "pdf_brotli", f"PDF faelschlich abgewiesen: {form}")
 if len(failures) == _vor3:
     print(f"   OK   {len(_faelle)} Brotli-Formen abgewiesen, {len(_gegen)} gewoehnliche gelesen")
+
+print("4. Aktenzeichen: jede Form, jedes Etikett, jeder Trenner, vier Sprachen")
+# ---------------------------------------------------------------------------
+# Rueckmeldung 2.12.2026: von «526.4-1441/3/2/1» blieben die Ziffern stehen,
+# maskiert waren nur Strich und Schraegstrich. Gemessen OHNE Modell: das
+# Muster mit Etikett muss allein tragen.
+AKTEN = ["526.4-1441/3/2/1", "VB.2026.00412", "1C_123/2026", "2026/1441-B",
+         "A-12/2025", "SB.2024.123-4", "52.2026.7", "4A_77/2026", "7"]
+ETIKETTEN_AZ = ("Aktenzeichen", "Az.", "Geschäftsnummer", "Dossier-Nr.", "Fall-Nr.",
+                "Unser Zeichen", "N° de dossier", "numéro de procédure",
+                "numero d'incarto", "numero di pratica", "case number", "file number")
+TRENNER_AZ = (": ", ":\n", " ", " : ", ":  ")
+_n4 = 0
+for _wert in AKTEN:
+    for _et in ETIKETTEN_AZ:
+        for _tr in TRENNER_AZ:
+            _text = f"{_et}{_tr}{_wert}\nTraktanden"
+            _m = filter_text(_text, PACK, None).masked
+            _n4 += 1
+            _rest = len(re.findall(r"\d", _PH.sub("", _m)))
+            check(_rest == 0, f"Aktenzeichen hinter {_et!r} mit Trenner {_tr!r}: "
+                              f"{_rest} Ziffern im Klartext")
+# Gegenprobe: ein Datum weiter hinten im Satz bleibt ein Datum.
+_m = filter_text("Aktenzeichen bitte bis 15.12.2026 nennen", PACK, None).masked
+check("[CASE_ID" not in _m, f"Datum als Aktenzeichen: {_m!r}")
+if not failures:
+    print(f"   OK   {_n4} Formen, keine Ziffer im Klartext; Datum bleibt Datum")
 
 print()
 if failures:

@@ -1,0 +1,39 @@
+# Nur die Einstellungen fuer ruff und coverage. MASCHERA ist kein installierbares Paket;
+# gebaut wird ueber `tools/paket/` (Gesamtanalyse 1.12.2026, G5).
+#
+#   ruff check
+#
+# Geprueft werden Fehlerklassen, die Fehler sind und keine Geschmacksfrage:
+# `F` (unbekannte Namen, ungenutzte Importe, doppelte Definitionen) und `E9`
+# (Syntax). Weitere Regeln kommen dazu, wenn ihr Bestand abgebaut ist; die
+# Liste waechst, sie wird nicht auf einmal scharf gestellt.
+[tool.ruff]
+target-version = "py313"
+include = ["app/**/*.py", "core/**/*.py", "packs/**/*.py", "tools/**/*.py",
+           "tests/**/*.py", "train.py"]
+
+[tool.ruff.lint]
+# Seit 2.7.0 dazu: E402 (Import nach Code) und BLE001 (pauschales `except
+# Exception`) muessen begruendet sein, und RUF100 meldet ein `noqa`, das
+# nichts mehr unterdrueckt (Gegenpruefung Qwen G19: 108 noqa ohne Linter).
+# ANN (seit 2.7.0, Qwen G7): jede Signatur in app/, core/ und packs/
+# traegt Typen. `Any` bleibt erlaubt (ANN401), wo eine Bibliothek keine
+# liefert (pywebview, Qt, olefile, PyMuPDF).
+select = ["F", "E9", "E402", "BLE001", "RUF100", "ANN"]
+ignore = ["ANN401"]
+
+[tool.ruff.lint.per-file-ignores]
+# Die Pruefdateien holen ihre Importe abschnittsweise, dort, wo ein Punkt
+# sie braucht; ein Punkt soll fuer sich lesbar sein.
+"tests/**" = ["E402", "ANN"]
+# Werkzeuge und Training sind keine Auslieferung; dort keine Typpflicht.
+"tools/**" = ["ANN"]
+"train.py" = ["ANN"]
+
+# Abdeckung: `python3 tools/run_tests.py --abdeckung` (seit 2.7.0, G17).
+# Gemessen wird, was ausgeliefert wird. `patch = subprocess` zaehlt auch die
+# Unterprozesse mit, die eine Pruefung startet (wsgi-Einstieg, PDF-Leser).
+[tool.coverage.run]
+source = ["app", "core", "packs"]
+parallel = true
+patch = ["subprocess"]

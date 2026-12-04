@@ -18,7 +18,7 @@ WURZEL = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(WURZEL))
 sys.path.insert(0, str(WURZEL / "tools"))
 
-from dokumente import ALLE, ALTE_WORDENDUNGEN, docx_zu_text, lies  # noqa: E402
+from dokumente import ALLE, ALTE_WORDENDUNGEN, docx_zu_text, lies
 
 failures: list[str] = []
 TMP = Path(tempfile.mkdtemp(prefix="maschera-docx-"))
@@ -234,7 +234,7 @@ try:
     check(False, "kaputtes XML wird gelesen")
 except SystemExit as e:
     check("lesbares XML" in str(e), f"falscher Grund: {e}")
-except Exception as e:
+except Exception as e:  # noqa: BLE001, jeder andere Fehler ist der Befund
     check(False, f"kaputtes XML stuerzt ab: {type(e).__name__}")
 
 # Eine angekuendigte Kodierung, die der Parser nicht kann oder die es nicht
@@ -250,14 +250,14 @@ for _kod in ("utf-16-be", "gibt-es-nicht"):
         check(False, f"{_kod}: wird gelesen")
     except SystemExit as e:
         check("lesbares XML" in str(e), f"{_kod}: falscher Grund: {e}")
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001, jeder andere Fehler ist der Befund
         check(False, f"{_kod}: stuerzt ab: {type(e).__name__}")
 
 # ⚠️ NICHT wirklich 64 MB schreiben. Geprueft wird die Entscheidung, und
 # die faellt an `file_size` aus dem ZIP-Verzeichnis — also wird die
 # Grenze fuer diesen einen Aufruf heruntergesetzt. Eine 65-MB-Probedatei
 # haette den Laeufer eine Minute lang beschaeftigt, um dasselbe zu sagen.
-import dokumente as _dok  # noqa: E402
+import dokumente as _dok
 _gross = baue("gross.docx", p("Nur ein Satz, aber ueber der Grenze."))
 _alt = _dok.DOCX_HOECHSTENS
 _dok.DOCX_HOECHSTENS = 10
@@ -295,8 +295,8 @@ for d in echte:
 print("13. Gegenpruefung 27.11.2026: Bombe mit falscher Groesse, Huellen, Endnoten")
 # Die Groesse im ZIP-Verzeichnis ist gefaelscht (5 Byte statt 20 MB). Vorher
 # packte `z.read()` den ganzen Strom aus, bevor es den Widerspruch merkte.
-import io as _io13  # noqa: E402
-import tracemalloc as _tm13  # noqa: E402
+import io as _io13
+import tracemalloc as _tm13
 _buf = _io13.BytesIO()
 with zipfile.ZipFile(_buf, "w", zipfile.ZIP_DEFLATED) as z:
     z.writestr("word/document.xml", f"<w:document {NS}><w:body>"
@@ -374,7 +374,7 @@ with zipfile.ZipFile(_strict, "w") as z:
     z.writestr("word/document.xml", '<w:document xmlns:w="http://purl.oclc.org/ooxml/wordprocessingml/main">'
                "<w:body>" + p("Strict Erfunden") + "</w:body></w:document>")
 check(docx_zu_text(_strict)[0] == "Strict Erfunden", "Strict Open XML gilt als leer")
-import warnings as _w14  # noqa: E402
+import warnings as _w14
 _w14.simplefilter("ignore")
 _doppelt = TMP / "doppelt.docx"
 with zipfile.ZipFile(_doppelt, "w") as z:
@@ -495,6 +495,32 @@ check("t_alttexte" in _t, f"Alternativtext nicht gemeldet: {_t}")
 _t = _teile17("intern.docx", {"word/_rels/document.xml.rels": _R17.format(typ="styles", ziel="styles.xml", modus="")})
 check(_t == [], f"Stile als nicht gelesen gemeldet: {_t}")
 print("   OK   Document.xml, MAILTO/tel/https, frei benannte Kopfzeilen, UTF-16, Autoren, Alternativtexte")
+
+print("18. Ein Teil, der sich nicht entpacken laesst, wird gemeldet")
+# Gesamtanalyse 1.12.2026 (G14): eine kaputte `document.xml.rels` (falsche
+# Pruefsumme) gab still «nichts» zurueck, und damit fiel auch die Meldung
+# der Kopfzeile weg, auf die sie verweist. Der Rumpf blieb lesbar.
+_kaputt = TMP / "rels_kaputt.docx"
+_rels18 = _R17.format(typ="header", ziel="kopf.xml", modus="").encode()
+with zipfile.ZipFile(_kaputt, "w", zipfile.ZIP_STORED) as z:
+    z.writestr("word/document.xml", f"<w:document {NS}><w:body>{p('Hallo Welt')}</w:body></w:document>")
+    z.writestr("word/_rels/document.xml.rels", _rels18)
+_roh = bytearray(_kaputt.read_bytes())
+_stelle = _roh.index(b"kopf.xml")
+_roh[_stelle] = ord("K")
+_kaputt.write_bytes(bytes(_roh))
+_text, _h = docx_zu_text(_kaputt)
+_t = [t for x in _h if x["schluessel"] == "nicht_gelesen" for t in x["werte"].get("teile", [])]
+check(_text.strip() == "Hallo Welt", f"Rumpf nicht gelesen: {_text!r}")
+check("t_unlesbar" in _t, f"unlesbarer Teil nicht gemeldet: {_h}")
+# Gegenprobe: dieselbe Datei heil meldet die Kopfzeile, aber nichts Unlesbares.
+_heil = TMP / "rels_heil.docx"
+with zipfile.ZipFile(_heil, "w", zipfile.ZIP_STORED) as z:
+    z.writestr("word/document.xml", f"<w:document {NS}><w:body>{p('Hallo Welt')}</w:body></w:document>")
+    z.writestr("word/_rels/document.xml.rels", _rels18)
+_t = [t for x in docx_zu_text(_heil)[1] if x["schluessel"] == "nicht_gelesen" for t in x["werte"].get("teile", [])]
+check(_t == ["t_kopfzeilen"], f"heile Datei falsch gemeldet: {_t}")
+print("   OK   kaputte Beziehungen gemeldet, heile still")
 
 print()
 if failures:

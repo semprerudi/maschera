@@ -36,6 +36,18 @@ function ohneKommentare(text) {
 const path = require("path");
 
 const WURZEL = path.resolve(__dirname, "..");
+const OQ = require("./oberflaeche_quelle.js");
+// Die Gruppen des Schweizer Packs, wie `/api/tags` sie liefert. Gelesen aus
+// taxonomy.yaml (Abschnitt `gruppen:`, Fluss-Listen), nicht abgeschrieben.
+const ATTRAPPE_GRUPPEN = (() => {
+  const tax = fs.readFileSync(path.join(WURZEL, "packs/ch/taxonomy.yaml"), "utf8");
+  const block = tax.slice(tax.indexOf("\ngruppen:\n") + 10, tax.indexOf("\ntags:\n"));
+  const out = [];
+  for (const m of block.matchAll(/^  ([a-z]+): \[([^\]]*)\]/gm)) {
+    out.push({ gruppe: m[1], tags: m[2].split(",").map((x) => x.trim()).filter(Boolean) });
+  }
+  return out;
+})();
 const HTML = fs.readFileSync(
   path.join(WURZEL, "app/static/index.html"), "utf8");
 
@@ -244,8 +256,8 @@ global.window = {
   // ankommt, nicht wie sie unterwegs aussieht.
   //
   // ⚠️ Sie muss AUCH GLOBAL stehen. `springeZu()` ruft sie ohne `window.`
-  // davor, und `maschera.js` wird hier als gewoehnliches Modul geladen —
-  // der blosse Name trifft `global`, nicht die Attrappe. Node bringt
+  // davor, und die Teile unter `app/static/js/` laufen hier im globalen
+  // Raum von node (`oberflaeche_quelle.js`) — der blosse Name trifft `global`, nicht die Attrappe. Node bringt
   // `requestAnimationFrame` nicht mit; ohne die Zuweisung unten bliebe
   // `typeof` auf `undefined`, und der Rueckfall griffe weiter.
   _raf: true,
@@ -340,16 +352,18 @@ global.fetch = async (url, opt) => {
       ohne_modell: false, hinweise: [] }) };
   }
   if (u.includes("tags")) {
-    return { ok: true, json: async () => ({ tags: [
-      { tag: "DATE", bezeichnung: "Datum", gruppe: "process",
+    // Seit 2.7.0 mit `gruppen`: die Oberflaeche ordnet nur noch, was der
+    // Pack ihr sagt (Punkt 26).
+    return { ok: true, json: async () => ({ gruppen: ATTRAPPE_GRUPPEN, tags: [
+      { tag: "DATE", bezeichnung: "Datum", gruppe: "verfahren",
         bspd: false, aktion: "mask" },
       { tag: "FULLNAME", bezeichnung: "Nachname", gruppe: "person",
         bspd: false, aktion: "mask" },
-      { tag: "AHVN13", bezeichnung: "AHV-Nummer", gruppe: "official",
+      { tag: "AHVN13", bezeichnung: "AHV-Nummer", gruppe: "amtlich",
         bspd: false, aktion: "mask", pruefsumme: true },
-      { tag: "NATIONALITY", bezeichnung: "Nationalität", gruppe: "origin",
+      { tag: "NATIONALITY", bezeichnung: "Nationalität", gruppe: "herkunft",
         bspd: true, aktion: "mask" },
-      { tag: "CANTON", bezeichnung: "Kanton", gruppe: "plain",
+      { tag: "CANTON", bezeichnung: "Kanton", gruppe: "nurerkannt",
         bspd: false, aktion: "tag_only" },
     ] }) };
   }
@@ -509,7 +523,8 @@ process.on("unhandledRejection", (e) => {
   process.exit(1);
 });
 
-const M = require(path.join(WURZEL, "app/static/maschera.js"));
+// Seit 2.7.0 in Teilen: geladen wie im Browser, in der Folge von index.html.
+const M = OQ.laden(WURZEL);
 // Die Rueckfragen beantwortet die Pruefung ueber die Weiche, nicht ueber
 // den Dialog — den prueft Punkt 79 fuer sich.
 // ⚠️ Steuerbar, nicht fest auf «ja». Eine Wache, die immer bestaetigt wird,
@@ -685,7 +700,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
   // Klasse `drei` sind weg — nichts darf sie wieder einfuehren.
   {
     const html8 = fs.readFileSync(path.join(WURZEL, "app/static/index.html"), "utf8");
-    const js8 = fs.readFileSync(path.join(WURZEL, "app/static/maschera.js"), "utf8");
+    const js8 = OQ.text(WURZEL);
     const css8 = fs.readFileSync(path.join(WURZEL, "app/static/maschera.css"), "utf8");
     pruefe(!/id="(schiene|knopf-einklappen|knopf-ausklappen)"/.test(html8), "Schiene oder Klappknopf wieder im HTML");
     pruefe(!/classList\.(add|remove|toggle)\("drei"/.test(js8), "das Skript klappt Spalte 3 wieder");
@@ -993,8 +1008,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
   // geprueft und nicht das Objekt: zur Laufzeit ist der doppelte Schluessel
   // schon verschwunden.
   {
-    const JS = fs.readFileSync(
-      path.join(WURZEL, "app/static/maschera.js"), "utf8");
+    const JS = OQ.text(WURZEL);
     const anfang = JS.indexOf("const I18N = {");
     pruefe(anfang > 0, "I18N nicht gefunden");
     const ohneText = JS.slice(anfang)
@@ -1101,24 +1115,27 @@ console.log("1. Alle Knoepfe sind verdrahtet");
   }
   if (!fehler) console.log("   OK   offen mit Grund, zu mit Wirkung");
 
-  console.log("26. Jeder Tag hat eine Gruppe");
+  console.log("26. Jeder Tag hat eine Gruppe, und die Gruppen kommen vom Pack");
   // ⚠️ Ein Tag ohne Gruppe landet unter «rest» — sichtbar, aber ohne
-  // Bedeutung. Die Gruppe kommt aus dem Feld, das `/api/tags` wirklich
-  // liefert.
+  // Bedeutung. Seit 2.7.0 liefert der Pack die Gruppen (`gruppen` in
+  // `/api/tags`); dass jedes Tag genau eine hat, prueft `validate()`
+  // (T-PATTERNS-16). Hier: die Oberflaeche uebernimmt sie vollstaendig und in
+  // derselben Reihenfolge, und sie fuehrt keine eigene Tabelle mehr.
   {
-    const JS = fs.readFileSync(
-      path.join(WURZEL, "app/static/maschera.js"), "utf8");
-    const roh = JS.slice(JS.indexOf("const TAG_GRUPPEN = {"));
-    const block = roh.slice(0, roh.indexOf("\n};"));
-    const zugeordnet = [...block.matchAll(/"([A-Z][A-Z0-9_]*)"/g)]
-      .map((m) => m[1]);
-    pruefe(zugeordnet.length === 47,
-           `${zugeordnet.length} Tags zugeordnet, 47 erwartet`);
-    const doppelt = [...new Set(zugeordnet.filter(
-      (k) => zugeordnet.indexOf(k) !== zugeordnet.lastIndexOf(k)))];
-    pruefe(doppelt.length === 0, `Tag in zwei Gruppen: ${doppelt.join(", ")}`);
+    const vorher = fehler;
+    const zugeordnet = ATTRAPPE_GRUPPEN.flatMap((g) => g.tags);
+    pruefe(zugeordnet.length === 47 && new Set(zugeordnet).size === 47,
+           `${zugeordnet.length} Tags in den Gruppen des Packs, 47 erwartet`);
+    pruefe(JSON.stringify(Object.keys(M.TAG_GRUPPEN)) ===
+           JSON.stringify(ATTRAPPE_GRUPPEN.map((g) => g.gruppe)),
+           `Gruppen der Oberflaeche ${Object.keys(M.TAG_GRUPPEN)} != Pack`);
+    pruefe(ATTRAPPE_GRUPPEN.every((g) => g.tags.every((t) => M.GRUPPE_VON[t] === g.gruppe)),
+           "GRUPPE_VON ordnet nicht wie der Pack");
+    const JS = OQ.text(WURZEL);
+    pruefe(!/const TAG_GRUPPEN = \{\s*\w+:/.test(JS),
+           "die Oberflaeche fuehrt wieder eine eigene Gruppentabelle");
+    if (fehler === vorher) console.log(`   OK   ${zugeordnet.length} Tags, ${ATTRAPPE_GRUPPEN.length} Gruppen vom Pack, keiner doppelt`);
   }
-  if (!fehler) console.log("   OK   47 Tags, acht Gruppen, keiner doppelt");
 
   console.log("27. Der gewaehlte Dienst wird sofort gemerkt");
   // ⚠️ Nicht erst beim Schliessen der Einstellungen: wer den Dienst
@@ -1263,8 +1280,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
   // Fehlerklasse, die in diesem Projekt viermal auftrat. Geprueft wird die
   // QUELLE: zur Laufzeit sieht man einen ungenutzten Pfad nicht.
   {
-    const JS = fs.readFileSync(
-      path.join(WURZEL, "app/static/maschera.js"), "utf8");
+    const JS = OQ.text(WURZEL);
     const ohneKommentar = JS.replace(/\/\*[\s\S]*?\*\//g, "")
                             .replace(/^\s*\/\/.*$/gm, "");
     pruefe(!/FormData[\s\S]{0,400}?\/api\/anonymisieren/.test(ohneKommentar),
@@ -1423,8 +1439,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
   // vortaeuschen. Dasselbe Versprechen wie beim Startbildschirm, wo aus
   // genau diesem Grund kein Prozentbalken steht (`test_app.py` Punkt 15).
   {
-    const JS = fs.readFileSync(
-      path.join(WURZEL, "app/static/maschera.js"), "utf8");
+    const JS = OQ.text(WURZEL);
     const ohneKommentar = JS.replace(/\/\*[\s\S]*?\*\//g, "")
                             .replace(/^\s*\/\/.*$/gm, "");
     pruefe(/fetch\("\/api\/fortschritt"\)/.test(ohneKommentar),
@@ -1652,8 +1667,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
 
     // Die Beschriftung des leeren Feldes muss auf den KNOPF zeigen, nicht
     // mehr aufs Maskieren — in allen vier Sprachen.
-    const JS = fs.readFileSync(
-      path.join(WURZEL, "app/static/maschera.js"), "utf8");
+    const JS = OQ.text(WURZEL);
     const leerTexte = [...JS.matchAll(/hinausLeer: "([^"]*)"/g)].map((m) => m[1]);
     pruefe(leerTexte.length === 4,
            `${leerTexte.length} Sprachen mit hinausLeer statt 4`);
@@ -1692,8 +1706,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     pruefe(stuecke >= 2,
            `nur ${stuecke} Stueck(e) im Knopf — der Text um den Namen fehlt`);
 
-    const JS = fs.readFileSync(
-      path.join(WURZEL, "app/static/maschera.js"), "utf8");
+    const JS = OQ.text(WURZEL);
     const ohneKommentar = JS.replace(/\/\*[\s\S]*?\*\//g, "")
                             .replace(/^\s*\/\/.*$/gm, "");
     pruefe(!/innerHTML/.test(ohneKommentar),
@@ -1777,8 +1790,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     // ab, wo `smooth` sehr wohl laeuft — «man sieht es nicht mal dass es
     // scrollt». Eine Bewegung, die einmal ausbleibt und einmal
     // abgeschnitten wird, ist keine.
-    const JS = fs.readFileSync(
-      path.join(WURZEL, "app/static/maschera.js"), "utf8");
+    const JS = OQ.text(WURZEL);
     const ohneK = JS.replace(/\/\*[\s\S]*?\*\//g, "")
                     .replace(/^\s*\/\/.*$/gm, "");
     pruefe(!/behavior:\s*"smooth"/.test(ohneK),
@@ -1965,8 +1977,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
       pruefe(!/right:\s*2\.75rem/.test(feld[0]),
              "die alte geratene Zahl ist zurueck");
     }
-    const JS = fs.readFileSync(
-      path.join(WURZEL, "app/static/maschera.js"), "utf8");
+    const JS = OQ.text(WURZEL);
     const ohneK = JS.replace(/\/\*[\s\S]*?\*\//g, "")
                     .replace(/^\s*\/\/.*$/gm, "");
     pruefe(/offsetWidth\s*-\s*\S*clientWidth/.test(ohneK),
@@ -2159,8 +2170,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
   // keine Pruefung; hier wird sie nachgemessen. Zwei Ursachen koennen die
   // Verschiebung erzeugen, und beide werden festgehalten.
   {
-    const quelle = fs.readFileSync(
-      path.join(WURZEL, "app/static/maschera.js"), "utf8");
+    const quelle = OQ.text(WURZEL);
 
     // 1. Die BREITE steht fest, sobald das Menue offen ist. Ohne das
     //    springt der inhaltsbestimmte Kasten beim Aufklappen von 259 auf
@@ -2225,8 +2235,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     pruefe(a5 === b5, "im Leerraum wurde etwas gegriffen: "
                       + luecke.slice(a5, b5));
 
-    const quelle = fs.readFileSync(
-      path.join(WURZEL, "app/static/maschera.js"), "utf8");
+    const quelle = OQ.text(WURZEL);
     pruefe(/feld\.setSelectionRange\(a, b\)/.test(quelle),
            "das getroffene Wort wird nicht markiert — keine Rueckmeldung");
 
@@ -2249,8 +2258,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
   // Spalte stand. Er wird NIE weggeklappt (vorher blieb eng nur ein Zeichen);
   // der lange Satz mit dem Dienst steht als Tooltip, aus EINER Zeichenkette.
   {
-    const js = fs.readFileSync(
-      path.join(WURZEL, "app/static/maschera.js"), "utf8");
+    const js = OQ.text(WURZEL);
     pruefe(/\$\("onlinewarnung"\)\.title = warnsatz;/.test(js),
            "der lange Satz steht nicht im Tooltip");
     pruefe(/const warnsatz = s\.onlineWarnung\.replace/.test(js),
@@ -2294,8 +2302,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
   // BEDEUTUNGEN: die Regel greift, ohne dass jemand sie an dieser Stelle
   // vermutet.
   {
-    const js = fs.readFileSync(
-      path.join(WURZEL, "app/static/maschera.js"), "utf8");
+    const js = OQ.text(WURZEL);
     const css = fs.readFileSync(
       path.join(WURZEL, "app/static/maschera.css"), "utf8");
     pruefe(/"gruppenkopf" \+ \(offen \? " aufgeklappt" : ""\)/.test(js),
@@ -2320,8 +2327,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
   {
     const css = fs.readFileSync(
       path.join(WURZEL, "app/static/maschera.css"), "utf8");
-    const js = fs.readFileSync(
-      path.join(WURZEL, "app/static/maschera.js"), "utf8");
+    const js = OQ.text(WURZEL);
     pruefe(!/^\.kontext \{ overflow-x: hidden; scrollbar-gutter/m
              .test(ohneKommentare(css)),
            "der Streifen gilt wieder fuer BEIDE Menues");
@@ -2370,8 +2376,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
   {
     const html = fs.readFileSync(
       path.join(WURZEL, "app/static/index.html"), "utf8");
-    const js = fs.readFileSync(
-      path.join(WURZEL, "app/static/maschera.js"), "utf8");
+    const js = OQ.text(WURZEL);
     pruefe(/<textarea id="final"/.test(html), "Bereich 05 ist kein Textfeld");
     // ⚠️ Der Kasten in 02 kann keines werden — er traegt die Plaketten.
     // Er sagt stattdessen ausdruecklich, dass sein Text markierbar ist.
@@ -2396,8 +2401,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
 
   console.log("56. Die Meldungen unter 02 stehen auf einer Zeile");
   {
-    const js = fs.readFileSync(
-      path.join(WURZEL, "app/static/maschera.js"), "utf8");
+    const js = OQ.text(WURZEL);
     pruefe(/ruhig\.join\(" · "\)/.test(js),
            "die Meldungen werden nicht zusammengezogen");
     // ⚠️ Warnungen NICHT mitreihen — ein roter Satz zwischen Trennpunkten
@@ -2415,8 +2419,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
 
   console.log("57. Das Burgermenue holt seine Adressen aus EINER Datei");
   {
-    const js = fs.readFileSync(
-      path.join(WURZEL, "app/static/maschera.js"), "utf8");
+    const js = OQ.text(WURZEL);
     const adressen = JSON.parse(fs.readFileSync(
       path.join(WURZEL, "app/static/adressen.json"), "utf8"));
     pruefe(Array.isArray(adressen.eintraege) && adressen.eintraege.length,
@@ -2647,8 +2650,10 @@ console.log("1. Alle Knoepfe sind verdrahtet");
   // ⚠️ Der Satz steht unter dem ersten Buchstaben der Wortmarke, nicht
   // mittig zu ihr.
   {
-    const fenster = fs.readFileSync(
-      path.join(WURZEL, "app/fenster.py"), "utf8");
+    // Seit 2.7.0 verteilt auf `fenster.py` und `fenster_*.py` (G3).
+    const fenster = ["app/fenster.py", ...fs.readdirSync(path.join(WURZEL, "app"))
+      .filter((n) => /^fenster_.*\.py$/.test(n)).sort().map((n) => "app/" + n)]
+      .map((p) => fs.readFileSync(path.join(WURZEL, p), "utf8")).join("\n");
     pruefe(/\.zeile > div\{text-align:left\}/.test(fenster),
            "die zwei Zeilen im Startbildschirm sind nicht linksbuendig");
     pruefe(/Lokale Maskierung für Schweizer Dokumente/.test(fenster),
@@ -2679,8 +2684,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
       "IBM Plex": "der Name der Hausschrift, kein deutsches Wort",
     };
 
-    const JS = fs.readFileSync(
-      path.join(WURZEL, "app/static/maschera.js"), "utf8");
+    const JS = OQ.text(WURZEL);
     const roh = HTML
       .replace(/<!--[\s\S]*?-->/g, "")
       .replace(/<(script|style|svg)\b[\s\S]*?<\/\1>/gi, "");
@@ -2741,8 +2745,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
   // die EIGENSCHAFT und nicht eine laengere Liste: eine Liste faengt wieder
   // an zu altern.
   {
-    const quelle = fs.readFileSync(
-      path.join(WURZEL, "app/static/maschera.js"), "utf8");
+    const quelle = OQ.text(WURZEL);
     pruefe(!/for \(const kennung of \["orig", "prompt"/.test(quelle),
            "das Feldmenue haengt wieder an einer Liste von Kennungen");
     pruefe((document._h["contextmenu"] || []).length > 0,
@@ -2886,8 +2889,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     // ⚠️ Gebaut wird ueber `createElement`, NICHT ueber `innerHTML`. Der
     // Grundsatz kennt keine Ausnahme, und «das ist ja eigener Text» ist
     // der Anfang der naechsten.
-    const quelle = fs.readFileSync(
-      path.join(WURZEL, "app/static/maschera.js"), "utf8");
+    const quelle = OQ.text(WURZEL);
     // ⚠️ Ab `textHinein` — der Helfer fuer die Fettauszeichnung und das
     // Kopfstueck gehoeren mit unter die Wache. Sie sind genau die
     // Stellen, an denen `innerHTML` bequem gewesen waere.
@@ -2982,10 +2984,11 @@ console.log("1. Alle Knoepfe sind verdrahtet");
   // Bearbeiten still — der Text saehe richtig aus und die Rueckwandlung
   // traefe daneben. Deshalb hier festgehalten.
   {
-    const quelle = fs.readFileSync(
-      path.join(WURZEL, "app/static/maschera.js"), "utf8");
-    const serve = fs.readFileSync(
-      path.join(WURZEL, "app/serve.py"), "utf8");
+    const quelle = OQ.text(WURZEL);
+    // Seit 2.7.0 verteilt auf `serve.py` und `dienst_*.py` (G3).
+    const serve = ["app/serve.py", ...fs.readdirSync(path.join(WURZEL, "app"))
+      .filter((n) => /^dienst_.*\.py$/.test(n)).sort().map((n) => "app/" + n)]
+      .map((p) => fs.readFileSync(path.join(WURZEL, p), "utf8")).join("\n");
 
     // 1. Die Zusage, auf der alles ruht.
     pruefe(/PLACEHOLDER_RE\.finditer\(text\)/.test(serve),
@@ -3092,8 +3095,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
   {
     const CSS = fs.readFileSync(
       path.join(WURZEL, "app/static/maschera.css"), "utf8");
-    const JS = fs.readFileSync(
-      path.join(WURZEL, "app/static/maschera.js"), "utf8");
+    const JS = OQ.text(WURZEL);
     const HTML = fs.readFileSync(
       path.join(WURZEL, "app/static/index.html"), "utf8");
 
@@ -3231,8 +3233,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     // Deshalb hier eine Quelltextwache und keine Nachbildung: eine Pruefung,
     // die einen unerreichbaren Zweig nachbaut, prueft ihre eigene
     // Nachbildung.
-    const JSq = fs.readFileSync(
-      path.join(WURZEL, "app/static/maschera.js"), "utf8");
+    const JSq = OQ.text(WURZEL);
     const teil65 = JSq.slice(JSq.indexOf("function springeZu"),
                              JSq.indexOf("function knopfTitelSetzen"));
     pruefe(/scrollingElement \|\| document\.documentElement/.test(teil65),
@@ -3244,8 +3245,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     // stehen bleiben, da ich noch vielleicht etwas anpassen will.» Der
     // Sprung VOR dem Lauf setzt den Kasten schon an seinen Platz; der
     // zweite danach nahm dem Anwender die Stelle weg, an der er war.
-    const JS65 = fs.readFileSync(
-      path.join(WURZEL, "app/static/maschera.js"), "utf8");
+    const JS65 = OQ.text(WURZEL);
     const rumpf = JS65.slice(JS65.indexOf("async function laufen()"),
                              JS65.indexOf("async function ablegen("));
     pruefe(rumpf.length > 0, "laufen() nicht gefunden");
@@ -3433,11 +3433,13 @@ console.log("1. Alle Knoepfe sind verdrahtet");
   {
     const roh = fs.readFileSync(
       path.join(WURZEL, "app/static/seiten.js"), "utf8");
-    const serve = fs.readFileSync(
-      path.join(WURZEL, "app/serve.py"), "utf8");
+    // Seit 2.7.0 verteilt auf `serve.py` und `dienst_*.py` (G3).
+    const serve = ["app/serve.py", ...fs.readdirSync(path.join(WURZEL, "app"))
+      .filter((n) => /^dienst_.*\.py$/.test(n)).sort().map((n) => "app/" + n)]
+      .map((p) => fs.readFileSync(path.join(WURZEL, p), "utf8")).join("\n");
 
     const m = serve.match(/MAX_UPLOAD = (\d+) \* 1024 \* 1024/);
-    pruefe(m, "MAX_UPLOAD steht nicht mehr in app/serve.py");
+    pruefe(m, "MAX_UPLOAD steht nicht mehr in app/serve.py oder app/dienst_*.py");
     const mb = m ? Number(m[1]) : 0;
     pruefe(/"max_mb": MAX_UPLOAD \/\/ \(1024 \* 1024\)/.test(serve),
            "/api/zustand nennt die Obergrenze nicht — die Hilfe kann sie "
@@ -3547,14 +3549,13 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     // «Pruefsumme», «Regel» — eine Form, keine Farbe, und im Dunkeln
     // unveraendert richtig.
     {
-      const jsRoh = ohneKommentare(fs.readFileSync(
-        path.join(WURZEL, "app/static/maschera.js"), "utf8"));
+      const jsRoh = ohneKommentare(OQ.text(WURZEL));
       const jsSünder = [
         ...jsRoh.matchAll(/#[0-9a-fA-F]{6}\b/g),
         ...jsRoh.matchAll(/\b(?:rgba?|hsla?)\(\s*[\d.]/g),
       ].map((m) => m[0]);
       pruefe(jsSünder.length === 0,
-             `${jsSünder.length} Farbliteral(e) in maschera.js: `
+             `${jsSünder.length} Farbliteral(e) in app/static/js/: `
              + [...new Set(jsSünder)].slice(0, 5).join(" "));
       // Die Zuordnung ist geblieben — sonst waere die Trennung eine
       // Verschiebung und keine.
@@ -3653,8 +3654,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     // `data-thema="automatisch"` waere ein Zustand, den das Blatt nicht
     // kennt, und die Oberflaeche bliebe hell, waehrend die Einstellung
     // etwas anderes sagt.
-    const js = ohneKommentare(fs.readFileSync(
-      path.join(WURZEL, "app/static/maschera.js"), "utf8"));
+    const js = ohneKommentare(OQ.text(WURZEL));
     pruefe(/removeAttribute\("data-thema"\)/.test(js),
            "«automatisch» entfernt das Attribut nicht — dann greift die "
            + "Systemwahl nie");
@@ -3685,8 +3685,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
   // den Dialog, auch nicht beim naechsten Oeffnen. Ein einziger gespiegelter
   // Kanal zeigte sie dort — rot, wie einen Fehler.
   {
-    const js = ohneKommentare(fs.readFileSync(
-      path.join(WURZEL, "app/static/maschera.js"), "utf8"));
+    const js = ohneKommentare(OQ.text(WURZEL));
     pruefe(/\$\("einst-meldung"\)\.textContent = z\.einstMeldung/.test(js),
            "der Dialog zeigt nicht seinen eigenen Kanal");
     // Genau EINE Stelle setzt jeden Kanal mit Inhalt: meldeVok().
@@ -3754,8 +3753,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
   // (2) Jeder Knopf traegt ein Zeichen. Zeichen helfen, sich Dinge zu
   //     merken.
   {
-    const js = ohneKommentare(fs.readFileSync(
-      path.join(WURZEL, "app/static/maschera.js"), "utf8"));
+    const js = ohneKommentare(OQ.text(WURZEL));
     const html = fs.readFileSync(
       path.join(WURZEL, "app/static/index.html"), "utf8");
 
@@ -3970,7 +3968,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
       pruefe(eine.length <= 220,
              `zu lang (${eine.length} Zeichen): ${eine.slice(0, 60)}…`);
       // ⚠️ Auf ENGLISCH. Umlaute sind das billigste sichere Merkmal —
-      // der Quelltext wird von aussen gelesen, und `maschera.js` und das
+      // der Quelltext wird von aussen gelesen, und `app/static/js/` und das
       // CSS duerfen weiter deutsch kommentiert bleiben.
       pruefe(!/[äöüÄÖÜß]/.test(eine),
              `nicht englisch: ${eine.slice(0, 60)}…`);
@@ -4051,8 +4049,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
   // ueber den Rand ragt. Geprueft wird die Quelle UND der echte Dialog.
   {
     const vorher = fehler;
-    const quelle = ohneKommentare(fs.readFileSync(
-      path.join(WURZEL, "app/static/maschera.js"), "utf8"));
+    const quelle = ohneKommentare(OQ.text(WURZEL));
     const roh = quelle.match(/\b(?:window\.)?(?:confirm|prompt|alert)\s*\(/g);
     pruefe(!roh, "Browserdialog im Skript: " + (roh || []).join(" "));
     const bl = document.getElementById("frage");
@@ -4329,9 +4326,9 @@ console.log("1. Alle Knoepfe sind verdrahtet");
   // EIGENEN Server, nie GitHub selbst, und nur aus `neuesteZeigen`.
   {
     const vorher = fehler;
-    const js84 = fs.readFileSync(path.join(WURZEL, "app/static/maschera.js"), "utf8");
+    const js84 = OQ.text(WURZEL);
     const stellen = js84.split("fetch(\"/api/neueste\"").length - 1;
-    pruefe(stellen === 1, `fetch(/api/neueste) steht ${stellen}-mal in maschera.js statt einmal`);
+    pruefe(stellen === 1, `fetch(/api/neueste) steht ${stellen}-mal in app/static/js/ statt einmal`);
     pruefe(!/api\.github\.com/.test(js84), "die Oberflaeche fragt GitHub selbst");
     const echt = global.fetch;
     let rufe = [];
@@ -4590,7 +4587,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     pruefe(/flex-wrap:\s*nowrap/.test(handy) && /overflow-x:\s*auto/.test(handy)
            && /padding-inline:\s*calc\(50%/.test(handy),
            "einspaltig stapelt die Schrittleiste wieder oder kann nicht zentrieren");
-    const js88 = fs.readFileSync(path.join(WURZEL, "app/static/maschera.js"), "utf8");
+    const js88 = OQ.text(WURZEL);
     pruefe(/z\.schrittMitte = i;\s*schrittZentrieren\(true\)/.test(js88),
            "ein Tippen zentriert den angetippten Schritt nicht");
     if (fehler === vorher) console.log("   OK   folgt dem Zustand, 5 Schritte, einspaltig eine Zeile mit Mitte");
@@ -4603,7 +4600,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
   {
     const vorher = fehler;
     const html89 = fs.readFileSync(path.join(WURZEL, "app/static/index.html"), "utf8");
-    const js89 = fs.readFileSync(path.join(WURZEL, "app/static/maschera.js"), "utf8");
+    const js89 = OQ.text(WURZEL);
     const suchen = [...html89.matchAll(/<input type="search"[^>]*>/g)].map((m) => m[0]);
     pruefe(suchen.length >= 3, `${suchen.length} Suchfelder im HTML, mindestens 3 erwartet`);
     for (const f of suchen) {
@@ -4731,7 +4728,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
   {
     const vorher = fehler;
     const html90 = fs.readFileSync(path.join(WURZEL, "app/static/index.html"), "utf8");
-    const js90 = fs.readFileSync(path.join(WURZEL, "app/static/maschera.js"), "utf8");
+    const js90 = OQ.text(WURZEL);
     const ohneK90 = js90.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
     const css90 = fs.readFileSync(path.join(WURZEL, "app/static/maschera.css"), "utf8")
       .replace(/\/\*[\s\S]*?\*\//g, "");
@@ -4821,7 +4818,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
   // und «100% lokal» sofort, und die Schrittleiste sprang in die Mitte.
   {
     const vorher = fehler;
-    const js91 = fs.readFileSync(path.join(WURZEL, "app/static/maschera.js"), "utf8");
+    const js91 = OQ.text(WURZEL);
     const ohneK91 = js91.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
     const css91 = fs.readFileSync(path.join(WURZEL, "app/static/maschera.css"), "utf8")
       .replace(/\/\*[\s\S]*?\*\//g, "");
@@ -4860,7 +4857,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
   {
     const vorher = fehler;
     const html92 = fs.readFileSync(path.join(WURZEL, "app/static/index.html"), "utf8");
-    const js92 = fs.readFileSync(path.join(WURZEL, "app/static/maschera.js"), "utf8");
+    const js92 = OQ.text(WURZEL);
     const ohneK92 = js92.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
     const css92 = fs.readFileSync(path.join(WURZEL, "app/static/maschera.css"), "utf8")
       .replace(/\/\*[\s\S]*?\*\//g, "");
@@ -4920,7 +4917,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     const hoeheVorher = window.innerHeight, breiteVorher = window.innerWidth;
     window.innerHeight = 800; window.innerWidth = 375;
     for (const f of (window._h.resize || [])) f({});
-    const quelle = fs.readFileSync(path.join(WURZEL, "app/static/maschera.js"), "utf8");
+    const quelle = OQ.text(WURZEL);
     M.vorlagenAuf(true);
     rolle(leiste);
     pruefe(M.zustand.vorlagenOffen === true,
@@ -5095,7 +5092,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     raster.contains = warContains;
 
     // Verdrahtet, und die Ablage ist mit der Tastatur erreichbar.
-    const q = fs.readFileSync(path.join(__dirname, "..", "app", "static", "maschera.js"), "utf8");
+    const q = OQ.text(WURZEL);
     pruefe(/addEventListener\("keydown", tabWeg\)/.test(q), "tabWeg haengt an keinem keydown");
     pruefe(/addEventListener\("keydown", pfeilWeg\)/.test(q), "pfeilWeg haengt an keinem keydown");
     pruefe(/id="ablage" tabindex="0"/.test(HTML), "die Ablage hat keinen Tab-Halt fuer die Pfeilgruppe");
@@ -5111,7 +5108,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     // «Neu» steht in der Schrittleiste und ueberlebt deren Neuzeichnen.
     pruefe(/<nav class="schritte" id="schritte"[^>]*><button[^>]*id="knopf-neu"/.test(HTML),
            "«Neu» steht nicht vorne in der Schrittleiste");
-    const q = fs.readFileSync(path.join(__dirname, "..", "app", "static", "maschera.js"), "utf8");
+    const q = OQ.text(WURZEL);
     pruefe(/nav\.replaceChildren\(\.\.\.\(neu \? \[neu\] : \[\]\)\)/.test(q),
            "zeichneSchritte wirft «Neu» beim Neuzeichnen weg");
     // Untereinander nur der untere «Neu», und der ist gruen (Feedback 25.11.2026).
@@ -5140,7 +5137,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
   console.log("96. Seit 27.11.2026: Versionshinweise, Knopftipp oben, Vokabularfuss einzeilig, Kachelhoehe");
   {
     const vorher = fehler;
-    const q = fs.readFileSync(path.join(__dirname, "..", "app", "static", "maschera.js"), "utf8");
+    const q = OQ.text(WURZEL);
     const css = fs.readFileSync(path.join(__dirname, "..", "app", "static", "maschera.css"), "utf8");
     // Versionshinweise: im Menue zwischen Herunterladen und Updates, als
     // Dialog aus dem eigenen Paket, in allen vier Sprachen.
@@ -5241,7 +5238,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
   console.log("97. Seit 27.11.2026: Leerknoepfe wie in 01, gestapelt ohne Typspalte");
   {
     const vorher = fehler;
-    const q = fs.readFileSync(path.join(__dirname, "..", "app", "static", "maschera.js"), "utf8");
+    const q = OQ.text(WURZEL);
     const css = fs.readFileSync(path.join(__dirname, "..", "app", "static", "maschera.css"), "utf8");
     // Die schwarze Schicht der roten Spalte laesst die Leerknoepfe aus,
     // sonst bleibt ihr Wort beim Ueberfahren dunkel auf Rot.
@@ -5296,6 +5293,114 @@ console.log("1. Alle Knoepfe sind verdrahtet");
                                maskiert: "[FULLNAME_1aa]" }) === null,
            "Vokabular mit [FULLNAME_1aa] abgewiesen");
     if (fehler === vorher) console.log("   OK   Tipp, Endtext, Sitzungsspeicher, halbe Platzhalter, Endungen");
+  }
+
+  console.log("99. Gesamtanalyse 1.12.2026 (G9): Tab bleibt im offenen Dialog, Fokusrahmen mit Tastatur");
+  {
+    const vorher = fehler;
+    const $ = (i) => document.getElementById(i);
+    const dialog = $("einst");
+    const warHidden = dialog.hidden, warQsa = dialog.querySelectorAll;
+    const knopf = (id) => ({ id, disabled: false, hidden: false, tabIndex: 0,
+      getClientRects() { return [1]; }, closest() { return null; }, focus() { fokus = this; } });
+    const a = knopf("erstes"), b = knopf("letztes");
+    dialog.hidden = false;
+    dialog.querySelectorAll = () => [a, b];
+    const tab = (von, shift) => {
+      fokus = null;
+      M.tabWeg({ key: "Tab", shiftKey: !!shift, target: von, preventDefault() {} });
+      return fokus;
+    };
+    pruefe(tab(b) === a, "Tab am letzten Knopf des Dialogs verlaesst den Dialog");
+    pruefe(tab(a, true) === b, "Shift-Tab am ersten Knopf des Dialogs verlaesst den Dialog");
+    pruefe(tab($("orig")) === a, "Tab aus der Seite hinter dem Dialog landet nicht im Dialog");
+    pruefe(document.documentElement.getAttribute("data-tastatur") === "1",
+           "Tab setzt data-tastatur nicht");
+    dialog.hidden = warHidden;
+    dialog.querySelectorAll = warQsa;
+    document.documentElement.removeAttribute("data-tastatur");
+    const css = fs.readFileSync(path.join(__dirname, "..", "app", "static", "maschera.css"), "utf8");
+    pruefe(/\[data-tastatur\] #antwort04:focus/.test(css) && /\[data-tastatur\] #final:focus/.test(css),
+           "kein Fokusrahmen fuer die randlosen Textfelder");
+    // G23: Systeminfo nennt Fassung, Paket und System, aber keinen Pfad.
+    const info = M.systeminfoText({ version: "2.6.0", paket: "AppImage", system: "Linux x86_64",
+      python: "3.13.9", modell: "/opt/erfunden/runs/ch-v71f", label_hash: "6abcddcc", tags: 47 });
+    pruefe(/MASCHERA 2\.6\.0/.test(info) && /AppImage/.test(info) && /ch-v71f/.test(info),
+           "Systeminfo unvollstaendig: " + info);
+    pruefe(!/opt|erfunden/.test(info), "Systeminfo traegt einen Pfad: " + info);
+    const adr = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "app", "static", "adressen.json"), "utf8"));
+    // Seit 2.7.0 im Dialog «Fehler melden». Die Systeminfo geht NICHT in die
+    // Adresse: nichts verlaesst den Rechner, bevor die Meldung abgeschickt ist.
+    const fm = adr.eintraege.find((e) => e.schluessel === "mFehler");
+    pruefe(fm && fm.dialog === "fehler" && /template=fehler\.yml$/.test(fm.url || "")
+           && /security\/advisories\/new$/.test(fm.sicherheit || ""),
+           "«Fehler melden» oeffnet keinen Dialog oder hat keine Vorlage und keinen Sicherheitsweg");
+    pruefe(!adr.eintraege.some((e) => e.dialog === "systeminfo"),
+           "«Systeminfo» steht noch als eigener Eintrag im Menue");
+    const jsFm = OQ.text(WURZEL);
+    const fz = jsFm.slice(jsFm.indexOf("async function fehlerMeldenZeigen"), jsFm.indexOf("/* «Versionshinweise»"));
+    pruefe(/fehlerWarnung/.test(fz) && /oeffnen\.href = eintrag\.url \|\| ""/.test(fz) && !/encodeURIComponent/.test(fz),
+           "«Fehler melden»: Warnung fehlt oder die Systeminfo geht in die Adresse");
+    const vorlage = fs.readFileSync(path.join(__dirname, "..", ".github", "ISSUE_TEMPLATE", "fehler.yml"), "utf8");
+    pruefe(/id: systeminfo/.test(vorlage) && /required: true/.test(vorlage) && /Personendaten/.test(vorlage),
+           "die GitHub-Vorlage fehler.yml fehlt oder hat kein Feld fuer die Systeminfo");
+    // G6: eine kaputte Vorlagen- oder Klartextdatei sieht nicht aus wie keine.
+    const js99 = OQ.text(WURZEL);
+    pruefe(/z\.vorlagenKaputt = d\.kaputt === true/.test(js99) && /st\.tplKaputt/.test(js99),
+           "das Vorlagenmenue zeigt eine kaputte Datei nicht an");
+    pruefe(/v\.kaputt === true[\s\S]{0,160}klartextKaputt/.test(js99),
+           "die Einstellungen zeigen eine kaputte Klartextdatei nicht an");
+    // Seit 2.7.0: Kacheln untereinander hoechstens Hochformat 3 zu 5, und 01
+    // zeigt nach dem Maskieren den gestrafften Text des Servers.
+    const css99 = fs.readFileSync(path.join(__dirname, "..", "app", "static", "maschera.css"), "utf8");
+    pruefe(/height: min\(calc\(var\(--kachel-frei\) \* 0\.8\), calc\(\(100vw - 2rem\) \* 5 \/ 3\)\)/.test(css99),
+           "die Kachelhoehe ist nicht auf 3 zu 5 begrenzt");
+    pruefe(/z\.antwort\.original !== z\.orig\)[\s\S]{0,80}z\.orig = z\.antwort\.original/.test(js99),
+           "01 uebernimmt den gestrafften Text nicht");
+    if (fehler === vorher) console.log("   OK   Tab im Kreis im Dialog, Rahmen nur mit Tastatur, Systeminfo ohne Pfad, kaputte Dateien sichtbar, Kachel 3:5, Leerzeilen");
+  }
+
+  {
+    const vorher = fehler;
+    console.log("100. Umbau Schritt 4: die Oberflaeche in Teilen, eine Reihenfolge");
+    // Die Reihenfolge steht nur in index.html. Ein Teil, den index.html nicht
+    // laedt, fehlte im Browser still; ein geladener, den es nicht gibt, gaebe
+    // einen 404 und eine halbe Oberflaeche.
+    const geladen = OQ.dateien(WURZEL).map((p) => path.basename(p)).sort();
+    const daliegend = fs.readdirSync(path.join(WURZEL, "app", "static", "js"))
+      .filter((n) => n.endsWith(".js")).sort();
+    pruefe(JSON.stringify(geladen) === JSON.stringify(daliegend),
+           `index.html laedt ${geladen.join(",")}, unter js/ liegen ${daliegend.join(",")}`);
+    pruefe(!fs.existsSync(path.join(WURZEL, "app", "static", "maschera.js")),
+           "maschera.js liegt wieder da: zwei Quellen fuer dieselbe Oberflaeche");
+    for (const p of OQ.dateien(WURZEL)) {
+      const q = fs.readFileSync(p, "utf8");
+      pruefe(/^\/\*[\s\S]*?\*\/\s*"use strict";/.test(q),
+             `${path.basename(p)} beginnt nicht mit Kopf und "use strict"`);
+      pruefe(q.split("\n").length <= 1600,
+             `${path.basename(p)} hat ${q.split("\n").length} Zeilen; ueber 1600 ist es wieder ein Monolith`);
+    }
+    // `ausliefern.fish` erkennt Oberflaechenaenderungen an einem Muster;
+    // es nannte nach der Aufteilung noch `maschera\.js`, und eine Aenderung
+    // unter `js/` haette die Pruefung der Bildschirmfotos uebergangen.
+    // `ausliefern.fish` ist intern (DRAUSSEN in oeffentlich_paket.py): im
+    // oeffentlichen Klon fehlt es, und dort warf dieser Punkt ENOENT
+    // (Gegenpruefung 4.12.2026, G17). Intern ist es immer da.
+    const alPfad = path.join(WURZEL, "tools", "ausliefern.fish");
+    const al = fs.existsSync(alPfad) ? fs.readFileSync(alPfad, "utf8") : null;
+    const mu = al === null ? null : /set -l ui_neu \(string match -r '([^']+)'/.exec(al);
+    pruefe(al === null || mu, "ausliefern.fish: Muster ui_neu nicht gefunden");
+    if (mu) {
+      const re = new RegExp(mu[1].replace(/\(\?:/g, "(?:"));
+      for (const p of OQ.dateien(WURZEL)) {
+        const rel = path.relative(WURZEL, p).split(path.sep).join("/");
+        pruefe(re.test(rel), `ausliefern.fish zaehlt ${rel} nicht als Oberflaeche`);
+      }
+    }
+    // Der Start steht im letzten Teil: vorher waeren nicht alle Namen da.
+    const letzter = fs.readFileSync(OQ.dateien(WURZEL).slice(-1)[0], "utf8");
+    pruefe(/\nstart\(\);\s*$/.test(letzter), "start() steht nicht am Ende des letzten Teils");
+    if (fehler === vorher) console.log(`   OK   ${geladen.length} Teile, alle geladen, start() zuletzt`);
   }
 
   console.log("");

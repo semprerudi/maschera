@@ -32,7 +32,9 @@ Die Fläche folgt der Gruppe des Tags, der Rand der Quelle:
 | Eigene Regel | 1 px gepunktet |
 
 Gruppen: Person, Herkunft, Anschrift, Erreichbar, Amtlich, Finanzen, Gesundheit,
-Verfahren, nur erkannt (`TAG_GRUPPEN` in `maschera.js`).
+Verfahren, nur erkannt. Welches Tag in welche Gruppe gehört, sagt seit 2.7.0 der Pack
+(`gruppen:` in `taxonomy.yaml`, über `/api/tags`); die Farben je Gruppe bleiben in der
+Oberfläche (`farbe()` in `app/static/js/grund.js`).
 
 ## Schrift
 
@@ -65,7 +67,7 @@ trägt einen schmalen hellen Rand.
 
 Jede Bedienung trägt ein Zeichen, gezeichnet als SVG-Pfad mit `currentColor`, 2 px
 Strich, runde Enden. Die Pfade stehen in `index.html` und in `MENUEBILDER`,
-`KNOPFBILDER` und `SINNBILDER` in `maschera.js`. Die Maske ist eine Datei
+`KNOPFBILDER` und `SINNBILDER` in `app/static/js/kontext.js`. Die Maske ist eine Datei
 (`maske.svg`) für Kopf und Startbild. Das Programmsymbol macht `core/symbol.py`
 quadratisch, damit es in der Leiste nicht verzogen wird.
 

@@ -20,7 +20,7 @@ from pathlib import Path
 WURZEL = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(WURZEL))
 
-from core import pfade  # noqa: E402
+from core import pfade
 
 failures: list[str] = []
 

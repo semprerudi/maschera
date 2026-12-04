@@ -40,7 +40,7 @@ def check(ok, msg):
 print("1. Die Schwellen des Urteils")
 # Import erst hier: er zieht core/ mit, aber kein torch — `messe()` holt
 # den Scorer absichtlich erst beim Aufruf.
-from streuung import urteil  # noqa: E402
+from streuung import urteil
 
 check("NICHT AUFGELOEST" in urteil(0.5, 1.0),
       "Δ unter σ gilt nicht als aufgeloest")

@@ -9,8 +9,11 @@ Das Verhalten im Einzelnen steht in den Fachkapiteln.
 
 MASCHERA nimmt eingefügten Text sowie PDF, DOCX, TXT, MD, LOG, CSV, JSON, EML, MSG
 und MBOX an. Eine Binärdatei mit fehlender oder falscher Endung wird abgewiesen, Text in
-UTF-16 mit Kennung (BOM) richtig gelesen (seit 2.5.1). Prüfung: T-API-8,
-T-DOKUMENTE-DOCX-1, T-MAIL-1, T-MAIL-6, T-MAIL-8, T-MAIL-10.
+UTF-16 mit Kennung (BOM) richtig gelesen (seit 2.5.1). Eine Datei je Anfrage: kommen
+mehrere, gibt es 400 statt still nur die erste (seit 2.6.0). Vor der Erkennung werden
+Leerzeilen zusammengefasst: höchstens eine am Stück, auch Zeilen aus Leerzeichen; die
+Antwort trägt diesen Text als `original`, und 01 zeigt ihn danach (seit 2.7.0). Prüfung: T-API-8,
+T-DOKUMENTE-DOCX-1, T-MAIL-1, T-MAIL-6, T-MAIL-8, T-MAIL-10, T-API-38.
 
 ### FA-002 Ablegen liest nur
 
@@ -52,7 +55,8 @@ Stelle des Dokumentteils, auch in UTF-16. Kaputtes XML, verschlüsselte oder bes
 ZIP brechen mit Meldung ab. Seit 2.5.1 liest ein eigener Prozess mit Zeitgrenze, unter
 Linux und in Docker auch mit Speichergrenze, wie bei PDF. Prüfung: T-DOKUMENTE-DOCX-3, T-DOKUMENTE-DOCX-5,
 T-DOKUMENTE-DOCX-10, T-DOKUMENTE-DOCX-11B, T-DOKUMENTE-DOCX-13, T-DOKUMENTE-DOCX-14,
-T-DOKUMENTE-DOCX-15, T-DOKUMENTE-DOCX-16, T-DOKUMENTE-DOCX-17. Formeln und Formen (auch Strict) werden gelesen; einfache Felder,
+T-DOKUMENTE-DOCX-15, T-DOKUMENTE-DOCX-16, T-DOKUMENTE-DOCX-17, T-DOKUMENTE-DOCX-18. Ein Teil,
+der sich nicht entpacken lässt, wird als nicht gelesen gemeldet (seit 2.6.0). Formeln und Formen (auch Strict) werden gelesen; einfache Felder,
 Datenbindungen, Bausteine, Dokumentvariablen und Link-Ziele gemeldet. Der Hauptteil darf
 `word/Document.xml` heissen. Die Beziehungen werden ohne Rücksicht auf die Schreibweise und
 auch in UTF-16 gelesen: jedes externe Ziel, Kopf- und Fusszeilen unter jedem Dateinamen,
@@ -89,7 +93,23 @@ T-LABELVERTRAG-EINGEFROREN-5, T-PATTERNS-1,
 T-PATTERNS-11, T-PATTERNS-13, T-PATTERNS-14, T-PATTERNS-15. Beträge auch mit Punkt als
 Tausendertrenner, mit einer Dezimalstelle und mit «Frs.» (seit 2.5.1). Ein Generator prüft
 jede Nummernart mit gültiger Prüfziffer, jedem üblichen Trennzeichen und Etiketten in vier
-Sprachen: danach steht keine Ziffer mehr im Text. Prüfung: T-VARIANTEN-1.
+Sprachen: danach steht keine Ziffer mehr im Text. Prüfung: T-VARIANTEN-1. Aktenzeichen
+jeder Form («526.4-1441/3/2/1», «VB.2026.00412», «1C_123/2026») hinter ihrem Etikett
+werden ganz maskiert, auch auf der Zeile darunter; trifft das Modell nur ein Stück einer
+Kennung, wird es auf die ganze Nummer ausgedehnt, und ein blosser Strich oder
+Schrägstrich fällt weg (seit 2.7.0). Prüfung: T-VARIANTEN-4, T-INFERENCE-Z8.
+Modelltreffer verlieren Satzzeichen am Rand; ein Treffer ohne Buchstaben und Ziffern fällt
+weg. Rollenkürzel (PL, TPL, GPL, PO, BO, PM, SM, BA) sind `JOBTITLE`, ein Kürzel aus zwei
+bis vier Grossbuchstaben direkt nach einem Namen ist `FULLNAME`; ein `EMAIL` ohne «@» bleibt
+nie `EMAIL` (seit 2.7.0). Ein Artikel, eine Anrede oder ein allgemeines Personenwort allein
+wird nicht maskiert, ausser direkt neben einem Namen; in Grossbuchstaben gilt es als Kürzel
+(seit 2.7.0). Prüfung: T-INFERENCE-Z9. Ein Name nach einem Titel oder einer Anrede
+(«Dr.», «Prof.», «Maître», «Avv.», «Herr») ist `FULLNAME`, auch wenn das Modell `ORG`
+oder `JOBTITLE` sagt; der Rest des Treffers behält seine Art, ein Firmenwort («GmbH»,
+«Consulting») lässt ihn ganz. Ein `ORG`-Treffer aus ein bis zwei Wörtern direkt nach einem
+Vornamen ist `FULLNAME`, ein Kürzel aus den Anfangsbuchstaben des Namens davor auch dann,
+wenn es ein Rollenkürzel ist («Beatrix Ammann (BA)»). Ein Punkt am Anfang eines Treffers
+fällt weg (seit 2.7.0). Prüfung: T-INFERENCE-Z11.
 
 ### FA-012 Prüfsummen entscheiden
 
@@ -131,7 +151,10 @@ T-USER-RULES-7, T-USER-RULES-8, T-USER-RULES-9, T-API-9. «Bis Zeilenende» reic
 zum Ende der Zeile. Zu einem Etikett gehört ein Wert, der erste danach. Ein Muster, das
 leeren Text trifft, wird abgewiesen, ebenso eines, das bei wiederholten Zeichen
 exponentiell rechnet, Platzhalter, die sich nur in der Schreibweise unterscheiden, und
-negative Abstände (seit 2.5.1, T-USER-RULES-10). Meldungen nennen nie den Text einer
+negative Abstände (seit 2.5.1, T-USER-RULES-10). Eigene Regeln laufen mit dem Paket
+`regex` und brechen je Regel und Text nach 2 s ab; die Anfrage bekommt dann 400 mit
+`regel_zu_langsam`, der Dienst läuft weiter. Die Vorprüfung beim Speichern wiederholt
+auch Stücke aus zwei bis vier Zeichen des Musters (seit 2.6.0, T-USER-RULES-11). Meldungen nennen nie den Text einer
 Ausnahme; eine Regeldatei, die nicht UTF-8 ist, gibt 400 statt 500 (T-API-37).
 `ignore_case` gilt auch für `regex`, `not_after` nur davor, auf derselben Zeile und als
 ganzes Wort. Geschachtelte Quantoren und YAML-Verweise werden abgewiesen, ein falscher
@@ -155,8 +178,9 @@ Weg zurück ist zeichengenau. Prüfung: T-MASKING-1, T-MASKING-1B, T-APP-12, T-A
 
 ### FA-021 Ohne Wörterbuch
 
-Ein Lauf ohne Wörterbuch ist möglich und endgültig, die Antwort sagt das. Prüfung:
-T-API-5.
+Ein Lauf ohne Wörterbuch ist möglich und lässt sich nicht zurückwandeln, die Antwort sagt
+das. Sie nennt ihn nicht «anonymisiert»: was übersehen wurde, steht weiter im Text (seit
+2.6.0). Prüfung: T-API-5, T-API-38.
 
 ### FA-022 Korrektur von Hand
 
@@ -253,8 +277,10 @@ sich vergrössern. Prüfung: T-OBERFLAECHE-89.
 
 ### FA-056 Einstellungen
 
-Abbrechen nimmt zurück, ein Fehler steht beim Abschnitt. Prüfung: T-API-13, T-API-20,
-T-OBERFLAECHE-12, T-OBERFLAECHE-25, T-OBERFLAECHE-87.
+Abbrechen nimmt zurück, ein Fehler steht beim Abschnitt. Einstellungen, Vorlagen,
+Klartext-Vorlieben und Regeln liegen am Ort nach XDG, bestimmt beim Zugriff und nicht beim
+Laden des Programms (seit 2.7.0). Prüfung: T-API-13, T-API-20, T-OBERFLAECHE-12,
+T-OBERFLAECHE-25, T-OBERFLAECHE-87, T-VORLIEBEN-7.
 
 ### FA-057 Eigene Dialoge
 
@@ -262,7 +288,8 @@ Rückfragen laufen im eigenen Dialog. Prüfung: T-OBERFLAECHE-79.
 
 ### FA-058 Hilfe und Impressum im Paket
 
-Prüfung: T-OBERFLAECHE-62.
+Das Impressum nennt die Datenquellen der Namenslisten und die Werke Dritter in allen
+vier Sprachen (seit 2.6.0). Prüfung: T-OBERFLAECHE-62, T-API-38.
 
 ### FA-059 Auftritt auf GitHub
 
@@ -302,7 +329,9 @@ T-API-28, T-API-29, T-OBERFLAECHE-84.
 
 ### FA-065 Serverbetrieb
 
-Hinter einem Reverse Proxy mit benanntem Wirt. Prüfung: T-API-25, T-APP-8.
+Hinter einem Reverse Proxy mit benanntem Wirt, unter gunicorn über `app/wsgi.py`. Ohne
+Angabe zum Modell bricht der Einstieg ab, ein unbekannter Pack scheitert (seit 2.7.0 am
+Verhalten geprüft). Prüfung: T-API-25, T-APP-8, T-APP-24.
 
 ### FA-066 Kommandozeile
 

@@ -56,9 +56,9 @@ nachgeholtes Modell liegt unter `~/.local/share/maschera/modelle/`.
 | Besonders schützenswerte Daten werden versehentlich Klartext | Tags mit `bspd` verlangen `auch_bspd` |
 | Gefälschtes Modell | Fester Commit, Prüfsumme je Datei, nur `safetensors` |
 | Gefälschtes Paket | SHA256SUMS, SBOM, Signatur des Docker-Abbilds mit cosign |
-| Veraltete Systembibliotheken im Docker-Abbild | Jeder Bau holt die Sicherheitsupdates von Debian (`apt-get upgrade`), pip ist entfernt. Vor dem Release prüft trivy das Abbild |
+| Veraltete Systembibliotheken im Docker-Abbild | Jeder Bau holt die Sicherheitsupdates von Debian (`apt-get upgrade`), pip ist entfernt. Vor dem Release prüft trivy das Abbild: von Hand im Routine-Check und seit 2.6.0 im Release-Workflow, wo eine Lücke mit Korrektur (hoch oder kritisch) das Release anhält, bevor das Abbild einen Namen bekommt |
 | Dependency Confusion | Keine zusätzliche Paketquelle. torch kommt einzeln als Datei ohne Abhängigkeiten, alles andere nur von PyPI |
-| Präpariertes PDF greift den Decoder an (CVE-2026-111497) | Drei Stufen in `tools/dokumente.py`: Brotli-Namen vor dem Öffnen überschreiben, verdeckte Filter abweisen (auch jedes `/F` mit Verweis im Kopf eines Stroms, seit 2.5.1), Objekte und Ströme vor dem Textauszug prüfen. Seit 2.5.1 dahinter PyMuPDF 2.2 mit Brotli 1.2.1 und ein eigener Prozess mit Zeitgrenze und, unter Linux und in Docker, Speichergrenze, siehe EN-033 |
+| Präpariertes PDF greift den Decoder an (CVE-2026-111497) | Drei Stufen in `core/dokumente.py`: Brotli-Namen vor dem Öffnen überschreiben, verdeckte Filter abweisen (auch jedes `/F` mit Verweis im Kopf eines Stroms, seit 2.5.1), Objekte und Ströme vor dem Textauszug prüfen. Seit 2.5.1 dahinter PyMuPDF 2.2 mit Brotli 1.2.1 und ein eigener Prozess mit Zeitgrenze und, unter Linux und in Docker, Speichergrenze, siehe EN-033 |
 | Telemetrie einer Bibliothek | PyMuPDF nur als Kern (`requirements-pdf.txt` mit `--no-deps`), ohne die Zusatzpakete mit onnxruntime. Abgeschaltet und per Prüfung festgehalten. onnxruntime ist nur im Mac-Paket für Intel, dort mit `ORT_DISABLE_TELEMETRY`. Hugging Face ist an allen Einstiegen offline geschaltet |
 | Personendaten im öffentlichen Repository | Echte Dokumente liegen ausserhalb des Baums. Eine Wache prüft Pfade, Namen und interne Dateien vor jeder Veröffentlichung |
 

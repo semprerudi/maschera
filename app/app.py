@@ -27,33 +27,26 @@ warnt: eine Maskierung mit gruener Anzeige, die keine ist.
 """
 from __future__ import annotations
 
-import argparse
-import os
 import sys
 from pathlib import Path
 
-# ⚠️ ZUERST, vor jedem fremden Import (Befund 26.10.2026): onnxruntime 1.31
-# schickt sonst beim Laden Telemetrie an Microsoft (1DS, gemessen: HTTPS zu
-# mobile.events.data.microsoft.com). Es kam ungefragt ueber PyMuPDF 2.0 in
-# die Pakete. «Kein Nachladen von aussen» gilt auch fuer Bibliotheken.
-os.environ.setdefault("ORT_DISABLE_TELEMETRY", "1")
-# Dasselbe fuer Hugging Face: das Modell liegt immer lokal. Gemessen fragt
-# `from_pretrained` mit einem lokalen Ordner nicht nach (27.11.2026); die
-# Schalter halten das fest, auch wenn sich die Bibliothek aendert. AppImage
-# und Docker setzen sie schon, Flatpak, Windows und macOS bisher nicht.
-os.environ.setdefault("HF_HUB_OFFLINE", "1")
-os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
-os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
 
 WURZEL = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(WURZEL))
+# ⚠️ ZUERST, vor jedem fremden Import: Telemetrie und Netz der Bibliotheken
+# aus. Begruendung und Liste in `core/umgebung.py`.
+from core import umgebung  # noqa: E402
+umgebung.abschotten()
 sys.path.insert(0, str(WURZEL / "app"))
-sys.path.insert(0, str(WURZEL / "tools"))
 
 from flask import Flask, jsonify, send_from_directory  # noqa: E402
 
 from core import einstellungen  # noqa: E402
-from serve import VERSION, Zustand, baue, wirt_warnung  # noqa: E402
+from serve import Zustand, baue  # noqa: E402
+from typing import TYPE_CHECKING  # noqa: E402
+
+if TYPE_CHECKING:
+    from flask.typing import ResponseReturnValue
 
 OBERFLAECHE = Path(__file__).resolve().parent / "static"
 
@@ -64,7 +57,7 @@ def baue_mit_oberflaeche(z: Zustand, statisch: Path | None = None) -> Flask:
     ordner = Path(statisch or OBERFLAECHE)
 
     @app.get("/")
-    def wurzel():
+    def wurzel() -> ResponseReturnValue:
         """Die Oberflaeche — mit dem gewaehlten Thema schon im `<html>`.
 
         Nicht einfach `send_from_directory`: die Farbwahl steht auf der Platte,
@@ -82,14 +75,14 @@ def baue_mit_oberflaeche(z: Zustand, statisch: Path | None = None) -> Flask:
         roh = (ordner / "index.html").read_text(encoding="utf-8")
         try:
             thema = einstellungen.lade().get("thema", "automatisch")
-        except Exception:
+        except Exception:  # noqa: BLE001, die Wurzelseite kommt auch ohne lesbare Einstellungen
             thema = "automatisch"
         if thema in ("hell", "dunkel"):
             roh = roh.replace("<html lang=", f'<html data-thema="{thema}" lang=', 1)
         return app.response_class(roh, mimetype="text/html")
 
     @app.get("/<path:datei>")
-    def statische_datei(datei: str):
+    def statische_datei(datei: str) -> ResponseReturnValue:
         # `/api/…` gehoert NICHT hierher, auch nicht als 404. Diese Route nimmt
         # jeden Pfad an und ist auf GET beschraenkt; `POST /api/senden` passte damit
         # auf die Regel, aber nicht auf die Methode, und Flask antwortete mit 405
@@ -107,66 +100,20 @@ def baue_mit_oberflaeche(z: Zustand, statisch: Path | None = None) -> Flask:
     # Oberflaeche mitlaeuft — derselbe Aufruf, zwei Ergebnisse.
     @app.route("/api/<path:rest>",
                methods=["POST", "PUT", "DELETE", "PATCH"])
-    def unbekannter_endpunkt(rest: str):
+    def unbekannter_endpunkt(rest: str) -> ResponseReturnValue:
         return jsonify({"fehler": f"Kein Endpunkt: /api/{rest}"}), 404
 
     return app
 
 
 def main() -> int:
-    # So frueh wie moeglich: wer den Prozess sucht, sucht ihn meist, weil
-    # etwas haengt — dann ist er womoeglich noch gar nicht fertig gestartet.
-    from core import prozess
-    prozess.benenne()
-
-    ap = argparse.ArgumentParser(
-        description="MASCHERA: Kern und Oberflaeche.")
-    ap.add_argument("--model", default=None, help="Trainingsordner")
-    ap.add_argument("--onnx", default=None,
-                    help="Release-Ordner mit model.onnx")
-    ap.add_argument("--ohne-modell", action="store_true",
-                    help="nur Stufe 1 und 2, Namen bleiben im Klartext")
-    ap.add_argument("--pack", default="ch")
-    ap.add_argument("--max-length", type=int, default=512)
-    ap.add_argument("--regeln", default=None,
-                    help="eigene Regeln, Vorgabe ~/.config/maschera/regeln.yaml")
-    ap.add_argument("--host", default="127.0.0.1")
-    # Aus `core.einstellungen`, nicht als Zahl hier.
-    ap.add_argument("--port", type=int, default=einstellungen.VORGABE_PORT)
-    args = ap.parse_args()
-
-    if not (args.model or args.onnx or args.ohne_modell):
-        ap.error("Entweder --model, --onnx oder --ohne-modell angeben.")
-    if not (OBERFLAECHE / "index.html").is_file():
-        ap.error(f"Keine Oberflaeche unter {OBERFLAECHE}")
-
-    z = Zustand(args.pack, args.model, args.onnx, args.max_length, args.regeln)
-    app = baue_mit_oberflaeche(z)
-
-    print(f"MASCHERA {VERSION} · Pack {args.pack} · "
-          f"Labelvertrag {z.pack.get_label_hash()[:8]}")
-    if z.ohne_modell:
-        print("  ⚠ OHNE MODELL: Namen, Daten und Adressen bleiben im "
-              "Klartext.")
-    else:
-        print(f"  Modell {z.modellname}")
-    if args.host != "127.0.0.1":
-        print(f"  ⚠ Erreichbar auf {args.host}, nicht nur lokal. Ein "
-              f"Werkzeug, das Personendaten\n"
-              f"    verarbeitet, gehoert hinter eine Anmeldung.")
-        # Und der NAME gehoert dazu. Die Wirtspruefung laesst nur die Namen der
-        # eigenen Maschine durch; wer unter einem anderen Namen ankommt, bekommt
-        # 403. Das muss beim Start dastehen und nicht erst im Zugriffsprotokoll.
-        if not (os.environ.get("MASCHERA_WIRT") or "").strip():
-            print("    ⚠ MASCHERA_WIRT ist nicht gesetzt. Unter einem "
-                  "anderen Namen als\n"
-                  "      127.0.0.1 antwortet der Dienst mit 403.")
-    if wirt_warnung():
-        print(wirt_warnung())
-    print(f"  http://{args.host}:{args.port}/")
-
-    app.run(host=args.host, port=args.port, threaded=True, debug=False)
-    return 0
+    # Ablauf, Argumente und Warnungen in `dienst_start.py`, gemeinsam mit
+    # `app/serve.py` (seit 2.7.0).
+    import dienst_start
+    return dienst_start.starten(
+        "MASCHERA: Kern und Oberflaeche.", baue_mit_oberflaeche, "/",
+        vorpruefung=lambda: None if (OBERFLAECHE / "index.html").is_file()
+                   else f"Keine Oberflaeche unter {OBERFLAECHE}")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,130 @@
+"""Endpunkte zum Dienst selbst: Zustand, neueste Fassung, Tags.
+
+Seit 2.7.0 eine eigene Datei, vorher in `serve.baue()` (Gesamtanalyse G3).
+"""
+from __future__ import annotations
+
+import platform
+import sys
+
+from flask import Flask, jsonify, request
+
+from core import neueste
+from dienst_antworten import fehler
+from dienst_hilfen import (MAX_UPLOAD, WIRTE_LOKAL, _hinweise_ohne_modell, kurzpfad, paketart, wirt_von)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from flask.typing import ResponseReturnValue
+    from serve import Zustand
+
+
+def registriere(app: Flask, z: Zustand, VERSION: str) -> None:
+    # -- Zustand ------------------------------------------------------------
+
+    @app.get("/api/zustand")
+    def zustand() -> ResponseReturnValue:
+        """Laeuft der Server, welches Modell, welcher Labelvertrag.
+
+        Auch die Portpruefung der Oberflaeche haengt hier: Wer auf 4141
+        antwortet, ist noch lange nicht MASCHERA.
+        """
+        return jsonify({
+            "dienst": "maschera",   # maschinenlesbar, klein
+            "version": VERSION,
+            "pack": z.pack_name,
+            "label_hash": z.pack.get_label_hash(),
+            "tags": len(z.pack.get_tags()),
+            "modell": kurzpfad(z.modellname) if z.modellname else None,
+            "ohne_modell": z.ohne_modell,
+            # Die Obergrenze gehoert in die Antwort, damit die Hilfe sie NENNEN kann,
+            # ohne sie ein zweites Mal zu tragen.
+            "max_mb": MAX_UPLOAD // (1024 * 1024),
+            "hinweise": _hinweise_ohne_modell() if z.ohne_modell else [],
+            # Kommt der Browser ueber einen lokalen Namen? Dann laeuft die
+            # Erkennung auf seinem Geraet, und die Oberflaeche sagt «100%
+            # lokal». Unter jedem anderen Namen steht ein Server dazwischen,
+            # dann sagt sie «Speichert nichts» (Feedback 25.10.2026).
+            "lokal": wirt_von(request.host) in WIRTE_LOKAL,
+            # Fuer «Systeminfo» im Menue (seit 2.6.0, Gesamtanalyse G23):
+            # grob genug, dass es nichts ueber den Rechner verraet ausser dem,
+            # was ein Fehlerbericht braucht. Keine Pfade, kein Rechnername.
+            "paket": paketart(),
+            "system": f"{platform.system()} {platform.machine()}",
+            "python": platform.python_version(),
+        })
+
+    # -- Neueste Fassung ----------------------------------------------------
+
+    @app.post("/api/neueste")
+    def neueste_fassung() -> ResponseReturnValue:
+        """Gibt es eine neuere Fassung? Nur auf Klick im Burgermenue.
+
+        ⚠️ Die zweite benannte Ausnahme von «kein Nachladen von aussen»
+        (die erste ist das Modell im Flatpak). Was sie eng haelt, steht in
+        `core/neueste.py`: eine feste Adresse, nichts mitgeschickt, nur die
+        Nummer gelesen. POST und nicht GET, damit kein `<img>` einer fremden
+        Seite die Frage ausloesen kann.
+
+        Im Docker-Abbild darf der Container nicht hinaus — dann kommt 503 mit
+        Begruendung, und die Oberflaeche zeigt trotzdem den Weg zur
+        Download-Seite.
+        """
+        holen = app.config.get("NEUESTE_HOLEN") or neueste._holen
+        try:
+            fassung = neueste.nachsehen(holen)
+        except neueste.NichtErreichbar as e:
+            print(f"Nach Updates suchen: {e}", file=sys.stderr, flush=True)
+            return fehler("GitHub ist nicht erreichbar.", 503,
+                          schluessel="neueste_nicht_erreichbar")
+        except neueste.Begrenzt as e:
+            print(f"Nach Updates suchen: {e}", file=sys.stderr, flush=True)
+            return fehler("GitHub begrenzt gerade die Abfragen.", 503,
+                          schluessel="neueste_begrenzt")
+        except neueste.Unlesbar as e:
+            print(f"Nach Updates suchen: {e}", file=sys.stderr, flush=True)
+            return fehler("Die Antwort von GitHub war nicht lesbar.", 502,
+                          schluessel="neueste_unlesbar")
+        return jsonify({"aktuell": VERSION, "neueste": fassung,
+                        "neuer": neueste.ist_neuer(fassung, VERSION)})
+
+    # -- Tags ---------------------------------------------------------------
+
+    @app.get("/api/tags")
+    def tags() -> ResponseReturnValue:
+        # `?sprache=fr`. Eine unbekannte Sprache wird abgewiesen und nicht
+        # stillschweigend auf Deutsch zurueckgesetzt: eine franzoesische
+        # Oberflaeche, die unbemerkt deutsche Bezeichnungen zeigt, saehe aus wie
+        # ein Uebersetzungsfehler statt wie ein Programmierfehler.
+        sprache = request.args.get("sprache", "de")
+        try:
+            bez = z.pack.get_bezeichnungen(sprache)
+        except ValueError as e:
+            return fehler(str(e), schluessel="sprache_unbekannt",
+                          sprache=sprache,
+                          moeglich=", ".join(z.pack.SPRACHEN))
+        schwellen = z.pack.get_thresholds()
+        gruppen = z.pack.get_gruppen()
+        gruppe_von = {t: g for g, liste in gruppen.items() for t in liste}
+        return jsonify({
+            "gruppen": [{"gruppe": g, "tags": liste}
+                        for g, liste in gruppen.items()],
+            "label_hash": z.pack.get_label_hash(),
+            "sprache": sprache,
+            "sprachen": list(z.pack.SPRACHEN),
+            "tags": [
+                {
+                    "tag": t.tag,
+                    "bezeichnung": bez.get(t.tag),
+                    "platzhalter": t.placeholder,
+                    "stufe": t.stage,
+                    "aktion": t.action,
+                    "budget": t.budget,
+                    "bspd": t.bspd,
+                    "pruefsumme": t.override == "checksum",
+                    "schwelle": schwellen.get(t.tag),
+                    "gruppe": gruppe_von.get(t.tag),
+                }
+                for t in z.pack.get_tags()
+            ],
+        })

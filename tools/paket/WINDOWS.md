@@ -153,7 +153,7 @@ Das Skript:
    Quellcode (`_importe.py`) — eine Liste, die mit dem Code mitwächst.
    Mit fährt nur, was die Laufzeit liest: aus `tools/` drei Dateien, und
    nichts, was in `tools/paket/draussen.txt` steht (Nomenklaturen,
-   Vorlagen, Generatoren, Messdokumente, `core/injector.py`) — dieselbe
+   Vorlagen, Generatoren, Messdokumente, `packs/ch/generators/injector.py`) — dieselbe
    Auswahl wie Server, AppImage, Flatpak und Arch
    (`tests/test_fenster.py` Punkt 12);
 4. schnürt mit Inno Setup (`tools/paket/maschera.iss`) den Installer.

@@ -1,39 +1,40 @@
-# MASCHERA 2.5.1
+# MASCHERA 2.7.0
 
-**Security and reliability update: please upgrade.** Six independent reviews by a second AI model, **Google Gemini 4 Neon High** (in Antigravity), found weak spots in reading PDF, Word and e-mail files. Every finding was reproduced and fixed with **Claude Code (Anthropic, Claude Opus 5.5)**, each with its own test.
+**Far fewer leaks, and everything from your feedback.** On 2000 practice texts, 35 personal details stay readable in whole or in part, down from 398 in 2.5.1. Two whole-code reviews by second AI models, **Google Gemini Neon** (in Antigravity) and **Qwen3.8-27B** (local, in Unsloth Studio), were reproduced and fixed with **Claude Code (Anthropic, Claude Opus 5.5)**, each finding with its own test. 2.6.0 was not released on its own; its changes are included here.
 
 Website: [www.maschera.ch](https://www.maschera.ch)
 
-## Security
-
-- **PDF:** PyMuPDF 2.2 with Brotli 1.2.1, which no longer has the flaw CVE-2026-111497. Only the core is installed, without the extra packages that would bring onnxruntime. Exception: PyMuPDF 2.x does not exist for Intel Macs, so the Intel Mac package keeps 1.28.2 as in 2.5.0, protected by the pre-check that refuses Brotli PDF files and by the separate process. PDF and Word files are now read in a **separate process** with a time limit (and a memory limit on Linux and in Docker): a damaged or crafted file stops there, not in the app. The pre-check that refuses Brotli-compressed PDF files closes several further gaps.
-- **Word:** a file with a forged size in the ZIP, or with deeply nested tables, could fill the memory. It no longer can.
-- A **foreign website** open in the same browser can no longer trigger actions in MASCHERA: POST and PUT from other sites are refused.
-- Wrong input at the API gives a clear refusal instead of a crash. Answers no longer contain server paths.
-- If you had confirmed a **specially protected tag** as plain text, MASCHERA refused every following masking run. Fixed.
-
 ## Detection
 
-- More spellings are masked completely: IBAN in lower case, with uneven groups, across a line break or with " - "; e-mail addresses with accents or an apostrophe; phone numbers with "(0)"; AHV numbers with hyphens or slashes; number plates in two groups; Amex and Diners cards; amounts like "280 CHF", "350.- Fr.", "EUR 12.500,00" or "Frs. 1'200.–"; QR references and UID in other notations.
-- When two findings overlap, the uncovered rest stays masked. A family role right before a name ("ma fille Léa") stays masked too.
-- On 2000 synthetic test cases: leak rate 0.15 % instead of 0.16 %, F1 0.900. The gold documents stay at 6 leaks.
-
-## Documents
-
-- **Word:** form fields, text boxes, formulas and nested tables are read correctly; Strict Open XML works. Parts that are not read (properties, embedded files, charts, images, tracked deletions, field codes) are reported.
-- **E-mail:** a different version in an alternative part (plain text saying "see HTML") no longer hides the HTML text; forwarded mails are read in full, also as HTML or base64; all text parts, calendar invitations, Reply-To, Bcc and repeated headers come along; HTML is read with a proper parser. Outlook `.msg` files show date, sender address, Bcc and recipients.
-- **PDF:** scanned pages next to text pages, notes, attachments, mail links and metadata are reported instead of skipped silently.
-- Text files in UTF-16 are read correctly; binary files with a wrong name are refused.
+- **Job titles stay masked as a whole.** Until now the first word often stayed readable ("Analyste", "Sostituto verificatore") when the rest was read as an organisation.
+- **Case numbers** are masked completely, not in pieces ("526.4-1441/3/2/1"), also behind their label on the next line.
+- An **age** after a name ("Anna Meier (65)") and compound **place names** are masked more reliably.
+- **Names after a title** ("Dr. Marco Berset", "Maître Olivier Favre", "l'Avv. Matteo Fontana") are a name even when the model calls them an organisation. Until now they were masked, but readable as soon as organisations were set to stay in plain text.
+- An AHV number with a wrong check digit is masked when an AHV label stands on the same line.
+- **Less masked for nothing:** articles, salutations, headings of minutes ("Traktanden", "Protokoll", "procès-verbal", "verbale", "agenda") and labels like "Vorsitz" stay readable. Role abbreviations like "PL" are a job title, initials right after a name ("Petra Arnold, PA") a name.
+- On 2000 practice texts: leak rate 0.04 % (35 leaks; 2.5.1: 0.15 %, 398). The gold documents stay at 6 leaks. Punctuation next to a placeholder no longer counts as a leak.
 
 ## Interface
 
-- Narrow layout: each tile is four fifths of the free height, empty or filled; the next one shows its last fifth.
-- Wide layout: the five steps sit in the middle, "New" stays on the left.
-- Manual masking no longer damages existing placeholders. "New" also clears the last tooltip and the edited final text.
+- **Report an issue** opens a dialog: what belongs in a report, a warning never to paste real personal data, and the system info, ready to copy into a prepared GitHub issue.
+- In the app window, **Save and restart** works again.
+- Long runs of blank lines from e-mails and PDFs become one paragraph break.
+- With the keyboard, a frame shows which field has the focus, and Tab stays inside an open dialog.
+- A damaged file with templates or plain-text tags is shown instead of looking empty.
+- Without a dictionary, MASCHERA no longer says "permanently anonymised", and the welcome screen no longer promises that the AI never sees your data: whatever was missed is still in the text.
 
-## Tests
+## Security and packages
 
-- Variant generators now produce every combination for numbers (type, separator, language), nested e-mails and spellings of the PDF filter, instead of checking single cases.
+- Own rules stop after 2 seconds per rule and text instead of holding up the service.
+- The error page of the app window no longer inserts the error as HTML. The model's contract, tokenizer and configuration are checked against their checksums at start.
+- The AppImage carries its update source in GitHub format, so Gear Lever and the CachyOS package installer remember where it came from.
+- A release is built only when the test suite passes on the tagged commit.
+- `SHA256SUMS` is signed with cosign; SBOMs now also for Windows and both Macs. Docker image and AppImage are about 170 MB smaller.
+
+## Inside
+
+- The code is split into smaller parts (service, app window, interface), the Swiss country pack is exchangeable, and every function carries types checked by mypy.
+- New checks in a real browser (Chromium): no console errors, hidden parts really hidden, keyboard focus, phone width without sideways scrolling. Test coverage: 79 %.
 
 Details: [CHANGELOG.md](CHANGELOG.md).
 
@@ -41,21 +42,41 @@ Details: [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
-# MASCHERA 2.5.1
+# MASCHERA 2.7.0
 
-**Sicherheits- und Zuverlässigkeitsupdate, bitte aktualisieren.** Sechs unabhängige Prüfungen durch ein zweites KI-Modell, **Google Gemini 4 Neon High** (in Antigravity), fanden Schwachstellen beim Lesen von PDF, Word und E-Mail. Jeder Befund wurde mit **Claude Code (Anthropic, Claude Opus 5.5)** nachgestellt und behoben, jeder mit einer eigenen Prüfung.
+**Deutlich weniger Lecks, und alles aus euren Rückmeldungen.** Auf 2000 Übungstexten bleiben 35 Personenangaben ganz oder teilweise lesbar, bei 2.5.1 waren es 398. Zwei Gesamtprüfungen durch zweite KI-Modelle, **Google Gemini Neon** (in Antigravity) und **Qwen3.8-27B** (lokal, in Unsloth Studio), wurden mit **Claude Code (Anthropic, Claude Opus 5.5)** nachgestellt und behoben, jeder Befund mit einer eigenen Prüfung. 2.6.0 erschien nicht einzeln; seine Änderungen sind hier enthalten.
 
-- **PDF:** PyMuPDF 2.2 mit Brotli 1.2.1, das die Lücke CVE-2026-111497 nicht mehr hat, nur der Kern, ohne die Zusatzpakete mit onnxruntime. Ausnahme: Für Intel-Macs gibt es PyMuPDF 2.x nicht, das Intel-Mac-Paket behält 1.28.2 wie in 2.5.0, geschützt durch die Vorprüfung gegen Brotli-PDF und den eigenen Prozess. PDF und Word werden jetzt in einem **eigenen Prozess** mit Zeitgrenze gelesen (unter Linux und in Docker auch mit Speichergrenze): Eine beschädigte oder präparierte Datei bricht dort ab, nicht in der App. Die Vorprüfung gegen Brotli schliesst weitere Lücken.
-- **Word:** Eine Datei mit gefälschter Grössenangabe im ZIP oder mit tief verschachtelten Tabellen konnte den Speicher füllen. Das geht nicht mehr.
-- Eine **fremde Webseite** im selben Browser kann in MASCHERA nichts mehr auslösen: POST und PUT von fremden Seiten werden abgewiesen.
-- Falsche Eingaben an der API geben eine Absage statt eines Absturzes. Antworten nennen keine Serverpfade mehr.
-- Wer ein **besonders schützenswertes Tag** bestätigt auf Klartext gestellt hatte, konnte danach nicht mehr maskieren. Behoben.
-- **Mehr Schreibweisen** werden ganz maskiert: IBAN klein, mit ungleichen Gruppen, über einen Zeilenumbruch oder mit « - », E-Mail mit Akzent oder Apostroph, Telefon mit «(0)», AHV mit Bindestrich oder Schrägstrich, Kontrollschild in zwei Gruppen, Amex und Diners, Beträge wie «280 CHF», «350.- Fr.», «EUR 12.500,00» oder «Frs. 1'200.–», QR-Referenz und UID in weiteren Schreibweisen. Überlappen sich zwei Funde, bleibt der Rest maskiert; eine Familienrolle direkt vor einem Namen ebenso.
-- Auf 2000 synthetischen Fällen: Leckrate 0,15 % statt 0,16 %, F1 0,900. Die Golddokumente bleiben bei 6 Lecks.
-- **Word** liest Formularfelder, Textfelder, Formeln und verschachtelte Tabellen richtig, auch Strict Open XML, und meldet, was es nicht liest. **E-Mail** liest weitergeleitete Mails ganz, alle Textteile, Kalender, Reply-To, Bcc und mehrfache Kopfzeilen. **Outlook** zeigt Datum, Absenderadresse, Bcc und Empfänger. **PDF** meldet gescannte Seiten, Notizen, Anhänge, Mail-Links und Metadaten.
-- Textdateien in UTF-16 werden richtig gelesen, Binärdateien mit falscher Endung abgewiesen.
-- Schmales Design: Jede Kachel ist vier Fünftel der freien Höhe, leer wie gefüllt; von der nächsten ist das letzte Fünftel zu sehen. Breit stehen die Schritte in der Mitte, «Neu» links. Von Hand maskieren beschädigt keine Platzhalter mehr, «Neu» leert auch den letzten Tipp und den bearbeiteten Endtext.
-- **Prüfungen:** Variantengeneratoren erzeugen alle Kombinationen für Nummern (Art, Trennzeichen, Sprache), verschachtelte Mails und Schreibweisen des PDF-Filters, statt einzelne Fälle zu prüfen.
+## Erkennung
+
+- **Berufe bleiben ganz maskiert.** Bisher blieb oft das erste Wort lesbar («Analyste», «Sostituto verificatore»), wenn der Rest als Organisation erkannt wurde.
+- **Aktenzeichen** werden ganz maskiert statt in Stücken («526.4-1441/3/2/1»), auch hinter ihrem Etikett auf der nächsten Zeile.
+- Ein **Alter** hinter einem Namen («Anna Meier (65)») und zusammengesetzte **Ortsnamen** werden zuverlässiger maskiert.
+- **Namen nach einem Titel** («Dr. Marco Berset», «Maître Olivier Favre», «l'Avv. Matteo Fontana») gelten als Name, auch wenn das Modell sie für eine Organisation hält. Bisher waren sie maskiert, aber lesbar, sobald Organisationen im Klartext bleiben sollten.
+- Eine AHV-Nummer mit falscher Prüfziffer wird maskiert, wenn ein AHV-Etikett auf derselben Zeile steht.
+- **Weniger umsonst maskiert:** Artikel, Anreden, Überschriften von Protokollen («Traktanden», «Protokoll», «procès-verbal», «verbale», «agenda») und Feldbezeichnungen wie «Vorsitz» bleiben lesbar. Rollenkürzel wie «PL» sind ein Beruf, Kürzel direkt nach einem Namen («Petra Arnold, PA») ein Name.
+- Auf 2000 Übungstexten: Leckrate 0,04 % (35 Lecks; 2.5.1: 0,15 %, 398). Die Golddokumente bleiben bei 6 Lecks. Satzzeichen neben einem Platzhalter zählen nicht mehr als Leck.
+
+## Oberfläche
+
+- **Fehler melden** öffnet einen Dialog: was in eine Meldung gehört, die Warnung, nie echte Personendaten einzufügen, und die Systeminfo zum Kopieren in eine vorbereitete Meldung auf GitHub.
+- Im eigenen Fenster funktioniert **Speichern und neu starten** wieder.
+- Viele Leerzeilen aus Mails und PDF werden zu einem Absatz.
+- Mit der Tastatur zeigt ein Rahmen, welches Feld den Fokus hat, und Tab bleibt im offenen Dialog.
+- Eine kaputte Datei mit Vorlagen oder Klartext-Tags wird angezeigt, statt leer auszusehen.
+- Ohne Wörterbuch heisst es nicht mehr «endgültig anonymisiert», und der Willkommensschirm verspricht nicht mehr, die KI sehe deine Daten nie: Was übersehen wurde, steht weiter im Text.
+
+## Sicherheit und Pakete
+
+- Eigene Regeln brechen nach 2 Sekunden je Regel und Text ab, statt den Dienst aufzuhalten.
+- Die Fehlerseite des Fensters setzt den Fehler nicht mehr als HTML ein. Vertrag, Tokenizer und Konfiguration des Modells werden beim Start gegen ihre Prüfsummen gehalten.
+- Die AppImage trägt ihre Update-Quelle im GitHub-Format: Gear Lever und der CachyOS-Paketinstaller merken sich, woher sie kommt.
+- Ein Release wird nur gebaut, wenn die Testsuite auf dem getaggten Stand durchläuft.
+- `SHA256SUMS` ist mit cosign signiert, SBOMs jetzt auch für Windows und beide Macs. Docker-Abbild und AppImage sind rund 170 MB kleiner.
+
+## Unter der Haube
+
+- Der Code ist in kleinere Teile zerlegt (Dienst, Fenster, Oberfläche), das Schweizer Länderpaket ist austauschbar, und jede Funktion trägt Typen, die mypy prüft.
+- Neue Prüfungen im echten Browser (Chromium): keine Fehler in der Konsole, versteckte Teile wirklich versteckt, Tastaturfokus, Handybreite ohne seitliches Rollen. Abdeckung der Prüfungen: 79 %.
 
 **Fehler gefunden?** Bitte ein [Issue](https://github.com/semprerudi/maschera/issues)
 eröffnen. Nie ein echtes Dokument oder echte Namen hineinkopieren.

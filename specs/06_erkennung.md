@@ -15,6 +15,12 @@ BIO-Schema: `2 × 47 + 1 = 95` Labels.
 Gültige Prüfsumme → maskieren, auch wenn das Modell schweigt.
 Ungültige → verwerfen, auch wenn das Modell anschlägt.
 
+Ausnahme seit 2.6.0: eine AHV-Nummer mit falscher Prüfziffer, die ein AHV-Etikett auf
+derselben Zeile trägt («AHV-Nr.», «N° AVS», «Sozialversicherungsnummer»), wird als
+Stufe-2-Treffer maskiert. Ein Tippfehler macht sie nicht zu etwas anderem, und ein Leck
+wiegt schwerer als eine Übermaskierung. Ohne Etikett entscheidet weiter die Prüfziffer
+(T-VARIANTEN-1).
+
 | Tag | Prüfung | Aktion |
 |---|---|---|
 | `AHVN13` | EAN-13, Präfix 756 | M |
@@ -60,7 +66,7 @@ Ungültige → verwerfen, auch wenn das Modell anschlägt.
 | `AGE` | M | A | Quasi-Identifikator |
 | `SEX` | M | A | Quasi-Identifikator |
 | `MARITALSTATUS` | M | A | |
-| `RELIGION` | M | **R (bsPD)** | RHG Art. 6 Bst. l |
+| `RELIGION` | M | **R (bsPD)** | Registerharmonisierungsgesetz (RHG, SR 431.02) Art. 6 Bst. l |
 | `NATIONALITY` | M | **R (bsPD)** | Ethnie-Rückschluss |
 | `SOCIAL_INSURANCE` | M | **R (bsPD)** | IV-Fall, Kassennr. |
 | `INSURANCE_POLICY` | M | **R (bsPD)** | |
@@ -88,7 +94,10 @@ deterministischen Erkenner. Beim Vorrang zählt die Stufe des Tags.
 entscheidet das Modell in einem eigenen Durchgang über dieselben Token: ein Softmax über
 die 91 alten Labels (`kopf_alt` in `pack.json`), ein zweiter über `O` und die neuen. Bei
 einer Überschneidung verliert eine neue Spanne gegen jedes alte Tag, auch wenn sie länger
-ist; die neuen maskieren nur, wo sonst nichts steht (`T-INFERENCE-Z4`). Teile eines Titels,
+ist; die neuen maskieren nur, wo sonst nichts steht (`T-INFERENCE-Z4`). Was eine verlorene
+neue Spanne neben einem Namen oder einer Organisation ungedeckt lässt, bleibt unter ihrem
+Tag maskiert, höchstens drei Wörter (seit 2.7.0, `T-INFERENCE-Z10`); gegen Strasse oder Ort
+nicht. Teile eines Titels,
 die nur Leerraum trennt, werden eine Spanne («consigliere federale»), nie über eine Zeile
 hinweg.
 
@@ -150,9 +159,10 @@ teurer als eines zu viel.
 Verifiziert gegen `756.9217.0769.85` und `CHE-116.281.710`, plus Round-Trip
 über 2000 generierte Nummern je Typ.
 
-> ⚠️ Die UID-Gewichte sind gegen echte Nummern gegengeprüft, **nicht**
-> gegen die offizielle BFS-Spezifikation. Vor dem Produktiveinsatz
-> gegenlesen.
+> Die UID-Gewichte sind gegen echte Nummern und seit 2.6.0 gegen eine
+> unabhängige Umsetzung gegengeprüft (python-stdnum, `stdnum/ch/uid.py`:
+> dieselben Gewichte, Ergebnis 10 ungültig, samt deren Beispielen). Das
+> Dokument eCH-0097 selbst ist nicht gelesen.
 
 **Das neuronale Modell läuft nie allein.** Das Netz aus Regex und
 Prüfsummen verhindert den klassischen Fehlerfall, dass ein Tagger eine
@@ -513,7 +523,7 @@ Modell `ORG`.
 vor allem Behördennamen gesehen hat, erkennt `Ģebhardt & Co. AG` nicht als
 Firma, es sieht einen Personennamen und liegt damit fast richtig. Der
 Datenerzeuger zieht `ORG` deshalb je zur Hälfte aus Behörden und aus
-Firmennamen (`core/injector.py`).
+Firmennamen (`packs/ch/generators/injector.py`).
 
 **Was daraus NICHT folgt:** dass die Zeichenklassen zu weiten wären. Sie
 sind für `FULLNAME` und `PLACE_OF_ORIGIN` nachweislich folgenlos, und für

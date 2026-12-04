@@ -13,6 +13,10 @@ ein **fertig gebautes** Paket — AppImage, Flatpak, Windows-Installer, Mac-Pake
 über ein Netz anbietet, tut das unter AGPL-3.0 — dann gehört der
 Quellcode der eigenen Fassung dazu.
 
+Das gilt auch für ein **selbst gebautes** Paket: wer aus dem Quellcode mit
+`tools/paket/` baut, bündelt dieselben Bibliotheken (PyMuPDF, PyQt6), und
+sein Bau fällt unter dieselbe Bedingung. MIT gilt für den Quellcode allein.
+
 ## Warum zwei
 
 Die Binärdateien tragen Bibliotheken mit, deren Lizenzen strenger sind
@@ -59,3 +63,10 @@ Keine Verbindung zum Originalprojekt, keine Rechte an Name oder Marke
 Die mitgelieferten Bibliotheken behalten ihre eigenen Lizenzen. Die
 Schriften liegen unter der SIL Open Font License; sie werden mit
 ausgeliefert und nie nachgeladen.
+
+Das Modell baut auf `jhu-clsp/mmBERT-base` auf, ebenfalls unter MIT.
+Die Namenslisten für die Übungstexte stammen aus offenen Daten des
+Bundes (BFS, swisstopo, BJ/EJPD, Zefix über LINDAS), die Berufe aus
+CH-ISCO-19 des BFS und für Englisch aus der ESCO-Klassifikation der
+Europäischen Kommission. Alle verlangen eine Quellenangabe; sie steht im
+README, auf der Modellkarte und im Impressum der Anwendung.

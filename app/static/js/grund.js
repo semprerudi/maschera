@@ -1,0 +1,688 @@
+/* MASCHERA — Spalte 1 und 2.
+ *
+ * ⚠️ **Hier wird nichts erkannt.** Jede Maskierung kommt aus
+ * `POST /api/anonymisieren`. Browserseitige Regexe als Notloesung waeren
+ * genau der Fall, vor dem `docs/API_OBERFLAECHE.md` bei `ohne_modell`
+ * warnt: eine Maskierung mit gruener Anzeige, die keine ist.
+ * `tests/test_app.py` prueft das.
+ *
+ * ⚠️ **Nur `textContent`, nie `innerHTML` mit Serverdaten.** Der Text
+ * stammt aus einem Dokument des Anwenders, also aus einer Quelle, die man
+ * nicht kennt. Eine Oberflaeche, die sich das an einer Stelle angewoehnt,
+ * tut es spaeter auch dort, wo es zaehlt.
+ *
+ * Farben, Quellenstriche und Tag-Plaketten stammen aus dem Entwurf.
+ *
+ * Seit 2.7.0 in Teilen unter `app/static/js/`. `index.html` laedt
+ * sie als gewoehnliche Skripte in fester Reihenfolge; sie teilen
+ * sich den globalen Raum wie vorher die eine Datei. Die Reihenfolge
+ * steht nur dort.
+ */
+
+"use strict";
+
+/* --- Aus dem Entwurf uebernommen ---------------------------------------- */
+
+const GROUP_PALETTE = {
+  person:   ["var(--ph-gruppe-person-fl)", "var(--ph-gruppe-person-ra)", "var(--ph-gruppe-person-sc)"],
+  origin:   ["var(--ph-gruppe-origin-fl)", "var(--ph-gruppe-origin-ra)", "var(--ph-gruppe-origin-sc)"],
+  address:  ["var(--ph-gruppe-address-fl)", "var(--ph-gruppe-address-ra)", "var(--ph-gruppe-address-sc)"],
+  contact:  ["var(--ph-gruppe-contact-fl)", "var(--ph-gruppe-contact-ra)", "var(--ph-gruppe-contact-sc)"],
+  official: ["var(--ph-gruppe-official-fl)", "var(--ph-gruppe-official-ra)", "var(--ph-gruppe-official-sc)"],
+  finance:  ["var(--ph-gruppe-finance-fl)", "var(--ph-gruppe-finance-ra)", "var(--ph-gruppe-finance-sc)"],
+  health:   ["var(--ph-gruppe-health-fl)", "var(--ph-gruppe-health-ra)", "var(--ph-gruppe-health-sc)"],
+  process:  ["var(--ph-gruppe-process-fl)", "var(--ph-gruppe-process-ra)", "var(--ph-gruppe-process-sc)"],
+  plain:    ["var(--ph-gruppe-plain-fl)", "var(--ph-gruppe-plain-ra)", "var(--ph-gruppe-plain-sc)"]
+};
+
+const TYPE_COLORS = {
+  FULLNAME: ["var(--ph-tag-fullname-fl)", "var(--ph-tag-fullname-ra)", "var(--ph-tag-fullname-sc)"],
+  CITY:     ["var(--ph-tag-city-fl)", "var(--ph-tag-city-ra)", "var(--ph-tag-city-sc)"],
+  STREET:   ["var(--ph-tag-street-fl)", "var(--ph-tag-street-ra)", "var(--ph-tag-street-sc)"],
+  ZIPCODE:  ["var(--ph-tag-street-fl)", "var(--ph-tag-street-ra)", "var(--ph-tag-street-sc)"],
+  DATE:     ["var(--ph-tag-date-fl)", "var(--ph-tag-date-ra)", "var(--ph-tag-date-sc)"],
+  EMAIL:    ["var(--ph-tag-email-fl)", "var(--ph-tag-email-ra)", "var(--ph-tag-email-sc)"],
+  PHONE:    ["var(--ph-tag-phone-fl)", "var(--ph-tag-phone-ra)", "var(--ph-tag-phone-sc)"],
+  ORG:      ["var(--ph-tag-org-fl)", "var(--ph-tag-org-ra)", "var(--ph-tag-org-sc)"],
+  CASE_ID:  ["var(--ph-tag-case_id-fl)", "var(--ph-tag-case_id-ra)", "var(--ph-tag-case_id-sc)"],
+  AHVN13:   ["var(--ph-tag-ahvn13-fl)", "var(--ph-tag-ahvn13-ra)", "var(--ph-tag-ahvn13-sc)"],
+  IBAN:     ["var(--ph-tag-ahvn13-fl)", "var(--ph-tag-ahvn13-ra)", "var(--ph-tag-ahvn13-sc)"]
+};
+
+const TYPE_FALLBACK = [
+  ["var(--ph-rest-1-fl)", "var(--ph-rest-1-ra)", "var(--ph-rest-1-sc)"],
+  ["var(--ph-rest-2-fl)", "var(--ph-rest-2-ra)", "var(--ph-rest-2-sc)"],
+  ["var(--ph-rest-3-fl)", "var(--ph-rest-3-ra)", "var(--ph-rest-3-sc)"],
+  ["var(--ph-rest-4-fl)", "var(--ph-rest-4-ra)", "var(--ph-rest-4-sc)"]
+];
+
+/* **Der Rand sagt, wo Arbeit liegt — nicht, wo es sicher ist.**
+ *
+ * Die kraeftige Linie zieht den Blick dorthin, wo ein Mensch hinsehen muss.
+ * Andersherum — kraeftig fuer «Pruefsumme, also sicher» — zeigte sie auf
+ * die Stellen, an denen ohnehin nichts zu tun ist.
+ *
+ * `manuell` sticht hervor, obwohl dort nichts zu pruefen ist: wer als
+ * Zweiter draufschaut, braucht genau diese Auskunft. Deshalb doppelt statt
+ * einfach — es ist eine andere Aussage, nicht dieselbe in staerker.
+ */
+/* Die Farben stehen im Blatt, nicht hier. Was hier bleibt, ist die
+ * STRICHART, und die ist eine Aussage und keine Farbe: ausgezogen, doppelt,
+ * gestrichelt, gepunktet tragen im Dunkeln unveraendert.
+ */
+const SRC_STYLE = {
+  // Seit 2.0 ohne sichtbaren Rand: die haeufigste Herkunft sieht aus wie im
+  // Entwurf. Die anderen behalten ihren Rand als Hinweis.
+  model:       "1px solid transparent",
+  propagation: "1px solid transparent",
+  manuell:     "3px double var(--manuell)",
+  checksum:    "1px dashed var(--gr-matt)",
+  regex:       "1px dashed var(--muster)",
+  rule:        "1px dotted var(--color-neutral-500)"
+};
+
+/* Die zehn haeufigsten zuoberst im Kontextmenue — sie decken den Grossteil
+ * der Korrekturen ab, und niemand soll fuer «Nachname» durch 45 Eintraege
+ * scrollen.
+ */
+const FREQUENT = ["FULLNAME", "GIVENNAME", "STREET", "ZIPCODE", "CITY",
+                  "EMAIL", "PHONE", "DATE", "CASE_ID", "ORG"];
+
+// `[a-z]*` wie `PLACEHOLDER_RE` in core/masking.py und specs/07: mit `?`
+// wurde ein Vokabular mit `[FULLNAME_1aa]` ganz abgewiesen (Gegenpruefung
+// 28.11.2026). Alle Platzhaltermuster dieser Datei folgen dem.
+const PH_RE = /\[[A-Za-z][A-Za-z0-9_]*_\d+[a-z]*\]/g;
+
+/* Wie `PH_RE`, aber duldet Markdown-Rueckstriche.
+ *
+ * Der Kopierknopf mancher KI-Dienste gibt MARKDOWN-QUELLTEXT heraus, und
+ * dort werden `_` und `[` entwertet: `\[FULLNAME\_2\]`. `PH_RE` erkennt so
+ * etwas nicht als Platzhalter — `nicht_gefunden` bliebe LEER, `ersetzt`
+ * stuende auf 0, und die Oberflaeche meldete nichts, waehrend im fertigen
+ * Text jede Maskierung stehen bliebe. Ein leerer Befund ist keine
+ * Entwarnung.
+ */
+const PH_ROH = /\\?\[([A-Za-z][A-Za-z0-9_\\]*?)\\?_(\d+)([a-z]*)\\?\]/g;
+
+/* Markdown-Entwertung in Platzhaltern zuruecknehmen.
+ *
+ * NUR INNERHALB VON PLATZHALTERN. Ein globales `\\(.)` -> `$1` waere das
+ * Naheliegende und das Falsche: KI-Antworten tragen Pfade wie `C:\Users\…`,
+ * LaTeX wie `\alpha` und Code, in denen der Rueckstrich etwas bedeutet.
+ * Angefasst wird nur, was die FORM eines Platzhalters hat.
+ *
+ * Das ist DEKODIEREN, nicht raten: `\_` ist derselbe Platzhalter in einer
+ * Transportform. Anders bei der Gross-/Kleinschreibung, fuer die
+ * `app/serve.py` bewusst nichts repariert — dort waere es ein anderer
+ * Platzhalter, hier derselbe.
+ *
+ * Gibt Text und Anzahl zurueck, damit der Aufrufer es MELDEN kann.
+ */
+function markdownZurueck(text) {
+  let anzahl = 0;
+  const sauber = String(text || "").replace(
+    PH_ROH, (ganz, name, nr, endung) => {
+      const neu = "[" + name.replace(/\\/g, "") + "_" + nr + endung + "]";
+      if (neu !== ganz) anzahl++;
+      return neu;
+    });
+  return { text: sauber, anzahl };
+}
+
+/* Zerschlagene Platzhalter ergaenzen — aber NUR, was das Woerterbuch
+ * bestaetigt.
+ *
+ * Manche KI-Antworten enthalten Reste wie
+ *
+ *     GIVENNAME_2]\[FULLNAME_2]GIVENNAME\_2] \[FULLNAME\_2]
+ *
+ * — die Haelfte ohne oeffnende Klammer. `markdownZurueck()` fasst das zu
+ * Recht nicht an.
+ *
+ * **Das Woerterbuch ist der Beweis, nicht die Vermutung.** Ergaenzt wird
+ * eine Klammer nur, wenn `[NAME_N]` in diesem Lauf WIRKLICH vergeben wurde
+ * — ein Abgleich mit dem, was das Werkzeug selbst eingesetzt hat, kein
+ * Raten ueber den Text. Deshalb etwas anderes als die
+ * Gross-/Kleinschreibung, fuer die `app/serve.py` nichts repariert: dort
+ * waere `[name_1]` ein Platzhalter, den es nie gab. Hier gab es ihn.
+ *
+ * Was das Woerterbuch NICHT kennt, bleibt stehen und wird GEMELDET.
+ */
+// Auch Platzhalter eigener Regeln mit Kleinbuchstaben (`Dossier_1]`), und
+// mehrteilige mit Markdown-Rueckstrichen im Namen (`PLACE\_OF\_ORIGIN\_1]`),
+// die vorher trotz Woerterbucheintrag stehen blieben (Gegenpruefung 28.11.2026).
+const PH_BRUCH = /(^|[^[\\])\\?([A-Za-z][A-Za-z0-9_\\]*?)\\?_(\d+)([a-z]*)\]/g;
+
+function zerschlageneErgaenzen(text, woerterbuch) {
+  const wb = woerterbuch || {};
+  const ergaenzt = [];
+  const sauber = String(text || "").replace(
+    PH_BRUCH, (ganz, davor, name, nr, endung) => {
+      const ph = "[" + name.replace(/\\/g, "") + "_" + nr + endung + "]";
+      if (!(ph in wb)) return ganz;      // unbekannt -> unangetastet
+      if (!ergaenzt.includes(ph)) ergaenzt.push(ph);
+      return davor + ph;
+    });
+  return { text: sauber, ergaenzt };
+}
+
+/* Steht noch etwas Platzhalteraehnliches im Text, das KEIN gueltiger
+ * Platzhalter ist? Gibt die Fundstellen zurueck.
+ *
+ * Repariert wird hier NICHTS — ein `NAME_2]` ohne oeffnende Klammer koennte
+ * gewoehnlicher Text sein, und wer das erriete, schriebe einen echten Wert
+ * in einen Brief, den niemand geprueft hat.
+ */
+// Ein halber Platzhalter: mit oeffnender Klammer und ohne schliessende, oder
+// umgekehrt. Die ganzen sind vorher ausgeblendet.
+const PH_REST = /\\?\[[A-Za-z][A-Za-z0-9_\\]*?\\?_\d+(?!\d)[a-z]*(?![a-z])(?!\\?\])|(?<![[\\A-Za-z0-9_])[A-Za-z][A-Za-z0-9_\\]*?\\?_\d+(?!\d)[a-z]*\\?\]/g;
+
+function entwerteteReste(text) {
+  // Vorher suchte diese Funktion mit `PH_ROH`, nachdem `markdownZurueck()`
+  // jeden Treffer von `PH_ROH` schon in einen gueltigen Platzhalter
+  // verwandelt hatte: sie fand strukturell nie etwas, und `\[FULLNAME\_1`
+  // blieb ungemeldet (Gegenpruefung 28.11.2026). Jetzt: gueltige
+  // Platzhalter ausblenden, entwertete ganze melden (wie bisher), dann nach
+  // halben suchen.
+  const roh = String(text || "");
+  const gut = new Set(roh.match(PH_RE) || []);
+  const reste = [];
+  PH_ROH.lastIndex = 0;
+  let m;
+  while ((m = PH_ROH.exec(roh)) !== null) {
+    if (!gut.has(m[0]) && !reste.includes(m[0])) reste.push(m[0]);
+  }
+  const s = roh.replace(PH_ROH, (x) => " ".repeat(x.length));
+  PH_REST.lastIndex = 0;
+  while ((m = PH_REST.exec(s)) !== null) {
+    if (!reste.includes(m[0])) reste.push(m[0]);
+  }
+  return reste;
+}
+
+/* Die vorgegebenen Dienste. Die Einstellungen koennen sie aendern. */
+const DIENSTE = [
+  { id: "chatgpt", name: "ChatGPT", url: "https://chatgpt.com/" },
+  { id: "claude",  name: "Claude",  url: "https://claude.ai/new" },
+  { id: "copilot", name: "Copilot", url: "https://copilot.microsoft.com/" },
+  { id: "gemini",  name: "Gemini",  url: "https://gemini.google.com/app" },
+  { id: "mistral", name: "Mistral", url: "https://chat.mistral.ai/chat" },
+];
+
+/* Die Gruppen der Tags kommen seit 2.7.0 vom Pack (`gruppen` in
+ * taxonomy.yaml, ueber `/api/tags`). Vorher stand hier die Tabelle mit
+ * Schweizer Tagnamen; ein zweiter Pack haette die Oberflaeche aendern
+ * muessen. Gestaltung bleibt hier: die Farben je Gruppe (`farbe()`) und die
+ * Gruppennamen in `texte.js`.
+ *
+ * `ladeTags()` fuellt beide Tabellen; die Reihenfolge der Schluessel ist die
+ * des Packs und damit die von Kontextmenue, Filter und Einstellungen.
+ * Vollstaendigkeit prueft der Pack (`validate()`), die Uebernahme
+ * `tests/test_oberflaeche.js` Punkt 26.
+ */
+const TAG_GRUPPEN = {};
+const GRUPPE_VON = {};
+function gruppenSetzen(liste) {
+  for (const k of Object.keys(TAG_GRUPPEN)) delete TAG_GRUPPEN[k];
+  for (const k of Object.keys(GRUPPE_VON)) delete GRUPPE_VON[k];
+  for (const e of (liste || [])) {
+    if (!e || typeof e.gruppe !== "string" || !Array.isArray(e.tags)) continue;
+    TAG_GRUPPEN[e.gruppe] = e.tags.slice();
+    for (const tag of e.tags) GRUPPE_VON[tag] = e.gruppe;
+  }
+}
+
+/* Vier Sprachen: in einer franzoesischen Oberflaeche soll der Knopf, der
+ * etwas vorfuehrt, keinen deutschen Text vorfuehren.
+ */
+const BEISPIEL = {
+  de: "Sehr geehrte Damen und Herren\n\n"
+    + "am 14.03.2026 hat Frau Andrea Brülhart, wohnhaft an der Lindenstrasse "
+    + "12, 3011 Bern, bei uns eine Beschwerde zum Dossier ZH-2026/4471 "
+    + "eingereicht. Sie erreichen sie unter andrea.bruelhart@example.ch oder "
+    + "+41 79 412 55 08.\n\nDie Maschera Immobilien AG hat bestätigt, dass "
+    + "Frau Brülhart die Miete seit Januar fristgerecht bezahlt. Ihre "
+    + "Versichertennummer lautet 756.1234.5678.97.\n\n"
+    + "Wir bitten um eine Rückmeldung bis am 30.04.2026.\n\n"
+    + "Freundliche Grüsse\nMartin Kessler",
+  fr: "Madame, Monsieur\n\n"
+    + "le 14.03.2026, Madame Andrea Brülhart, domiciliée Lindenstrasse 12, "
+    + "3011 Berne, a déposé une réclamation concernant le dossier "
+    + "ZH-2026/4471. Vous pouvez la joindre à andrea.bruelhart@example.ch ou "
+    + "au +41 79 412 55 08.\n\nMaschera Immobilien AG a confirmé que Madame "
+    + "Brülhart paie son loyer dans les délais depuis janvier. Son numéro "
+    + "d'assuré est 756.1234.5678.97.\n\n"
+    + "Nous vous prions de nous répondre jusqu'au 30.04.2026.\n\n"
+    + "Avec nos meilleures salutations\nMartin Kessler",
+  it: "Gentili signore, egregi signori\n\n"
+    + "il 14.03.2026 la signora Andrea Brülhart, domiciliata in "
+    + "Lindenstrasse 12, 3011 Berna, ha presentato un reclamo relativo al "
+    + "dossier ZH-2026/4471. È raggiungibile all'indirizzo "
+    + "andrea.bruelhart@example.ch o al numero +41 79 412 55 08.\n\n"
+    + "La Maschera Immobilien AG ha confermato che la signora Brülhart paga "
+    + "la pigione puntualmente da gennaio. Il suo numero d'assicurato è "
+    + "756.1234.5678.97.\n\n"
+    + "Vi preghiamo di rispondere entro il 30.04.2026.\n\n"
+    + "Cordiali saluti\nMartin Kessler",
+  en: "Dear Sir or Madam\n\n"
+    + "On 14.03.2026, Ms Andrea Brülhart, residing at Lindenstrasse 12, "
+    + "3011 Bern, filed a complaint regarding case ZH-2026/4471. She can be "
+    + "reached at andrea.bruelhart@example.ch or +41 79 412 55 08.\n\n"
+    + "Maschera Immobilien AG has confirmed that Ms Brülhart has paid her "
+    + "rent on time since January. Her insurance number is "
+    + "756.1234.5678.97.\n\n"
+    + "We kindly ask for a reply by 30.04.2026.\n\n"
+    + "Kind regards\nMartin Kessler",
+};
+
+/* --- Zustand ------------------------------------------------------------ */
+
+const z = {
+  sprache: "de",
+  // Filter im Vokabular (seit 2.0): «alle» oder eine Gruppe aus TAG_GRUPPEN.
+  vokFilter: "alle",
+  bearbeiten: false,
+  tray: true,
+  fenstermodus: "widget",
+  // «automatisch» und nicht «hell»: die Vorgabe UEBERLAESST die Wahl dem
+  // System.
+  thema: "automatisch",
+  // Was in Bereich 05 zuletzt stand — damit `zeichneFinal` eine
+  // Bearbeitung des Anwenders nicht ueberschreibt.
+  finalBearbeitet: null,
+  // Die Eintraege des Burgermenues, aus `adressen.json`.
+  adressen: [],
+  burgerOffen: false,
+  zustand: null,          // /api/zustand
+  tags: {},               // tag -> {bezeichnung, gruppe, bspd, …}
+  orig: "",
+  antwort: null,          // /api/anonymisieren
+  laeuft: false,
+  sendeUhr: null,
+  // Haelt den Ziehschleier, solange `dragover` nachkommt.
+  ziehUhr: null,
+  ablageGrossUhr: null,
+  // Marken «schon gesehen» aus den Einstellungen; gelesen nur im eigenen
+  // Fenster (siehe `markeGesetzt`).
+  marken: [],
+  willkommenSeite: 0,
+  anleitungSeite: 0,
+  anleitungFaellig: false,
+  beispielGeprueft: false,
+  // Holt den Stand, solange maskiert wird.
+  fortschrittUhr: null,
+  // Erst ein Klick auf «Uebernahme in Prompt» traegt den maskierten Text in
+  // die dritte Spalte. Vorher steht dort NICHTS von diesem Dokument: die
+  // Spalte, die hinausgeht, fuellt sich nicht von selbst.
+  uebernommen: false,
+  prompt: "",
+  antwort04: "",
+  final: null,
+  // Das Ergebnis, dessen Banner «Platzhalter blieben stehen» geschlossen ist.
+  offenZu: null,
+  dienst: "claude",
+  kontext: null,
+  // Offene Gruppen im Kontextmenue, jede von Hand auf- und zugeklappt
+  // (seit 2.1); «Häufig» steht zu Beginn offen. Gilt fuer die Sitzung.
+  kontextOffen: new Set(["zuletzt", "haeufig"]),
+  kontextSuche: "",      // Suchwort im Kontextmenue, gilt bis zum Schliessen
+  gross: null,           // Kennung der vergroesserten Kachel, sonst null
+  hinweiseAuf: false,    // ruhige Hinweise unter dem Kopf von 02 offen
+  hinausAuf: false,      // «Prompt & maskierter Text» in 03 aufgeklappt
+  uebernahmeLaeuft: false, // Dreher im Balken, kurz nach «Übernahme in Prompt»
+  dienste: DIENSTE.map((d) => ({ ...d })),
+  eigenesFenster: true,
+  schriftgroesse: 100,
+  schriftart: "werk",
+  klartext: [],
+  bspdTags: [],
+  regelnYaml: "",
+  vokMeldung: null,
+  // Die Meldung des Einstellungsdialogs — ein eigener Kanal, siehe meldeVok().
+  einstMeldung: "",
+  vorlagen: [],
+  vorlage: null,          // Name der gewaehlten Vorlage
+  vorlagenOffen: false,
+  vorlagenFilter: "",
+  vokSuche: "",           // Suchwort im Vokabular (seit 2.1)
+};
+
+function t() { return I18N[z.sprache] || I18N.de; }
+
+// Ein Hinweis des Servers in der gewaehlten Sprache.
+//
+// Der Server schickt `{schluessel, werte, text}`; der Satz steht in
+// `TEXTE[sprache].hinweise`. `text` ist die deutsche Rueckfallfassung fuer
+// einen Schluessel, den diese Oberflaeche nicht kennt — besser ein deutscher
+// Satz als keiner. Eine blosse Zeichenkette wird ebenfalls angezeigt.
+//
+// Ein Wert, der ein Feld ist, gilt als LISTE VON SCHLUESSELN und wird selbst
+// uebersetzt — so bleiben auch «Kopfzeilen, Fusszeilen» in der Meldung
+// `nicht_gelesen` in der richtigen Sprache.
+function hinweisText(h) {
+  if (typeof h === "string") return h;
+  if (!h || typeof h !== "object") return "";
+  const tab = t().hinweise || {};
+  let satz = tab[h.schluessel];
+  if (!satz) return h.text || "";
+  for (const [name, wert] of Object.entries(h.werte || {})) {
+    const gesetzt = Array.isArray(wert)
+      ? wert.map((k) => tab[k] || k).join(", ")
+      : String(wert);
+    satz = satz.split("{" + name + "}").join(gesetzt);
+  }
+  return satz;
+}
+
+// Der Schluessel, wo einer da ist — fuer Vergleiche, die nicht am
+// Wortlaut haengen sollen.
+function hinweisSchluessel(h) {
+  return (h && typeof h === "object") ? h.schluessel : null;
+}
+
+// Eine Meldung des Servers — Fehler oder Warnung — in der gewaehlten
+// Sprache. Dieselbe Bauart wie `hinweisText`.
+//
+// `text` bleibt der Rueckfall: kennt die Oberflaeche den Schluessel nicht —
+// ein neuerer Server, eine aeltere Oberflaeche —, steht der deutsche Satz
+// da und nicht eine leere Zeile.
+function meldungText(text, schluessel, werte) {
+  const satz = (t().meldungen || {})[schluessel];
+  if (!satz) return String(text == null ? "" : text);
+  let fertig = satz;
+  for (const [name, wert] of Object.entries(werte || {})) {
+    fertig = fertig.split("{" + name + "}").join(String(wert));
+  }
+  return fertig;
+}
+
+// Der Warnungsteil einer Antwort, uebersetzt. Fehlt die Warnung, kommt
+// der leere Text zurueck — die Befundzeile wird dann geleert, nicht mit
+// «undefined» gefuellt.
+function warnungText(d) {
+  if (!d || !d.warnung) return "";
+  return meldungText(d.warnung, d.warnung_schluessel, d.warnung_werte);
+}
+
+// Ein `Error` aus einer Serverantwort, mit Schluessel und Werten am
+// Objekt. `fehlerText(e)` macht daraus den Satz in der Sprache der
+// Oberflaeche.
+//
+// Die Sprache wird ERST BEIM ANZEIGEN gewaehlt, nicht beim Fangen. Sonst
+// stuende ein Fehler, der vor einem Sprachwechsel entstand, danach in der
+// alten Sprache da.
+function serverFehler(d, status) {
+  const e = new Error(d.fehler || ("HTTP " + status));
+  e.schluessel = d.fehler_schluessel;
+  e.werte = d.fehler_werte;
+  e.status = status;
+  return e;
+}
+
+// ⚠️ NIE DEN ROHEN TEXT DES BROWSERS. Kommt eine Anfrage gar nicht an,
+// wirft `fetch` einen `TypeError`, dessen Text der Browser setzt —
+// «Failed to fetch» in Edge und Chromium, «NetworkError …» in Firefox,
+// immer englisch. Er stand so in einer italienischen Oberflaeche.
+// `tests/test_oberflaeche.js` Punkt 78 haelt beide Wege fest.
+function fehlerText(e) {
+  if (!e) return "";
+  if (e.schluessel) return meldungText(e.message, e.schluessel, e.werte);
+  if (e instanceof TypeError) return t().verbindungWeg;
+  if (e.status) return t().httpFehler.replace("{status}", String(e.status));
+  return String(e.message || e);
+}
+
+function typOf(tag) {
+  return String(tag || "").replace(/^\[|\]$/g, "").replace(/_\d+[a-z]*$/, "");
+}
+
+function farbe(typ) {
+  if (TYPE_COLORS[typ]) return TYPE_COLORS[typ];
+  // Die Palette des Entwurfs traegt englische Gruppennamen, die Zuordnung
+  // hier deutsche. Eine Uebersetzung, damit beide bleiben duerfen.
+  const englisch = { person: "person", herkunft: "origin",
+                     anschrift: "address", erreichbar: "contact",
+                     amtlich: "official", finanzen: "finance",
+                     gesundheit: "health", verfahren: "process" };
+  const g = englisch[GRUPPE_VON[typ]];
+  if (g && GROUP_PALETTE[g]) return GROUP_PALETTE[g];
+  let n = 0;
+  for (let i = 0; i < typ.length; i++) n = (n * 31 + typ.charCodeAt(i)) % 997;
+  return TYPE_FALLBACK[n % TYPE_FALLBACK.length];
+}
+
+/* Das Thema ans Wurzelelement — oder eben NICHT.
+ *
+ * «automatisch» entfernt das Attribut, statt eines zu setzen. Nur ohne
+ * Attribut greift `@media (prefers-color-scheme: dark)`; ein
+ * `data-thema="automatisch"` waere ein dritter Zustand, den das Blatt nicht
+ * kennt.
+ */
+/* Die Adresse der Maske zur Farbwahl. Ein BILD sieht `data-thema` der Seite
+ * nicht; die Wahl reist deshalb in der Adresse, und `maske.svg` faerbt per
+ * `:target` um. «automatisch» braucht keine: dort entscheidet in der Datei
+ * `prefers-color-scheme`. */
+function maskeAdresse() {
+  return z.thema === "hell" || z.thema === "dunkel"
+    ? "maske.svg#" + z.thema : "maske.svg";
+}
+
+function themaAnwenden() {
+  // Die Reihe zeigt, welche Stufe gilt — sonst waeren es drei Knoepfe, von
+  // denen keiner sagt, wo man steht.
+  for (const stufe of THEMEN) {
+    const k = $("thema-" + stufe);
+    if (!k) continue;
+    k.classList.toggle("aktiv", z.thema === stufe);
+    k.setAttribute("aria-checked", String(z.thema === stufe));
+  }
+  const w = document.documentElement;
+  if (z.thema === "hell" || z.thema === "dunkel") {
+    w.setAttribute("data-thema", z.thema);
+  } else {
+    w.removeAttribute("data-thema");
+  }
+  // Startbildschirm und Kopf der Einseiter zeigen die Maske als `<img>`;
+  // die Kopfzeile als Hintergrund, und den stellt das Blatt um.
+  for (const b of document.querySelectorAll("img.maske")) b.src = maskeAdresse();
+}
+
+function $(id) { return document.getElementById(id); }
+
+/* --- Rueckfragen ---------------------------------------------------------
+ *
+ * ⚠️ KEIN `window.confirm`, KEIN `window.prompt`. Die Rueckfrage des
+ * Browsers traegt einen Titel, den die Seite nicht setzen kann
+ * («127.0.0.1:4141 says»), Knoepfe in der Sprache des Browsers statt der
+ * Oberflaeche («OK / Cancel» unter einer italienischen Frage) und eine
+ * feste Breite, die im schmalen Fenster ueber den Rand ragt.
+ * `tests/test_oberflaeche.js` Punkt 79 verbietet beide.
+ *
+ * `frage()` gibt ein Versprechen auf ja/nein, `eingabe()` eines auf den
+ * Text oder null. Beide gehen ueber `frageWeg`, damit die Pruefung
+ * antworten kann, ohne einen Knopf zu druecken — den Dialog selbst prueft
+ * sie getrennt.
+ */
+let frageOffen = null;
+// Schon im eigenen Dialog bestaetigt — dann nicht nochmals im Browser.
+let neuladenErlaubt = false;
+
+function frageZeigen(text, opt) {
+  const o = opt || {};
+  const s = t();
+  const mitEingabe = typeof o.vorschlag === "string";
+  // Eine noch offene Frage gilt als abgelehnt. Zwei Versprechen auf einen
+  // Dialog liessen das erste fuer immer haengen.
+  if (frageOffen) frageSchliessen(false);
+  $("frage-text").textContent = text;
+  $("frage-ja-text").textContent = mitEingabe ? s.frageOk : s.frageJa;
+  $("frage-nein-text").textContent = s.frageNein;
+  $("frage-feld").hidden = !mitEingabe;
+  $("frage-eingabe").value = mitEingabe ? o.vorschlag : "";
+  $("frage").hidden = false;
+  // Der Fokus steht auf «Abbrechen», wenn etwas verloren geht: ein
+  // versehentliches Enter soll nichts wegwerfen. Mit Eingabe im Feld.
+  if (mitEingabe) {
+    $("frage-eingabe").focus();
+    $("frage-eingabe").select();
+  } else {
+    $("frage-nein").focus();
+  }
+  return new Promise((erledigt) => {
+    frageOffen = { erledigt, mitEingabe };
+  });
+}
+
+function frageSchliessen(ja) {
+  const offen = frageOffen;
+  frageOffen = null;
+  $("frage").hidden = true;
+  if (!offen) return;
+  if (offen.mitEingabe) {
+    offen.erledigt(ja ? $("frage-eingabe").value : null);
+  } else {
+    offen.erledigt(Boolean(ja));
+  }
+}
+
+let frageWeg = frageZeigen;
+function frageErsetzen(fn) { frageWeg = fn || frageZeigen; }
+
+function frage(text) { return frageWeg(text, {}); }
+function eingabe(text, vorschlag) {
+  return frageWeg(text, { vorschlag: String(vorschlag == null ? "" : vorschlag) });
+}
+
+function el(tag, klasse, text) {
+  const e = document.createElement(tag);
+  if (klasse) e.className = klasse;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+/* --- Serverzugriff ------------------------------------------------------ */
+
+async function holeZustand() {
+  const a = await fetch("/api/zustand");
+  if (!a.ok) throw serverFehler({}, a.status);
+  return a.json();
+}
+
+async function holeTags(sprache) {
+  const a = await fetch("/api/tags?sprache=" + encodeURIComponent(sprache));
+  if (!a.ok) throw serverFehler({}, a.status);
+  return a.json();
+}
+
+async function maskiere(text) {
+  const a = await fetch("/api/anonymisieren", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text: text, woerterbuch: true,
+                           regeln: true })
+  });
+  const d = await a.json().catch(() => ({}));
+  if (!a.ok) throw serverFehler(d, a.status);
+  return d;
+}
+
+// Eine Datei wird ueber `/api/lesen` gelesen, nicht ueber
+// `/api/anonymisieren`. Dessen Dateizweig bleibt — er steht im Vertrag, und
+// die Kommandozeile braucht ihn —, aber die Oberflaeche geht ihn nicht.
+
+async function liesDatei(datei) {
+  // Ein eigener Endpunkt, der NUR liest: ein Ablegen soll nicht die ganze
+  // Kette fahren. Siehe die Begruendung an `/api/lesen` in `app/serve.py`.
+  const f = new FormData();
+  f.append("datei", datei);
+  const a = await fetch("/api/lesen", { method: "POST", body: f });
+  const d = await a.json().catch(() => ({}));
+  if (!a.ok) {
+    // Der Grund ist wichtiger als der Status: ein gescanntes PDF ohne
+    // Textebene landet hier, und der Server sagt ausdruecklich, dass ein
+    // leerer Befund KEINE Entwarnung ist.
+    const e = serverFehler(d, a.status);
+    e.hinweise = d.hinweise || [];
+    throw e;
+  }
+  return d;
+}
+
+async function zurueckwandeln(text, woerterbuch) {
+  const a = await fetch("/api/zurueckwandeln", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text: text, woerterbuch: woerterbuch }),
+  });
+  const d = await a.json().catch(() => ({}));
+  if (!a.ok) throw serverFehler(d, a.status);
+  return d;
+}
+
+async function holeVorlieben() {
+  const a = await fetch("/api/vorlieben");
+  if (!a.ok) throw serverFehler({}, a.status);
+  return a.json();
+}
+
+async function setzeVorlieben(klartext, auchBspd) {
+  const a = await fetch("/api/vorlieben", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ klartext: klartext, auch_bspd: !!auchBspd }),
+  });
+  const d = await a.json().catch(() => ({}));
+  if (!a.ok) throw serverFehler(d, a.status);
+  return d;
+}
+
+async function holeRegeln() {
+  const a = await fetch("/api/regeln");
+  if (!a.ok) throw serverFehler({}, a.status);
+  return a.json();
+}
+
+async function setzeRegeln(yaml) {
+  const a = await fetch("/api/regeln", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ yaml: yaml }),
+  });
+  const d = await a.json().catch(() => ({}));
+  if (!a.ok) throw serverFehler(d, a.status);
+  return d;
+}
+
+async function holeEinstellungen() {
+  const a = await fetch("/api/einstellungen");
+  if (!a.ok) throw serverFehler({}, a.status);
+  return a.json();
+}
+
+async function setzeEinstellungen(e) {
+  const a = await fetch("/api/einstellungen", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(e),
+  });
+  const d = await a.json().catch(() => ({}));
+  if (!a.ok) throw serverFehler(d, a.status);
+  return d;
+}
+
+async function holeVorlagen() {
+  const a = await fetch("/api/vorlagen");
+  if (!a.ok) throw serverFehler({}, a.status);
+  return a.json();
+}
+
+async function setzeVorlagen(liste) {
+  const a = await fetch("/api/vorlagen", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ vorlagen: liste }),
+  });
+  const d = await a.json().catch(() => ({}));
+  if (!a.ok) throw serverFehler(d, a.status);
+  return d;
+}

@@ -26,7 +26,7 @@ und `macho_pruefen.py` haelt fest, dass keine Datei im Buendel mehr verlangt.
 
 ⚠️ **Dieser Bau ist neu und auf einem Mac noch nicht gemessen.** Er teilt
 alles Teilbare mit `windows_bauen.py` — dieselben Listen (`DATEN`,
-`WERKZEUGE`, `draussen.txt`), dieselbe Zusammenstellung, dieselbe
+`draussen.txt`), dieselbe Zusammenstellung, dieselbe
 Importliste, dieselbe Pickle-Sperre im Modellordner —, damit die zwei
 Verpackungen nicht auseinanderlaufen. Was nur hier steht: PyInstaller als
 `.app` statt als Ordner und `hdiutil` statt Inno Setup. Die drei Punkte in
@@ -186,7 +186,7 @@ def main() -> int:
         "--workpath", str(BAU / "arbeit"),
         "--specpath", str(BAU),
     ]
-    for teil in (*wb.DATEN, "tools"):
+    for teil in wb.DATEN:
         argumente += ["--add-data",
                       f"{zwischen / teil}{trenner}maschera/{teil}"]
     argumente += ["--add-data", f"{modell}{trenner}{modell_ziel}"]

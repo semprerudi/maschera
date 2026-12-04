@@ -15,8 +15,9 @@ package). Never paste a real document or real names into an issue.
 | `MASCHERA-latest-x86_64.dmg` | macOS 13.4 or newer, Intel | 1.2 GB | included, as ONNX |
 | `ghcr.io/semprerudi/maschera:{FASSUNG}` | Docker, server | 4.2 GB | included |
 
-Checksums are in `SHA256SUMS`; SBOMs (SPDX) for the Docker image and the AppImage are
-attached. The Windows installer is still **not signed**, so Windows warns on first
+Checksums are in `SHA256SUMS`, signed with cosign (`SHA256SUMS.sigstore.json`, see the
+README); SBOMs (SPDX) for the Docker image, the AppImage, Windows and both macOS packages
+are attached. The Windows installer is still **not signed**, so Windows warns on first
 start: "More info" → "Run anyway". The macOS app is not signed either: after dragging it
 into *Applications*, run once in *Terminal*:
 `xattr -dr com.apple.quarantine /Applications/MASCHERA.app`.

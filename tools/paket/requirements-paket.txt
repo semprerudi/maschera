@@ -5,11 +5,13 @@
 # Laeufer, mit dem gemessen wird. Am Golddokument-Testset (280 Goldspannen):
 #
 #     Laeufer                     Lecks   Micro-F1   Uebermask
-#     torch      runs/ch-v71f         6      0.757         119
-#     ONNX int8  release/ch-v71f     10      0.750         123
+#     torch      runs/ch-v71f         6      0.757         121
+#     ONNX int8  release/ch-v71f     10      0.744         126
 #
-# (Gemessen am 27.11.2026 mit 2.5.0. Das Modell davor, ch-v63b, am
-# 3.10.2026 mit 1.0.1: torch 6 / 0.736 / 95, ONNX int8 13 / 0.712 / 120.)
+# (Gemessen am 4.12.2026 mit 2.7.0; am 3.12.2026 torch 6 / 0.754 / 122,
+# ONNX int8 11 / 0.745 / 125. Am 27.11.2026 mit 2.5.0: torch 6 / 0.757
+# / 119, ONNX int8 10 / 0.750 / 123. Das Modell davor, ch-v63b, am 3.10.2026
+# mit 1.0.1: torch 6 / 0.736 / 95, ONNX int8 13 / 0.712 / 120.)
 #
 # Zwei Laeufer mit eigener Fensterung, eigenen Sondertoken und eigener
 # Abschneidung koennen sich unterschiedlich verhalten, und jeder solche
@@ -45,6 +47,7 @@ jinja2>=3.1.6         # Vorlagen von Flask, siehe oben
 # kennt CVE-2024-6827 nicht: ein leerer Befund war keine Entwarnung.
 gunicorn>=27.0        # der Server im Betrieb, nicht der Entwicklungsserver
 pyyaml>=6.0           # taxonomy.yaml, patterns.yaml, eigene Regeln
+regex>=2024.11.6     # eigene Regeln mit Zeitgrenze (G13)
 tokenizers>=0.15      # wird von transformers ohnehin gezogen
 # PDF: PyMuPDF steht in `requirements-pdf.txt` und wird mit --no-deps
 # installiert (seit 2.5.1, EN-033). Hier wuerde es onnxruntime nachziehen.

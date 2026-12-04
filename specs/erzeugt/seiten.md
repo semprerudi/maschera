@@ -794,7 +794,7 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
 [
  [
   "Maskieren, KI fragen, zurückholen",
-  "MASCHERA ersetzt Namen, Adressen und Nummern durch Platzhalter, bevor dein Text zu einer KI geht. Die Antwort fügst du wieder ein, und MASCHERA setzt die echten Werte zurück. Die KI sieht deine Daten nie."
+  "MASCHERA ersetzt Namen, Adressen und Nummern durch Platzhalter, bevor dein Text zu einer KI geht. Die Antwort fügst du wieder ein, und MASCHERA setzt die echten Werte zurück. Die KI sieht nur den maskierten Text, den du geprüft hast."
  ],
  [
   "100% lokal, funktioniert auch ohne Internet",
@@ -827,7 +827,7 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
 [
  [
   "Masquer, demander à l’IA, récupérer",
-  "MASCHERA remplace les noms, adresses et numéros par des marqueurs avant que ton texte parte vers une IA. Tu recolles la réponse, et MASCHERA y remet les vraies valeurs. L’IA ne voit jamais tes données."
+  "MASCHERA remplace les noms, adresses et numéros par des marqueurs avant que ton texte parte vers une IA. Tu recolles la réponse, et MASCHERA y remet les vraies valeurs. L’IA ne voit que le texte masqué que tu as vérifié."
  ],
  [
   "100% local, fonctionne aussi sans Internet",
@@ -860,7 +860,7 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
 [
  [
   "Mascherare, chiedere all’IA, recuperare",
-  "MASCHERA sostituisce nomi, indirizzi e numeri con segnaposto prima che il tuo testo vada a un’IA. Incolli di nuovo la risposta, e MASCHERA rimette i valori reali. L’IA non vede mai i tuoi dati."
+  "MASCHERA sostituisce nomi, indirizzi e numeri con segnaposto prima che il tuo testo vada a un’IA. Incolli di nuovo la risposta, e MASCHERA rimette i valori reali. L’IA vede solo il testo mascherato che hai controllato."
  ],
  [
   "100% locale, funziona anche senza Internet",
@@ -893,7 +893,7 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
 [
  [
   "Mask, ask the AI, restore",
-  "MASCHERA replaces names, addresses and numbers with placeholders before your text goes to an AI. You paste the answer back, and MASCHERA puts the real values back in. The AI never sees your data."
+  "MASCHERA replaces names, addresses and numbers with placeholders before your text goes to an AI. You paste the answer back, and MASCHERA puts the real values back in. The AI only sees the masked text you have checked."
  ],
  [
   "100% local, works without internet too",

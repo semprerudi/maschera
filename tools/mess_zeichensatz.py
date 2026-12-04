@@ -40,7 +40,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from packs.ch.generators.identifiers import gen_ahvn13  # noqa: E402
+from packs.ch.generators.identifiers import gen_ahvn13
 
 # Der amtliche Satz laut docs/ZEICHENSATZ.md. Latin Extended-B ist NICHT
 # dabei: das rumaenische `ș` (U+0219) liegt ausserhalb, das aehnlich
@@ -123,7 +123,7 @@ def proben_schreiben(ziel: Path) -> int:
         })
 
     erwartet.extend(kennzahlproben_schreiben(ziel))
-    # ⚠️ Endung `.mess` und NICHT `.json`. `tools/dokumente.py` fuehrt
+    # ⚠️ Endung `.mess` und NICHT `.json`. `core/dokumente.py` fuehrt
     # `.json` — und `""` — in `TEXTENDUNGEN`: die Zuordnungsdatei wurde im
     # ersten echten Lauf selbst durch die Kette geschickt. 38 419 Zeichen,
     # 924 Fundstellen, Modellzeit fuer nichts, und die Zeile «Tags
@@ -381,8 +381,8 @@ def main() -> int:
         print("Alle Namen und Nummern sind erfunden.")
         print()
         print("Naechster Schritt — dieser braucht das Modell:")
-        print(f"  python3 tools/filter_document.py --model runs/ch-v71f \\")
-        print(f"      --ohne-regeln --ohne-vorlieben --knapp \\")
+        print("  python3 tools/filter_document.py --model runs/ch-v71f \\")
+        print("      --ohne-regeln --ohne-vorlieben --knapp \\")
         print(f"      --bericht {ziel}/bericht.json {ziel}")
     if args.auswerten:
         return auswerten(Path(args.auswerten))

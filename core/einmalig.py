@@ -22,8 +22,11 @@ Betriebssystem ihn beim Neustart selbst wegraeumt.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import os
 import socket
+import tempfile
 import threading
 from pathlib import Path
 
@@ -64,11 +67,23 @@ def sockelpfad() -> Path:
         return Path(lauf) / "maschera.sock"
     # Rueckfall mit der Benutzerkennung im Namen. Ein fester Name unter
     # `/tmp` waere auf einer Maschine mit zwei Anwendern der Sockel des
-    # jeweils anderen.
-    return Path("/tmp") / f"maschera-{os.getuid()}.sock"
+    # jeweils anderen. In einem eigenen Ordner mit 0700, nicht direkt in
+    # `/tmp`: dort koennte ein anderer Anwender die Datei vorher anlegen
+    # (Gesamtanalyse 1.12.2026, G12).
+    return (Path(tempfile.gettempdir()) / f"maschera-{os.getuid()}"
+            / "maschera.sock")
 
 
-def _verbinde(pfad: Path, windows: bool | None = None):
+def _privat(ordner: Path) -> bool:
+    """Gehoert der Ordner uns, und kommt niemand sonst hinein?"""
+    try:
+        st = ordner.stat()
+    except OSError:
+        return False
+    return st.st_uid == os.getuid() and not (st.st_mode & 0o077)
+
+
+def _verbinde(pfad: Path, windows: bool | None = None) -> socket.socket | None:
     """Zur laufenden Fassung verbinden. `None`, wenn keine da ist.
 
     `windows` ist ausdruecklich uebergebbar, damit die Pruefung den
@@ -82,6 +97,11 @@ def _verbinde(pfad: Path, windows: bool | None = None):
             s.settimeout(1.0)
             s.connect(("127.0.0.1", port))
         else:
+            # Ein Sockel in einem fremden oder offenen Ordner zaehlt nicht:
+            # sonst haelt ein anderer Anwender MASCHERA mit einer eigenen
+            # Datei vom Start ab.
+            if not _privat(pfad.parent):
+                return None
             s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
             s.settimeout(1.0)
             s.connect(str(pfad))
@@ -90,7 +110,7 @@ def _verbinde(pfad: Path, windows: bool | None = None):
         return None
 
 
-def _horche_auf(pfad: Path, windows: bool | None = None):
+def _horche_auf(pfad: Path, windows: bool | None = None) -> socket.socket:
     """Den Horcher aufmachen. Wirft `OSError`, wenn es nicht geht."""
     windows = WINDOWS if windows is None else windows
     pfad.parent.mkdir(parents=True, exist_ok=True)
@@ -102,8 +122,15 @@ def _horche_auf(pfad: Path, windows: bool | None = None):
         # Nummer da, auf der noch niemand horcht.
         pfad.write_text(str(horcher.getsockname()[1]), encoding="utf-8")
         return horcher
+    if pfad.parent.name == f"maschera-{os.getuid()}":
+        # Unser eigener Rueckfallordner: `mkdir` beachtet die umask, daher
+        # die Rechte ausdruecklich. Gehoert er jemand anderem, wirft das.
+        pfad.parent.chmod(0o700)
+    if not _privat(pfad.parent):
+        raise OSError(f"{pfad.parent} ist nicht privat (Besitzer oder Rechte)")
     horcher = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     horcher.bind(str(pfad))
+    os.chmod(pfad, 0o600)
     horcher.listen(4)
     return horcher
 
@@ -138,7 +165,7 @@ def laeuft_schon(pfad: Path | None = None,
     return finally_gesendet
 
 
-def horche(bei_zeigen, pfad: Path | None = None,
+def horche(bei_zeigen: Callable[[], None], pfad: Path | None = None,
            windows: bool | None = None) -> threading.Thread | None:
     """Auf zweite Starts horchen. `bei_zeigen()` laeuft im HORCHFADEN.
 
@@ -160,7 +187,7 @@ def horche(bei_zeigen, pfad: Path | None = None,
         print(f"  ⚠ Einmal-Start nicht gesichert ({type(e).__name__}: {e})")
         return None
 
-    def schleife():
+    def schleife() -> None:
         while True:
             try:
                 verbindung, _ = horcher.accept()

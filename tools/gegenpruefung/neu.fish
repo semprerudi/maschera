@@ -15,6 +15,12 @@
 #                 hiessen achtmal hin und her).
 #   tag           ohne --kandidat: Release-Tag, Vorgabe der neueste auf GitHub
 #   pruefer-name  steht im Dateinamen des Berichts, Vorgabe: gemini
+#   --gesamt      Gesamtanalyse statt Bereiche: auftrag-gesamt.md (Code,
+#                 Architektur, Tests, Doku, Lieferkette, GitHub, Hugging
+#                 Face, Prozess). Mit Tag: prueft das Veroeffentlichte.
+#   --ordner O    Pruefordner statt ~/pruefung, etwa ~/pruefung-lokal fuer
+#                 ein lokales Modell neben Antigravity. Eigenes venv und
+#                 eigene Modellkopie; die Berichte gehen an denselben Ort.
 #
 # Ein zweites Modell (Gemini in Antigravity, ein lokales Modell) prueft den
 # OEFFENTLICHEN Stand, nie diesen Arbeitsbaum: hier liegen interne Dokumente
@@ -37,10 +43,14 @@
 
 set -l BEREICHE pdf word mail api muster regeln oberflaeche pakete
 
-argparse 'k/kandidat' 'b/bereich=' -- $argv
+argparse 'k/kandidat' 'b/bereich=' 'g/gesamt' 'o/ordner=' -- $argv
 or exit 1
 
 set -l basis $HOME/pruefung
+if set -q _flag_ordner
+    set basis (path resolve -- $_flag_ordner)
+    mkdir -p $basis; or exit 1
+end
 set -l hier (path dirname (path resolve (status filename)))
 set -l projekt (path resolve $hier/../..)
 set -l repo https://github.com/semprerudi/maschera
@@ -60,6 +70,11 @@ if set -q _flag_bereich; and test "$_flag_bereich" != alle
 end
 if test "$bereich" = alle
     set bereich (string join ", " $BEREICHE)
+end
+set -l auftrag auftrag.md
+if set -q _flag_gesamt
+    set auftrag auftrag-gesamt.md
+    set bereich "Gesamtanalyse, Teile A bis I"
 end
 
 set -l wer gemini
@@ -100,7 +115,7 @@ if not test -L $basis/berichte
     end
     ln -s $berichte $basis/berichte
 end
-cp $hier/auftrag.md $basis/auftrag.md
+cp $hier/$auftrag $basis/auftrag.md
 rm -rf $basis/maschera
 if set -q _flag_kandidat
     # Dasselbe Werkzeug, das den Ordner fuer GitHub fuellt: nichts Internes.
@@ -168,11 +183,11 @@ printf '%s\n' \
     "1. Lies `auftrag.md` ganz und fuehre ihn aus." \
     "2. Bericht: `berichte/"(path basename $datei)"`. Die ersten Zeilen" \
     "   stehen schon da; nicht aendern, darunter schreiben." \
-    "3. Bereiche der vertieften Pruefung, nacheinander: $bereich." \
+    "3. Schwerpunkt, nacheinander: $bereich." \
     "4. Python: `venv/bin/python`, Code in `maschera/`, Modell in `maschera/runs/`." \
     "5. Arbeite alles in einem Zug ab, ohne Rueckfrage. Schreibe nach jedem" \
     "   Schwerpunkt den Zwischenstand in den Bericht." > $basis/START.md
 
-echo "Bereit. In Antigravity den Ordner $basis oeffnen und sagen:"
+echo "Bereit. Das pruefende Modell im Ordner $basis starten und sagen:"
 echo
 echo "  Lies START.md und fuehre es aus."

@@ -24,6 +24,7 @@ jinja2>=3.1.6
 # KEIN gunicorn: das Flatpak startet nur das Fenster (`maschera-start` ->
 # app/fenster.py), der Dienst laeuft im Abbild (Gegenpruefung 28.11.2026).
 pyyaml>=6.0               # taxonomy.yaml, patterns.yaml, eigene Regeln
+regex>=2024.11.6          # eigene Regeln mit Zeitgrenze (G13)
 tokenizers>=0.15
 # PDF: PyMuPDF steht in `requirements-pdf.txt` und wird mit --no-deps
 # installiert (seit 2.5.1, EN-033). Hier wuerde es onnxruntime nachziehen.

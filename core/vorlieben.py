@@ -14,28 +14,42 @@ Zwei Wachen gehen ueber ein einfaches Abschalten hinaus — beide unter
 """
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from packs import Pack
+
 import json
 from pathlib import Path
 
 # Ort nach XDG, nie im Projektverzeichnis — siehe `core/pfade.py`.
 from core import hinweise, pfade
 
-PFAD = pfade.konfig("klartext.json")
+# Aufgeloest beim Aufruf, nicht beim Import (seit 2.7.0, Gesamtanalyse G4):
+# ein spaeter gesetztes XDG_CONFIG_HOME galt sonst nicht fuer das Schreiben.
+# `PFAD` bleibt als Uebersteuerung, die Pruefungen setzen ihn auf einen
+# Wegwerfordner; `None` heisst «der Ort nach XDG».
+PFAD: Path | None = None
+
+
+def pfad() -> Path:
+    """Wohin gelesen und geschrieben wird."""
+    return PFAD if PFAD is not None else pfade.konfig("klartext.json")
 
 
 class Abgelehnt(hinweise.Abgelehnt):
     """Eine Vorliebe, die so nicht gesetzt werden darf."""
 
 
-def _bspd_tags(pack) -> set[str]:
+def _bspd_tags(pack: Pack) -> set[str]:
     return {t.tag for t in pack.get_tags() if t.bspd}
 
 
-def _alle_tags(pack) -> set[str]:
+def _alle_tags(pack: Pack) -> set[str]:
     return {t.tag for t in pack.get_tags()}
 
 
-def pruefe(tags: set[str], pack, auch_bspd: bool = False) -> set[str]:
+def pruefe(tags: set[str], pack: Pack, auch_bspd: bool = False) -> set[str]:
     """WACHEN — was `--ohne` nicht darf.
 
     1. **Unbekannte Tags werden abgelehnt, nicht ignoriert.** Ein Tippfehler
@@ -75,10 +89,10 @@ def pruefe(tags: set[str], pack, auch_bspd: bool = False) -> set[str]:
 def lade() -> set[str]:
     """Gespeicherte Vorlieben. Fehlt oder kaputt -> leere Menge.
 
-    Gelesen wird von `PFAD`, demselben Ort, an den `speichere` schreibt.
+    Gelesen wird von `pfad()`, demselben Ort, an den `speichere` schreibt.
     """
     try:
-        roh = json.loads(PFAD.read_text(encoding="utf-8"))
+        roh = json.loads(pfad().read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return set()
     # Gueltiges JSON, aber kein Objekt (`[]`, `null`) oder keine Tagliste:
@@ -89,16 +103,34 @@ def lade() -> set[str]:
     return {t for t in werte if isinstance(t, str)}
 
 
-def speichere(tags: set[str], pack, auch_bspd: bool = False) -> Path:
+def kaputt() -> bool:
+    """Liegt eine Datei da, die `lade` nicht lesen kann?
+
+    `lade` faellt dann still auf leer zurueck, damit das Werkzeug benutzbar
+    bleibt. Die Schnittstelle sagt es aber (Gesamtanalyse 1.12.2026, G6):
+    sonst sieht eine verdorbene Datei aus wie keine.
+    """
+    if not pfad().exists():
+        return False
+    try:
+        roh = json.loads(pfad().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return True
+    if not isinstance(roh, dict) or not isinstance(roh.get("klartext", []), list):
+        return True
+    return False
+
+
+def speichere(tags: set[str], pack: Pack, auch_bspd: bool = False) -> Path:
     tags = pruefe(set(tags), pack, auch_bspd)
-    PFAD.parent.mkdir(parents=True, exist_ok=True)
-    PFAD.write_text(
+    pfad().parent.mkdir(parents=True, exist_ok=True)
+    pfad().write_text(
         json.dumps({"klartext": sorted(tags)}, ensure_ascii=False, indent=2)
         + "\n", encoding="utf-8")
-    return PFAD
+    return pfad()
 
 
-def legende(pack) -> str:
+def legende(pack: Pack) -> str:
     """Welche Tags es gibt, was sie bedeuten, welche heikel sind.
 
     Ohne solche Liste ist `--ohne` unbenutzbar: man muesste die Tagnamen
@@ -113,5 +145,5 @@ def legende(pack) -> str:
                  f"{(t.budget or '—'):>8}{marke}")
     z.append("")
     z.append("⚠ markierte Tags brauchen zusaetzlich --auch-bspd.")
-    z.append(f"Dauerhaft merken: --klartext-merken. Datei: {PFAD}")
+    z.append(f"Dauerhaft merken: --klartext-merken. Datei: {pfad()}")
     return "\n".join(z)

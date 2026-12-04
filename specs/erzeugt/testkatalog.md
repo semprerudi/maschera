@@ -7,27 +7,28 @@ Jede Prüfung mit ihren Punkten. Die Kennung `T-<DATEI>-<PUNKT>` ist stabil, sol
 | Prüfung | Punkte | Meldungen |
 |---|---:|---:|
 | `tests/test_alignment.py` | 9 | 21 |
-| `tests/test_api.py` | 43 | 255 |
-| `tests/test_app.py` | 24 | 113 |
+| `tests/test_api.py` | 44 | 274 |
+| `tests/test_app.py` | 25 | 116 |
 | `tests/test_befunde.py` | 7 | 8 |
+| `tests/test_browser.py` | 8 | 19 |
 | `tests/test_ch_checksums.py` | 4 | 10 |
 | `tests/test_dist_frisch.py` | 4 | 4 |
-| `tests/test_dokumente_docx.py` | 18 | 74 |
-| `tests/test_evaluate.py` | 8 | 21 |
-| `tests/test_fenster.py` | 36 | 237 |
+| `tests/test_dokumente_docx.py` | 19 | 77 |
+| `tests/test_evaluate.py` | 9 | 27 |
+| `tests/test_fenster.py` | 42 | 278 |
 | `tests/test_gold_berufe.py` | 3 | 14 |
 | `tests/test_gold_ersetzen.py` | 7 | 17 |
 | `tests/test_gold_markup.py` | 7 | 15 |
 | `tests/test_goldpfad.py` | 7 | 10 |
-| `tests/test_inference.py` | 6 | 39 |
+| `tests/test_inference.py` | 6 | 58 |
 | `tests/test_injector.py` | 10 | 18 |
 | `tests/test_labelvertrag_eingefroren.py` | 5 | 8 |
 | `tests/test_langes_dokument.py` | 4 | 8 |
 | `tests/test_mail.py` | 14 | 83 |
 | `tests/test_masking.py` | 12 | 18 |
-| `tests/test_modell.py` | 16 | 54 |
-| `tests/test_oberflaeche.js` | 100 | 605 |
-| `tests/test_patterns.py` | 12 | 19 |
+| `tests/test_modell.py` | 17 | 59 |
+| `tests/test_oberflaeche.js` | 102 | 625 |
+| `tests/test_patterns.py` | 13 | 26 |
 | `tests/test_rauschen.py` | 7 | 15 |
 | `tests/test_regressionen.py` | 1 | 14 |
 | `tests/test_scan_pdf.py` | 11 | 41 |
@@ -35,11 +36,12 @@ Jede Prüfung mit ihren Punkten. Die Kennung `T-<DATEI>-<PUNKT>` ist stabil, sol
 | `tests/test_schriften.py` | 6 | 15 |
 | `tests/test_specs.py` | 12 | 34 |
 | `tests/test_streuung.py` | 4 | 12 |
-| `tests/test_user_rules.py` | 12 | 48 |
-| `tests/test_varianten.py` | 3 | 8 |
-| `tests/test_vertrauen.py` | 9 | 16 |
-| `tests/test_vorlieben.py` | 6 | 16 |
-| **Summe** | **428** | **1870** |
+| `tests/test_typen.py` | 0 | 0 |
+| `tests/test_user_rules.py` | 13 | 54 |
+| `tests/test_varianten.py` | 4 | 11 |
+| `tests/test_vertrauen.py` | 9 | 17 |
+| `tests/test_vorlieben.py` | 7 | 18 |
+| **Summe** | **453** | **2024** |
 
 ## `tests/test_alignment.py`
 
@@ -296,9 +298,9 @@ Die Endpunkte aus `specs/07_api.md`.
 ### T-API-17: Die Schriftgroessen haben vier Verwalter, die sich einig sind
 
 - kein Auswahlfeld fuer die Schriftgroesse im HTML
-- keine GROESSEN in maschera.js
+- keine GROESSEN in app/static/js/einstellungen.js
 - das Auswahlfeld bietet …, der Server nimmt …
-- maschera.js kennt …, der Server nimmt …
+- app/static/js/ kennt …, der Server nimmt …
 - API_OBERFLAECHE.md nennt …, der Server nimmt …
 - … Sprachgruppen statt 2 (Kopf, Willkommen)
 - ein Sprachknopf steht ausserhalb der Sprachgruppen
@@ -337,7 +339,7 @@ Die Endpunkte aus `specs/07_api.md`.
 
 ### T-API-20: Der Einstellungsdialog schickt JEDES Feld zurueck
 
-- sichereEinstellungen() in maschera.js nicht gefunden
+- sichereEinstellungen() in app/static/js/einstellungen.js nicht gefunden
 - sichereEinstellungen() schickt … nicht mit, der Server setzt das Feld beim Schliessen des Dialogs auf die Vorgabe
 - die Probe kennt … nicht wie die Vorgabe
 - «…» steht in der Probe auf dem Vorgabewert und beweist nichts
@@ -348,8 +350,8 @@ Die Endpunkte aus `specs/07_api.md`.
 
 - die Oberflaeche bietet unter «…» gar nichts an
 - … bietet …, der Server nimmt …
-- kein … in maschera.js
-- maschera.js kennt fuer … …, der Server nimmt …
+- kein … in app/static/js/einstellungen.js
+- app/static/js/ kennt fuer … …, der Server nimmt …
 - die Oberflaeche kennt den Fenstermodus «…» nicht
 - serve.py schreibt die Themenliste ein zweites Mal aus
 - alte Schrift «sans» wird abgewiesen statt umgesetzt, lade() verwirft dann alle Einstellungen
@@ -393,7 +395,8 @@ Die Endpunkte aus `specs/07_api.md`.
 - MASCHERA_WIRT=* warnt nicht
 - ein benannter Wirt loest die Warnung aus
 - ohne Variable warnt wirt_warnung (dafuer gibt es die andere)
-- … gibt die Warnung nicht aus
+- … gibt die Warnung nicht aus: …
+- app/wsgi.py gibt die Warnung nicht aus: …
 
 ### T-API-26: Der Name einer hochgeladenen Datei wird nie zum Pfad
 
@@ -458,7 +461,9 @@ Die Endpunkte aus `specs/07_api.md`.
 - leere Mail: … …
 - … liegt nicht im Temporaerordner
 - … mit [] in der Datei: …
+- …: kaputte Datei nicht gemeldet
 - Maskieren mit [] in …: …
+- …: heile oder fehlende Datei als kaputt gemeldet
 
 ### T-API-36: Gegenpruefung 28.11.2026: kaputter Origin, ohne-Typen, kurze Pfade, Einstellungen, Regeldatei
 
@@ -480,6 +485,25 @@ Die Endpunkte aus `specs/07_api.md`.
 - … ohne no-store
 - auch_bspd=… gilt als ja: …
 - auch_bspd='oui' gilt nicht: …
+
+### T-API-38: Gesamtanalyse 1.12.2026: eine Datei je Anfrage, ehrlicher Hinweis ohne Woerterbuch
+
+- …: zwei Dateien nicht abgewiesen: … …
+- …: zwei Dateien unter einem Feld nicht abgewiesen: …
+- eine Datei abgewiesen: …
+- Hinweis verspricht Anonymisierung: …
+- Uebertriebene Zusage steht noch da: …
+- Impressum nennt … nicht in allen Sprachen
+- Origin in Grossbuchstaben als fremd abgewiesen: …
+- fremder Origin nicht abgewiesen: …
+- paket unbekannt: …
+- system zu genau oder mit Pfad: …
+- straffen: …
+- ein Text ohne Leerzeilen wurde veraendert
+- ein Absatz wurde angetastet
+- Leerzeilen nicht zusammengefasst: …
+- Spanne zeigt nicht in den gestrafften Text: …
+- Lesen strafft nicht: …
 
 ## `tests/test_app.py`
 
@@ -537,12 +561,12 @@ Auslieferung der Oberflaeche, C1.
 
 ### T-APP-10: Die Oberflaechenlogik wird ausgeliefert
 
-- /maschera.js -> …
+- /js/… -> …
 - falscher Typ: …
 - ruft /api/anonymisieren nicht auf
-- maschera.js benutzt innerHTML
-- maschera.js benutzt outerHTML
-- maschera.js benutzt insertAdjacentHTML
+- die Oberflaeche benutzt innerHTML
+- die Oberflaeche benutzt outerHTML
+- die Oberflaeche benutzt insertAdjacentHTML
 
 ### T-APP-11: Maskieren laeuft ueber die Kette, nicht im Browser
 
@@ -555,7 +579,7 @@ Auslieferung der Oberflaeche, C1.
 
 - … Platzhalter im Text, … Spannen
 - Platzhalter passt nicht aufs Muster: …
-- maschera.js kennt das Platzhaltermuster nicht
+- app/static/js/ kennt das Platzhaltermuster nicht
 
 ### T-APP-13: Woerterbuch und Kennzahlen kommen mit
 
@@ -670,6 +694,12 @@ Auslieferung der Oberflaeche, C1.
 - … zeichnet das Symbol nicht ueber core/symbol.py
 - fenster.py: Ablagefach oder Fenster zeichnen die rohe Maske
 
+### T-APP-24: Der WSGI-Einstieg verhaelt sich, wie er sagt (Gesamtanalyse G17)
+
+- wsgi ohne Modellangabe lief an: rc=…
+- wsgi mit unbekanntem Pack lief an: rc=…
+- wsgi ohne Modell antwortet nicht wie erwartet: rc=… … …
+
 ## `tests/test_befunde.py`
 
 Zwei gemessene Befunde: Gesetzesdatum und die `&`-Spanne.
@@ -702,6 +732,53 @@ Zwei gemessene Befunde: Gesetzesdatum und die `&`-Spanne.
 
 - kein einziges Tag ohne Schwelle, dann misst diese Pruefung nichts mehr und die Begruendung oben ist veraltet
 - Vertrauensliste bricht bei …: …
+
+## `tests/test_browser.py`
+
+Die Oberflaeche in einem echten Browser (seit 2.7.0, Gesamtanalyse G17).
+
+### T-BROWSER-1: Die Seite laedt ohne Fehler, alle Teile sind da
+
+- nur … Skripte geladen: …
+- Konsole meldet: …
+
+### T-BROWSER-2: Was `hidden` traegt, ist wirklich unsichtbar
+
+- beim Start sichtbar trotz hidden: …
+- im Einstellungsdialog sichtbar trotz hidden: …
+
+### T-BROWSER-3: Die Tabulatortaste bleibt im offenen Dialog (G9)
+
+- Fokus verliess den Dialog: …
+- mit Shift+Tab verliess der Fokus den Dialog
+
+### T-BROWSER-4: Mit der Tastatur traegt der fokussierte Knopf einen Rahmen
+
+- kein sichtbarer Fokusrahmen an …
+- nach dem Schliessen sichtbar trotz hidden: …
+
+### T-BROWSER-5: Beispiel maskieren, auch ohne Modell bleibt keine Pruefziffer offen
+
+- keine Pruefsummen-Platzhalter im Ergebnis: …
+- eine AHV-Nummer steht im Klartext
+- Konsole nach dem Maskieren: …
+
+### T-BROWSER-6: Auf dem Handy rollt nichts seitwaerts
+
+- …: …
+- auf dem Handy sichtbar trotz hidden: …
+
+### T-BROWSER-7: Vier Sprachen und dunkel: nichts rollt seitwaerts, nichts Verstecktes zeigt sich
+
+- …, dunkel: …
+- …, dunkel: sichtbar trotz hidden: …
+- dunkel gewuenscht, Hintergrund ist …
+- Konsole nach dem Sprachwechsel: …
+
+### T-BROWSER-8: Lage am Bildschirm: Einpflegen links, Sendehinweis ganz lesbar
+
+- «Vokabular einpflegen» steht nicht links: …
+- …, …: Sendehinweis nicht ganz lesbar: …
 
 ## `tests/test_ch_checksums.py`
 
@@ -881,6 +958,12 @@ DOCX einlesen, ohne neue Abhaengigkeit, ohne Word, ohne Beispieldatei.
 - Alternativtext nicht gemeldet: …
 - Stile als nicht gelesen gemeldet: …
 
+### T-DOKUMENTE-DOCX-18: Ein Teil, der sich nicht entpacken laesst, wird gemeldet
+
+- Rumpf nicht gelesen: …
+- unlesbarer Teil nicht gemeldet: …
+- heile Datei falsch gemeldet: …
+
 ## `tests/test_evaluate.py`
 
 Test der Auswertung (SPEC §4, §11).
@@ -929,6 +1012,15 @@ Test der Auswertung (SPEC §4, §11).
 - Ausnahme … = … ist identisch mit Budget …. Eine Ausnahme, die nichts aendert, ist keine, streichen statt eintragen.
 - Schwellen-Ausnahme … ist in taxonomy.yaml nicht mit einer Messung begruendet
 - … Ausnahmen, ab hier ist das Budget keine Vereinfachung mehr, sondern eine Liste
+- Anfuehrungszeichen als Leck gezaehlt: …
+- ein offener Buchstabe wurde nicht als Leck gezaehlt
+- Aufteilung falsch: Art …, zu viel …
+
+### T-EVALUATE-8: Das Kalibrierwerkzeug waehlt nach Leckgewicht, nicht nach Leckzahl
+
+- waehlt nach Leckzahl statt Gewicht: …
+- bei Gleichstand gewinnt nicht die niedrigere Schwelle
+- bei gleichem Gewicht entscheidet nicht die Uebermaskierung
 
 ## `tests/test_fenster.py`
 
@@ -996,20 +1088,25 @@ Das eigene Fenster: Adresse, Port und dass die Wahl bleibt.
 - benenne() bricht ab: …
 - der Kernname ist …, erwartet 'maschera', `killall maschera` findet den Prozess sonst nicht
 - benenne() konnte gar nichts setzen
-- app/… benennt den Prozess nicht, auf diesem Weg heisst er weiter `python`, und `killall python` trifft alles andere mit
+- app/… heisst als Prozess …, nicht 'maschera', `killall python` trifft dann alles andere mit: …
+- app/fenster.py benennt den Prozess nicht
 
-### T-FENSTER-12: Jede Verpackung nimmt dieselben tools/-Dateien mit
+### T-FENSTER-12: Der Dienst importiert nichts aus tools/, keine Verpackung nimmt etwas daraus mit
 
-- nur … aus tools/ gefunden, die Ableitung greift nicht mehr
-- … nimmt … nicht mit, das faellt nicht beim Bauen auf, sondern beim ersten Start
+- app/ importiert aus tools/: …
+- … legt tools/ noch auf den Suchpfad
+- … nimmt noch … aus tools/ mit
 - draussen.txt fuehrt nur … Eintraege, geleert?
+- draussen.txt laesst die Generatoren samt injector.py nicht draussen
 - der Windows-Zwischenstand enthaelt …
-- Windows nimmt aus tools/ … mit, noetig …
+- Windows nimmt tools/ noch mit
+- Windows nimmt den Dokumentleser oder den Mitschreiber nicht mit
 - Bytecode im Windows-Zwischenstand: …
 - … laesst … nicht weg, Werkstattdateien fahren zum Anwender (siehe draussen.txt)
 - … liefert … nicht mit
 - … nennt sich in der ERSTEN Fassungsangabe …, app/serve.py sagt …, zwei Fassungen fuer ein Paket
 - keine Fassungsangabe in tools/paket/ gefunden, metainfo.xml traegt eine, die Suche greift nicht mehr
+- SECURITY.md nennt …, VERSION … gehoert zu …
 
 ### T-FENSTER-13: Wer aus der Maske ein Symbol macht, legt sie aufs Quadrat
 
@@ -1109,6 +1206,10 @@ Das eigene Fenster: Adresse, Port und dass die Wahl bleibt.
 - die tote Sockeldatei wird nicht weggeraeumt
 - `main()` fragt nicht, ob schon eine laeuft
 - die Frage nach der laufenden App kommt erst nach der Portpruefung, dann fragt der Dialog wieder nach einem anderen Port
+- Sockel hat … statt 0600
+- Horcher in einem offenen Ordner gestartet
+- Verbindung in einen offenen Ordner gilt als laufende App
+- Rueckfall nicht im eigenen Ordner: …
 
 ### T-FENSTER-20: Das Fenster traegt die Maske, nicht das W
 
@@ -1198,11 +1299,22 @@ Das eigene Fenster: Adresse, Port und dass die Wahl bleibt.
 - release.yml startet nicht nur bei einem Tag: …
 - release.yml legt auch im Probelauf ein Release an
 - release.yml pusht das Abbild auch im Probelauf
+- release.yml setzt im Job docker schon Namen auf das Abbild
+- release.yml benennt das Abbild nicht erst nach dem Release
+- release.yml: Job abbild setzt :latest nicht oder signiert nicht
+- release.yml: Job docker hat noch das Recht zum Signieren
+- release.yml: SHA256SUMS wird nicht signiert
+- release.yml: keine SBOM fuer …
+- release.yml: kein Job tests aus tests.yml
+- release.yml: Job … baut ohne gruene Pruefungen
+- Dockerfile: Grundabbild nicht auf einen Digest festgelegt: …
+- release.yml: trivy fehlt, ohne feste Fassung, Pruefsumme oder Abbruch
 - release.yml baut das Abbild ohne `pull: true`
 - der Signatur-Workflow startet nicht nur von Hand: …
 - abbild-signieren.yml setzt ${{ … }} direkt in ein Skript
 - abbild-signieren.yml: Rechte des Jobs …
-- der Testlauf startet bei etwas anderem als Push und Pull Request: …
+- der Testlauf startet bei etwas anderem als Push, Pull Request und dem Release: …
+- tests.yml: Job tests oder ruff fehlt
 - dependabot.yml hat keinen pip-Eintrag mehr
 - dependabot.yml: pip … hebt die Untergrenze auf die neueste Fassung an
 
@@ -1219,8 +1331,7 @@ Das eigene Fenster: Adresse, Port und dass die Wahl bleibt.
 
 ### T-FENSTER-31: Keine Telemetrie von Bibliotheken
 
-- …: ORT_DISABLE_TELEMETRY wird nicht gesetzt
-- …: ORT_DISABLE_TELEMETRY steht erst nach einem fremden Import
+- …: beim ersten fremden Import fehlten Schalter: …
 - AppRun setzt ORT_DISABLE_TELEMETRY nicht
 - Dockerfile setzt ORT_DISABLE_TELEMETRY nicht
 - core/inference.py schaltet die Telemetrie von onnxruntime nicht ab
@@ -1278,6 +1389,46 @@ Das eigene Fenster: Adresse, Port und dass die Wahl bleibt.
 - die AppImage behaelt pip
 - das Flatpak bringt gunicorn mit, startet aber nie den Dienst
 - windows_bauen.importe liest die Werkstattdateien aus draussen.txt mit
+
+### T-FENSTER-36: Gesamtanalyse 1.12.2026 (G10): Startfehler im Fenster maskiert, mit CSP
+
+- Fehlertext als HTML eingesetzt: …
+- Fehlertext fehlt oder anders maskiert
+- Fehlerseite ohne eigene CSP
+- main setzt den Fehlertext wieder selbst ins HTML
+
+### T-FENSTER-37: Gesamtanalyse 1.12.2026 (G5): ruff mit festen Regeln und festem Job
+
+- pyproject.toml: ruff prueft nicht F und E9: …
+- tests.yml: kein Job ruff mit fester Fassung
+
+### T-FENSTER-38: AppImage: Update-Angabe im GitHub-Format, damit Paketmanager die Quelle kennen
+
+- appimage_bauen.fish setzt keine gh-releases-zsync-Angabe
+- release.yml baut die AppImage nicht mit der GitHub-Adresse
+
+### T-FENSTER-39: Bruecke im eigenen Fenster ohne new Function (CSP script-src 'self')
+
+- api.js der installierten pywebview baut die Bruecke noch mit new Function
+- Ersatz ruft _checkValue/_jsApiCallback nicht mit dem Namen
+- einrichten() meldet keinen Erfolg
+- eingehaengte load_js_files liefert …
+- ohne util meldet einrichten() Erfolg
+- fenster.py richtet die Bruecke nicht vor webview.start ein
+- CSP erlaubt unsafe-eval
+- create_window ohne text_select=True: pywebview sperrt sonst die Textauswahl per Inline-Stil
+
+### T-FENSTER-40: Testlaeufer: --nur waehlt aus, --streng macht Uebersprungenes zum Fehler
+
+- ohne --streng: rc=…, …
+- mit --streng: rc=… statt 1
+- --nur waehlte nicht genau eine Pruefung
+
+### T-FENSTER-41: Ballast der Python-Umgebung: eine Liste, beide Bauwege lesen sie
+
+- ballast.txt ist leer
+- das Dockerfile liest ballast.txt nicht
+- appimage_bauen.fish liest ballast.txt nicht
 
 ## `tests/test_gold_berufe.py`
 
@@ -1436,8 +1587,9 @@ Test der Stufenzusammenfuehrung (SPEC §3, §4).
 ### T-INFERENCE-2: Stufe-1-Override in beide Richtungen
 
 - gueltige AHV-Nummer muss auch ohne Modell maskiert werden
-- ungueltige Pruefziffer muss verworfen werden, trotz p=0.99
+- ungueltige Pruefziffer ohne Etikett muss verworfen werden, trotz p=0.99
 - Grund nicht vermerkt: …
+- ungueltige Pruefziffer MIT AHV-Etikett muss maskiert werden
 
 ### T-INFERENCE-3: Stufenvorrang bei Ueberlappung
 
@@ -1483,6 +1635,24 @@ Test der Stufenzusammenfuehrung (SPEC §3, §4).
 - die laengere Spanne gewinnt nicht mehr: …
 - «fille» im Klartext: …
 - der Name verliert: …
+- Aktenzeichen nicht ganz: …
+- ein blosser Strich wurde als Aktenzeichen behalten
+- der Punkt am Satzende gehoert zum Aktenzeichen
+- …: … fehlt in …
+- ein blosser Punkt wurde maskiert
+- «Der» allein wurde maskiert
+- der Nachname «Le» neben einem Vornamen fiel weg
+- das Kuerzel «ET» fiel weg
+- «Traktanden» allein wurde maskiert
+- «TRAKTANDEN:» wurde maskiert
+- «Procès-verbal» allein wurde maskiert
+- die Feldbezeichnung «Vorsitz» wurde maskiert
+- ein Firmenname mit Gliederungswort fiel weg
+- die ORG-Spanne wurde angetastet: …
+- Rest des Berufs im Klartext: …
+- «…» steht mit ORG/JOBTITLE im Klartext da: …
+- Treffer beginnt mit einem Punkt: …
+- «…» ist nicht mehr …: …
 
 ## `tests/test_injector.py`
 
@@ -1578,10 +1748,10 @@ Lange Dokumente: das Modell muss den SCHLUSS sehen, nicht nur den Kopf.
 - der Tokenizer liefert … Token, abgeschnitten
 - roh …, im Scorer …, no_truncation wirkt nicht
 
-### T-LANGES-DOKUMENT-3: Ein Name am SCHLUSS wird gefunden
+### T-LANGES-DOKUMENT-3: Ein Name am SCHLUSS wird gefunden, von jedem Laeufer
 
-- das Vorkommen bei Zeichen … wurde NICHT gefunden, getroffen: …. Genau hier steht bei einer Mail die Signatur
-- nur … von 3 Vorkommen gefunden
+- …: das Vorkommen bei Zeichen … wurde NICHT gefunden, getroffen: …. Genau hier steht bei einer Mail die Signatur
+- …: nur … von 3 Vorkommen gefunden
 
 ### T-LANGES-DOKUMENT-4: Beide Laeufer sehen dasselbe
 
@@ -1880,6 +2050,14 @@ Das Nachladen des Modells, ohne Netz, ohne Fenster, ohne 1,2 GB.
 - falscher Grund: …
 - vor dem Abbruch … Bytes gelesen
 
+### T-MODELL-15: Gesamtanalyse 1.12.2026 (G11): Vertrag streng, kleine Dateien beim Start
+
+- label_hash=…: … statt …
+- echtes Modell als beschaedigt gemeldet
+- Aenderung nicht erkannt: …
+- falsche config.json nicht erkannt: …
+- fremder Modellname geprueft
+
 ## `tests/test_oberflaeche.js`
 
 Die Oberflaechenlogik gegen eine strenge DOM-Attrappe.
@@ -2050,10 +2228,11 @@ Die Oberflaechenlogik gegen eine strenge DOM-Attrappe.
 - Dialog schloss trotz abgelehnter Einstellungen
 - Dialog schloss auch mit gueltigem Stand nicht
 
-### T-OBERFLAECHE-26: Jeder Tag hat eine Gruppe
+### T-OBERFLAECHE-26: Jeder Tag hat eine Gruppe, und die Gruppen kommen vom Pack
 
-- … Tags zugeordnet, 47 erwartet
-- Tag in zwei Gruppen: …
+- … Tags in den Gruppen des Packs, 47 erwartet
+- Gruppen der Oberflaeche … != Pack
+- GRUPPE_VON ordnet nicht wie der Pack
 
 ### T-OBERFLAECHE-27: Der gewaehlte Dienst wird sofort gemerkt
 
@@ -2450,7 +2629,7 @@ Die Oberflaechenlogik gegen eine strenge DOM-Attrappe.
 
 ### T-OBERFLAECHE-71: Die Obergrenze steht im Server, nicht in der Hilfe
 
-- MAX_UPLOAD steht nicht mehr in app/serve.py
+- MAX_UPLOAD steht nicht mehr in app/serve.py oder app/dienst_*.py
 - /api/zustand nennt die Obergrenze nicht, die Hilfe kann sie dann nur erfinden
 - die Hilfe auf … nennt die Obergrenze nicht
 - die Hilfe auf … schreibt die Zahl aus, zweiter Verwalter
@@ -2587,7 +2766,7 @@ Die Oberflaechenlogik gegen eine strenge DOM-Attrappe.
 
 ### T-OBERFLAECHE-84: «Nach Updates suchen» fragt nur auf Klick und zeigt das Ergebnis im Fenster
 
-- fetch(/api/neueste) steht …-mal in maschera.js statt einmal
+- fetch(/api/neueste) steht …-mal in app/static/js/ statt einmal
 - die Oberflaeche fragt GitHub selbst
 - schon das Zeichnen des Menues fragt GitHub
 - gefragt wurde nicht genau einmal per POST: …
@@ -2789,6 +2968,31 @@ Die Oberflaechenlogik gegen eine strenge DOM-Attrappe.
 - heile Platzhalter oder gewoehnlicher Text als Rest gemeldet
 - Vokabular mit [FULLNAME_1aa] abgewiesen
 
+### T-OBERFLAECHE-99: Gesamtanalyse 1.12.2026 (G9): Tab bleibt im offenen Dialog, Fokusrahmen mit Tastatur
+
+- Tab am letzten Knopf des Dialogs verlaesst den Dialog
+- Shift-Tab am ersten Knopf des Dialogs verlaesst den Dialog
+- Tab aus der Seite hinter dem Dialog landet nicht im Dialog
+- Tab setzt data-tastatur nicht
+- kein Fokusrahmen fuer die randlosen Textfelder
+- «Fehler melden» oeffnet keinen Dialog oder hat keine Vorlage und keinen Sicherheitsweg
+- «Systeminfo» steht noch als eigener Eintrag im Menue
+- «Fehler melden»: Warnung fehlt oder die Systeminfo geht in die Adresse
+- die GitHub-Vorlage fehler.yml fehlt oder hat kein Feld fuer die Systeminfo
+- das Vorlagenmenue zeigt eine kaputte Datei nicht an
+- die Einstellungen zeigen eine kaputte Klartextdatei nicht an
+- die Kachelhoehe ist nicht auf 3 zu 5 begrenzt
+
+### T-OBERFLAECHE-100: Umbau Schritt 4: die Oberflaeche in Teilen, eine Reihenfolge
+
+- index.html laedt …, unter js/ liegen …
+- maschera.js liegt wieder da: zwei Quellen fuer dieselbe Oberflaeche
+- … beginnt nicht mit Kopf und "use strict"
+- … hat … Zeilen; ueber 1600 ist es wieder ein Monolith
+- ausliefern.fish: Muster ui_neu nicht gefunden
+- ausliefern.fish zaehlt … nicht als Oberflaeche
+- start() steht nicht am Ende des letzten Teils
+
 ## `tests/test_patterns.py`
 
 Test der Regex-Recognizer (SPEC §3 Stufe 1 und 2).
@@ -2847,6 +3051,16 @@ Test der Regex-Recognizer (SPEC §3 Stufe 1 und 2).
 
 - … nicht erkannt: … -> …
 - …: Rest … im Klartext -> …
+
+### T-PATTERNS-16: Umbau Schritt 5: Kern und Dienst importieren keinen Pack fest
+
+- …: fester Pack-Bezug …
+- …: Schweizer Tag … im Code statt im Pack
+- taxonomy.yaml traegt schwere/kennung/weiterverfolgen nicht wie vorher die Listen im Kern
+- validate() meldet Befunde
+- Adapter ohne NAME/PACK_DIR
+- Adapter liefert die Pruefsummen nicht
+- IBAN-Pruefung im Kern falsch
 
 ## `tests/test_rauschen.py`
 
@@ -2939,8 +3153,8 @@ Ein gescanntes PDF ohne Textebene, der stille Nullbefund.
 
 ### T-SCAN-PDF-5: Die Oberflaeche zeigt den Grund, nicht nur den Status
 
-- maschera.js liest die Hinweise aus dem Fehlerkoerper nicht
-- maschera.js kennt das Feld `hinweise` im Fehlerfall nicht
+- die Oberflaeche liest die Hinweise aus dem Fehlerkoerper nicht
+- die Oberflaeche kennt das Feld `hinweise` im Fehlerfall nicht
 
 ### T-SCAN-PDF-6: Brotli erreicht MuPDF nicht: die rohe Datei
 
@@ -3133,6 +3347,10 @@ Was `tools/streuung.py` zusagt, als Pruefung statt als Kommentar.
 - streuung.py entscheidet selbst ueber `geprueft`, diese Regel gehoert in lade_gold() und nur dorthin
 - streuung.py sucht die Golddateien selbst zusammen statt ueber lade_gold()
 
+## `tests/test_typen.py`
+
+Die Typangaben in core/, app/ und packs/ passen zueinander (seit 2.7.0).
+
 ## `tests/test_user_rules.py`
 
 Eigene Regeln des Anwenders, Schritt 11.
@@ -3221,14 +3439,24 @@ Eigene Regeln des Anwenders, Schritt 11.
 - … angenommen: …
 - leerer Regelsatz veraendert Text
 
+### T-USER-RULES-11: Gesamtanalyse 1.12.2026 (G13): wiederholte Stuecke, harte Zeitgrenze beim Anwenden
+
+- … angenommen: …
+- Pruefung von … zu langsam
+- langsame Regel nicht abgebrochen: …
+- Abbruch erst nach … s
+- gewoehnliche Regel trifft nicht mehr
+- anonymisieren faengt den Abbruch einer Regel nicht
+
 ## `tests/test_varianten.py`
 
 Variantengeneratoren: alle Kombinationen statt einzelner Faelle.
 
 ### T-VARIANTEN-1: Nummern: jede Art, jedes Trennzeichen, vier Sprachen
 
+- Generator: falsche AHV-Pruefziffer ist gueltig
 - Generator: … ohne gueltige Pruefziffer
-- Nummer … …: … -> …
+- Nummer … (Gruppen …, Vorsatz …) mit Trenner …: … Ziffern im Klartext
 
 ### T-VARIANTEN-2: Mails: Verschachtelung, Kodierung, Zeichensatz, Textart
 
@@ -3241,6 +3469,11 @@ Variantengeneratoren: alle Kombinationen statt einzelner Faelle.
 - PDF-Varianten: kein Ergebnis: …
 - PDF nicht abgewiesen: … -> …
 - PDF faelschlich abgewiesen: …
+
+### T-VARIANTEN-4: Aktenzeichen: jede Form, jedes Etikett, jeder Trenner, vier Sprachen
+
+- Aktenzeichen hinter … mit Trenner …: … Ziffern im Klartext
+- Datum als Aktenzeichen: …
 
 ## `tests/test_vertrauen.py`
 
@@ -3265,9 +3498,10 @@ Vertrauensaufloesung: `Mitschreiber.vertrauen_zu`.
 - propagation-Fundstelle traegt … statt None
 - rule-Fundstelle traegt … statt None
 
-### T-VERTRAUEN-5: Fremdes Tag am selben Ort faerbt nicht ab
+### T-VERTRAUEN-5: Umtypisierte Modellspanne behaelt ihren Wert
 
-- FULLNAME uebernimmt … von GIVENNAME
+- umtypisierte Spanne kommt mit … statt 0.91 an
+- eigene Art verliert gegen fremde: … statt 0.95
 
 ### T-VERTRAUEN-6: Beruehrung ohne Ueberlappung zaehlt nicht
 
@@ -3326,3 +3560,8 @@ Klartext-Vorlieben: Wachen und getrennte Ausweisung.
 - erwartet 2 Uebermaskierungen: …
 - ORG offen -> nur CITY darf uebrig bleiben: …
 - falsches Tag: …
+
+### T-VORLIEBEN-7: Die Pfade folgen XDG_CONFIG_HOME auch nach dem Import (G4)
+
+- … bleibt beim alten Ort: …
+- MASCHERA_REGELN gilt nicht

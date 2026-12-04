@@ -93,12 +93,20 @@ Alle Regeln laufen wie Stufe 2; eine Stufenwahl gibt es nicht.
 
 from __future__ import annotations
 
+from typing import Any
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from packs import Pack
+
 import os
 import re
 import time
 from dataclasses import dataclass
 from pathlib import Path
 
+import regex as _rx
 import yaml
 
 from core.masking import Span
@@ -107,7 +115,11 @@ from core.recognizers import Recognizer, anchor_variants
 from core import pfade
 from core.hinweise import Abbruch
 
-VORGABE = pfade.konfig("regeln.yaml")
+def vorgabe() -> Path:
+    """Die Regeldatei ohne ausdruecklichen Pfad: `MASCHERA_REGELN`, sonst der
+    Ort nach XDG. Beim Aufruf aufgeloest (seit 2.7.0, G4); vorher stand hier
+    eine Konstante, die `MASCHERA_REGELN` nicht kannte."""
+    return Path(os.environ.get("MASCHERA_REGELN") or pfade.konfig("regeln.yaml"))
 
 # Das Regelformat ist englisch — diese Datei schreibt der Anwender, und in
 # der Schweiz sind das vier Sprachen.
@@ -160,7 +172,7 @@ WERTFORMEN_DEUTSCH = {
 }
 
 
-def _feld(spec: dict, name: str, vorgabe=None, altlasten=None):
+def _feld(spec: dict, name: str, vorgabe: Any = None, altlasten: set | None = None) -> Any:
     """Ein Feld der Regel — englisch, sonst deutsch, sonst die Vorgabe.
 
     ⚠️ `in` und nicht `get(...) or`: ein ausdrueckliches `false` oder eine
@@ -185,6 +197,13 @@ MIN_WORTLAENGE = 3
 # Zeitschranke fuer eigene Regex. Ein unglueklich geschachtelter Ausdruck
 # ((a+)+b) laeuft exponentiell und legt die App still lahm.
 REGEX_BUDGET = 0.25
+# Die harte Grenze beim Anwenden, je Regel und Text (Gesamtanalyse 1.12.2026,
+# G13). `re` laesst sich nicht unterbrechen; jede Vorpruefung oben ist eine
+# Heuristik, und `(xy|xyxy)+!` kam an allen vorbei. Eigene Regeln laufen
+# deshalb mit dem Paket `regex`, das nach dieser Zeit abbricht. Das ist die
+# Wache an der richtigen Stelle; die Vorpruefungen bleiben, damit eine
+# langsame Regel schon beim Speichern auffaellt und nicht erst beim Maskieren.
+LAUFZEIT_JE_REGEL = 2.0
 PROBE = ("Musterstrasse 12, 3011 Bern, Dossier 2024-1234567890 " * 200)
 
 
@@ -211,7 +230,29 @@ WACHSTUM_LAENGEN = (8, 12, 16, 20, 24)
 WACHSTUM_GRENZE = 0.05
 
 
-def _pruefe_regex(muster: re.Pattern, id: str) -> None:
+def _pruefe_regex(muster: Any, id: str) -> None:
+    # Zweimal: mit `regex` (das beim Anwenden laeuft, mit Zeitgrenze) und mit
+    # dem Standard-`re`. `regex` rechnet manche Muster harmlos, an denen `re`
+    # haengt, aber nur bis zu einer gewissen Laenge; was schon unter `re` auf
+    # kurzen Proben explodiert, wird beim Speichern abgelehnt und nicht erst
+    # beim Maskieren an der Zeitgrenze.
+    try:
+        std = re.compile(muster.pattern,
+                         re.IGNORECASE if muster.flags & _rx.IGNORECASE else 0)
+    except re.error:
+        std = None
+    try:
+        _pruefe_regex_zeit(muster, id, {"timeout": LAUFZEIT_JE_REGEL})
+        if std is not None:
+            _pruefe_regex_zeit(std, id, {})
+    except TimeoutError:
+        raise Abbruch(
+            f"Regel {id!r}: das Muster rechnet bei einer Probe laenger als "
+            f"{LAUFZEIT_JE_REGEL:g} s. Regel abgelehnt.",
+            schluessel="regel_zu_langsam", id=id, dauer="∞")
+
+
+def _pruefe_regex_zeit(muster: Any, id: str, zeit: dict) -> None:
     if _GESCHACHTELT.search(muster.pattern):
         raise Abbruch(
             f"Regel {id!r}: geschachtelte Quantoren wie (a+)+ koennen bei "
@@ -219,12 +260,20 @@ def _pruefe_regex(muster: re.Pattern, id: str) -> None:
             schluessel="regel_zu_langsam", id=id, dauer="∞")
     zeichen = {"a", "1", " ", ".", "-", "x"}
     zeichen |= {c for c in muster.pattern if c.isalnum() or c in "-_.,:/'@#"}
-    for z in sorted(zeichen)[:60]:
-        for teil in (z, z.lower(), z.upper()):
+    # Dazu Stuecke aus zwei bis vier Zeichen, wie sie im Muster stehen:
+    # `(xy|xyxy)+!` wiederholt «xy», nicht ein einzelnes Zeichen, und kam an
+    # der Einzelzeichen-Probe vorbei (Gesamtanalyse 1.12.2026, G13).
+    stuecke: set[str] = set()
+    for lauf in re.findall(r"[A-Za-z0-9]{2,}", muster.pattern):
+        for laenge in (2, 3, 4):
+            stuecke |= {lauf[i:i + laenge] for i in range(len(lauf) - laenge + 1)}
+    proben = sorted(zeichen)[:60] + sorted(stuecke)[:40]
+    for z in proben:
+        for teil in dict.fromkeys((z, z.lower(), z.upper())):
             vorher = 0.0
             for n in WACHSTUM_LAENGEN:
                 t0 = time.perf_counter()
-                muster.search(teil * n + "\x00")
+                muster.search(teil * n + "\x00", **zeit)
                 t = time.perf_counter() - t0
                 if t > WACHSTUM_GRENZE or (n >= 16 and t > 0.002
                                            and t > 3 * max(vorher, 1e-6)):
@@ -234,9 +283,9 @@ def _pruefe_regex(muster: re.Pattern, id: str) -> None:
                         schluessel="regel_zu_langsam", id=id, dauer="∞")
                 vorher = t
     beginn = time.perf_counter()
-    muster.findall(PROBE)
+    muster.findall(PROBE, **zeit)
     for probe in PROBEN_KURZ:
-        muster.findall(probe)
+        muster.findall(probe, **zeit)
     dauer = time.perf_counter() - beginn
     if dauer > REGEX_BUDGET:
         raise Abbruch(
@@ -326,8 +375,8 @@ def _baue(spec: dict, altlasten: set | None = None) -> Regel:
             return vorne + re.escape(w) + hinten
         alternativen = "|".join(
             grenzen(w) for w in sorted(woerter, key=len, reverse=True))
-        muster = re.compile(rf"(?:{alternativen})",
-                            re.IGNORECASE
+        muster = _rx.compile(rf"(?:{alternativen})",
+                            _rx.IGNORECASE
                             if _feld(spec, "ignore_case", False, altlasten)
                             else 0)
 
@@ -381,7 +430,7 @@ def _baue(spec: dict, altlasten: set | None = None) -> Regel:
             # Bis zum Zeilenende, wie der Name sagt: `max` liess sonst das Ende
             # eines langen Werts im Klartext stehen.
             quelle = rf"(?i:{alternativen})[ \t:.\-]*[^\n]{{{mn},}}"
-        muster = re.compile(quelle)
+        muster = _rx.compile(quelle)
         verlangt = True
 
     elif art == "regex":
@@ -391,19 +440,24 @@ def _baue(spec: dict, altlasten: set | None = None) -> Regel:
                           schluessel="regel_muster_fehlt", id=id)
         try:
             # `ignore_case` gilt auch hier, nicht nur bei Wortlisten.
-            muster = re.compile(roh, re.IGNORECASE
-                                if _feld(spec, "ignore_case", False, altlasten)
-                                else 0)
-        except re.error as fehler:
+            muster = _rx.compile(roh, _rx.IGNORECASE
+                                 if _feld(spec, "ignore_case", False, altlasten)
+                                 else 0)
+        except _rx.error as fehler:
             # Die Stelle ist uebersetzbar, der Text von `re` nicht.
             raise Abbruch(f"Regel {id!r}: ungueltiges Muster (Stelle {(fehler.pos or 0) + 1}).",
                           schluessel="regel_muster_ungueltig", id=id,
                           stelle=(fehler.pos or 0) + 1)
         # Ein Muster, das die leere Zeichenkette trifft (`foo|`, `a*`), setzte
         # an jede Stelle des Textes einen Platzhalter (Gegenpruefung 28.11.2026).
-        if muster.fullmatch("") is not None or any(
+        try:
+            leer = muster.fullmatch("", timeout=LAUFZEIT_JE_REGEL) is not None or any(
                 m.start() == m.end() for probe in ("Hallo Welt 12", PROBE[:200])
-                for m in muster.finditer(probe)):
+                for m in muster.finditer(probe, timeout=LAUFZEIT_JE_REGEL))
+        except TimeoutError:
+            raise Abbruch(f"Regel {id!r}: das Muster rechnet zu lange. Regel abgelehnt.",
+                          schluessel="regel_zu_langsam", id=id, dauer="∞")
+        if leer:
             raise Abbruch(f"Regel {id!r}: das Muster trifft auch leeren Text "
                           f"(etwa ein `|` am Ende oder `*`). Regel abgelehnt.",
                           schluessel="regel_muster_leer", id=id)
@@ -444,7 +498,7 @@ def _baue(spec: dict, altlasten: set | None = None) -> Regel:
                  platzhalter=platzhalter, tag=f"X_{id}", recognizer=rec)
 
 
-def lade(pfad: str | Path | None = None, pack=None,
+def lade(pfad: str | Path | None = None, pack: Pack | None = None,
          altlasten: set | None = None) -> list[Regel]:
     """Regeln aus der YAML-Datei. Fehlt sie, ist das kein Fehler.
 
@@ -452,10 +506,7 @@ def lade(pfad: str | Path | None = None, pack=None,
     werden — deutsche und `stage`. Ein Ausgabefeld und kein Rueckgabewert:
     `lade()` hat vier Aufrufer, und nur einer interessiert sich dafuer.
     """
-    if pfad is None:
-        pfad = (os.environ.get("MASCHERA_REGELN")
-                or pfade.konfig("regeln.yaml"))
-    pfad = Path(pfad)
+    pfad = vorgabe() if pfad is None else Path(pfad)
     if not pfad.is_file():
         return []
 
@@ -549,7 +600,17 @@ def erkenne(text: str, regeln: list[Regel]) -> list[Span]:
     for regel in regeln:
         rec = regel.recognizer
         vergeben: set[int] = set()
-        for m in rec.regex.finditer(text):
+        try:
+            # `rec.regex` ist bei eigenen Regeln ein Muster aus `regex` (mit
+            # Zeitgrenze), nicht aus `re`; `Recognizer` nennt den Typ von `re`.
+            treffer = list(rec.regex.finditer(text, timeout=LAUFZEIT_JE_REGEL))  # type: ignore[call-overload]
+        except TimeoutError:
+            raise Abbruch(
+                f"Regel {regel.id!r}: das Muster rechnete auf diesem Text "
+                f"laenger als {LAUFZEIT_JE_REGEL:g} s und wurde abgebrochen.",
+                schluessel="regel_zu_langsam", id=regel.id,
+                dauer=f">{LAUFZEIT_JE_REGEL:g}")
+        for m in treffer:
             start, end = m.start(), m.end()
             if start == end:
                 continue

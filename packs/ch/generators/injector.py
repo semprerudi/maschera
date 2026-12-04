@@ -32,14 +32,18 @@ import random
 import re
 from dataclasses import dataclass, field
 from functools import lru_cache
+
 from pathlib import Path
 
 import yaml
 
 from core.masking import Span
 from packs.ch.generators.identifiers import GENERATORS
+from typing import Any
 
-PACK_DIR = Path(__file__).resolve().parent.parent / "packs" / "ch"
+# Seit 2.7.0 im Pack: der Generator fuer Uebungstexte ist Schweizer Arbeit
+# (Vorlagen, Nomenklaturen, Kennungen) und lag bis dahin in `core/`.
+PACK_DIR = Path(__file__).resolve().parent.parent
 DIST = PACK_DIR / "nomenclatures" / "dist"
 
 SLOT_RE = re.compile(r"\{(~?@?)([A-Za-z0-9_]+)(?:=([^{}]*))?\}")
@@ -59,7 +63,7 @@ class Example:
     lang: str
     decoys: list[tuple[int, int, str]] = field(default_factory=list)
 
-    def to_bio(self, tokenizer=None) -> list[tuple[str, str]]:
+    def to_bio(self, tokenizer: Any = None) -> list[tuple[str, str]]:
         """Wortweise BIO-Labels. Nur fuer Sichtpruefung — das echte Training
         arbeitet auf Subword-Ebene mit den Zeichenspannen."""
         tokens: list[tuple[str, str]] = []
@@ -788,7 +792,6 @@ def inject(template: dict, rng: random.Random) -> Example | None:
     spans: list[Span] = []
     decoys: list[tuple[int, int, str]] = []
     pos = 0
-    group: dict[str, str] = {}  # Makrogruppe -> kanonischer Wert
 
     def emit_literal(s: str) -> None:
         nonlocal pos
@@ -853,7 +856,7 @@ def inject(template: dict, rng: random.Random) -> Example | None:
     doc_date = datetime.date(2019, 1, 1) + datetime.timedelta(
         days=rng.randrange(0, 2600)
     )
-    cursor = {"date": doc_date, "first": True}
+    cursor: dict[str, Any] = {"date": doc_date, "first": True}
 
     text = template["text"]
     last = 0
@@ -1048,7 +1051,8 @@ def load_templates(lang: str | None = None, strict: bool = False) -> list[dict]:
                 raise SystemExit(
                     f"ABBRUCH: {path} traegt `eval_only` und liegt im "
                     f"Vorlagenbaum. Testdokumente gehoeren nach "
-                    f"packs/ch/eval/, nicht nach packs/ch/templates/."
+                    f"packs/{PACK_DIR.name}/eval/, nicht nach "
+                    f"packs/{PACK_DIR.name}/templates/."
                 )
             t.setdefault("lang", path.parent.name)
             problem = pruefe_decoy_stellung(t.get("text", ""),
@@ -1083,7 +1087,8 @@ def generate(n: int, seed: int = 0, lang: str | None = None,
     templates = load_templates(lang)
     if not templates:
         raise SystemExit("keine Vorlagen gefunden")
-    out, tries = [], 0
+    out: list[Example] = []
+    tries = 0
     while len(out) < n and tries < n * 10:
         tries += 1
         ex = inject(rng.choice(templates), rng)

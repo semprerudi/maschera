@@ -22,7 +22,7 @@ Nein → stehen lassen.
 
 Im Training teilen sich zwei Listen die `ORG`-Plätze: rund 190
 Behördennamen je Sprache und rund 20 000 Firmennamen aus dem
-Handelsregister (`GETEILT` in `core/injector.py`). Verdeckte die
+Handelsregister (`GETEILT` in `packs/ch/generators/injector.py`). Verdeckte die
 Behördenliste die Firmen, sähe das Modell als `ORG` nur Ämter, und hielte
 «Šarić & Partner GmbH» für einen Personennamen.
 
@@ -319,6 +319,14 @@ Der Halt vor dem Release vergleicht einen Fingerabdruck der Oberfläche statt Co
 läuft derselbe Check vor jedem Release auf dem Stand, der hinausgeht. Der Nachweis gilt für
 genau einen Commit, jede weitere Änderung verlangt ihn neu.
 
+### EN-036 Der Kopf der GitHub-Seite
+
+Zuerst zählt, was MASCHERA ist und wie es aussieht: Logo, ein Satz, Vorschau, Webseite,
+Download. Die Vorschau ist ein einziges Bild, weil zwei Bilder auf dem Handy nicht gleich
+hoch blieben. Die Knöpfe führen zum Abschnitt auf der Webseite, dort stehen die Hinweise zum
+Modell und zu den fehlenden Signaturen. Aussagen wie «GDPR by design» stehen nicht in den
+Badges: Das sind Rechtsaussagen ohne Beleg, und MASCHERA ersetzt die eigene Prüfung nicht.
+
 ### EN-037 Intel-Macs rechnen mit ONNX FP32
 
 Für macOS x86_64 gibt es kein aktuelles torch mehr: das letzte Rad ist 2.2.2, nur bis Python
@@ -331,14 +339,6 @@ Label bekamen. Der Export entsteht im Workflow und wird dort streng gegen torch 
 (`tools/onnx_vergleich.py`). Gebaut wird auf `macos-15-intel`, dem letzten x86_64-Runner von
 GitHub, bis etwa August 2027. Danach endet der Intel-Bau, sofern sich kein anderer Weg
 findet. Apple-Chips bleiben bei torch.
-
-### EN-036 Der Kopf der GitHub-Seite
-
-Zuerst zählt, was MASCHERA ist und wie es aussieht: Logo, ein Satz, Vorschau, Webseite,
-Download. Die Vorschau ist ein einziges Bild, weil zwei Bilder auf dem Handy nicht gleich
-hoch blieben. Die Knöpfe führen zum Abschnitt auf der Webseite, dort stehen die Hinweise zum
-Modell und zu den fehlenden Signaturen. Aussagen wie «GDPR by design» stehen nicht in den
-Badges: Das sind Rechtsaussagen ohne Beleg, und MASCHERA ersetzt die eigene Prüfung nicht.
 
 ### EN-038 `ch-v71f` wird das Arbeitsmodell (seit 2.5)
 

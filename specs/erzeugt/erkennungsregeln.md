@@ -12,6 +12,33 @@ pattern: 756[.\s/‐-―-]?\d{4}[.\s/‐-―-]?\d{4}[.\s/‐-―-]?\d{2}(?!\d)
 validator: AHVN13
 ```
 
+## AHVN13_ETIKETT
+
+```yaml
+tag: AHVN13
+stage: 2
+pattern: 756[.\s/‐-―-]?\d{4}[.\s/‐-―-]?\d{4}[.\s/‐-―-]?\d{2}(?!\d)
+anchor_window: 40
+anchor_same_line: true
+anchor:
+  required: true
+  words:
+  - AHV
+  - AHV-Nr
+  - AHV-Nummer
+  - AHVN13
+  - Sozialversicherungsnummer
+  - Versichertennummer
+  - AVS
+  - N° AVS
+  - numéro AVS
+  - numero AVS
+  - numéro d'assuré
+  - numero d'assicurato
+  - social security number
+  - OASI
+```
+
 ## UID
 
 ```yaml
@@ -268,6 +295,41 @@ anchor:
   - numero d'incarto
   - case number
   - file number
+```
+
+## CASE_ID_ETIKETT
+
+```yaml
+tag: CASE_ID
+stage: 2
+pattern: (?<![\w./-])(?=[A-Za-z0-9./_-]*\d)[A-Za-z0-9](?:[A-Za-z0-9./_-]*[A-Za-z0-9])?
+anchor_window: 40
+anchor_max_distance: 4
+anchor:
+  required: true
+  words:
+  - Aktenzeichen
+  - Az
+  - Geschäftsnummer
+  - Geschäfts-Nr
+  - Dossier-Nr
+  - Dossiernummer
+  - Verfahrensnummer
+  - Verfahrens-Nr
+  - Fallnummer
+  - Fall-Nr
+  - Unser Zeichen
+  - Ihr Zeichen
+  - N° de dossier
+  - numéro de dossier
+  - numéro de procédure
+  - référence
+  - numero d'incarto
+  - numero di pratica
+  - incarto
+  - case number
+  - file number
+  - reference no
 ```
 
 ## PARCEL

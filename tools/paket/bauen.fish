@@ -32,7 +32,8 @@ else
     # `--pull`: das Grundbild `python:3.13-slim` jedes Mal frisch holen. Ohne
     # bleibt der Bau beim Python, das zufaellig schon auf dem Server liegt —
     # und eine behobene Luecke der Standardbibliothek (z. B. `zipfile` in
-    # 3.13.16) kaeme nie im Abbild an.
+    # 3.13.16) kaeme nie im Abbild an. Seit 2.6.0 steht im Dockerfile ein
+    # fester Digest: neu wird das Grundbild dann, wenn Dependabot ihn hebt.
     docker build --pull -f tools/paket/Dockerfile -t maschera:$FASSUNG .
     or exit 1
 end

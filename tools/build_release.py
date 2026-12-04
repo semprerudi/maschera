@@ -36,7 +36,7 @@ import argparse, json, sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from packs import load_pack  # noqa: E402
+from packs import load_pack
 
 
 def _groesse(pfad: Path) -> int:
@@ -94,7 +94,7 @@ def main() -> int:
 
     tokenizer = AutoTokenizer.from_pretrained(ckpt)
     # Nur safetensors, kein stiller Rueckgriff auf eine Pickle-Datei (siehe
-    # `TorchScorer` in `tools/evaluate_model.py`).
+    # `TorchScorer` in `core/inference.py`).
     # `eager` (23.11.2026): kein Flash-Attention und kein Entpolstern im Graphen.
     # ModernBERT entpolstert nur unter Flash-Attention; mit eager bleibt der
     # Graph fuer jede Laenge und jedes Gerät derselbe, und onnxruntime braucht

@@ -20,6 +20,8 @@ ueber den eigenen Server, nicht aus dem Fenster.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import json
 import re
 import urllib.error
@@ -62,7 +64,10 @@ class Unlesbar(Exception):
 def zerlegen(fassung: str) -> tuple[int, int, int] | None:
     """`8.7.60`, `v8.7.60` oder `8.7.60-test.1` → (8, 7, 60). Sonst None."""
     m = _FASSUNG.fullmatch((fassung or "").strip())
-    return tuple(int(x) for x in m.groups()[:3]) if m else None
+    if not m:
+        return None
+    a, b, c = (int(x) for x in m.groups()[:3])
+    return (a, b, c)
 
 
 def _rang(fassung: str) -> tuple[int, int, int, int] | None:
@@ -71,7 +76,8 @@ def _rang(fassung: str) -> tuple[int, int, int, int] | None:
     m = _FASSUNG.fullmatch((fassung or "").strip())
     if not m:
         return None
-    return (*(int(x) for x in m.groups()[:3]), 0 if m.group(4) else 1)
+    a, b, c = (int(x) for x in m.groups()[:3])
+    return (a, b, c, 0 if m.group(4) else 1)
 
 
 def _normal(fassung: str) -> str | None:
@@ -94,7 +100,7 @@ def _holen(adresse: str) -> bytes:
         return antwort.read(HOECHSTENS + 1)
 
 
-def nachsehen(holen=_holen) -> str:
+def nachsehen(holen: Callable[[str], bytes] = _holen) -> str:
     """Die neueste veroeffentlichte Fassung, z. B. `8.7.60`.
 
     `holen` ist austauschbar, damit die Pruefung ohne Netz laeuft.
@@ -103,7 +109,8 @@ def nachsehen(holen=_holen) -> str:
         roh = holen(ADRESSE)
     except urllib.error.HTTPError as e:
         # 403/429 mit erschoepftem Limit ist eine ANTWORT, kein Netzfehler.
-        rest = (e.headers or {}).get("X-RateLimit-Remaining") if hasattr(e, "headers") else None
+        kopf = getattr(e, "headers", None)
+        rest = kopf.get("X-RateLimit-Remaining") if kopf else None
         if e.code in (403, 429) and (rest == "0" or e.code == 429):
             raise Begrenzt(f"HTTP {e.code}") from e
         raise NichtErreichbar(f"HTTP {e.code}") from e

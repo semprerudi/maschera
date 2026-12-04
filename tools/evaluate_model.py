@@ -29,154 +29,17 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from core.evaluate import evaluate, format_report  # noqa: E402
-from core import user_rules  # noqa: E402
-from core.inference import Scored, merge  # noqa: E402
-from core.masking import Span, mask  # noqa: E402
-from packs import load_pack  # noqa: E402
+from core.evaluate import evaluate, format_report
+from core import user_rules
+from core.inference import merge
+from core.masking import Span, mask
+from packs import load_pack
 
 
-class TorchScorer:
-    """Modell aus einem Trainingsordner. Braucht torch nur hier."""
-
-    def __init__(self, model_dir: str, max_length: int = 512,
-                 stride: int = 128):
-        import torch
-        from transformers import AutoModelForTokenClassification, AutoTokenizer
-
-        self.torch = torch
-        path = Path(model_dir)
-        self.tokenizer = AutoTokenizer.from_pretrained(path, local_files_only=True)
-        # ⚠️ Nur `model.safetensors`. Ohne das Flag faellt `from_pretrained`
-        # still auf `pytorch_model.bin` zurueck — eine Pickle-Datei, die beim
-        # Laden Code ausfuehren kann. Mit dem Flag gibt es diesen Rueckgriff
-        # nicht: fehlt die safetensors-Datei, bricht das Laden ab, statt
-        # etwas anderes zu oeffnen.
-        self.model = AutoModelForTokenClassification.from_pretrained(
-            path, use_safetensors=True, local_files_only=True)
-        self.model.eval()
-        self.device = "cuda" if torch.cuda.is_available() else "cpu"
-        self.model.to(self.device)
-        self.max_length = max_length
-        self.stride = stride
-
-        contract = path / "pack.json"
-        self.labels = (
-            json.loads(contract.read_text(encoding="utf-8"))["labels"]
-            if contract.exists()
-            else [self.model.config.id2label[i]
-                  for i in range(len(self.model.config.id2label))]
-        )
-        self.label_hash = (
-            json.loads(contract.read_text(encoding="utf-8")).get("label_hash")
-            if contract.exists() else None
-        )
-        # Zwei Koepfe (seit 25.11.2026, `train.py --nur-kopf`), siehe
-        # `core.inference.kopf_paesse`.
-        self.kopf_alt = (
-            json.loads(contract.read_text(encoding="utf-8")).get("kopf_alt")
-            if contract.exists() else None
-        )
-
-    def check_contract(self, pack) -> None:
-        if self.label_hash and self.label_hash != pack.get_label_hash():
-            raise SystemExit(
-                "ABBRUCH: Labelvertrag des Modells passt nicht zum Pack.\n"
-                f"  Modell: {self.label_hash}\n  Pack:   {pack.get_label_hash()}\n"
-                "Der Datensatz wurde mit einer anderen Taxonomie erzeugt."
-            )
-
-    def score(self, text: str) -> list[Scored]:
-        from core.alignment import decode
-
-        torch = self.torch
-
-        # Lange Dokumente in ueberlappende Fenster schneiden.
-        #
-        # Mit `truncation=True` saehe das Modell alles ab Token 512 nie — und am
-        # Ende einer Mail stehen die Signaturbloecke: Name, Firma, Strasse, Ort.
-        # Dieselbe Fensterung wie im `OnnxScorer`: zwei Laeufer, ein Verhalten.
-        #
-        # `add_special_tokens=False` gilt nur fuer die OFFSETS.
-        #
-        #   OnnxScorer  Tokenizer.encode()       23 Token  [2, …] … […, 1]
-        #   Training    hf(text) (Vorgabe)       23 Token  [2, …] … […, 1]
-        #   ohne Sondertoken                     21 Token
-        #
-        # Ohne die Sondertoken je Fenster bekaeme das Modell eine Eingabeform, die
-        # es im Training nie gesehen hat — und das kostet Lecks.
-        #
-        # Die Offsets bleiben ohne Sondertoken — sie haben keine Stelle im Text. Sie
-        # kommen je FENSTER dazu, und die Logit-Indizes verschieben sich deshalb um
-        # eins.
-        cls_id = self.tokenizer.cls_token_id
-        sep_id = self.tokenizer.sep_token_id
-        if cls_id is None or sep_id is None:
-            raise SystemExit(
-                "ABBRUCH: Tokenizer ohne [CLS]/[SEP].\n"
-                "  Das Modell wurde mit beiden trainiert. Ohne sie ist\n"
-                "  jede Vorhersage auf einer fremden Eingabeform.")
-
-        enc = self.tokenizer(text, return_offsets_mapping=True,
-                             add_special_tokens=False)
-        ids = enc["input_ids"]
-        offsets = enc["offset_mapping"]
-
-        from core.inference import kopf_paesse, spannen_aus_paessen
-        paesse: list[dict[tuple[int, int], tuple[str, float]]] = []
-        nutz = self.max_length - 2          # Platz fuer [CLS] und [SEP]
-        step = max(1, nutz - self.stride)
-        # ⚠️ Die Zahl der Fenster steht VOR der Rechnung fest. Das ist der
-        # Grund, warum die Oberflaeche einen echten Balken zeigen kann und
-        # keinen gefuehlten. `melde` bleibt None, wenn niemand zusieht —
-        # auf der Kommandozeile und in den Messungen kostet das nichts.
-        from core.inference import fensterzahl
-
-        fenster = fensterzahl(len(ids), nutz, step)
-        melde = getattr(self, "melde", None)
-        for nr, begin in enumerate(range(0, max(1, len(ids)), step), start=1):
-            if melde is not None:
-                melde(nr, fenster)
-            chunk_ids = ids[begin:begin + nutz]
-            chunk_off = offsets[begin:begin + nutz]
-            if not chunk_ids:
-                break
-            arr = torch.tensor([[cls_id] + chunk_ids + [sep_id]],
-                               device=self.device)
-            with torch.no_grad():
-                logits = self.model(
-                    input_ids=arr,
-                    attention_mask=torch.ones_like(arr),
-                ).logits[0]
-            werte = logits.float().cpu().numpy()
-            for k, (best, conf) in enumerate(kopf_paesse(werte,
-                                                         self.kopf_alt)):
-                if len(paesse) <= k:
-                    paesse.append({})
-                results = paesse[k]
-                for i, (a, b) in enumerate(chunk_off):
-                    if b <= a:
-                        continue
-                    j = i + 1               # [CLS] steht davor
-                    # Bei Ueberlappung gewinnt die sicherere Vorhersage.
-                    prev = results.get((a, b))
-                    if prev is None or float(conf[j]) > prev[1]:
-                        results[(a, b)] = (self.labels[int(best[j])],
-                                           float(conf[j]))
-            if begin + nutz >= len(ids):
-                break
-
-        # Vertrauen aus allen Token, die sich mit der Spanne UEBERSCHNEIDEN —
-        # nicht nur aus den vollstaendig enthaltenen.
-        #
-        # SentencePiece haengt das fuehrende Leerzeichen an das Token: aus
-        # " Schweiz" wird ein Token mit Offset (a, b), wobei a VOR dem
-        # Entitaetsbeginn liegt. Verlangte man Enthaltensein, faende man bei einer
-        # Entitaet aus genau einem Wort-Token gar kein Token, das Vertrauen waere
-        # 0.0, und die Schwelle wuerfe die Entitaet weg — obwohl das Modell auf
-        # Tokenebene richtig lag.
-        return spannen_aus_paessen(paesse, self.labels, text)
-
+# Der torch-Laeufer liegt seit 2.7.0 in `core/inference.py`, neben dem
+# ONNX-Laeufer: der Dienst importiert ihn von dort, nicht aus `tools/`
+# (Gesamtanalyse 1.12.2026, G1). Hier nur weitergereicht fuer die Werkzeuge.
+from core.inference import TorchScorer
 
 def main() -> int:
     ap = argparse.ArgumentParser()

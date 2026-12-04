@@ -1,0 +1,11 @@
+# Teile der Python-Umgebung, die MASCHERA nie laedt (seit 2.7.0, G22).
+# Ein Muster je Zeile, relativ zu site-packages. Gelesen von
+# tools/paket/Dockerfile und tools/paket/appimage_bauen.fish.
+#
+# Gemessen am Abbild 2.7.0-test.17: torch/test 109 MB (Testprogramme in
+# C++), torch/include 63 MB (Header fuer eigene Erweiterungen, die nur
+# `torch.utils.cpp_extension` braucht). Der Bytecode (__pycache__) bleibt:
+# im schreibgeschuetzten Container muesste Python sonst bei jedem Start neu
+# uebersetzen.
+torch/test
+torch/include

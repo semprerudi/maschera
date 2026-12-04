@@ -47,7 +47,7 @@ from pathlib import Path
 HIER = Path(__file__).resolve().parent
 sys.path.insert(0, str(HIER.parent))
 
-from core.injector import DECOYS, check_template, pruefe_decoy_stellung  # noqa: E402
+from packs.ch.generators.injector import DECOYS, check_template, pruefe_decoy_stellung  # noqa: E402
 from core.recognizers import recognize  # noqa: E402
 from packs import load_pack  # noqa: E402
 

@@ -33,6 +33,8 @@ Leckwerte werden hier im Klartext ausgegeben: die Dokumente sind
 erzeugt, es gibt kein Personendatum darin.
 """
 import argparse
+import hashlib
+import json
 import sys
 import time
 from collections import defaultdict
@@ -40,13 +42,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from core import user_rules, vorlieben  # noqa: E402
-from core.evaluate import evaluate, format_report  # noqa: E402
-from core.inference import merge  # noqa: E402
-from core.injector import generate  # noqa: E402
-from packs import load_pack  # noqa: E402
+from core import user_rules, vorlieben
+from core.evaluate import evaluate, format_report
+from core.inference import merge
+from packs.ch.generators.injector import generate
+from packs import load_pack
 
-from eval_documents import _scorer  # noqa: E402
+from eval_documents import _scorer
 
 
 def baue_faelle(scorer, pack, n=300, seed=99, rauschen=0.08, lang=None,
@@ -101,6 +103,27 @@ def je_gruppe(cases, meta, pack, ohne) -> str:
     return "\n".join(z)
 
 
+def nomenklatur_fehlt(dist: Path) -> str | None:
+    """Grund, warum `dist/` nicht vollstaendig ist, oder None."""
+    fa = dist / "_fingerabdruck.json"
+    if not fa.is_file():
+        return f"{dist} ohne _fingerabdruck.json"
+    try:
+        werte = json.loads(fa.read_text(encoding="utf-8"))["werte"]
+    except (ValueError, KeyError) as e:
+        return f"{fa} nicht lesbar ({e})"
+    weg = sorted(n for n in werte if not (dist / f"{n}.json").is_file())
+    if weg:
+        return f"in {dist} fehlen {', '.join(weg)}"
+    return None
+
+
+def nomenklatur_kennung(dist: Path) -> str:
+    """Gebaut-Datum und Kurzhash ueber die Fingerabdruecke der Listen."""
+    d = json.loads((dist / "_fingerabdruck.json").read_text(encoding="utf-8"))
+    h = hashlib.sha256(json.dumps(d["werte"], sort_keys=True).encode()).hexdigest()
+    return f"gebaut {d.get('gebaut', '?')}, {len(d['werte'])} Listen, {h[:12]}"
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default=None)
@@ -127,6 +150,25 @@ def main() -> int:
                          "auswendig Gelerntes")
     args = ap.parse_args()
 
+    # Ohne gebaute Namenslisten zieht der Generator still aus dem kleinen
+    # Notvorrat, und die Zahlen haben mit denen im README nichts zu tun
+    # (Gesamtanalyse 1.12.2026, G19). Dann lieber gar keine Zahl.
+    #
+    # «Nicht leer» genuegte nicht: ein `dist/` mit einem einzigen fremden
+    # Eintrag (3.12.2026, eine Arbeitskopie mit einem Verweis darin) lief
+    # durch und mass 0.10 % statt 0.14 %. Verlangt wird jetzt jede Liste, die
+    # `_fingerabdruck.json` nennt; der Fingerabdruck steht in der Ausgabe,
+    # damit zwei Messungen nur mit denselben Listen verglichen werden.
+    from packs.ch.generators import injector
+    fehlt = nomenklatur_fehlt(injector.DIST)
+    if fehlt:
+        print(f"ABBRUCH: {fehlt}. Ohne die Namenslisten misst das nur den "
+              "Notvorrat.\n"
+              "Zuerst bauen: python3 packs/ch/nomenclatures/build.py "
+              "--fetch --build", file=sys.stderr)
+        return 2
+    print(f"Namenslisten: {nomenklatur_kennung(injector.DIST)}")
+
     pack = load_pack(args.pack)
 
     if args.org_nur:
@@ -135,7 +177,7 @@ def main() -> int:
         # Fuer ein Modell, das mit ALLEN Behoerdennamen trainiert wurde, misst die
         # ORG-Zahl auf der Behoerdenhaelfte Auswendiglernen, nicht Erkennen;
         # sauber ist dann nur die Firmenhaelfte.
-        from core import injector
+        from packs.ch.generators import injector
         injector.GETEILT = {"ORG": 0.0 if args.org_nur == "firmen" else 1.0}
         print(f"⚠ ORG nur aus: {args.org_nur}. Nicht mit Laeufen "
               "vergleichbar, die beide Quellen mischen.")
@@ -149,7 +191,7 @@ def main() -> int:
         print(f"Eigene Regeln ({len(regeln)}): "
               + ", ".join(r.bezeichnung for r in regeln))
     else:
-        print(f"⚠ KEINE eigenen Regeln geladen ({user_rules.VORGABE}).")
+        print(f"⚠ KEINE eigenen Regeln geladen ({user_rules.vorgabe()}).")
         print("  Die Zahlen sind NICHT mit Laeufen vergleichbar, die "
               "welche hatten.")
 

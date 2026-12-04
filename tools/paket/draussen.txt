@@ -22,11 +22,10 @@ packs/*/nomenclatures
 packs/*/templates
 # Kopplungen fuer die Lueckentexte ({@address} …)
 packs/*/macros.yaml
-# Erfundene Kennnummern mit gueltiger Pruefziffer
+# Erfundene Kennnummern mit gueltiger Pruefziffer und der Generator, der
+# Lueckentexte zu Trainingsbeispielen fuellt (seit 2.7.0 hier, vorher core/)
 packs/*/generators
 # Messdokumente
 packs/*/eval
 # Manifest — Dokumentation, von keiner Zeile Code gelesen
 packs/*/pack.yaml
-# Fuellt Lueckentexte zu Trainingsbeispielen
-core/injector.py

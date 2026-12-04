@@ -2,7 +2,7 @@
 
 Die Oberflaeche spricht vier Sprachen, der Server einen Satz. Ein Hinweis
 ist Beschriftung, und Beschriftung gehoert an EINEN Ort: `TEXTE` in
-`maschera.js`. Deshalb traegt ein Hinweis drei Felder:
+`app/static/js/texte.js`. Deshalb traegt ein Hinweis drei Felder:
 
     schluessel  der Name in `TEXTE[sprache].hinweise`
     werte       die Zahlen und Namen, die eingesetzt werden
@@ -11,13 +11,13 @@ ist Beschriftung, und Beschriftung gehoert an EINEN Ort: `TEXTE` in
 `text` ist nicht ueberfluessig: die Kommandozeile (`filter_document.py`)
 hat keine Uebersetzungstabelle, und ein Klient, der einen Schluessel nicht
 kennt, soll etwas Lesbares zeigen. Wer einen Hinweis hinzufuegt, schreibt
-beides — den Satz hier und die vier Fassungen in `maschera.js`.
+beides — den Satz hier und die vier Fassungen in `app/static/js/`.
 `tests/test_api.py` Punkt 18 prueft, dass kein Schluessel in der
 Oberflaeche fehlt.
 """
 
 
-def hinweis(schluessel: str, text: str, **werte) -> dict:
+def hinweis(schluessel: str, text: str, **werte: object) -> dict:
     """Ein Hinweis. `text` ist die deutsche Fassung, `werte` das Einsetzbare."""
     return {"schluessel": schluessel, "werte": werte, "text": text}
 
@@ -42,7 +42,7 @@ class Abgelehnt(ValueError):
     `schluessel` und `werte` stehen daneben, fuer den, der uebersetzen kann.
     """
 
-    def __init__(self, text: str, schluessel: str | None = None, **werte):
+    def __init__(self, text: str, schluessel: str | None = None, **werte: object) -> None:
         super().__init__(text)
         self.schluessel = schluessel
         self.werte = werte
@@ -51,7 +51,7 @@ class Abgelehnt(ValueError):
 class Abbruch(SystemExit):
     """Ein Abbruch mit Begruendung — fuer die Kommandozeile und die Oberflaeche.
 
-    Erbt von `SystemExit`, weil `user_rules` und `tools/dokumente.py` so
+    Erbt von `SystemExit`, weil `user_rules` und `core/dokumente.py` so
     abbrechen, seit es sie gibt: auf der Kommandozeile endet das Programm
     mit dem deutschen Satz, und jeder bestehende `except SystemExit` faengt
     weiter. Neu sind `schluessel` und `werte` daneben.
@@ -62,7 +62,7 @@ class Abbruch(SystemExit):
     zu kurze Eintraege …». Uebersetzbar ist nur, was einen Schluessel hat.
     """
 
-    def __init__(self, text: str, schluessel: str, **werte):
+    def __init__(self, text: str, schluessel: str, **werte: object) -> None:
         super().__init__(text)
         self.schluessel = schluessel
         self.werte = werte

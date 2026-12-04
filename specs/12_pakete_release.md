@@ -4,7 +4,7 @@
 
 | Paket | Grösse | Modell | Für wen |
 |---|---|---|---|
-| AppImage x86_64 | rund 1,7 GB | fährt mit | Linux, eine Datei ohne Installation, mit zsync-Aktualisierung |
+| AppImage x86_64 | rund 1,7 GB | fährt mit | Linux, eine Datei ohne Installation, mit zsync-Aktualisierung; die Update-Angabe steht seit 2.6.0 als `gh-releases-zsync`, damit Gear Lever und der CachyOS-Paketinstaller die GitHub-Quelle kennen (T-FENSTER-38) |
 | Flatpak x86_64 | rund 0,3 GB, dazu die KDE-Laufzeit | wird nach Zustimmung geholt, 1,2 GB | Debian, Ubuntu, Fedora, openSUSE und andere |
 | Windows-Installer x64 | rund 1,4 GB | fährt mit | Windows 11, ohne Administratorrechte, nicht signiert |
 | macOS arm64 | rund 1,4 GB | fährt mit | Macs mit Apple-Chip ab macOS 14, nicht signiert |
@@ -53,8 +53,11 @@ Das Vorgehen als Diagramm steht in [05 Abläufe](05_ablaeufe.md).
    Pakete bauen (`pakete.yml` für macOS arm64 und Intel und für Windows; für Intel
    exportiert ein Linux-Job das Modell als ONNX FP32 und prüft es gegen torch),
    Modell mit Prüfsumme holen,
-   Docker-Abbild nach GHCR mit cosign signieren, SBOM für AppImage und Docker, `SHA256SUMS`,
-   Release anlegen.
+   Docker-Abbild nach GHCR nur unter seinem Digest, trivy hält bei einer Lücke mit
+   Korrektur an, SBOM für AppImage, Docker, Windows und beide Mac-Pakete, `SHA256SUMS`
+   mit cosign signiert, Release anlegen. Erst danach bekommt das Abbild die Namen `:X.Y.Z` und
+   `:latest` und wird mit cosign signiert; scheitert ein Paket, geht kein Abbild unter
+   einem Namen hinaus (seit 2.6.0, T-FENSTER-26).
 6. Der Server zieht das signierte Abbild.
    Willkommensbilder und Bildschirmfotos enthalten weder Fassung noch Laufzeit. Ersetzt
    wird nur, was anders aussieht; hochgeladen nur, was sich an der Seite geändert hat.
@@ -66,6 +69,24 @@ Das Vorgehen als Diagramm steht in [05 Abläufe](05_ablaeufe.md).
 
 Der öffentliche Stand entsteht mit `tools/oeffentlich_paket.py`. Es lässt Internes weg
 und prüft das fertige Paket.
+
+### Ein Release zurückziehen
+
+Zeigt sich nach der Veröffentlichung ein schwerer Fehler (seit 2.6.0 beschrieben,
+Gesamtanalyse G21/G23):
+
+1. Das vorherige Release wieder zum neuesten machen: `gh release edit vVORHER --latest`.
+   Die Download-Adressen `releases/latest/download/MASCHERA-latest-*` und die
+   zsync-Aktualisierung der AppImage zeigen damit wieder auf die alten Dateien.
+2. Das fehlerhafte Release als Vorabfassung markieren (`gh release edit vX.Y.Z
+   --prerelease`), nicht löschen: wer es schon hat, findet die Erklärung dort.
+3. `:latest` auf GHCR zurück auf das vorherige Abbild:
+   `docker buildx imagetools create --tag ghcr.io/semprerudi/maschera:latest
+   ghcr.io/semprerudi/maschera:VORHER`. Dessen Signatur gilt weiter, sie hängt am Digest.
+4. In den Release-Text des fehlerhaften Releases und als Issue: was falsch ist und was
+   zu tun ist.
+5. Die Korrektur kommt als neue Fassung; die Nummer steigt, ein Tag wird nie
+   wiederverwendet, sobald ein Release darunter öffentlich war.
 
 ## Woraus eine AppImage besteht
 
@@ -82,7 +103,7 @@ der alles in einer Datei steckt. Zum Vergleich:
 | | Paket | Modell | Bibliotheken |
 |---|---|---|---|
 | **AppImage** | 1,55 GB | fährt mit | eigene |
-| **Flatpak** | 1,4 GB | wird geholt | eigene, plus Laufzeit von Flathub |
+| **Flatpak** | rund 0,3 GB | wird geholt | eigene, plus Laufzeit von Flathub |
 | **Docker** | rund 4,2 GB | fährt mit | eigene |
 
 ⚠️ **Hier steht bewusst keine Fassungsnummer.** Sie hat genau eine Quelle
@@ -118,7 +139,7 @@ kommt; die 2,86 GB sind die Summe der Dateien darin.
 | **hf_xet** | 12 MB | 0,4 % | Abhängigkeit von `huggingface_hub` |
 | **tokenizers** | 10 MB | 0,3 % | zerlegt Text in Token |
 | Kleinteile | 59 MB | 2 % | `pygments`, `huggingface_hub`, `mpmath`, `regex`, `yaml`, `rich`, `pywebview`, `setuptools`, … |
-| **MASCHERA selbst** | **1,2 MB** | 0,04 % | `app`, `core`, `packs`, `tools` |
+| **MASCHERA selbst** | **1,2 MB** | 0,04 % | `app`, `core`, `packs` |
 
 ⚠️ **Der eigene Code ist ein Tausendstel des Pakets.** Alles andere ist
 Modell und Unterbau. Das ist der Preis dafür, dass nichts das Gerät

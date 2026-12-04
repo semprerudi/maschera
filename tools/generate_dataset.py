@@ -15,8 +15,14 @@ from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from core.injector import generate  # noqa: E402
-from packs import load_pack  # noqa: E402
+import importlib
+
+from packs import aktiv, load_pack
+
+# Der Generator des Packs dieses Laufs (`MASCHERA_PACK`, sonst ch); er liegt
+# seit 2.7.0 im Pack unter `generators/injector.py`.
+generate = importlib.import_module(
+    f"packs.{aktiv()}.generators.injector").generate
 
 
 def main() -> int:
@@ -34,7 +40,7 @@ def main() -> int:
                          "zurueckgehaltene Zehntel (fuer den Auswertungssatz)")
     a = ap.parse_args()
 
-    pack = load_pack("ch")
+    pack = load_pack(aktiv())
     examples = generate(a.n, seed=a.seed, rauschen=a.rauschen, zone=a.zone, lang=a.lang)
 
     if a.show:
@@ -58,7 +64,7 @@ def main() -> int:
         path = Path(a.out)
         with path.open("w", encoding="utf-8") as fh:
             fh.write(json.dumps({
-                "_meta": {"pack": "ch", "label_hash": pack.get_label_hash(),
+                "_meta": {"pack": aktiv(), "label_hash": pack.get_label_hash(),
                           "labels": len(pack.get_labels()), "seed": a.seed}
             }, ensure_ascii=False) + "\n")
             for e in examples:

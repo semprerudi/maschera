@@ -102,7 +102,7 @@ flowchart TD
 flowchart LR
   N["Offene Daten des Bundes"] --> B["nomenclatures/build.py"]
   L["Lokales Sprachmodell"] --> V["Vorlagen mit Slots"]
-  V --> W["Wachen in core/injector.py"]
+  V --> W["Wachen in packs/ch/generators/injector.py"]
   B --> I["Injektor: Werte einsetzen,<br>Spannen merken"]
   W --> I
   I --> R["Round-Trip,<br>Layout-Rauschen"]

@@ -63,7 +63,8 @@ nicht und wird es nicht geben; der Weg nach draussen führt immer über
 deine Zwischenablage.
 
 ⚠️ **Das Modell ist 1,2 GB gross, und es gibt zwei Zuschnitte.** Die
-AppImage und der Windows-Installer tragen es mit: herunterladen,
+AppImage, der Windows-Installer, beide Mac-Pakete und das Docker-Abbild
+tragen es mit: herunterladen,
 starten, fertig. Das Flatpak holt es **einmal beim ersten
 Start**: aus einer benannten Quelle, mit Prüfsumme, und erst nachdem du
 zugestimmt hast. Wer gerade kein WLAN hat, lehnt ab und holt es ein
@@ -73,7 +74,7 @@ andermal. **Danach ist beides gleich offline.**
 **CH** in der Mitte.
 
 - Modell: [semprerudi/maschera-ch-v71f](https://huggingface.co/semprerudi/maschera-ch-v71f)
-- Fehler melden: [Issues](https://github.com/semprerudi/maschera/issues)
+- Fehler melden: [neue Meldung](https://github.com/semprerudi/maschera/issues/new?template=fehler.yml) (in der App: Menü, «Fehler melden», kopiert vorher die Systeminfo); Sicherheitslücken [vertraulich](https://github.com/semprerudi/maschera/security/advisories/new)
 
 > ⚠️ **Pseudonymisierung, nicht Anonymisierung.** Solange das Wörterbuch
 > existiert, ist der Vorgang umkehrbar, und die Daten bleiben nach revDSG
@@ -91,9 +92,9 @@ Das mitgelieferte Modell (`runs/ch-v71f`) wurde auf zwei Arten geprüft.
 | | Übungstexte (synthetisch) | echte Dokumente (Golddokumente) |
 |---|---|---|
 | Umfang | 2000 erzeugte Texte, 31 168 Personenangaben (Goldspannen) | 9 echte Dokumente, 280 Personenangaben (Goldspannen) |
-| **Sichtbar geblieben** (Leckrate) | **0,15 %**: 398 Angaben ganz oder teilweise übersehen | **1,27 %**: 6 Angaben ganz oder teilweise übersehen |
+| **Sichtbar geblieben** (Leckrate) | **0,04 %**: 35 Angaben ganz oder teilweise übersehen | **1,27 %**: 6 Angaben ganz oder teilweise übersehen |
 | Gesamtnote (Micro-F1, 1 = perfekt) | 0,900 | 0,757 |
-| Zu viel verdeckt | 2765 Stellen | 119 Stellen |
+| Zu viel verdeckt | 2646 Stellen | 121 Stellen |
 | Kann jeder nachprüfen | **ja** | **nein** |
 
 Die **Leckrate** ist der Anteil der Buchstaben und Ziffern aus
@@ -102,25 +103,36 @@ Personenangaben, die nach dem Maskieren noch lesbar sind. Die
 findet und wie oft es danebengreift.
 
 **Die Übungstexte** erzeugt MASCHERA selbst, aus Mustervorlagen und
-Namenslisten. Wer den Quellcode hat, bekommt mit diesem Befehl genau
-dieselben Zahlen:
+Namenslisten. Die Listen werden zuerst aus öffentlichen Schweizer Daten
+gebaut (fehlen sie, bricht die Messung ab); mit denselben Listen bekommt
+jeder, der den Quellcode hat, genau dieselben Zahlen:
 
-```fish
+```sh
+python3 packs/ch/nomenclatures/build.py --fetch --build
 python3 tools/mess_synthetisch.py --model runs/ch-v71f --n 2000
 ```
 
-Die Zahlen in der Tabelle sind so mit MASCHERA 2.5.1 gemessen. Die Texte
+Die öffentlichen Quellen werden ab und zu nachgeführt. Ein frischer
+Download kann die Zahlen deshalb leicht verschieben. Jede Messung nennt
+einen kurzen Fingerabdruck der verwendeten Listen; Zahlen sind nur zwischen
+Läufen mit demselben Fingerabdruck vergleichbar.
+
+Die Zahlen in der Tabelle sind so mit MASCHERA 2.7.0 gemessen. Die Texte
 hängen von den Vorlagen und vom Erzeuger ab: ändern sich diese, ändern sich
 die Zahlen mit, und die Tabelle muss neu gemessen werden.
 
-⚠️ **Die meisten Lecks in den Übungstexten sind Berufe und
-Familienrollen.** Diese zwei Arten sind neu in 2.5.0, und sie sind mit
-Absicht schwer: «Lehrer» oder «Mutter» ist oft ein gewöhnliches Wort, und
-die Übungstexte enthalten viele solche Wörter, die sichtbar bleiben
-sollen. 351 der 398 Lecks sind Berufe (317) und Familienrollen (34). Alle
-übrigen Personenangaben zusammen lecken 47-mal bei 27 322. Mit dem
-vorherigen Modell (0,02 %), das beide Arten nicht kannte, lassen sich die
-Zahlen deshalb nicht vergleichen.
+⚠️ **Berufe und Familienrollen zählen mit.** Diese zwei Arten kamen mit
+2.5.0, und sie sind mit Absicht schwer: «Lehrer» oder «Mutter» ist oft
+ein gewöhnliches Wort. Bis 2.7.0 machten sie die meisten Lecks aus, meist
+das erste Wort eines Berufs, dessen Rest als Organisation maskiert war.
+Seit 2.7.0 bleibt der ganze Beruf maskiert, und zusammen mit
+angepassten Schwellen für Alter und Orte sanken die Lecks in den
+Übungstexten von 343 auf 35. Davon sind 17 Berufe (10) und
+Familienrollen (7); alle übrigen Personenangaben zusammen lecken 18-mal
+bei 27 322, am häufigsten eine Organisation (9). Seit 2.7.0 zählen Satzzeichen
+neben einem Platzhalter nicht mehr als Leck, nur Buchstaben und Ziffern.
+Mit dem Modell vor 2.5.0 (0,02 %), das beide Arten nicht kannte, lassen
+sich die Zahlen nicht vergleichen.
 
 ⚠️ **Die Übungstexte sind dem Modell vertraut.** Sie sind nach denselben
 Vorlagen gebaut wie die Texte, mit denen es gelernt hat. Die Namen und
@@ -132,7 +144,7 @@ schwieriger. Deshalb gibt es die zweite Messung.
 Personenangabe von Hand markiert ist. Weil sie echte Personendaten
 enthalten, werden sie nicht veröffentlicht. Diese Zahl kann niemand
 nachprüfen. Sie ist aber die ehrlichste. Wie du eigene Testdokumente
-anlegst: `docs/GOLDDOKUMENTE.md`.
+anlegst: `specs/09_evaluation.md`.
 
 ⚠️ **Neun Dokumente sind wenig.** Unterscheiden sich zwei Modelle in der
 Gesamtnote um weniger als etwa 0,06, ist das bei so wenigen Dokumenten
@@ -163,7 +175,7 @@ Sie sind nicht Teil dieses Repositoriums, denn 1,2 GB gehören nicht in Git.
 Datei bei, sie werden ERZEUGT. Vorlagen, Nomenklaturen und Erzeuger
 stehen in diesem Repositorium:
 
-```fish
+```sh
 python3 tools/generate_dataset.py --n 40000 --rauschen 0.08 \
         --zone training --seed 2026 --out dataset.jsonl
 python3 tools/generate_dataset.py --n 2000 --rauschen 0.08 \
@@ -183,7 +195,7 @@ konnte, wurde genau übernommen. Während es die neuen Arten lernte, wachte
 von Protokollen schwieg der Lehrer, denn `ch-v63b` las sie als
 Organisationen:
 
-```fish
+```sh
 python3 train.py --data dataset.jsonl --eval-data eval.jsonl \
         --out runs/eigenes --start-von runs/ch-v63b \
         --lehrer runs/ch-v63b --lehrer-gewicht 4 \
@@ -258,12 +270,12 @@ dadurch unabhängig davon, was auf dem System sonst installiert ist.
 Die fertigen Dateien liegen bei den
 [Releases](https://github.com/semprerudi/maschera/releases/latest).
 
-```fish
+```sh
 chmod +x MASCHERA-latest-x86_64.AppImage
 ./MASCHERA-latest-x86_64.AppImage
 ```
 
-```fish
+```sh
 flatpak install --user MASCHERA-latest-x86_64.flatpak
 flatpak run ch.maschera.Maschera
 ```
@@ -282,15 +294,16 @@ zuerst über *Softwareupdate* aktualisieren. Die App ist nicht signiert, und neu
 lassen sie sich nicht per Rechtsklick öffnen. Einmal in *Terminal* die
 Quarantäne-Markierung entfernen:
 
-```fish
+```sh
 xattr -dr com.apple.quarantine /Applications/MASCHERA.app
 ```
 
 Das Intel-Paket rechnet dasselbe Modell mit onnxruntime statt PyTorch, weil
 es PyTorch für Intel-Macs nicht mehr gibt. Auf dem Golddokument-Testset und auf
 200 synthetischen Fällen maskiert es genau gleich und braucht weniger
-Arbeitsspeicher. GitHub baut für Intel-Macs bis etwa August 2027, danach kann
-dieses Paket enden.
+Arbeitsspeicher. Stand Dezember 2026 kündigt GitHub
+Baumaschinen für Intel-Macs bis etwa August 2027 an; fallen sie weg, kann dieses
+Paket enden.
 
 Das Paket für Apple-Chips ist bisher auf einem Mac getestet, auch «Kopieren und …
 öffnen»; das Intel-Paket bisher nur im Bau auf GitHub. Nachrichten aus Apple Mail lassen sich nicht direkt ins Fenster ziehen
@@ -300,9 +313,9 @@ Das Paket für Apple-Chips ist bisher auf einem Mac getestet, auch «Kopieren un
 
 Ein fertiges Abbild, rund 4,2 GB, das Modell fährt mit:
 
-```fish
+```sh
 docker run -d --name maschera -p 127.0.0.1:4141:4141 \
-    ghcr.io/semprerudi/maschera:2.5.1
+    ghcr.io/semprerudi/maschera:2.7.0
 ```
 
 Danach im Browser `http://127.0.0.1:4141` öffnen. Der Server speichert
@@ -317,18 +330,28 @@ gesetzt, siehe `tools/paket/LIESMICH.md`.
 Jedes Release trägt `SHA256SUMS`. Neben die heruntergeladenen Dateien legen
 und prüfen:
 
-```fish
+```sh
 sha256sum -c --ignore-missing SHA256SUMS
 ```
 
 Unter macOS gibt `shasum -a 256 MASCHERA-latest-arm64.dmg` (oder `…-x86_64.dmg`) die Summe aus, die du
 mit der passenden Zeile in `SHA256SUMS` vergleichst.
 
+Ab 2.7.0 ist `SHA256SUMS` selbst vom Release-Ablauf signiert (ohne eigenen Schlüssel,
+mit cosign). Wer die Signatur prüft, prüft damit alle Pakete darin:
+
+```sh
+cosign verify-blob --bundle SHA256SUMS.sigstore.json \
+    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/vX.Y.Z \
+    --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+    SHA256SUMS
+```
+
 Das Docker-Abbild ist ab 1.0.2 signiert (ohne eigenen Schlüssel, mit
 [cosign](https://github.com/sigstore/cosign)); 1.0.1 ist es nicht. Die Signatur
 gehört zur `noreply`-Adresse des GitHub-Kontos, derselben wie auf den Commits:
 
-```fish
+```sh
 cosign verify ghcr.io/semprerudi/maschera:latest \
     --certificate-identity 30689933+semprerudi@users.noreply.github.com \
     --certificate-oidc-issuer https://github.com/login/oauth
@@ -338,7 +361,7 @@ Neuere Abbilder signiert der Workflow des Repositorys
 (`.github/workflows/abbild-signieren.yml`) statt einer Hand am PC. Sie prüfst du
 mit der Identität des Workflows:
 
-```fish
+```sh
 cosign verify ghcr.io/semprerudi/maschera:latest \
     --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/abbild-signieren.yml@refs/heads/main \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com
@@ -348,18 +371,19 @@ Ab 2.1.1 baut und signiert der Release-Workflow (`.github/workflows/release.yml`
 das Abbild, sobald eine Fassung getaggt wird. Diese prüfst du mit dem Tag in der
 Identität:
 
-```fish
-cosign verify ghcr.io/semprerudi/maschera:2.5.1 \
-    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v2.5.1 \
+```sh
+cosign verify ghcr.io/semprerudi/maschera:2.7.0 \
+    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v2.7.0 \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
-Zu jedem Release seit 1.0.1 gehören eine SBOM (SPDX) für das Docker-Abbild
-und eine für das AppImage.
+Zu jedem Release gehört eine SBOM (SPDX) für das Docker-Abbild und das
+AppImage (seit 1.0.1), für den Windows-Installer und beide Mac-Pakete (seit
+2.7.0). Das Flatpak hat noch keine.
 
 ### Selbst bauen
 
-```fish
+```sh
 fish tools/paket/appimage_bauen.fish          # AppImage
 flatpak-builder --user --install \
     --state-dir bau/zustand bau/ziel \
@@ -373,26 +397,28 @@ fish tools/paket/bauen.fish                   # Docker
 
 `tools/paket/LIESMICH.md` beschreibt jeden Weg samt den Entscheiden
 dahinter, auch wie das Modell für AppImage und Docker geholt wird.
-`WINDOWS.md` beschreibt den Windows-Bau, wie er gelaufen ist; `MACOS.md`
-beschreibt den macOS-Bau, der auf GitHub läuft (Workflow `Pakete bauen`, von Hand gestartet).
+`tools/paket/WINDOWS.md` beschreibt den Windows-Bau, wie er gelaufen ist;
+`tools/paket/MACOS.md` beschreibt den macOS-Bau, der auf GitHub läuft (Workflow `Pakete bauen`, von Hand gestartet).
 
 ## Sofort loslegen
 
-```fish
+```sh
 python3 tools/run_tests.py
 ```
 
-Vierunddreissig Prüfungen, keine Abhängigkeiten ausser PyYAML und Flask.
-Kein Modell, keine GPU, keine Downloads nötig: **neunundzwanzig laufen in einem
-frischen Klon sofort durch.**
+Sechsunddreissig Prüfungen. Sie brauchen die Pakete aus `requirements.txt`
+und `requirements-dev.txt`, aber kein Modell, keine GPU und keine weiteren
+Downloads: **neunundzwanzig laufen in einem frischen Klon sofort durch.**
 
 Zwei brauchen das Modell und sagen es; drei weitere lassen Punkte aus, solange
 die Nomenklatur nicht gebaut ist
-(`python3 packs/ch/nomenclatures/build.py`). Beides steht in der Ausgabe:
+(`python3 packs/ch/nomenclatures/build.py`); die Fensterprüfung braucht
+pywebview, die Browserprüfung Chromium (`python -m playwright install
+chromium`). Alles steht in der Ausgabe:
 **eine übersprungene Prüfung hat nichts geprüft**, und der Läufer
 zählt sie nicht als bestanden.
 
-```fish
+```sh
 python3 tools/generate_dataset.py --n 20 --show
 ```
 
@@ -414,15 +440,16 @@ packs/ch/          Alles Schweizspezifische
   macros.yaml        gekoppelte Slotgruppen (@address, @person)
   pack.yaml          Manifest, Labelvertrag-Hash, Backbone
   adapter.py         Schnittstelle des Packs
-  validators/        Prüfsummen (AHV, UID, IBAN, QR, Luhn, GLN)
-  generators/        gültige Identifikatoren erzeugen
+  validators/        Prüfsummen (AHV, UID, QR, Luhn, GLN)
+  generators/        gültige Identifikatoren; injector.py: Vorlage +
+                     Nomenklatur -> Trainingsbeispiel
   nomenclatures/     build.py + Bezugsquellen (Daten NICHT im Repo)
   templates/         Vorlagen je Sprache
 
 core/              Sprachunabhängige Mechanik
   recognizers.py     Regex + Anker + Prüfsummen
   masking.py         Maskierung, Wörterbuch, Propagation
-  injector.py        Vorlage + Nomenklatur -> Trainingsbeispiel
+  pruefsummen.py     Prüfsummen, die in jedem Land gelten (IBAN)
   alignment.py       Zeichenspanne <-> BIO (tokenizer-unabhängig)
   evaluate.py        Leckrate, entitätsweise Metriken
   inference.py       die drei Stufen zusammengeführt
@@ -439,7 +466,7 @@ tools/             Werkzeuge
 
 
 train.py           Training (braucht torch + GPU)
-tests/             dreiunddreissig Prüfdateien
+tests/             fünfunddreissig Prüfdateien
 specs/             vollständiger Anforderungskatalog
 ```
 

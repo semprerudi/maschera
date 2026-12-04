@@ -24,8 +24,8 @@ from pathlib import Path
 WURZEL = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(WURZEL))
 
-from core import modell                                        # noqa: E402
-from core.modell import PFLICHT, Abgelehnt                     # noqa: E402
+from core import modell
+from core.modell import PFLICHT, Abgelehnt
 
 failures: list[str] = []
 
@@ -178,7 +178,7 @@ check(_m8["dateien"].keys() >= set(PFLICHT),
 check("{datei}" in _m8["quelle"],
       f"die Quelle hat keine Stelle fuer den Dateinamen: {_m8['quelle']}")
 # E1 (16.10.2026): ein fester Commit, nicht `main`.
-import re as _re8  # noqa: E402
+import re as _re8
 check(_re8.search(r"/resolve/[0-9a-f]{40}/\{datei\}$", _m8["quelle"]) is not None,
       f"die Quelle zeigt nicht auf einen festen Commit: {_m8['quelle']}")
 check(modell.groesse(_m8) > 1_000_000_000,
@@ -191,7 +191,7 @@ print("\n9. Der Ort ist NICHT ~/.config/")
 # keine Einstellung. Es gehoert unter XDG_DATA_HOME, damit es beim
 # Sichern des Heimatverzeichnisses nicht mitfaehrt und beim Loeschen
 # nichts kostet.
-from core import pfade                                          # noqa: E402
+from core import pfade
 _ort9 = str(pfade.modell("probe"))
 check(".config" not in _ort9,
       f"das Modell landet unter .config: {_ort9}")
@@ -208,8 +208,8 @@ print("\n9b. Ein Netzfehler sagt, wo zu suchen ist")
 #
 # Eine Fehlermeldung ist ein Befund ueber die ANTWORT und nicht ueber die
 # URSACHE.
-import urllib.error as _ue                                      # noqa: E402
-from core.modell import _grund                                  # noqa: E402
+import urllib.error as _ue
+from core.modell import _grund
 
 _faelle = [
     (401, "Repositorium", "401 muss die haeufigste Ursache nennen"),
@@ -243,9 +243,9 @@ print("\n9c. Jeder geworfene Schluessel steht in allen vier Sprachen")
 #
 # ⚠️ Gelesen wird der QUELLTEXT und nicht eine Liste. Wer eine neue
 # Absage einbaut, faellt hier auf, ohne dass jemand daran denkt.
-import re as _re9c                                              # noqa: E402
+import re as _re9c
 sys.path.insert(0, str(WURZEL / "app"))
-import fenster as _fen                                          # noqa: E402
+import fenster as _fen
 
 _quelle = (WURZEL / "core" / "modell.py").read_text(encoding="utf-8")
 _geworfen = set(_re9c.findall(r'"(m_f_[a-z_]+)"', _quelle))
@@ -267,8 +267,8 @@ check(not _uebrig,
 # ⚠️ `_grund()` und `_grund_schluessel()` muessen DIESELBEN Faelle
 # unterscheiden. Zwei Einteilungen, die auseinanderlaufen, waeren ein
 # Terminal, das etwas anderes sagt als das Fenster.
-import urllib.error as _ue9c                                    # noqa: E402
-from core.modell import _grund, _grund_schluessel                # noqa: E402
+import urllib.error as _ue9c
+from core.modell import _grund, _grund_schluessel
 for _code, _erwartet in ((401, "m_f_nicht_berechtigt"),
                          (403, "m_f_nicht_berechtigt"),
                          (404, "m_f_nicht_gefunden"),
@@ -298,8 +298,8 @@ print("\n10. Die Windows-Wege laufen — auf dieser Maschine nachgeprueft")
 # Umgebungsvariablen, also laesst sich der fremde Zweig hier durchlaufen.
 # Ein Zweig, der nur auf einer Maschine laeuft, die im Testlauf niemand
 # hat, waere ein ungeprueft ausgeliefertes Stueck.
-import threading                                                # noqa: E402
-from core import einmalig                                       # noqa: E402
+import threading
+from core import einmalig
 
 for _modus, _name in ((False, "POSIX"), (True, "Windows")):
     _tmp = Path(tempfile.mkdtemp(prefix="maschera-einmal-"))
@@ -331,7 +331,7 @@ check(not _leiche.exists(), "die Leiche wurde nicht weggeraeumt — "
 print("   OK   beide Wege horchen, erkennen und raeumen die Leiche weg")
 
 print("\n11. Die Orte stimmen auf beiden Plattformen")
-from core import pfade as _pf                                   # noqa: E402
+from core import pfade as _pf
 
 _alt = {k: os.environ.get(k) for k in
         ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "APPDATA", "LOCALAPPDATA")}
@@ -382,7 +382,7 @@ import re as _re12
 _orte12 = [*(WURZEL / "app").rglob("*.py"), *(WURZEL / "core").rglob("*.py"),
            WURZEL / "tools" / "evaluate_model.py",
            WURZEL / "tools" / "build_release.py",
-           WURZEL / "tools" / "dokumente.py",
+           WURZEL / "core" / "dokumente.py",
            WURZEL / "tools" / "filter_document.py"]
 _gefunden12 = 0
 for _datei12 in _orte12:
@@ -404,7 +404,7 @@ print("\n13. Die Referenz der Mac-Pakete gehoert zum ausgelieferten Modell")
 # Der Rauchtest beider Mac-Pakete vergleicht mit `tests/referenz_mac/`. Nach
 # dem Wechsel auf ein neues Modell stimmt sie nicht mehr; ohne diese Wache
 # merkt das erst der Release-Lauf auf GitHub (27.11.2026, Release 2.5.0).
-import json as _js13  # noqa: E402
+import json as _js13
 _ref13 = _js13.loads((WURZEL / "tests" / "referenz_mac" / "referenz.json")
                      .read_text(encoding="utf-8"))
 _man13 = _js13.loads((WURZEL / "packs" / "ch" / "modell.json")
@@ -417,9 +417,9 @@ print(f"   OK   Referenz und Manifest nennen beide {_man13}"
       if _ref13.get("_modell") == _man13 else "   FEHL siehe oben")
 
 print("\n14. Gegenpruefung 28.11.2026: ein Download bricht ab, sobald er groesser ist als angekuendigt")
-import io as _io14  # noqa: E402
-import tempfile as _tf14  # noqa: E402
-import urllib.request as _ur14  # noqa: E402
+import io as _io14
+import tempfile as _tf14
+import urllib.request as _ur14
 class _Antwort14(_io14.BytesIO):
     def __enter__(self):
         return self
@@ -444,6 +444,46 @@ finally:
     _ur14.urlopen = _alt14
 check(sum(_gelesen14) < 2_000_000, f"vor dem Abbruch {sum(_gelesen14)} Bytes gelesen")
 print("   OK   Abbruch nach dem ersten Stueck ueber der angekuendigten Groesse")
+
+print("15. Gesamtanalyse 1.12.2026 (G11): Vertrag streng, kleine Dateien beim Start")
+_n15 = len(failures)
+sys.path.insert(0, str(WURZEL / "tools"))
+from evaluate_model import TorchScorer
+from packs import load_pack
+_pack15 = load_pack("ch")
+_s15 = object.__new__(TorchScorer)
+for _hash, _soll in ((None, "Abbruch"), ("0" * 8, "Abbruch"), (_pack15.get_label_hash(), "durch")):
+    _s15.label_hash = _hash
+    try:
+        _s15.check_contract(_pack15)
+        _ist = "durch"
+    except SystemExit:
+        _ist = "Abbruch"
+    check(_ist == _soll, f"label_hash={_hash!r}: {_ist} statt {_soll}")
+_m15 = modell.manifest("ch")
+with tempfile.TemporaryDirectory() as _t15:
+    _ort = Path(_t15) / _m15["name"]
+    _ort.mkdir()
+    _klein = [n for n in PFLICHT if n != "model.safetensors"]
+    _quelle = WURZEL / "runs" / _m15["name"]
+    if all((_quelle / n).is_file() for n in _klein):
+        for _n in _klein:
+            (_ort / _n).write_bytes((_quelle / _n).read_bytes())
+        check(modell.pruefe_beim_start(_ort, _m15) == [], "echtes Modell als beschaedigt gemeldet")
+        (_ort / "tokenizer_config.json").write_bytes(b"{}")
+        _sch = modell.pruefe_beim_start(_ort, _m15)
+        check(any("tokenizer_config.json" in x for x in _sch), f"Aenderung nicht erkannt: {_sch}")
+        print("   (mit echtem Modell geprueft)")
+    else:
+        (_ort / "config.json").write_text("{}", encoding="utf-8")
+        _sch = modell.pruefe_beim_start(_ort, _m15)
+        check(any("config.json" in x for x in _sch), f"falsche config.json nicht erkannt: {_sch}")
+    # Ein eigener Trainingslauf mit anderem Namen bleibt ungeprueft.
+    _anders = Path(_t15) / "ch-eigener-lauf"
+    _anders.mkdir()
+    check(modell.pruefe_beim_start(_anders, _m15) == [], "fremder Modellname geprueft")
+if len(failures) == _n15:
+    print("   OK   ohne Vertrag Abbruch, geaenderte Datei erkannt, eigener Lauf frei")
 
 print()
 if failures:

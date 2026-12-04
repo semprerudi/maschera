@@ -311,7 +311,7 @@ figcaption {
  * Neun Gruppen, elf Tags mit eigener Farbe, vier Rueckfallfarben — jede ein
  * Dreiklang aus FLAECHE, RAND und SCHRIFT.
  *
- * Die Tabellen in `maschera.js` (`GROUP_PALETTE`, `TYPE_COLORS`,
+ * Die Tabellen in `js/grund.js` (`GROUP_PALETTE`, `TYPE_COLORS`,
  * `TYPE_FALLBACK`) entscheiden, WELCHE Palette ein Tag bekommt — das ist
  * Logik. Was hier steht, ist die Farbe selbst, und nur so laesst sie sich
  * im Dunkelmodus umstellen.
@@ -985,7 +985,7 @@ body.zieht .ablage {
  */
 /* Der Abstand rechts haengt am ROLLBALKEN, nicht an einer geratenen Zahl.
  *
- * `--rollbalken` wird beim Start GEMESSEN (`maschera.js`): ein Probeklotz
+ * `--rollbalken` wird beim Start GEMESSEN (`app/static/js/`): ein Probeklotz
  * mit `overflow: scroll`, Aussenbreite minus Innenbreite. Ueberlagernde
  * Rollbalken ergeben 0, und dann ist der Abstand genau der Innenabstand.
  * Der Rueckfallwert gilt nur, solange das JavaScript nicht gelaufen ist.
@@ -1213,7 +1213,7 @@ button.tat > svg:first-child:not([class*="rand-"]) + span {
 
 /* Seit 2.0: Festbreite (Plex Mono), gefuellte Flaeche in der Farbe der
    Gruppe. Einen Rand traegt nur, was NICHT vom Modell kommt — Muster,
-   Pruefsumme, eigene Regel, von Hand (SRC_STYLE in maschera.js): so sieht
+   Pruefsumme, eigene Regel, von Hand (SRC_STYLE in js/grund.js): so sieht
    die Fundstelle des Modells aus wie im Entwurf, und die Herkunft bleibt
    lesbar. Knoepfe sind weiss mit Rand — die beiden verwechselt man nicht. */
 .ph {
@@ -1328,7 +1328,7 @@ body {
 .bereich-kopf.breit .titelgruppe { align-items: center; }
 /* ⚠️ Kuerzbar mit «…». `min-width: 0` ist zwingend: ein Flex-Kind
    schrumpft sonst nie unter seine Inhaltsbreite, und dann bricht die
-   Zeile trotzdem um. Der volle Text steht im Tooltip (`maschera.js`). */
+   Zeile trotzdem um. Der volle Text steht im Tooltip (`app/static/js/`). */
 .bereich-kopf .zahlen {
   min-width: 0; flex: 0 1 auto;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -1656,7 +1656,7 @@ button.tat.senden.pfeil:disabled {
 /* `fixed` und nicht `absolute`. Der Kasten traegt `overflow: hidden`, und
  * der Sendeknopf sitzt an seiner Unterkante — nach unten geoeffnet waere das
  * Menue abgeschnitten. `fixed` verlaesst den Kasten; die Lage rechnet
- * `dienstmenuStellen()` in `maschera.js` aus dem Knopf aus.
+ * `dienstmenuStellen()` in `app/static/js/` aus dem Knopf aus.
  */
 .dienstmenu {
   position: fixed; z-index: 30;
@@ -1709,8 +1709,6 @@ button.tat.senden.pfeil:disabled {
  */
 .fuss-04 { justify-content: flex-start; }
 .fuss-04 .weit { margin-left: 0; }
-/* Dunkelgruen wie jeder Hauptknopf (seit 2.1): Einpflegen ist die
-   Haupthandlung von 04, und gruen heisst «zurueck auf dein Geraet». */
 /* Seit 2.1 rot wie der Sendeknopf (Feedback 21.10.2026: «sieht besser
    aus»). Vorher gruen, als einziger Knopf der roten Spalte, der nach innen
    zeigt; der Entscheid ist umgekehrt. */
@@ -2054,7 +2052,7 @@ button.tat.einpflegen:hover:not(:disabled) { background: var(--bx-tief); border-
 /* Jede Schrift zeigt sich selbst: zeigen schlaegt bezeichnen.
  *
  * Die Familien stehen damit ein zweites Mal im Blatt; die erste Fassung
- * lebt in `SCHRIFTEN` in `maschera.js`. `test_api` Punkt 21 haelt die NAMEN
+ * lebt in `SCHRIFTEN` in `js/einstellungen.js`. `test_api` Punkt 21 haelt die NAMEN
  * der drei Stufen zusammen — dass beide Seiten dieselben Schriften meinen,
  * kann keine Wache pruefen, nur ein Blick.
  *
@@ -2391,7 +2389,7 @@ button.tat.einpflegen:hover:not(:disabled) { background: var(--bx-tief); border-
  * Der Platzhalter braucht seine eigene Farbe, sonst nimmt der Browser
  * wieder seine Vorgabe.
  */
-/* Der Streifen nur, wenn wirklich gerollt wird — `maschera.js` setzt
+/* Der Streifen nur, wenn wirklich gerollt wird — `app/static/js/` setzt
  * `rollend` nach dem Zeichnen. Anders als beim Feldmenue ein ZUSTAND: die
  * Liste kann beim Filtern kuerzer werden. Sie steht beim Oeffnen fest, und
  * der Sprung beim Tippen ist der kleinere Preis als ein dauerhaft leerer
@@ -2601,7 +2599,7 @@ button.tat.breit { width: 100%; justify-content: center; gap: 0.75rem; }
    * Nicht-Teil des Rollflusses dauernd am unteren Fensterrand. So steht sie
    * zuunterst, unter dem NEU-Knopf.
    *
-   * Damit wandert der Roller; `maschera.js` fragt `rollBehaelter()`.
+   * Damit wandert der Roller; `js/ansicht.js` fragt `rollBehaelter()`.
    */
   main.raster { display: flex; flex-direction: column; overflow: visible; }
   /* DICKERE TRENNLINIEN, NUR HIER (16.10.2026). Die Linie zwischen den
@@ -2662,6 +2660,15 @@ button.tat.breit { width: 100%; justify-content: center; gap: 0.75rem; }
   main.raster > .spalte > .bereich.hinaus {
     height: calc(var(--kachel-frei) * 0.8);
     min-height: 0;
+  }
+  /* HOECHSTENS HOCHFORMAT 3 ZU 5 (seit 2.7.0, Rueckmeldung 2.12.2026). Im
+     sehr schmalen, hohen Fenster wurden die Kacheln mit 4/5 der Hoehe zu
+     langen Schlaeuchen. Die Kachel ist so breit wie das Fenster ohne den
+     Rand von 1rem je Seite; hoeher als 5/3 davon wird sie nicht. Sonst gilt
+     weiter 4/5. */
+  main.raster > .spalte > .bereich,
+  main.raster > .spalte > .bereich.hinaus {
+    height: min(calc(var(--kachel-frei) * 0.8), calc((100vw - 2rem) * 5 / 3));
   }
 
   /* ⚠️ NUR DIE RICHTUNGSPFEILE, im HTML als solche ausgezeichnet
@@ -2906,7 +2913,7 @@ button.tat.breit { width: 100%; justify-content: center; gap: 0.75rem; }
  * `outline` schien zwischen Ring und Rand der Kachelgrund durch.
  */
 .bereich::after {
-  content: ""; position: absolute; inset: -1px; z-index: 5;
+  content: ""; position: absolute; inset: -1px;  /* z-index weiter unten */
   border-radius: var(--radius-karte); pointer-events: none;
   box-shadow: inset 0 0 0 4px transparent; transition: box-shadow .2s;
 }
@@ -2983,6 +2990,15 @@ footer { background: var(--papier); }
 #antwort04, #antwort04:focus,
 #maskiert-feld, #maskiert-feld:focus {
   border: 0; border-radius: 0; box-shadow: none; background: transparent;
+}
+/* Mit der Tastatur (seit 2.6.0, Gesamtanalyse G9): ein Rahmen innen, damit
+   sichtbar ist, welches Feld den Fokus hat. Mit der Maus bleibt es beim
+   Schreibstrich; `data-tastatur` setzt `tabWeg` und loescht ein Mausklick. */
+[data-tastatur] .rumpf textarea#orig:focus,
+[data-tastatur] #antwort04:focus,
+[data-tastatur] #maskiert-feld:focus,
+[data-tastatur] #final:focus {
+  outline: 2px solid var(--color-accent); outline-offset: -2px;
 }
 
 /* Vokabular wie im Entwurf: die Zeile unter der Maus grau hinterlegt, das
@@ -4035,3 +4051,25 @@ main.raster > .spalte > #bvok.bereich.gross, #bvok.bereich.gross {
   .anl-szene .anl-ziel > :last-child { opacity: 1; }
 }
 
+/* «Fehler melden» (seit 2.7.0): die Systeminfo, die kopiert wird, in
+   Schreibmaschinenschrift; darunter zwei Knoepfe in einer Zeile. */
+pre.systeminfo {
+  font-family: var(--font-mono); font-size: 0.8125rem;
+  white-space: pre-wrap; background: var(--color-neutral-100);
+  border-radius: var(--radius-feld); padding: 0.75rem 1rem; margin: 0.75rem 0;
+}
+.fehler-knoepfe { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.25rem 0 0.5rem; }
+/* «Kopieren und GitHub oeffnen» ist ein Verweis (damit ihn auch das eigene
+   Fenster im Browser oeffnet), sieht aber aus wie ein Hauptknopf. */
+.fehler-knoepfe a.tat.haupt {
+  height: 1.9375rem; box-sizing: border-box; display: inline-flex;
+  align-items: center; justify-content: center; padding: 0 0.75rem;
+  font-family: var(--ui-heading); font-size: 0.8125rem; font-weight: 500;
+  white-space: nowrap; text-decoration: none; border-radius: var(--radius-md);
+  background: var(--haupt-flaeche); color: var(--auf-farbe);
+  border: 1px solid var(--haupt-flaeche);
+}
+.fehler-knoepfe a.tat.haupt:hover { background: var(--haupt-tief); border-color: var(--haupt-tief); }
+/* Die Warnung vor echten Personendaten in Fliesstextgroesse, nicht als
+   kleine Fehlerzeile. */
+.seite-p.fehler-warnung { color: var(--bx-schrift); font-weight: 600; }

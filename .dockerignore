@@ -37,7 +37,6 @@ packs/*/generators/
 packs/*/eval/
 packs/*/pack.yaml
 packs/*/mcp/
-core/injector.py
 
 # Golddokumente liegen ausserhalb des Baums. Die Zeilen bleiben als
 # Sperre stehen, falls je welche im Baum liegen.

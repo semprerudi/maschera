@@ -23,6 +23,11 @@ die Abwägung eine fachliche Entscheidung ist und keine technische.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from packs import Pack
+
 from dataclasses import dataclass, field
 
 from core.masking import Span
@@ -33,25 +38,15 @@ SEVERITY_DIRECT = 3.0
 SEVERITY_QUASI = 1.0
 SEVERITY_CONTEXT = 0.2
 
-DIRECT = {
-    "AHVN13", "UID", "IBAN", "QR_REFERENCE", "CREDITCARD", "GLN",
-    "INSURANCE_CARD", "IDDOC", "ZSR_RCC", "PATIENT_ID", "EMAIL", "PHONE",
-    "PLATE", "FULLNAME", "EGID", "EWID", "STREET", "CASE_ID",
-    "SOCIAL_INSURANCE", "INSURANCE_POLICY",
-}
-QUASI = {
-    "GIVENNAME", "DATE", "BUILDINGNUM", "ZIPCODE", "CITY", "AGE", "SEX",
-    "MARITALSTATUS", "RELIGION", "NATIONALITY", "PARCEL", "AMOUNT",
-    "PERMIT_TYPE", "RESIDENCE_STATUS", "MUNICIPALITY_ID", "HEALTHCARE_ORG",
-    "IPADDRESS",
-}
+# Welches Tag wie schwer wiegt, steht seit 2.7.0 im Pack (`schwere` in
+# taxonomy.yaml), nicht mehr als Liste hier: die Liste nannte Schweizer
+# Kennungen beim Namen.
+GEWICHT = {"direkt": SEVERITY_DIRECT, "quasi": SEVERITY_QUASI,
+           "kontext": SEVERITY_CONTEXT}
 
 
-def severity(tag: str, bspd: bool = False) -> float:
-    base = (SEVERITY_DIRECT if tag in DIRECT
-            else SEVERITY_QUASI if tag in QUASI
-            else SEVERITY_CONTEXT)
-    return base * (1.5 if bspd else 1.0)
+def severity(schwere: str, bspd: bool = False) -> float:
+    return GEWICHT[schwere] * (1.5 if bspd else 1.0)
 
 
 @dataclass
@@ -84,6 +79,12 @@ class Report:
     per_tag: dict[str, TagScore] = field(default_factory=dict)
     leaked: list[tuple[str, str]] = field(default_factory=list)
     over: list[tuple[str, str]] = field(default_factory=list)
+    # Seit 2.7.0 getrennt: `over` bleibt die Summe. «Falsche Art» heisst, die
+    # Stelle war ohnehin zu maskieren, nur mit einem anderen Etikett; «zu viel»
+    # heisst, an der Stelle steht kein Personendatum. Nur das Zweite kostet
+    # Lesbarkeit ohne Grund.
+    over_falsche_art: list[tuple[str, str]] = field(default_factory=list)
+    over_zuviel: list[tuple[str, str]] = field(default_factory=list)
     leak_weight: float = 0.0
     total_weight: float = 0.0
     # Bewusst im Klartext gelassen (`--ohne TAG`). Diese Spannen sind KEINE
@@ -111,7 +112,7 @@ class Report:
 
 def evaluate(
     cases: list[tuple[str, list[Span], list[Span]]],
-    pack,
+    pack: Pack,
     partial_credit: bool = True,
     excluded: set[str] | None = None,
 ) -> Report:
@@ -127,6 +128,7 @@ def evaluate(
     for tag in excluded:
         actions[tag] = "tag_only"
     bspd = {t.tag: t.bspd for t in pack.get_tags()}
+    schwere = {t.tag: t.schwere for t in pack.get_tags()}
     report = Report()
     report.klartext_tags = tuple(sorted(excluded))
 
@@ -139,7 +141,8 @@ def evaluate(
         for g in gold:
             s = score(g.tag)
             s.gold += 1
-            w = severity(g.tag, bspd.get(g.tag, False))
+            # Ein Tag ausserhalb des Packs (Benutzerregel) zaehlt als Kontext.
+            w = severity(schwere.get(g.tag, "kontext"), bspd.get(g.tag, False))
             # Nur maskierte Tags können lecken — tag_only bleibt ohnehin lesbar
             masks = actions.get(g.tag) == "mask"
             if masks:
@@ -162,10 +165,15 @@ def evaluate(
                     a, b = max(p.start, g.start), min(p.end, g.end)
                     for k in range(a - g.start, b - g.start):
                         abgedeckt[k] = 1
-                # Leerraum zaehlt nicht: ein nicht abgedecktes Leerzeichen zwischen
-                # zwei maskierten Teilen ist kein Personendatum.
+                # Nur Buchstaben und Ziffern zaehlen. Ein Leerzeichen zwischen zwei
+                # maskierten Teilen ist kein Personendatum, und seit 2.7.0 ebenso
+                # wenig ein Satzzeichen: das Anfuehrungszeichen um «"Stiftung X"»,
+                # die Bindestriche in «Brother-in-law», das Komma in «Zeichner,
+                # Ingenieurbau». Die Kette schneidet Satzzeichen am Rand ab
+                # (`formen_pruefen`); gezaehlt wurden sie trotzdem als Leck
+                # (Entscheid des Anwenders, 2.12.2026).
                 wert = text[g.start:g.end]
-                bedeutsam = [i for i, c in enumerate(wert) if not c.isspace()]
+                bedeutsam = [i for i, c in enumerate(wert) if c.isalnum()]
                 offen = sum(1 for i in bedeutsam if not abgedeckt[i])
                 if offen:
                     anteil = w * offen / max(1, len(bedeutsam))
@@ -212,6 +220,10 @@ def evaluate(
                 # nichts. Die Leckseite und die Uebermaskierungsseite muessen es beide
                 # wissen.
                 report.over.append((p.tag, text[p.start:p.end]))
+                if any(g.start < p.end and p.start < g.end for g in gold):
+                    report.over_falsche_art.append((p.tag, text[p.start:p.end]))
+                else:
+                    report.over_zuviel.append((p.tag, text[p.start:p.end]))
 
     return report
 
@@ -231,7 +243,9 @@ def format_report(report: Report, top: int = 8) -> str:
     lines.append(f"Leckrate (gewichtet):   {100 * report.leak_rate:6.2f} %"
                  f"   ({len(report.leaked)} Leck(s) bei {gold_gesamt} Goldspannen)")
     lines.append(f"Micro-F1:               {report.micro_f1:6.3f}")
-    lines.append(f"Uebermaskierungen:      {len(report.over)}")
+    lines.append(f"Uebermaskierungen:      {len(report.over)}"
+                 f"   (falsche Art {len(report.over_falsche_art)},"
+                 f" wirklich zu viel {len(report.over_zuviel)})")
     lines.append("")
     lines.append(f"{'Tag':<20}{'Gold':>6}{'Prec':>8}{'Rec':>8}{'F1':>8}"
                  f"{'Teil':>7}{'Verfehlt':>10}{'Leck':>7}")

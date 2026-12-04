@@ -15,12 +15,23 @@ verhindern; es kann nur verhindern, dass es jemandem entgeht.
 """
 from __future__ import annotations
 
+from typing import Any
+
 import json
 from pathlib import Path
 
 from core import hinweise, pfade
 
-PFAD = pfade.konfig("vorlagen.json")
+# Aufgeloest beim Aufruf, nicht beim Import (seit 2.7.0, Gesamtanalyse G4):
+# ein spaeter gesetztes XDG_CONFIG_HOME galt sonst nicht fuer das Schreiben.
+# `PFAD` bleibt als Uebersteuerung, die Pruefungen setzen ihn auf einen
+# Wegwerfordner; `None` heisst «der Ort nach XDG».
+PFAD: Path | None = None
+
+
+def pfad() -> Path:
+    """Wohin gelesen und geschrieben wird."""
+    return PFAD if PFAD is not None else pfade.konfig("vorlagen.json")
 
 # Grenzen. Nicht gegen Boesartigkeit — es ist die eigene Platte —, sondern
 # damit eine versehentlich eingefuegte Datei nicht als Vorlage endet.
@@ -33,7 +44,7 @@ class Abgelehnt(hinweise.Abgelehnt):
     """Eine Vorlage, die so nicht gespeichert werden darf."""
 
 
-def pruefe(roh) -> list[dict]:
+def pruefe(roh: Any) -> list[dict]:
     """WACHEN — was eine Vorlage nicht sein darf.
 
     1. **Ein leerer Name wird abgelehnt.** Eine namenlose Vorlage steht im
@@ -91,10 +102,10 @@ def pruefe(roh) -> list[dict]:
 def lade() -> list[dict]:
     """Gespeicherte Vorlagen. Fehlt oder kaputt -> leere Liste.
 
-    Gelesen wird von `PFAD`, demselben Ort, an den `speichere` schreibt.
+    Gelesen wird von `pfad()`, demselben Ort, an den `speichere` schreibt.
     """
     try:
-        roh = json.loads(PFAD.read_text(encoding="utf-8"))
+        roh = json.loads(pfad().read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return []
     if not isinstance(roh, dict):
@@ -107,10 +118,32 @@ def lade() -> list[dict]:
         return []
 
 
-def speichere(roh) -> Path:
+def kaputt() -> bool:
+    """Liegt eine Datei da, die `lade` nicht lesen kann?
+
+    `lade` faellt dann still auf leer zurueck, damit das Werkzeug benutzbar
+    bleibt. Die Schnittstelle sagt es aber (Gesamtanalyse 1.12.2026, G6):
+    sonst sieht eine verdorbene Datei aus wie keine.
+    """
+    if not pfad().exists():
+        return False
+    try:
+        roh = json.loads(pfad().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return True
+    if not isinstance(roh, dict):
+        return True
+    try:
+        pruefe(roh.get("vorlagen", []))
+    except Abgelehnt:
+        return True
+    return False
+
+
+def speichere(roh: Any) -> Path:
     liste = pruefe(roh)
-    PFAD.parent.mkdir(parents=True, exist_ok=True)
-    PFAD.write_text(
+    pfad().parent.mkdir(parents=True, exist_ok=True)
+    pfad().write_text(
         json.dumps({"vorlagen": liste}, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8")
-    return PFAD
+    return pfad()

@@ -20,10 +20,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 _TMP = tempfile.mkdtemp(prefix="maschera-vorlieben-")
 os.environ["XDG_CONFIG_HOME"] = _TMP
 
-from core import vorlieben  # noqa: E402
-from core.evaluate import evaluate, format_report  # noqa: E402
-from core.masking import Span  # noqa: E402
-from packs import load_pack  # noqa: E402
+from core import vorlieben
+from core.evaluate import evaluate, format_report
+from core.masking import Span
+from packs import load_pack
 
 PACK = load_pack("ch")
 failures: list[str] = []
@@ -36,13 +36,13 @@ def check(ok: bool, msg: str) -> None:
 
 
 print("1. Der Pfad zeigt nicht ins Projekt")
-check(str(vorlieben.PFAD).startswith(_TMP),
-      f"schreibt ausserhalb von XDG_CONFIG_HOME: {vorlieben.PFAD}")
+check(str(vorlieben.pfad()).startswith(_TMP),
+      f"schreibt ausserhalb von XDG_CONFIG_HOME: {vorlieben.pfad()}")
 check("MASCHERA" not in str(Path(__file__).parent.parent / "packs"
-                             ) or "packs" not in str(vorlieben.PFAD),
+                             ) or "packs" not in str(vorlieben.pfad()),
       "Vorlieben liegen im Projektbaum — sie wuerden ueber Git und rsync "
       "auf jede Maschine wandern")
-print(f"   OK   {vorlieben.PFAD}")
+print(f"   OK   {vorlieben.pfad()}")
 
 print("\n2. Unbekannte Tags werden abgelehnt, nicht ignoriert")
 # Ein Tippfehler waere sonst wirkungslos, und der Anwender glaubte, das
@@ -111,6 +111,34 @@ check(ohne_org.over[0][0] == "CITY", f"falsches Tag: {ohne_org.over}")
 print(f"   OK   {len(voll.over)} -> {len(ohne_org.over)}, nur CITY bleibt")
 
 print()
+print("\n7. Die Pfade folgen XDG_CONFIG_HOME auch nach dem Import (G4)")
+# Bis 2.7.0 standen sie als Konstanten fest, sobald das Modul geladen war;
+# ein spaeter gesetztes XDG_CONFIG_HOME galt dann nicht fuer das Schreiben.
+import os as _os7
+import tempfile as _tf7
+from core import einstellungen as _e7, user_rules as _u7, vorlagen as _v7
+_vor7 = len(failures)
+_alt7 = _os7.environ.get("XDG_CONFIG_HOME")
+_regeln7 = _os7.environ.pop("MASCHERA_REGELN", None)
+try:
+    with _tf7.TemporaryDirectory() as _neu7:
+        _os7.environ["XDG_CONFIG_HOME"] = _neu7
+        for _n7, _p7 in (("vorlieben", vorlieben.pfad()), ("einstellungen", _e7.pfad()),
+                         ("vorlagen", _v7.pfad()), ("regeln", _u7.vorgabe())):
+            check(str(_p7).startswith(_neu7), f"{_n7} bleibt beim alten Ort: {_p7}")
+        _os7.environ["MASCHERA_REGELN"] = _neu7 + "/eigen.yaml"
+        check(str(_u7.vorgabe()) == _neu7 + "/eigen.yaml", "MASCHERA_REGELN gilt nicht")
+finally:
+    _os7.environ.pop("MASCHERA_REGELN", None)
+    if _regeln7 is not None:
+        _os7.environ["MASCHERA_REGELN"] = _regeln7
+    if _alt7 is None:
+        _os7.environ.pop("XDG_CONFIG_HOME", None)
+    else:
+        _os7.environ["XDG_CONFIG_HOME"] = _alt7
+if len(failures) == _vor7:
+    print("   OK   vorlieben, einstellungen, vorlagen und regeln folgen dem Ort")
+
 if failures:
     print(f"FEHLGESCHLAGEN — {len(failures)}:")
     for f in failures:

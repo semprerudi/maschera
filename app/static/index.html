@@ -85,7 +85,7 @@
   </div>
 </header>
 
-<!-- Steps (since 2.0, UX design): filled by maschera.js, follow the work
+<!-- Steps (since 2.0, UX design): filled by app/static/js/, follow the work
      and jump to the tile on click. -->
 <!-- «Neu» stands in front of the steps (since 25.11.2026, feedback): at
      the bottom of tile 01 it got lost. zeichneSchritte() keeps it as the
@@ -544,7 +544,7 @@
 
 <!-- ===== Settings ===== -->
 <!-- Help and imprint ship inside the package, never fetched. The body is
-     filled by maschera.js so all four languages come from one source. -->
+     filled by app/static/js/ so all four languages come from one source. -->
 <div class="einst-hintergrund" id="seite" hidden>
   <div class="einst" role="dialog" aria-modal="true"
        aria-labelledby="seite-titel">
@@ -559,7 +559,7 @@
 </div>
 
 <!-- Welcome screen (since 2.2): five strengths and a closing page. Pages
-     come from seiten.js, built by maschera.js without innerHTML. -->
+     come from seiten.js, built by app/static/js/ without innerHTML. -->
 <div class="einst-hintergrund" id="willkommen" hidden>
   <div class="einst willkommen" role="dialog" aria-modal="true"
        aria-labelledby="willkommen-titel">
@@ -594,7 +594,7 @@
 
 <!-- How-to (since 2.5): masking, changing the type and removing masks in
      the masked text and in the vocabulary. Same frame as the welcome
-     screen; the small scenes are built by maschera.js without innerHTML. -->
+     screen; the small scenes are built by app/static/js/ without innerHTML. -->
 <div class="einst-hintergrund" id="anleitung" hidden>
   <div class="einst willkommen anleitung" role="dialog" aria-modal="true"
        aria-labelledby="anleitung-titel">
@@ -671,7 +671,7 @@
         <div class="einst-zeile">
           <!-- A row of buttons, not a select: an <option> cannot carry an
              SVG, and the language row next to it is already built this
-             way. The icons are filled in by maschera.js from one source. -->
+             way. The icons are filled in by app/static/js/ from one source. -->
           <div class="feld">
             <span id="einst-thema-etikett">Farben</span>
             <div class="themawahl" id="einst-thema" role="radiogroup">
@@ -697,7 +697,7 @@
           <label class="feld">
             <span id="einst-schriftart-etikett">Schriftfamilie</span>
             <!-- Each option is set in the face it names: showing beats
-               labelling. The families repeat SCHRIFTEN in maschera.js;
+               labelling. The families repeat SCHRIFTEN in js/einstellungen.js;
                test_api point 21 holds the two together. -->
             <select id="einst-schriftart" class="schriftwahl">
               <option value="werk">IBM Plex</option>
@@ -725,7 +725,7 @@
         </div>
       </section>
 
-      <!-- Window-only switches. maschera.js hides the whole section in the
+      <!-- Window-only switches. app/static/js/ hides the whole section in the
          browser: a switch that does nothing is worse than none. -->
       <section class="einst-teil" id="teil-allgemein" hidden>
         <h3 id="einst-allgemein-titel">Allgemein</h3>
@@ -745,7 +745,7 @@
       </section>
 
       <!-- Window-only as well: in the browser the page is already served
-         by the service it would configure. maschera.js hides it there. -->
+         by the service it would configure. app/static/js/ hides it there. -->
       <section class="einst-teil" id="teil-server" hidden>
         <h3 id="einst-server-titel">Server</h3>
         <p class="einst-hilfe" id="einst-server-hilfe">Adresse und Port des
@@ -847,12 +847,23 @@
 <div class="kachel-grund" id="kachel-grund"></div>
 <div class="kontext" id="kontext" hidden></div>
 <!-- Tooltip of a placeholder: original value and source. Filled by
-     tippZeigen() in maschera.js, text only. -->
+     tippZeigen() in js/kontext.js, text only. -->
 <div class="tipp" id="tipp" role="tooltip" hidden></div>
 <div class="tipp knopftipp" id="knopftipp" role="tooltip" hidden></div>
 
 <!-- Help and imprint: one source, four languages. -->
 <script src="seiten.js"></script>
-<script src="maschera.js"></script>
+<!-- The interface, in parts since 2.12.2026. Plain scripts sharing one global
+     scope, in this order; this list is the only place the order is kept
+     (the checks read it from here). -->
+<script src="js/texte.js"></script>
+<script src="js/grund.js"></script>
+<script src="js/kontext.js"></script>
+<script src="js/einstellungen.js"></script>
+<script src="js/menue.js"></script>
+<script src="js/ansicht.js"></script>
+<script src="js/verbinde.js"></script>
+<script src="js/vokabular.js"></script>
+<script src="js/start.js"></script>
 </body>
 </html>

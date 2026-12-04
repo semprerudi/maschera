@@ -18,6 +18,8 @@ kein allgemeiner `except`, sondern einer um genau eine Zeile.
 """
 from __future__ import annotations
 
+from typing import Any
+
 import sys
 
 # Was ein toter Ausgang wirft. `ValueError` steht dabei fuer den
@@ -30,10 +32,10 @@ TOT = (BrokenPipeError, OSError, ValueError)
 class Robust:
     """Ein Ausgang, dem ein weggebrochener Leser nichts anhaben kann."""
 
-    def __init__(self, echt):
+    def __init__(self, echt: Any) -> None:
         self._echt = echt
 
-    def write(self, text):
+    def write(self, text: str) -> int:
         try:
             return self._echt.write(text)
         except TOT:
@@ -41,7 +43,7 @@ class Robust:
             # haelt `print` bei seiner Zusage, ohne etwas zu erfinden.
             return len(text)
 
-    def flush(self):
+    def flush(self) -> None:
         try:
             self._echt.flush()
         except TOT:
@@ -50,7 +52,7 @@ class Robust:
     # Alles Uebrige durchreichen. Ein Ausgang, der nur `write` und
     # `flush` kann, bricht an der naechsten Stelle, die `isatty()` oder
     # `fileno()` fragt — und das tun Bibliotheken oefter, als man denkt.
-    def __getattr__(self, name):
+    def __getattr__(self, name: str) -> Any:
         return getattr(self._echt, name)
 
 

@@ -63,6 +63,12 @@ Flatpak unter 0.5 GB. Gemessen 0.33 GB. Status `gemessen`, `ohne Prüfung`.
 Rund 1.2 GB, Grösse und Prüfsummen stehen in `packs/ch/modell.json`. Status
 `verbindlich`. Prüfung: T-MODELL-8.
 
+### NFA-014 Kein Ballast in der Python-Umgebung
+
+Teile der Python-Umgebung, die MASCHERA nie lädt (Testprogramme und Header von torch),
+stehen einmal in `tools/paket/ballast.txt`; Docker-Abbild und AppImage entfernen sie
+(seit 2.7.0). Status `verbindlich`. Prüfung: T-FENSTER-41.
+
 ## Erkennungsgüte
 
 ### NFA-020 Vorrang für Lecks
@@ -79,17 +85,22 @@ T-VARIANTEN-1, T-VARIANTEN-2, T-VARIANTEN-3.
 
 ### NFA-021 Fehlerbudgets
 
-Schwellen `R` 0.30, `A` 0.50, `P` 0.70, Ausnahmen je Tag mit Messung. Status
-`verbindlich`. Prüfung: T-INFERENCE-1, T-EVALUATE-7.
+Schwellen `R` 0.30, `A` 0.50, `P` 0.70, Ausnahmen je Tag mit Messung. Das Werkzeug
+`tools/kalibriere_schwellen.py` schlägt nach dem Leckgewicht vor, wie die Leckrate
+rechnet, nicht nach der blossen Zahl der Lecks (seit 2.7.0). Status `verbindlich`.
+Prüfung: T-INFERENCE-1, T-EVALUATE-7, T-EVALUATE-8.
 
 ### NFA-022 Leckrate synthetisch
 
-Unter 0.1 % der Spannen im Befehl aus dem README, ohne die zwei seit 2.5 angehängten
-Tags `JOBTITLE` und `FAMILYROLE`: 47 Lecks bei 27 322 Spannen (0.17 % ungewichtet). Mit
-ihnen veröffentlicht sind 0.15 % gewichtet (398 Lecks, davon 351 in den zwei neuen Tags;
-vor der Gegenprüfung 0.16 %, 426).
-Damit liegt `ch-v71f` über dem Sollwert; bis 2.4 waren es 0.02 % (`ch-v63b`, älterer
-Erzeuger, nicht vergleichbar). Status `offen`, `ohne Prüfung`.
+Unter 0.1 % der Spannen im Befehl aus dem README. Gemessen am 3.12.2026:
+0.04 % gewichtet, 35 Lecks bei 31 168 Spannen, davon 17 in den zwei seit 2.5 angehängten
+Tags `JOBTITLE` (10) und `FAMILYROLE` (7); ohne sie 18 Lecks bei 27 322 Spannen (0.07 %
+ungewichtet). Mit 2.5.1 waren es 0.15 % gewichtet und 398 Lecks, davon 351 in den zwei
+neuen Tags (seit 2.7.0 zählen Satzzeichen nicht mehr, und ein Beruf verliert gegen eine
+Organisation seinen Rest nicht mehr). Erfüllt nach der gewichteten Leckrate, die das README
+nennt, und ohne die zwei angehängten Tags; über alle Spannen ungewichtet sind es 0.11 %
+(35 bei 31 168). Bis 2.4 waren
+es 0.02 % (`ch-v63b`, älterer Erzeuger, nicht vergleichbar). Status `gemessen`, `ohne Prüfung`.
 
 ### NFA-023 Leckrate an Dokumenten
 
@@ -139,7 +150,10 @@ Unbekannte `Host`-Namen werden abgewiesen. Status `verbindlich`. Prüfung: T-API
 
 ### NFA-042 Modell nur als safetensors
 
-Status `verbindlich`. Prüfung: T-MODELL-12, T-FENSTER-25.
+Status `verbindlich`. Fehlt der Labelvertrag, bricht auch der torch-Läufer ab. Beim Start
+werden Vertrag, Tokenizer und Konfiguration des Manifest-Modells gegen ihre Prüfsummen
+gehalten; die Gewichte nur bei der Prüfung (seit 2.6.0).
+Prüfung: T-MODELL-12, T-FENSTER-25, T-MODELL-15.
 
 ### NFA-043 Eine Paketquelle
 
@@ -148,7 +162,11 @@ Status `verbindlich`. Prüfung: T-FENSTER-32.
 ### NFA-044 Kein Text wird Code
 
 Kein `innerHTML` mit Serverdaten, kein `eval`, kein Inline-Skript. Status `verbindlich`.
-Prüfung: T-OBERFLAECHE-39, T-APP-21, T-OBERFLAECHE-62.
+Auch die Fehlerseite des Desktop-Fensters, die am Server vorbeigeht, maskiert den
+Fehlertext und trägt eine eigene CSP (seit 2.6.0). Die Brücke von pywebview im eigenen
+Fenster kommt ohne `new Function` aus, damit die CSP kein `'unsafe-eval'` braucht; die
+Textauswahl wird ausdrücklich erlaubt statt per Inline-Stil gesperrt (seit 2.7.0).
+Prüfung: T-OBERFLAECHE-39, T-APP-21, T-OBERFLAECHE-62, T-FENSTER-36, T-FENSTER-39.
 
 ### NFA-045 Aktuelle Abhängigkeiten
 
@@ -164,8 +182,9 @@ an die betroffene Stelle. Status `verbindlich`. Prüfung: T-SCAN-PDF-6, T-SCAN-P
 
 ### NFA-050 Tastatur
 
-Der ganze Arbeitsweg lässt sich ohne Maus gehen. Status `verbindlich`. Prüfung:
-T-OBERFLAECHE-94.
+Der ganze Arbeitsweg lässt sich ohne Maus gehen; im offenen Dialog bleibt die
+Tabulatortaste im Dialog, und der fokussierte Knopf trägt einen Rahmen (seit 2.7.0 im
+Browser geprüft). Status `verbindlich`. Prüfung: T-OBERFLAECHE-94, T-BROWSER-3, T-BROWSER-4.
 
 ### NFA-051 Barrierefreiheit
 
@@ -173,6 +192,14 @@ Ziel ist WCAG 2.2 Stufe AA (Entscheid vom 30.10.2026). Das ist ein Ziel und kein
 Zusage: Eine Prüfung gegen die Norm hat noch nicht stattgefunden. Vorhanden sind
 Tastaturweg, `aria`-Angaben, `prefers-reduced-motion`, Skalierung 70 bis 140 %. Status
 `verbindlich`, `ohne Prüfung`.
+
+### NFA-057 Im Browser geprüft
+
+Die Seite läuft in einem echten Browser (Chromium über Playwright, `tests/test_browser.py`)
+ohne Fehler in der Konsole; was `hidden` trägt, ist unsichtbar; das Beispiel wird maskiert;
+auf 375 px Breite rollt nichts seitwärts, in allen vier Sprachen und im Dunkelmodus; der Hinweis am Sendeknopf ist ganz lesbar (seit 2.7.0). Ohne Playwright meldet sich die
+Prüfung als übersprungen. Status `verbindlich`. Prüfung: T-BROWSER-1, T-BROWSER-2, T-BROWSER-7, T-BROWSER-8,
+T-BROWSER-5, T-BROWSER-6.
 
 ### NFA-052 Skalierbare Grössen
 
@@ -236,8 +263,9 @@ Ein aktueller Browser mit OKLCH und `color-mix`. Eine Untergrenze fehlt. Status 
 
 ### NFA-070 Prüfbar ohne Modell
 
-In einem frischen Klon ohne Modell, GPU und Downloads laufen 29 von 34 Prüfungen durch; zwei
-brauchen das Modell, drei die gebaute Nomenklatur, und alle fünf melden sich als übersprungen.
+In einem frischen Klon ohne Modell, GPU und Downloads laufen 29 von 36 Prüfungen durch; zwei
+brauchen das Modell, drei die gebaute Nomenklatur, eine (seit 2.7.0) Playwright mit Chromium,
+eine mypy, und alle sieben melden sich als übersprungen.
 Ein Quellexport ohne `.git` genügt.
 Status `verbindlich`, `ohne Prüfung`.
 
@@ -266,6 +294,45 @@ T-SPECS-9, T-SPECS-10, T-SPECS-11.
 ### NFA-074 Testfassung vor Release
 
 Status `verbindlich`, `ohne Prüfung`.
+
+### NFA-076 Statische Prüfung
+
+`ruff` prüft bei jedem Push die Fehlerklassen `F` und `E9` (Regeln in `pyproject.toml`,
+Fassung im Workflow fest). Weitere Regeln kommen dazu, wenn ihr Bestand abgebaut ist
+(seit 2.6.0). Seit 2.7.0 dazu `E402` und `BLE001`, beide nur mit Begründung am Ort, und
+`RUF100`, das ein `noqa` meldet, das nichts mehr unterdrückt. Dazu `ANN`: jede Signatur in `app/`, `core/` und
+`packs/` trägt Typen; `Any` bleibt erlaubt, wo eine Bibliothek keine liefert. Ob sie
+zueinander passen, prüft mypy (`tests/test_typen.py`, ohne mypy übersprungen). Status `verbindlich`. Prüfung: T-FENSTER-37.
+
+### NFA-077 Oberfläche in Teilen
+
+Die Oberfläche liegt in Teilen unter `app/static/js/`, gewöhnliche Skripte im selben
+globalen Raum. Die Reihenfolge steht nur in `index.html`; Prüfungen und Werkzeuge lesen
+sie dort (`tools/oberflaeche_quelle.py`, `tests/oberflaeche_quelle.js`). Jeder Teil wird
+geladen, keiner hat mehr als 1600 Zeilen, `start()` steht am Ende des letzten
+(seit 2.7.0). Status `verbindlich`. Prüfung: T-OBERFLAECHE-100.
+
+### NFA-078 Country Pack über den Lader
+
+Kern und Dienst importieren keinen Pack fest. Länderlogik (Prüfsummen, Generatoren,
+Verzeichnis) kommt über `packs.load_pack()` und den Adapter; was in jedem Land gleich
+gilt, wie die IBAN nach ISO 13616, liegt im Kern (`core/pruefsummen.py`). Was der Kern
+je Tag wissen muss, steht als Feld in `taxonomy.yaml`: `schwere` (Gewicht eines Lecks),
+`kennung` (bis ans Ende der Nummer dehnen), `weiterverfolgen` (`wert` oder `teile`); kein
+Schweizer Tagname steht im Code von `core/` und `app/`. Die Gruppen der Oberfläche
+kommen aus `gruppen:` in `taxonomy.yaml` über `/api/tags` (T-OBERFLAECHE-26). Der Generator für Übungstexte
+liegt im Pack (`generators/injector.py`). Werkzeuge ohne eigene Angabe nehmen den Pack
+aus `MASCHERA_PACK`, sonst `ch` (seit 2.7.0).
+Status `verbindlich`. Prüfung: T-PATTERNS-16.
+
+### NFA-079 Testläufer
+
+`tools/run_tests.py` startet jede Prüfdatei als eigenes Programm. `--nur MUSTER` wählt
+aus, `--abdeckung` misst die Abdeckung von `app`, `core` und `packs` mit `coverage`,
+auch in Unterprozessen (Einstellungen in `pyproject.toml`), `--streng` macht eine
+übersprungene Prüfung zum Fehler. Ohne `--streng` bleibt Überspringen erlaubt, weil
+der CI Modell und Namenslisten fehlen; `ausliefern.fish` ruft ihn mit `--streng`
+(seit 2.7.0). Status `verbindlich`. Prüfung: T-FENSTER-40.
 
 ## Betrieb
 

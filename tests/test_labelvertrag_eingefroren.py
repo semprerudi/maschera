@@ -48,7 +48,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from packs import load_pack  # noqa: E402
+from packs import load_pack
 
 # Aendern NUR zusammen mit einer Begruendung, die die Luecke nennt, und
 # einem neu trainierten Modell.
@@ -103,7 +103,7 @@ print("\n3. Was NICHT eingefroren ist, bleibt aenderbar")
 # NUR die Tagliste betrifft. Waere es mehr, waere jede Kalibrierung und jede
 # Musterkorrektur ein Vertragsbruch — und in den letzten Tagen wurden
 # Schwellen, Muster, Vorlagen und Nomenklaturen mehrfach geaendert.
-import yaml as _yaml  # noqa: E402
+import yaml as _yaml
 TAXO_TABELLE = _yaml.safe_load(
     (Path(__file__).resolve().parent.parent / "packs" / "ch"
      / "taxonomy.yaml").read_text(encoding="utf-8"))["thresholds"]
@@ -140,7 +140,7 @@ print("\n5. Neue Tags sind ANGEHAENGT, nicht eingefuegt")
 # eingefuegt worden, verschoeben sich die Indizes aller folgenden Labels, und
 # ein altes Modell laese still falsche Klassen. Der Hash der ersten n Labels
 # muss deshalb jeder frueheren Fassung gleichen.
-import hashlib  # noqa: E402
+import hashlib
 labels = PACK.get_labels()
 for n, alt in VORGAENGER:
     ist_praefix = hashlib.sha256("\n".join(labels[:n]).encode("utf-8")).hexdigest()

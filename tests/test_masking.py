@@ -10,8 +10,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from core.masking import Span, mask, restore  # noqa: E402
-from packs import load_pack  # noqa: E402
+from core.masking import Span, mask, restore
+from packs import load_pack
 
 PACK = load_pack("ch")
 failures: list[str] = []
@@ -96,7 +96,7 @@ print(f"\n1. Round-Trip zeichengenau: {'OK' if back == DOC else 'FEHLGESCHLAGEN'
 # erst im Betrieb auf. Und sie prueft ZEICHENGENAU; «enthaelt die
 # richtigen Werte» bliebe gruen.
 print("\n1b. Jeder Platzhalter des Packs passt auf PLACEHOLDER_RE")
-from core.masking import PLACEHOLDER_RE  # noqa: E402
+from core.masking import PLACEHOLDER_RE
 
 nicht_erkannt = []
 for t in PACK.get_tags():
@@ -185,8 +185,8 @@ print(f"7. Zeilenumbruch in Entitaet: "
 #
 # Deshalb hier ein Nachbau der langsamen Antwort — und der Vergleich ueber
 # tausend Faelle, ueberlappende Eingaben eingeschlossen.
-from core.masking import Belegung  # noqa: E402
-import random as _rnd  # noqa: E402
+from core.masking import Belegung
+import random as _rnd
 
 _zufall = _rnd.Random(20260830)          # fest, damit ein Fehler wiederkehrt
 _abweichungen = 0
@@ -223,7 +223,7 @@ print(f"8. Belegung: bisect == Durchlauf in 1200 Faellen: "
 # Diese Pruefung haelt die EIGENSCHAFT fest, nicht die Umsetzung: wer die
 # Schleife wieder ohne Gedaechtnis baut, faellt hier auf — und nicht erst
 # dem Anwender bei einem langen Dokument.
-import core.masking as _M  # noqa: E402
+import core.masking as _M
 
 _gesucht: list[str] = []
 _echt = _M._occurrences
@@ -243,7 +243,7 @@ try:
         _pos = _text.find("Hans Meier", _i)
         if _pos >= 0:
             _spans.append(Span("FULLNAME", _pos, _pos + len("Hans Meier")))
-    _M.propagate(_text, _spans)
+    _M.propagate(_text, _spans, {"FULLNAME": "teile"})
 finally:
     _M._occurrences = _echt
 

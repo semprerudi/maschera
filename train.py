@@ -26,9 +26,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from core.alignment import IGNORE_INDEX, align  # noqa: E402
-from core.masking import Span  # noqa: E402
-from packs import load_pack  # noqa: E402
+from core.alignment import IGNORE_INDEX, align
+from core.masking import Span
+from packs import load_pack
 
 DEFAULT_MODEL = "jhu-clsp/mmBERT-base"
 

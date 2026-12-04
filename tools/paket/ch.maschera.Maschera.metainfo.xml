@@ -116,6 +116,14 @@
     <!-- Die erste Angabe muss zur Fassung in app/serve.py passen
          (test_fenster 12). Testbauten tragen `X.Y.Z-test.N` mit
          type="development"; Software-Stores zeigen das nicht als Release. -->
+    <release version="2.7.0" date="2026-12-04">
+      <description>
+        <p>Far fewer leaks: job titles, case numbers, ages and names after a
+        title are masked as a whole; articles, salutations and headings of
+        minutes stay readable. A dialog to report a problem, keyboard focus in
+        dialogs, and a code base split into smaller, typed parts.</p>
+      </description>
+    </release>
     <release version="2.5.1" date="2026-11-28">
       <description>
         <p>Fixes from an independent review: PDF and Word hardening, requests

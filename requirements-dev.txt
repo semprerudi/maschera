@@ -30,5 +30,12 @@ pyyaml>=6.0               # steht auch in der Laufzeit, hier fuer Werkzeuge
 # weil alle `.woff2` sind.
 fonttools>=4.60.2
 brotli>=1.2.1               # WOFF2 entpacken
+coverage>=7.10              # `tools/run_tests.py --abdeckung` (seit 2.7.0)
+mypy>=1.13                  # Typpruefung von core/ (seit 2.7.0)
+types-PyYAML
 
+# `tests/test_browser.py` prueft die Oberflaeche in Chromium (seit 2.7.0).
+# Danach einmal: python3 -m playwright install chromium
+# Fehlt es, meldet sich die Pruefung als uebersprungen.
+playwright>=1.40
 markdown-it-py        # Leseansicht des Katalogs, tools/specs_bauen.py --html

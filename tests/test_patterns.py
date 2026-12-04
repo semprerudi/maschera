@@ -16,8 +16,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from core.recognizers import recognize  # noqa: E402
-from packs.ch.validators.checksums import is_valid_gln, luhn_check_digit  # noqa: E402
+from core.recognizers import recognize
+from packs.ch.validators.checksums import is_valid_gln, luhn_check_digit
 
 failures: list[str] = []
 
@@ -369,8 +369,8 @@ for text, tag, erwartet in [
     print(f"   {text!r:<46} -> {got!r}")
 
 print("\n13. Gegenpruefung 27.11.2026: Schreibweisen, die durchrutschten")
-from core.inference import filter_text  # noqa: E402
-from packs import load_pack  # noqa: E402
+from core.inference import filter_text
+from packs import load_pack
 _P13 = load_pack("ch")
 for text, tag in [
     ("IBAN: ch93 0076 2011 6238 5295 7", "IBAN"),
@@ -422,7 +422,7 @@ for text in ("Speicher 4096 MB frei", "Port 5432 TCP", "Seite 3 von 12"):
     check(r.masked == text, f"zu viel maskiert: {text!r} -> {r.masked!r}")
 
 print("\n15. Letzte Gegenpruefung 28.11.2026: typografische Striche, GLN gruppiert, IBAN mit / und drei Zeilen")
-from packs.ch.validators.checksums import ean13 as _ean15  # noqa: E402
+from packs.ch.validators.checksums import ean13 as _ean15
 _gln15 = "760100000000" + str(_ean15("760100000000"))
 for text, tag, rest in [
     ("AHV: 756–9217–0769–85", "AHVN13", "9217"),
@@ -436,6 +436,45 @@ for text, tag, rest in [
     check(any(s.tag == tag for s in r.spans), f"{tag} nicht erkannt: {text!r} -> {r.masked!r}")
     check(rest not in r.masked, f"{text!r}: Rest {rest!r} im Klartext -> {r.masked!r}")
     print(f"   {text[:38]!r:<42} -> {r.masked!r}")
+
+print("\n16. Umbau Schritt 5: Kern und Dienst importieren keinen Pack fest")
+_vor16 = len(failures)
+# Gesamtanalyse G2: vier Kernmodule importierten aus `packs.ch`, ein zweiter
+# Pack haette den Schweizer mitgebracht. Laenderlogik kommt ueber
+# `packs.load_pack()` und den Adapter (`get_validators`, `get_generators`,
+# `PACK_DIR`, `NAME`); international Gueltiges liegt im Kern.
+import re as _re16
+from pathlib import Path as _P16
+_w16 = _P16(__file__).resolve().parent.parent
+_fest16 = _re16.compile(r"^\s*(from|import)\s+packs\.[a-z]+\b|[\"']packs[\"']\s*/\s*[\"'][a-z]+[\"']", _re16.M)
+for _d16 in sorted([*(_w16 / "core").glob("*.py"), *(_w16 / "app").glob("*.py")]):
+    _t16 = _d16.read_text(encoding="utf-8")
+    for _m16 in _fest16.finditer(_t16):
+        check(False, f"{_d16.relative_to(_w16)}: fester Pack-Bezug {_m16.group(0).strip()!r}")
+# Schweizer Kennungen beim Namen gehoeren in den Pack (taxonomy.yaml:
+# `schwere`, `kennung`, `weiterverfolgen`), nicht als Liste in den Kern.
+_ch16 = ("AHVN13", "UID", "GLN", "EGID", "EWID", "ZSR_RCC", "CANTON",
+         "HEALTHCARE_ORG", "MUNICIPALITY_ID", "PERMIT_TYPE", "RESIDENCE_STATUS",
+         "QR_REFERENCE", "INSURANCE_CARD", "SOCIAL_INSURANCE", "PATIENT_ID",
+         "CASE_ID", "IDDOC")
+_lit16 = _re16.compile(r"[\"'](" + "|".join(_ch16) + r")[\"']")
+for _d16 in sorted([*(_w16 / "core").glob("*.py"), *(_w16 / "app").glob("*.py")]):
+    for _m16 in _lit16.finditer(_d16.read_text(encoding="utf-8")):
+        check(False, f"{_d16.relative_to(_w16)}: Schweizer Tag {_m16.group(1)} im Code statt im Pack")
+import packs as _packs16
+_tags16 = {_t.tag: _t for _t in _packs16.load_pack("ch").get_tags()}
+check(_tags16["AHVN13"].schwere == "direkt" and _tags16["CASE_ID"].kennung
+      and _tags16["FULLNAME"].weiterverfolgen == "teile" and _tags16["STREET"].weiterverfolgen == "wert",
+      "taxonomy.yaml traegt schwere/kennung/weiterverfolgen nicht wie vorher die Listen im Kern")
+check(not _packs16.load_pack("ch").validate(), "validate() meldet Befunde")
+_ad16 = _packs16.load_pack("ch")
+check(_ad16.NAME == "ch" and _ad16.PACK_DIR.name == "ch", "Adapter ohne NAME/PACK_DIR")
+check({"AHVN13", "IBAN"} <= set(_ad16.get_validators()), "Adapter liefert die Pruefsummen nicht")
+from core.pruefsummen import is_valid_iban as _iban16
+check(_iban16("DE89 3704 0044 0532 0130 00", countries=()) and not _iban16("DE89 3704 0044 0532 0130 01", countries=()),
+      "IBAN-Pruefung im Kern falsch")
+if len(failures) == _vor16:
+    print("   OK   kein fester Pack-Bezug in core/ und app/, Adapter vollstaendig")
 
 print()
 if failures:

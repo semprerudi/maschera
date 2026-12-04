@@ -51,7 +51,7 @@ print("\n4. Die Verdachtswache greift nicht ueber Zeilenumbrueche")
 # Umbruch reicht, ist zufaellige Nachbarschaft — 'Sophia\n\n\nVon' ist
 # kein Namensverdacht. Das Muster fuer Grossschreibung benutzt deshalb
 # kein `\s+`.
-from filter_document import restverdacht  # noqa: E402
+from filter_document import restverdacht
 
 def gross(text: str) -> list[str]:
     frei = bytearray(len(text))
@@ -82,7 +82,7 @@ print(f"   OK   Tabulator trennt wie ein Umbruch: {mit_tab}")
 satzanfang = gross("Beim Umzug im Maerz wurde die Nummer vertauscht")
 check(not any(w.startswith("Beim") for w in satzanfang),
       f"Deutscher Satzanfang als Namensverdacht: {satzanfang}")
-print(f"   OK   'Beim Umzug' ist kein Namensverdacht")
+print("   OK   'Beim Umzug' ist kein Namensverdacht")
 
 print("\n5. Gruss- und Anredeformeln loesen keinen Namensverdacht aus")
 # `HARMLOS` braucht alle Beugungen einer Formel — "Herzlichen" (Dank)

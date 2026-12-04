@@ -86,7 +86,7 @@ def messe(modell: str, dokumente, pack, regeln, ohne, tags, max_length):
     try:
         import torch
         torch.cuda.empty_cache()
-    except Exception:
+    except Exception:  # noqa: BLE001, ohne torch oder GPU gibt es nichts freizugeben
         pass
     return werte
 
@@ -163,7 +163,7 @@ def main() -> int:
         print(f"Eigene Regeln ({len(regeln)}): "
               + ", ".join(r.bezeichnung for r in regeln))
     else:
-        print(f"⚠ KEINE eigenen Regeln geladen ({user_rules.VORGABE}).")
+        print(f"⚠ KEINE eigenen Regeln geladen ({user_rules.vorgabe()}).")
         print("  Die Zahlen sind NICHT mit Laeufen vergleichbar, die welche")
         print("  hatten — X_-Tags koennen dann gar nicht entstehen.")
 

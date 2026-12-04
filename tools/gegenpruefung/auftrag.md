@@ -30,10 +30,14 @@ Erkennung in `core/`. Die Spezifikation steht in `specs/` (Kapitel 01 bis 16).
 ## Vorgehen
 
 1. `specs/` und `README.md` überfliegen, damit du weisst, was zugesagt ist.
+   `specs/15_entscheide.md` nennt begründete Entscheide: ein bewusster
+   Entscheid ist kein Fehler, du darfst ihn aber mit Gründen in Frage
+   stellen.
 2. Alle Tests: `cd maschera; ../venv/bin/python tools/run_tests.py`.
    Ergebnis in den Bericht (bestanden, gescheitert, übersprungen, mit
    Grund). Ein Test, der hier scheitert, ist ein Befund.
-3. Den Server starten (`../venv/bin/python app/serve.py`, Adresse steht in
+3. Den Server starten (`../venv/bin/python app/serve.py --model runs/ch-v71f`,
+   Adresse steht in
    der Ausgabe) und gezielt prüfen. Danach wieder beenden.
 4. Code lesen, mit diesen Schwerpunkten:
 
@@ -41,7 +45,10 @@ Erkennung in `core/`. Die Spezifikation steht in `specs/` (Kapitel 01 bis 16).
    AHV-Nummern, IBAN, Telefon, E-Mail, Geburtsdaten, Berufe, Familienrollen.
    Mit eigenen fiktiven Proben in allen vier Sprachen, auch in DOCX, PDF,
    E-Mail und langen Dokumenten. Ein Leck wiegt schwerer als eine
-   Übermaskierung.
+   Übermaskierung. Auch in Kombination mit den Einstellungen: welche Namen
+   stehen da, wenn eine Art im Klartext bleibt (Vorlieben, `excluded`), etwa
+   Organisationen oder Funktionen? Ein Name, den das Modell der falschen Art
+   zuschlägt, ist dann ein Leck.
 
    **B. Zusagen der App.** Prüfe, ob sie im Code wirklich gelten:
    - Kein Dokumentinhalt, kein Wörterbuch, kein Protokoll wird geschrieben.
@@ -83,9 +90,9 @@ gedacht wurde; suche, woran nicht.
 
 | Bereich | Wo | Wonach |
 |---|---|---|
-| `pdf` | `tools/dokumente.py` (PDF), `tests/test_scan_pdf.py` | ob die Vorprüfung auf Brotli-komprimierte Ströme jede Schreibweise erkennt (Proben nur mit kurzen, kaputten Daten wie in `test_scan_pdf.py`), Scans ohne Textebene, still ausgelassene Inhalte |
-| `word` | `tools/dokumente.py` (DOCX) | Grössen- und Tiefengrenzen, DTD, Teile, die still wegfallen |
-| `mail` | `tools/dokumente.py` (eml, msg, mbox) | Teile und Kopfzeilen, die still wegfallen, Kodierungen |
+| `pdf` | `core/dokumente.py` (PDF), `tests/test_scan_pdf.py` | ob die Vorprüfung auf Brotli-komprimierte Ströme jede Schreibweise erkennt (Proben nur mit kurzen, kaputten Daten wie in `test_scan_pdf.py`), Scans ohne Textebene, still ausgelassene Inhalte |
+| `word` | `core/dokumente.py` (DOCX) | Grössen- und Tiefengrenzen, DTD, Teile, die still wegfallen |
+| `mail` | `core/dokumente.py` (eml, msg, mbox) | Teile und Kopfzeilen, die still wegfallen, Kodierungen |
 | `api` | `app/serve.py` | jeder Endpunkt mit falschen Typen, Grössen, Köpfen, fremder Herkunft |
 | `muster` | `packs/ch/patterns.yaml`, `core/detectors.py` | Schweizer Schreibweisen in vier Sprachen, die durchrutschen oder halb maskiert werden, **mit** Modell gemessen |
 | `regeln` | `core/user_rules.py` | eigene Regeln, die nicht tun, was ihre Beschreibung sagt, Rückwandlung |
@@ -106,6 +113,8 @@ Testergebnis. Dann je Befund genau dieser Block:
 - Schwere: kritisch | hoch | mittel | gering
 - Bereich: A | B | C | D | E
 - Ort: <Datei>:<Zeile>
+- Klasse: <Stichwort, das über Durchgänge gleich bleibt, z. B. pdf-filter,
+  docx-teil, mail-teil, nummer-schreibweise, regel-laufzeit, api-typ>
 - Befund: <was falsch ist, zwei bis vier Sätze>
 - Nachweis: <Befehl oder Eingabe, die es zeigt, und was herauskommt>
 - Sicherheit: belegt (selbst ausgeführt) | vermutet (nur gelesen)
@@ -117,4 +126,7 @@ Regeln:
   fünfzig vermutete.
 - «vermutet» ist erlaubt, muss aber so markiert sein.
 - Keine Stilfragen und keine Geschmacksurteile über Benennung.
+- Findest du an derselben Wache eine Lücke, die schon ein früherer Bericht
+  in `berichte/` gemeldet hat, schreibe das dazu. Dann ist die Frage nicht
+  mehr der nächste Sonderfall, sondern ob die Wache am richtigen Ort sitzt.
 - Am Ende eine Liste dessen, was du **nicht** geprüft hast.

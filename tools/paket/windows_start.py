@@ -70,7 +70,7 @@ if sys.stderr is None:
     sys.stderr = open(os.devnull, "w", encoding="utf-8")
 
 def leser(argv, basis) -> bool:
-    """Der Dokumentleser im eigenen Prozess (seit 2.5.1, `tools/dokumente.py`).
+    """Der Dokumentleser im eigenen Prozess (seit 2.5.1, `core/dokumente.py`).
 
     Eingefroren startet MASCHERA sich dafuer selbst mit `--maschera-lesen
     <pdf|docx> <pfad>`. Genau diese Form und nichts anderes: der Pfad wird
@@ -78,8 +78,8 @@ def leser(argv, basis) -> bool:
     """
     if len(argv) != 4 or argv[1] != "--maschera-lesen" or argv[2] not in ("pdf", "docx"):
         return False
-    sys.path[:0] = [str(basis), str(basis / "tools")]
-    import dokumente
+    sys.path[:0] = [str(basis)]
+    from core import dokumente
     raise SystemExit(dokumente.lese_kind(argv[2], argv[3]))
 
 

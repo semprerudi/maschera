@@ -26,7 +26,7 @@ WURZEL = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(WURZEL))
 sys.path.insert(0, str(WURZEL / "tools"))
 
-from filter_document import Mitschreiber  # noqa: E402
+from filter_document import Mitschreiber
 
 failures: list[str] = []
 
@@ -107,11 +107,18 @@ v = m.vertrauen_zu(Fund("IBAN", 40, 61, "rule"))
 check(v is None, f"rule-Fundstelle traegt {v!r} statt None")
 print("   OK   regex, checksum, propagation, rule alle None")
 
-print("5. Fremdes Tag am selben Ort faerbt nicht ab")
-m = mitschreiber(Roh("GIVENNAME", 10, 19, 0.77))
+print("5. Umtypisierte Modellspanne behaelt ihren Wert")
+# `formen_pruefen` macht aus ORG «PL» ein JOBTITLE und aus ORG «Dr. Marco
+# Berset» ein FULLNAME. Bis 4.12.2026 kam die Spanne dann mit None an,
+# obwohl sie ein Modelltreffer ist (Gegenpruefung G5). Gibt es einen Wert
+# der eigenen Art, gilt der; sonst der unsicherste ueberlappende.
+m = mitschreiber(Roh("ORG", 16, 18, 0.91))
+v = m.vertrauen_zu(Fund("JOBTITLE", 16, 18, "model"))
+check(v == 0.91, f"umtypisierte Spanne kommt mit {v!r} statt 0.91 an")
+m = mitschreiber(Roh("GIVENNAME", 10, 19, 0.77), Roh("FULLNAME", 10, 19, 0.95))
 v = m.vertrauen_zu(Fund("FULLNAME", 10, 19, "model"))
-check(v is None, f"FULLNAME uebernimmt {v!r} von GIVENNAME")
-print("   OK   None")
+check(v == 0.95, f"eigene Art verliert gegen fremde: {v!r} statt 0.95")
+print("   OK   0.91 nach Umtypisierung, eigene Art geht vor")
 
 print("6. Beruehrung ohne Ueberlappung zaehlt nicht")
 # 10..19 und 19..25 grenzen aneinander, teilen aber kein Zeichen.
@@ -130,7 +137,7 @@ print("8. Bericht und API benutzen dieselbe Aufloesung")
 # ⚠️ Der eigentliche Punkt. Die Korrektur lag ab dem 15.8. als eigene Fassung
 # in `serve.py`, waehrend `filter_document.py` weiter roh nachschlug. Wer eine
 # zweite Kopie anlegt, laesst beide wieder auseinander laufen.
-quelle = (WURZEL / "app" / "serve.py").read_text(encoding="utf-8")
+quelle = "\n".join(_p.read_text(encoding="utf-8") for _p in [WURZEL / "app" / "serve.py", *sorted((WURZEL / "app").glob("dienst_*.py"))])
 check("roh_vertrauen.get(" not in quelle,
       "serve.py loest den Schluessel wieder selbst auf statt ueber "
       "Mitschreiber.vertrauen_zu")

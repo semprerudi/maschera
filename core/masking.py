@@ -24,6 +24,14 @@ ausliefern, serverseitig sofort verwerfen.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+from typing import Any
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from packs import Pack
+
 import bisect
 import json
 import re
@@ -44,10 +52,9 @@ __all__ = ["Span", "MaskResult", "mask", "restore", "propagate"]
 # zurueckgewandelt, die der Anwender selbst als schuetzenswert benannt hat.
 PLACEHOLDER_RE = re.compile(r"\[([A-Za-z][A-Za-z0-9_]*)_(\d+[a-z]*)\]")
 
-# Tags, deren Werte durchs ganze Dokument weiterverfolgt werden (SPEC §10).
-PROPAGATE_TAGS = frozenset(
-    {"FULLNAME", "GIVENNAME", "ORG", "HEALTHCARE_ORG", "STREET"}
-)
+# Welche Tags durchs ganze Dokument weiterverfolgt werden (SPEC §10), sagt
+# seit 2.7.0 der Pack (`weiterverfolgen` in taxonomy.yaml: `wert` oder
+# `teile`); vorher stand hier eine Liste mit Schweizer Tagnamen.
 # BUILDINGNUM bewusst NICHT: "12" wuerde jede 12 im Dokument einsammeln.
 
 # Namensbestandteile unter dieser Länge werden nicht einzeln weiterverfolgt.
@@ -72,7 +79,7 @@ class MaskResult:
     dictionary: dict[str, str] = field(default_factory=dict)
     spans: list[Span] = field(default_factory=list)
 
-    def to_json(self, **kw) -> str:
+    def to_json(self, **kw: Any) -> str:
         return json.dumps(self.dictionary, ensure_ascii=False, **kw)
 
 
@@ -101,7 +108,7 @@ class Belegung:
 
     __slots__ = ("_anf", "_end")
 
-    def __init__(self, spannen=()) -> None:
+    def __init__(self, spannen: Iterable[tuple[int, int]] = ()) -> None:
         self._anf: list[int] = []
         self._end: list[int] = []
         for a, b in spannen:
@@ -174,11 +181,15 @@ def _occurrences(text: str, needle: str) -> list[tuple[int, int]]:
     ]
 
 
-def propagate(text: str, spans: list[Span]) -> list[Span]:
+def propagate(text: str, spans: list[Span],
+              weiter: dict[str, str]) -> list[Span]:
     """Jeden erkannten Namen im ganzen Dokument weiterverfolgen (SPEC §10).
 
     Grösster einzelner Recall-Gewinn: Anreden kommen einmal vor, der Name
     viermal — in Tabellen, Unterschriftenblöcken, Verteilern, Kopfzeilen.
+
+    `weiter`: Tag -> `wert` (nur der ganze Wert) oder `teile` (dazu die
+    Namensteile), aus dem Pack.
     """
     belegt = Belegung((sp.start, sp.end) for sp in spans)
     free = belegt.frei
@@ -197,7 +208,7 @@ def propagate(text: str, spans: list[Span]) -> list[Span]:
             fundstellen[needle] = treffer
         return treffer
 
-    seeds = [s for s in spans if s.tag in PROPAGATE_TAGS]
+    seeds = [s for s in spans if s.tag in weiter]
 
     # 1. Der vollständige Wert an anderen Stellen
     for seed in seeds:
@@ -211,7 +222,7 @@ def propagate(text: str, spans: list[Span]) -> list[Span]:
 
     # 2. Einzelne Namensbestandteile — das nackte "Meier"
     for seed in seeds:
-        if seed.tag not in ("FULLNAME", "ORG", "HEALTHCARE_ORG"):
+        if weiter[seed.tag] != "teile":
             continue
         value = seed.value(text)
         parts = [p for p in re.split(r"[\s\-]+", value) if len(p) >= MIN_PART_LEN]
@@ -237,7 +248,7 @@ def propagate(text: str, spans: list[Span]) -> list[Span]:
 def mask(
     text: str,
     spans: list[Span],
-    pack,
+    pack: Pack,
     do_propagate: bool = True,
     excluded: set[str] | None = None,
     mapping_enabled: bool = True,
@@ -271,7 +282,9 @@ def mask(
 
     spans = resolve_overlaps(list(spans), stages)
     if do_propagate:
-        spans = propagate(text, spans)
+        spans = propagate(text, spans, {t.tag: t.weiterverfolgen
+                                        for t in pack.get_tags()
+                                        if t.weiterverfolgen})
         spans = resolve_overlaps(spans, stages)
 
     masked = [s for s in spans if actions.get(s.tag) == "mask"]

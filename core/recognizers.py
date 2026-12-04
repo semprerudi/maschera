@@ -24,13 +24,12 @@ import re
 import unicodedata
 from dataclasses import dataclass
 from functools import lru_cache
-from pathlib import Path
 
 import yaml
 
 from core.detectors import DETECTORS
 from core.masking import Span
-from packs.ch.validators.checksums import VALIDATORS
+from packs import load_pack
 
 __all__ = ["Recognizer", "load_recognizers", "recognize"]
 
@@ -189,7 +188,9 @@ class Recognizer:
 
 @lru_cache(maxsize=4)
 def load_recognizers(pack: str = "ch") -> tuple[Recognizer, ...]:
-    path = Path(__file__).resolve().parent.parent / "packs" / pack / "patterns.yaml"
+    # Ueber den Lader, nicht ueber einen zusammengesetzten Pfad: ein
+    # unbekannter Pack ist ein Fehler, kein leeres Verzeichnis.
+    path = load_pack(pack).PACK_DIR / "patterns.yaml"
     with path.open(encoding="utf-8") as fh:
         data = yaml.safe_load(fh)
 
@@ -231,6 +232,7 @@ def recognize(text: str, pack: str = "ch") -> list[Span]:
     extra: list[Span] = []
     for detector in DETECTORS.values():
         extra.extend(detector(text))
+    validators = load_pack(pack).get_validators()
     for rec in load_recognizers(pack):
         for m in rec.regex.finditer(text):
             start, end = m.start(), m.end()
@@ -243,7 +245,7 @@ def recognize(text: str, pack: str = "ch") -> list[Span]:
 
             if rec.validator:
                 # Stufe 1: die Mathematik entscheidet, kompromisslos
-                if not VALIDATORS[rec.validator](m.group(0)):
+                if not validators[rec.validator](m.group(0)):
                     continue
                 # Anker zusätzlich, wo die Prüfsumme allein zu schwach ist
                 if rec.anchor_required and not rec.has_anchor(text, start, end):

@@ -187,7 +187,7 @@ ihn. Die Oberfläche geht ihn nicht.
 | `text` | die deutsche Fassung, fertig gesetzt |
 
 Ein Klient, der die Schlüssel kennt, setzt den Satz in seiner Sprache; die
-Oberfläche tut das über `TEXTE[sprache].hinweise` in `maschera.js`. Ein
+Oberfläche tut das über `TEXTE[sprache].hinweise` in `app/static/js/texte.js`. Ein
 Klient, der sie nicht kennt, die Kommandozeile, zeigt `text`. Der Server
 kennt die Sprache des Betrachters nicht und soll sie nicht kennen müssen.
 `tests/test_api.py` Punkt 18 weist zurück, wer einen Schlüssel im Server
@@ -300,7 +300,10 @@ Die 47 Tags mit Bezeichnung, Platzhalter, Budget, `bspd`, `aktion` und der
 aktuellen Schwelle. Für den Tag-Filter und die Legende.
 
 Die Antwort trägt `tags`, die gewählte `sprache`, die Liste `sprachen` und den
-`label_hash` des Labelvertrags.
+`label_hash` des Labelvertrags. Seit 2.7.0 dazu `gruppen`, eine Liste von
+`{gruppe, tags}` in der Reihenfolge der Oberfläche, und je Tag das Feld `gruppe`.
+Beides kommt aus `gruppen:` in `taxonomy.yaml`; die Oberfläche kennt keinen Tag
+mehr beim Namen, um ihn einzuordnen.
 
 `GET /api/tags?sprache=fr`, `de` (Vorgabe), `fr`, `it`, `en`. Alle vier
 vollständig; sie stehen in `packs/ch/bezeichnungen.yaml`. Kein
@@ -333,7 +336,7 @@ Welche Tags dauerhaft im Klartext bleiben
 
 ```jsonc
 // GET
-{ "klartext": ["DATE", "ORG"], "bspd": [], "unbekannt": [],
+{ "klartext": ["DATE", "ORG"], "bspd": [], "unbekannt": [], "kaputt": false,
   "pfad": "~/.config/maschera/klartext.json",
   "warnung": "Diese Tags bleiben dauerhaft im Klartext." }
 ```
@@ -350,6 +353,10 @@ Tags verlangen `auch_bspd`. Wäre das hier schwächer, liesse sich die Wache
 umgehen, indem man einen Tag dauerhaft setzt, statt ihn einmal
 mitzuschicken.
 
+`kaputt` (seit 2.6.0): die Datei liegt da, lässt sich aber nicht lesen. Dann gilt
+sie als leer, damit das Werkzeug benutzbar bleibt; gemeldet wird es trotzdem. Dasselbe
+Feld trägt `GET /api/vorlagen`.
+
 ### `GET|PUT /api/vorlagen`
 
 Benannte Prompts, die der Anwender wiederverwendet
@@ -359,6 +366,7 @@ Benannte Prompts, die der Anwender wiederverwendet
 // GET und die Antwort auf PUT
 { "vorlagen": [ { "name": "Danke, 4 Wochen",
                   "text": "Antworte freundlich, aber nenne vier Wochen." } ],
+  "kaputt": false,
   "pfad": "~/.config/maschera/vorlagen.json",
   "warnung": "Vorlagen liegen dauerhaft im Klartext auf der Platte." }
 ```
@@ -457,8 +465,14 @@ Läuft der Server, mit welchem Modell, unter welchem Labelvertrag.
 { "dienst": "maschera", "version": "x.y.z", "pack": "ch",
   "label_hash": "6abcddcc…", "tags": 47,
   "modell": "runs/ch-v71f", "ohne_modell": false, "max_mb": 25,
-  "hinweise": [], "lokal": true }
+  "hinweise": [], "lokal": true,
+  "paket": "AppImage", "system": "Linux x86_64", "python": "3.13.9" }
 ```
+
+`paket`, `system` und `python` (seit 2.6.0) füllen die Systeminfo im Dialog «Fehler melden»
+(seit 2.7.0, vorher ein eigener Menüeintrag): die Paketart (AppImage, Flatpak, Windows, macOS, Docker, Quellcode),
+Betriebssystem und Prozessorart ohne Fassung des Kerns, die Python-Fassung. Kein Pfad,
+kein Rechnername.
 
 `lokal` sagt, ob der Browser über einen lokalen Namen kommt (`127.0.0.1`,
 `localhost`, `::1`, `0.0.0.0`). Dann zeigt die Oberfläche «100% lokal»,

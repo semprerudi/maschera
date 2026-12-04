@@ -29,7 +29,7 @@ from pathlib import Path
 WURZEL = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(WURZEL))
 
-from core.recognizers import recognize  # noqa: E402
+from core.recognizers import recognize
 
 failures: list[str] = []
 
@@ -168,7 +168,7 @@ print("7. Ein Tag OHNE Schwelle bricht die Vertrauensliste nicht")
 # Ausgeloest hat es erst eine Probe mit erfundenen Nummern; in echten
 # Dokumenten kamen diese sechs Tags immer aus Stufe 1. Ein Fehler, der
 # jahrelang nur auf einen Eingang wartete.
-from packs import load_pack as _lade  # noqa: E402
+from packs import load_pack as _lade
 
 _pack = _lade("ch")
 _schwellen = dict(_pack.get_thresholds())

@@ -17,8 +17,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from packs.ch.generators.identifiers import GENERATORS  # noqa: E402
-from packs.ch.validators.checksums import (  # noqa: E402
+from packs.ch.generators.identifiers import GENERATORS
+from packs.ch.validators.checksums import (
     VALIDATORS,
     normalize_digits,
     uid_check_digit,
@@ -47,6 +47,9 @@ known_good = [
     ("UID", "CHE-116.281.710"),
     ("UID", "CHE116281710"),
     ("UID", "CHE-116.281.710 MWST"),
+    # Beispiel aus python-stdnum (stdnum/ch/uid.py), einer unabhaengigen
+    # Umsetzung mit denselben Gewichten (Gegenlesen 2.12.2026).
+    ("UID", "CHE-100.155.212"),
 ]
 for tag, value in known_good:
     ok = VALIDATORS[tag](value)
@@ -58,6 +61,7 @@ known_bad = [
     ("AHVN13", "757.9217.0769.85", "falsches Präfix"),
     ("AHVN13", "756.9217.0769.8", "zu kurz"),
     ("UID", "CHE-116.281.711", "falsche Prüfziffer"),
+    ("UID", "CHE-100.155.213", "falsche Prüfziffer (python-stdnum)"),
     ("UID", "DEU-116.281.710", "falsches Präfix"),
     ("IBAN", "CH93 0076 2011 6238 5296 0", "erfundene Nummer"),
     ("QR_REFERENCE", "21 00000 00003 13947 14300 09018", "eine Ziffer gedreht"),

@@ -12,11 +12,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from core.evaluate import evaluate, format_report  # noqa: E402
-from core.injector import generate  # noqa: E402
-from core.masking import Span  # noqa: E402
-from core.recognizers import recognize  # noqa: E402
-from packs import load_pack  # noqa: E402
+from core.evaluate import evaluate, format_report
+from packs.ch.generators.injector import generate
+from core.masking import Span
+from core.recognizers import recognize
+from packs import load_pack
 
 PACK = load_pack("ch")
 failures: list[str] = []
@@ -92,7 +92,7 @@ print("\n6. Je Dokument: die Gesamtzahl verdeckt den Einzelfall")
 # verteilen sich auf mehr Text. Deshalb werden Dokumente einzeln und nach
 # Sprache und Typ ausgewiesen.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
-from eval_documents import je_dokument, _kennzahlen  # noqa: E402
+from eval_documents import je_dokument, _kennzahlen
 
 leicht_t = "Adresse: Bahnhofstrasse 4, 3011 Bern"
 leicht_g = [Span("STREET", 9, 24), Span("BUILDINGNUM", 25, 26),
@@ -134,7 +134,7 @@ print("\n7. Schwellen: Budget als Vorgabe, Tag als begruendete Ausnahme")
 # werden. Nur pro Budget waere es zu grob: eine Kalibrierung pro TAG, etwa
 # fuer `ORG`, liesse sich sonst nicht eintragen, ohne ZIPCODE, AMOUNT, URL,
 # IPADDRESS, COUNTRY und CANTON mitzunehmen.
-import yaml  # noqa: E402
+import yaml
 
 TAXO = yaml.safe_load(
     (Path(__file__).resolve().parent.parent / "packs" / "ch" / "taxonomy.yaml"
@@ -192,7 +192,43 @@ else:
     print("   —    keine Ausnahme eingetragen. Die Regeln oben laufen")
     print("        damit ueber nichts; der Ueberschreibweg ist ungeprueft.")
 
+print("\nSatzzeichen sind kein Leck (seit 2.7.0, Entscheid 2.12.2026)")
+# Ein offenes Anfuehrungszeichen oder ein Bindestrich neben dem Platzhalter
+# ist keine Personenangabe. Ein offener Buchstabe bleibt ein Leck.
+_t = 'Spende an "Stiftung Helfende Hände", Brother-in-law Tom.'
+_g_org = Span("ORG", _t.index('"'), _t.index('",') + 1)
+_r = evaluate([(_t, [_g_org], [Span("ORG", _g_org.start + 1, _g_org.end - 1)])], PACK)
+check(_r.leak_rate == 0.0 and not _r.leaked, f"Anfuehrungszeichen als Leck gezaehlt: {_r.leaked}")
+_r = evaluate([(_t, [_g_org], [Span("ORG", _g_org.start + 1, _g_org.end - 3)])], PACK)
+check(_r.leak_rate > 0.0, "ein offener Buchstabe wurde nicht als Leck gezaehlt")
+print("   OK   Anfuehrungszeichen offen: kein Leck; Buchstabe offen: Leck")
+
+print("Uebermaskierung getrennt: falsche Art und wirklich zu viel (seit 2.7.0)")
+_t = "Onkel Tom kam. Der Tag war lang."
+_g = [Span("FAMILYROLE", 0, 5), Span("GIVENNAME", 6, 9)]
+_p = [Span("FULLNAME", 0, 5), Span("GIVENNAME", 6, 9), Span("FULLNAME", 15, 18)]
+_r = evaluate([(_t, _g, _p)], PACK)
+check(len(_r.over_falsche_art) == 1 and len(_r.over_zuviel) == 1 and len(_r.over) == 2,
+      f"Aufteilung falsch: Art {_r.over_falsche_art}, zu viel {_r.over_zuviel}")
+print("   OK   «Onkel» als Name: falsche Art; «Der»: wirklich zu viel")
+
 print()
+print("\n8. Das Kalibrierwerkzeug waehlt nach Leckgewicht, nicht nach Leckzahl")
+# 2.12.2026: `kalibriere_schwellen.py` schlug ORG 0.50 vor, weil die blosse
+# Zahl der Lecks sank; gewichtet stieg sie (Namen 4 -> 8). Nachgestellt:
+# 0.50 hat weniger Lecks, aber schwerere.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+from kalibriere_schwellen import waehle
+_vor8 = len(failures)
+_kurve8 = [(0.40, 50.0, 30, 2516), (0.50, 60.0, 28, 2400)]
+check(waehle(_kurve8)[0] == 0.40, f"waehlt nach Leckzahl statt Gewicht: {waehle(_kurve8)}")
+_gleich8 = [(0.30, 40.0, 20, 100), (0.40, 40.0, 20, 100)]
+check(waehle(_gleich8)[0] == 0.30, "bei Gleichstand gewinnt nicht die niedrigere Schwelle")
+_uebermask8 = [(0.30, 40.0, 20, 300), (0.40, 40.0, 20, 100)]
+check(waehle(_uebermask8)[0] == 0.40, "bei gleichem Gewicht entscheidet nicht die Uebermaskierung")
+if len(failures) == _vor8:
+    print("   OK   Gewicht vor Zahl vor Uebermaskierung, Gleichstand zur niedrigeren")
+
 if failures:
     print(f"FEHLGESCHLAGEN — {len(failures)}:")
     for f in failures:

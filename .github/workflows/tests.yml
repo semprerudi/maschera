@@ -2,20 +2,25 @@
 #
 # Was ein Runner sehen kann: den oeffentlichen Baum — ohne das Modell (1,2 GB,
 # nicht in Git) und ohne die echten Golddokumente. `tools/run_tests.py` laeuft
-# dort mit 31 von 32 Pruefungen; «Langes Dokument» braucht das Modell und
-# meldet sich als uebersprungen. Das ist im Protokoll zu lesen, nicht still.
+# dort ohne die Pruefungen, die Modell oder Namenslisten brauchen; sie melden
+# sich als uebersprungen. Das ist im Protokoll zu lesen, nicht still.
 # Die Messungen (`mess_synthetisch.py`, `eval_documents.py`) laufen hier nicht.
 #
 # ⚠️ `contents: read`, keine Geheimnisse, und `pull_request` statt
 # `pull_request_target`: ein Beitrag von aussen laeuft ohne Schreibrechte und
 # ohne Zugriff auf Geheimnisse des Repositories. Jede Action ist auf einen
 # Commit festgenagelt, nicht auf eine Marke, die sich verschieben liesse.
+#
+# Auch als Vorbedingung des Release (`release.yml`, Job `tests`): ohne
+# gruene Pruefungen und ruff auf genau dem getaggten Commit wird kein Paket
+# gebaut (Gegenpruefung 4.12.2026, G21).
 name: Tests
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_call:
 
 permissions:
   contents: read
@@ -43,5 +48,27 @@ jobs:
           pip install -r tools/paket/requirements-paket.txt -r requirements.txt fonttools brotli /tmp/torch/torch-*.whl
           pip install --no-deps -r requirements-pdf.txt
 
+      # Fuer `tests/test_browser.py` (seit 2.7.0): die Oberflaeche in Chromium.
+      # Fassung fest wie bei ruff; `--with-deps` holt die Systembibliotheken.
+      - name: Browser und Typpruefer fuer die Pruefungen
+        run: |
+          pip install playwright==1.63.0 mypy==2.4.1 types-PyYAML
+          python -m playwright install --with-deps chromium
+
       - name: Pruefungen
         run: python tools/run_tests.py
+
+  # Statische Pruefung mit ruff (Regeln in `pyproject.toml`). Die Fassung ist
+  # fest, damit eine neue Regel in ruff den Lauf nicht ueber Nacht rot macht.
+  ruff:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: ruff check
+        run: |
+          pip install ruff==0.17.1
+          ruff check

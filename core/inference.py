@@ -22,12 +22,22 @@ und genau hier liegen die Fehler, die man sonst erst im Betrieb sieht.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+from typing import Any
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from packs import Pack
+
+import json
+import re
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Protocol
 
 from core.masking import MaskResult, Span, mask
 from core.recognizers import recognize
-from packs.ch.validators.checksums import VALIDATORS
 
 
 @dataclass(frozen=True)
@@ -60,7 +70,7 @@ def fensterzahl(token: int, nutz: int, step: int) -> int:
     return 1 + -(-(token - nutz) // step)
 
 
-def kopf_paesse(logits, kopf_alt: int | None):
+def kopf_paesse(logits: Any, kopf_alt: int | None) -> list[tuple[Any, Any]]:
     """Tokenentscheide aus den Logits: (Label-Index, Vertrauen) je Pass.
 
     Ein Pass: Softmax ueber alle Labels, wie bisher.
@@ -82,7 +92,7 @@ def kopf_paesse(logits, kopf_alt: int | None):
     """
     import numpy as np
 
-    def softmax(x):
+    def softmax(x: Any) -> Any:
         e = np.exp(x - x.max(axis=-1, keepdims=True))
         return e / e.sum(axis=-1, keepdims=True)
 
@@ -100,7 +110,7 @@ def kopf_paesse(logits, kopf_alt: int | None):
     return [(b_alt, alt[zeilen, b_alt]), (idx[b_neu], neu[zeilen, b_neu])]
 
 
-def spannen_aus_paessen(paesse: list[dict], labels, text: str) -> list["Scored"]:
+def spannen_aus_paessen(paesse: list[dict], labels: Sequence[str], text: str) -> list["Scored"]:
     """Je Pass die Tokenlabels zu Spannen machen und alles zusammenlegen.
 
     `paesse` ist je Pass ein dict (Offset -> (Label, Vertrauen)). Das
@@ -167,6 +177,8 @@ ZUSAMMENHAENGEND = frozenset({"JOBTITLE", "FAMILYROLE"})
 NACHRANG = frozenset({"JOBTITLE", "FAMILYROLE"})
 # Namen, neben denen ein angehaengtes Tag seinen Rest behaelt (`merge`).
 NAMENSTAGS = frozenset({"GIVENNAME", "FULLNAME"})
+# Gegen diese Tags behaelt eine angehaengte Spanne ihren Rest (siehe merge).
+REST_GEGEN = NAMENSTAGS | {"ORG"}
 
 
 def _zusammenfuegen(spannen: list["Scored"], text: str) -> list["Scored"]:
@@ -198,7 +210,7 @@ class FilterResult:
     dropped: list[tuple[str, str, str]]  # (Tag, Wert, Grund)
     erweitert: int = 0   # Modellspannen, die auf Wortgrenzen gezogen wurden
 
-    def to_json(self, **kw) -> str:
+    def to_json(self, **kw: Any) -> str:
         return self.dictionary and __import__("json").dumps(
             self.dictionary, ensure_ascii=False, **kw
         ) or "{}"
@@ -250,14 +262,367 @@ def auf_wortgrenzen(text: str, spans: list[Span],
     return out, erweitert
 
 
-def _stage(tag: str, pack) -> int:
-    return {t.tag: t.stage for t in pack.get_tags()}.get(tag, 3)
+# Kennungen: Aktenzeichen, Patienten-, Ausweis-, Kartennummern. Sie bestehen
+# aus Ziffern und Buchstaben mit Punkt, Strich und Schraegstrich dazwischen
+# («526.4-1441/3/2/1»). Das Modell traf davon oft nur ein Stueck, und der Rest
+# stand im Klartext neben dem Platzhalter (Rueckmeldung 2.12.2026).
+# Welche Tags Kennungen sind, sagt der Pack (`kennung: true`, seit 2.7.0).
+_KENNUNGSZEICHEN = set("./-_")
+
+
+def auf_kennungen(text: str, spans: list[Span], kennungen: set[str],
+                  grenze: int = 60) -> tuple[list[Span], int]:
+    """Kennungs-Spannen auf die ganze zusammenhaengende Nummer ausdehnen.
+
+    Wie `auf_wortgrenzen`, aber ueber Punkt, Strich und Schraegstrich hinweg:
+    die laufen in einer Kennung durch, in einem Wort nicht. Ein Satzzeichen
+    am Ende («… 2024-77310.») gehoert nicht dazu. Eine Spanne ohne Ziffer und
+    ohne Buchstaben (nur «-» oder «/») faellt weg, wenn sie sich nicht zu einer
+    Nummer ausdehnen laesst: sie verdeckt nichts und taeuscht Schutz vor.
+    """
+    def zeichen(c: str) -> bool:
+        return c.isalnum() or c in _KENNUNGSZEICHEN
+
+    out: list[Span] = []
+    erweitert = 0
+    for s in spans:
+        if s.tag not in kennungen:
+            out.append(s)
+            continue
+        a, b = s.start, s.end
+        while a > 0 and a > s.start - grenze and zeichen(text[a - 1]):
+            a -= 1
+        while b < len(text) and b < s.end + grenze and zeichen(text[b]):
+            b += 1
+        while b > a and text[b - 1] in _KENNUNGSZEICHEN:
+            b -= 1
+        while a < b and text[a] in _KENNUNGSZEICHEN:
+            a += 1
+        if not any(c.isalnum() for c in text[a:b]):
+            continue
+        if (a, b) != (s.start, s.end):
+            erweitert += 1
+        out.append(Span(s.tag, a, b, source=s.source))
+    return out, erweitert
+
+
+# Was am Rand eines Modelltreffers nichts zu suchen hat: Satzzeichen, die
+# zwischen Eintraegen stehen, und lose Anfuehrungszeichen. Ein Punkt am Ende
+# bleibt (Abkuerzungen wie «Dr.», «AG.»); ein Bindestrich auch (Namen).
+_RAND = set(" \t\n,;:«»\"„“”‚‘")
+# Rollenkuerzel aus Projekten und Verwaltung: immer eine Funktion, nie eine
+# Organisation (Rueckmeldung 2.12.2026: «PL ist immer Jobrole»).
+ROLLENKUERZEL = {"PL", "TPL", "GPL", "PO", "BO", "PM", "SM", "BA"}
+_KUERZEL = re.compile(r"[A-ZÄÖÜ]{2,4}|(?:[A-ZÄÖÜ]\.){2,4}")
+# Zwischen Name und Kuerzel: Komma, Klammer, Strich, Schraegstrich, Leerraum.
+_ZWISCHEN = re.compile(r"[\s,(\-–/]*")
+# Form einiger Arten, die sich an ihrem Aufbau erkennen lassen. Ein Treffer
+# des Modells ohne diese Form traegt die falsche Art.
+_FORM = {
+    "EMAIL": lambda w: "@" in w,
+    "URL": lambda w: "." in w or "://" in w,
+}
+
+
+# Woerter, die allein nie ein Personendatum sind: Artikel, Praepositionen,
+# Anreden und allgemeine Personenwoerter, in vier Sprachen. Das Modell
+# markierte sie in den Uebungstexten als Name oder Organisation («Der», «Le»,
+# «Una», «Mme», «Kollegin»; Messung 2.12.2026). Klein geschrieben verglichen.
+LEERWOERTER = frozenset("""
+der die das des dem den ein eine einer eines einem einen und oder zu zum zur
+von vom bei mit für an am im in auf aus nach über unter herr herrn frau
+kollege kollegin
+le la les l' un une du de d' au aux et ou à mme m mlle monsieur madame
+confrère consœur collègue
+il lo i gli un' una uno del della dei degli delle al alla e o sig sig.ra
+signor signora collega
+the a an all of and or to on at mr mrs ms colleague
+""".split())
+
+# Gliederungswoerter von Sitzungs- und Geschaeftsunterlagen (seit 2.7.0,
+# Rueckmeldung 2.12.2026: «Traktanden» stand als `[ORG_…]` im Protokoll).
+# Allein sind sie nie ein Personendatum; in einem laengeren Treffer bleiben
+# sie stehen, die Regel greift nur, wenn der GANZE Treffer eines ist.
+GLIEDERWOERTER = frozenset("""
+traktanden traktandum traktandenliste tagesordnung protokoll sitzungsprotokoll
+beschluss beschlüsse antrag anträge beilage beilagen betreff verteiler
+anwesend abwesend entschuldigt vorsitz protokollführung
+procès-verbal décision décisions annexe annexes objet présents excusés présidence
+verbale decisione decisioni allegato allegati oggetto presenti assenti scusati presidenza
+agenda minutes resolution attachment attachments subject present absent apologies
+""".split())
+_NAMENSTEILE = ("GIVENNAME", "FULLNAME")
+
+
+def _gliederwort(wort: str) -> bool:
+    return wort.lower().rstrip(".:") in GLIEDERWOERTER
+
+
+def _leerwort(wort: str) -> bool:
+    klein = wort.lower()
+    # Zuerst: Ueberschriften stehen oft in Grossbuchstaben («TRAKTANDEN»).
+    if klein.rstrip(".:") in GLIEDERWOERTER:
+        return True
+    # In Grossbuchstaben ist es ein Kuerzel («Technicienne ET»), kein Artikel.
+    if len(wort.rstrip(".")) > 1 and wort.isupper():
+        return False
+    return klein.rstrip(".") in LEERWOERTER or klein in LEERWOERTER
+
+
+# Titel und Anreden vor einem Personennamen, klein und ohne Schlusspunkt.
+# Das Modell sah sie in den Uebungstexten kaum und nannte «Dr. Marco
+# Berset», «Maître Olivier Favre» oder «l'Avv. Matteo Fontana» eine
+# Organisation oder eine Funktion. Maskiert war der Name trotzdem; stand
+# ORG oder JOBTITLE aber im Klartext, stand er ganz da (Gegenpruefung
+# 4.12.2026, G19).
+TITEL = frozenset("""
+dr prof professor professorin dipl ing lic mag
+me maître maitre avv avvocato avvocata dott dott.ssa arch
+herr herrn frau monsieur madame mme mlle signor signora sig sig.ra
+mr mrs ms
+""".split())
+# Fachrichtung nach dem Titel, nur klein geschrieben («Dr. med. Hans»):
+# gross geschrieben ist «Med» eher ein Firmenname («Med ItanaSwiss GmbH»).
+_TITEL_KLEIN = frozenset("med phil iur jur rer nat oec pol sc dent vet h.c".split())
+# Woerter, die einen Treffer zur Firma machen, auch nach einem Titel:
+# «Dr. Weber Consulting» ist keine Person. Dieselbe Liste wie das Muster
+# fuer Firmennamen mit Bindeglied in packs/ch/patterns.yaml, dazu einige
+# haeufige Firmenwoerter.
+FIRMENWOERTER = frozenset("""
+ag sa spa gmbh sàrl sarl sagl ltd llc inc klg kmg genossenschaft stiftung
+verein anstalt holding treuhand consulting partner partners & co. co
+""".split())
+# Verbindungen zwischen zwei Namen im selben Treffer.
+_UND = frozenset("und et e and".split())
+_WORT = re.compile(r"\S+")
+_SCHLUSS = ".,;:)»\"”"
+
+
+def _titelwort(wort: str) -> bool:
+    roh = re.split(r"['’]", wort.rstrip(_SCHLUSS))[-1]
+    # In Grossbuchstaben ist es ein Kuerzel («SM DR EGZ»), kein Titel.
+    if len(roh.rstrip(".")) > 1 and roh.isupper():
+        return False
+    # «l'Avv.», «dell'avv.»: das Wort nach dem Apostroph
+    w = roh.lower()
+    if roh.rstrip(".").islower() and w.rstrip(".") in _TITEL_KLEIN:
+        return True
+    return w in TITEL or w.rstrip(".") in TITEL
+
+
+def _firma(woerter: list[str]) -> bool:
+    return any(w.lower().strip(_SCHLUSS + "(«\"„“") in FIRMENWOERTER
+               for w in woerter)
+
+
+def _grosswort(wort: str) -> bool:
+    w = wort.lstrip("(«\"„“")
+    return bool(w) and w[0].isupper() and any(c.isalpha() for c in w)
+
+
+def _namenswort(wort: str) -> bool:
+    """Gross geschrieben, aber kein kurzes Kuerzel («dipl. ETH», «HFP»)."""
+    kern = wort.strip(_SCHLUSS + "(«\"„“")
+    return _grosswort(wort) and not (kern.isupper() and len(kern) <= 4)
+
+
+def _namen_nach_titel(text: str, a: int, b: int) -> list[tuple[int, int]]:
+    """Personennamen nach einem Titel innerhalb von text[a:b].
+
+    Ein Titel (`TITEL`) direkt vor dem Treffer zaehlt mit: «Dr» und
+    «. Simon» kamen als zwei Treffer. Nach dem Titel bis zu drei Woerter mit
+    grossem Anfang; ein Komma, ein klein geschriebenes Wort oder ein
+    weiterer Titel beendet den Namen.
+    """
+    davor = re.search(r"(\S+)\s*$", text[max(0, a - 24):a])
+    titel_offen = davor is not None and _titelwort(davor.group(1))
+    namen: list[tuple[int, int]] = []
+    lauf: list[tuple[int, int]] = []
+
+    def schliessen() -> None:
+        if lauf:
+            namen.append((lauf[0][0], lauf[-1][1]))
+            lauf.clear()
+
+    for m in _WORT.finditer(text, a, b):
+        wort = m.group()
+        x, y = m.start(), m.end()
+        while x < y and text[x] in "(«\"„“.":
+            x += 1
+        while y > x and text[y - 1] in _SCHLUSS:
+            y -= 1
+        if x >= y:
+            continue
+        if _titelwort(wort):
+            schliessen()
+            titel_offen = True
+            continue
+        if titel_offen and _namenswort(text[x:y]) and len(lauf) < 3 \
+                and not _leerwort(text[x:y]) and not _firma([text[x:y]]):
+            lauf.append((x, y))
+            if wort.endswith((",", ";", ":")):
+                schliessen()
+                titel_offen = False
+            continue
+        schliessen()
+        titel_offen = False
+    schliessen()
+    return namen
+
+
+def _rest_behalten(text: str, a: int, b: int) -> tuple[int, int] | None:
+    """Was von einem Treffer neben den Namen bleibt, ohne «und» am Rand.
+
+    Titel bleiben darin: «Étude de Maître» und «dipl.» sind Teil der
+    Organisation oder der Funktion und blieben sonst als einziges Stueck im
+    Klartext (synthetische Messung 4.12.2026).
+    """
+    woerter = [m for m in _WORT.finditer(text, a, b)]
+    while woerter and woerter[0].group().lower().strip(_SCHLUSS) in _UND:
+        woerter.pop(0)
+    while woerter and woerter[-1].group().lower().strip(_SCHLUSS) in _UND:
+        woerter.pop()
+    if not woerter:
+        return None
+    x, y = woerter[0].start(), woerter[-1].end()
+    while x < y and (text[x] in _RAND or text[x] == "."):
+        x += 1
+    while y > x and text[y - 1] in _RAND:
+        y -= 1
+    # Auch ein Leerwort bleibt hier stehen: «Monsieur» aus «Monsieur Gilles
+    # Meier» war Teil des Treffers und stuende sonst allein im Klartext.
+    if not any(c.isalnum() for c in text[x:y]):
+        return None
+    return x, y
+
+
+def _initialen_davor(text: str, start: int, kuerzel: str) -> bool:
+    """Stehen vor dem Kuerzel Woerter, deren Anfaenge es ergeben?
+
+    «Beatrix Ammann (BA)»: BA ist hier die Person, nicht «Business
+    Analyst» aus `ROLLENKUERZEL` (Gegenpruefung 4.12.2026, G19).
+    """
+    buchstaben = kuerzel.replace(".", "")
+    davor = text[max(0, start - 80):start].rstrip(" \t\n,(-–/")
+    woerter = davor.split()[-len(buchstaben):]
+    return (len(woerter) == len(buchstaben)
+            and all(_grosswort(w) for w in woerter)
+            and "".join(w.lstrip("(«\"„“")[0] for w in woerter) == buchstaben)
+
+
+def formen_pruefen(text: str, spans: list[Span]) -> list[Span]:
+    """Modelltreffer saeubern und die Art pruefen (seit 2.7.0).
+
+    1. Satzzeichen am Rand fallen weg; ein Treffer ganz ohne Buchstaben und
+       Ziffern faellt weg (vorher stand etwa «.» als `[ORG_11]` im Text).
+    2. Ein Rollenkuerzel (`ROLLENKUERZEL`) ist `JOBTITLE`.
+    3. Ein Personenkuerzel («PA», «P.A.») direkt nach einem Namen, getrennt
+       durch Komma, Klammer oder Strich, ist `FULLNAME`. Das Modell nannte es
+       `EMAIL` oder `ORG`, weil Kuerzel in den Uebungstexten kaum vorkommen.
+    4. `EMAIL` ohne «@», `URL` ohne Punkt: die Art stimmt nicht. Bleibt
+       maskiert; ein Kuerzel wird wie unter 3. behandelt, sonst bleibt es,
+       wie es ist. Im Zweifel maskiert lassen: das ist kein Leck.
+    5. Ein Leerwort (`LEERWOERTER`) allein wird nicht maskiert (seit 2.7.0).
+    """
+    gesaeubert: list[Span] = []
+    for s in spans:
+        a, b = s.start, s.end
+        while True:
+            alt = (a, b)
+            # Ein Punkt am Anfang ist nie Teil des Treffers: «Dr» und
+            # «. Marco Berset» kamen als zwei Treffer (G19). Am Ende bleibt
+            # er, dort gehoert er zur Abkuerzung.
+            while a < b and (text[a] in _RAND or text[a] == "."):
+                a += 1
+            while b > a and text[b - 1] in _RAND:
+                b -= 1
+            # Klammern am Rand nur, wenn sie im Treffer keine Gegenklammer
+            # haben: «(LF)» wird «LF», «Kanton Bern (BE)» bleibt ganz.
+            teil = text[a:b]
+            if teil.startswith("(") and (teil.count("(") > teil.count(")")
+                                         or teil.endswith(")")):
+                a += 1
+            teil = text[a:b]
+            if teil.endswith(")") and teil.count(")") > teil.count("("):
+                b -= 1
+            if (a, b) == alt:
+                break
+        if not any(c.isalnum() for c in text[a:b]):
+            continue
+        gesaeubert.append(Span(s.tag, a, b, source=s.source))
+
+    # 5. Ein Leerwort allein faellt weg, aber nur, wenn direkt daneben kein
+    #    anderer Namensteil steht: in «Tom Le» ist «Le» ein Nachname.
+    namensteile = [(s.start, s.end) for s in gesaeubert if s.tag in _NAMENSTEILE]
+    def allein(s: Span) -> bool:
+        return not any((a, b) != (s.start, s.end)
+                       and (0 <= s.start - b <= 2 or 0 <= a - s.end <= 2)
+                       for a, b in namensteile)
+    # Gliederungswoerter fallen auch neben einem Namen weg («Vorsitz: Petra
+    # Arnold»): sie sind nie ein Nachname, anders als «Le» in «Tom Le».
+    gesaeubert = [s for s in gesaeubert
+                  if not (_gliederwort(text[s.start:s.end])
+                          or (_leerwort(text[s.start:s.end]) and allein(s)))]
+
+    # 6. Ein Name nach einem Titel ist eine Person, auch wenn das Modell
+    #    ORG oder JOBTITLE sagt. Der Name wird FULLNAME, der Rest des
+    #    Treffers (ohne Titel) behaelt seine Art (G19).
+    #    Ebenso ein ORG-Treffer aus ein bis zwei grossen Woertern direkt
+    #    nach einem Vornamen: «[Beatrix] [Ammann]» ist ein Nachname.
+    vornamen_ende = {s.end for s in gesaeubert if s.tag == "GIVENNAME"}
+    getrennt: list[Span] = []
+    for s in gesaeubert:
+        if s.tag not in ("ORG", "JOBTITLE"):
+            getrennt.append(s)
+            continue
+        woerter = text[s.start:s.end].split()
+        if _firma(woerter):
+            getrennt.append(s)
+            continue
+        if (s.tag == "ORG" and 1 <= len(woerter) <= 2
+                and all(_grosswort(w) and not _leerwort(w) for w in woerter)
+                and any(0 < s.start - e <= 1 and text[e:s.start].isspace()
+                        for e in vornamen_ende)):
+            getrennt.append(Span("FULLNAME", s.start, s.end, source=s.source))
+            continue
+        namen_t = _namen_nach_titel(text, s.start, s.end)
+        if not namen_t:
+            getrennt.append(s)
+            continue
+        stellen = [s.start, *[g for n in namen_t for g in n], s.end]
+        for i in range(0, len(stellen), 2):
+            rest = _rest_behalten(text, stellen[i], stellen[i + 1])
+            if rest:
+                getrennt.append(Span(s.tag, *rest, source=s.source))
+        getrennt.extend(Span("FULLNAME", x, y, source=s.source)
+                        for x, y in namen_t)
+    gesaeubert = sorted(getrennt, key=lambda s: (s.start, s.end))
+
+    namen = sorted((s.end for s in gesaeubert if s.tag == "FULLNAME"))
+    out: list[Span] = []
+    for s in gesaeubert:
+        wort = text[s.start:s.end]
+        tag = s.tag
+        if _KUERZEL.fullmatch(wort) and tag not in ("GIVENNAME", "FULLNAME") \
+                and _initialen_davor(text, s.start, wort):
+            tag = "FULLNAME"
+        elif wort in ROLLENKUERZEL:
+            tag = "JOBTITLE"
+        elif _KUERZEL.fullmatch(wort) and tag not in ("GIVENNAME", "FULLNAME"):
+            if any(0 <= s.start - e <= 3 and _ZWISCHEN.fullmatch(text[e:s.start])
+                   for e in namen):
+                tag = "FULLNAME"
+        pruefe = _FORM.get(tag)
+        if pruefe is not None and not pruefe(wort) and _KUERZEL.fullmatch(wort):
+            tag = "FULLNAME"
+        out.append(Span(tag, s.start, s.end, source=s.source) if tag != s.tag else s)
+    return out
 
 
 def merge(
     text: str,
     model_spans: list[Scored],
-    pack,
+    pack: Pack,
     scorer_present: bool = True,
     stats: dict | None = None,
     thresholds: dict[str, float] | None = None,
@@ -270,23 +635,27 @@ def merge(
 
     # --- Stufe 3: Modell, gefiltert über die Schwelle ----------------------
     kept: list[Span] = []
-    for s in model_spans:
-        limit = thresholds.get(s.tag)
-        if limit is not None and s.score < limit:
-            dropped.append((s.tag, text[s.start:s.end],
-                            f"unter Schwelle {limit:.2f} ({s.score:.2f})"))
+    for treffer in model_spans:
+        limit = thresholds.get(treffer.tag)
+        if limit is not None and treffer.score < limit:
+            dropped.append((treffer.tag, text[treffer.start:treffer.end],
+                            f"unter Schwelle {limit:.2f} ({treffer.score:.2f})"))
             continue
-        kept.append(Span(s.tag, s.start, s.end, source="model"))
+        kept.append(Span(treffer.tag, treffer.start, treffer.end, source="model"))
 
     # Modellspannen auf Wortgrenzen ziehen, bevor irgendetwas zusammengefuehrt
     # wird — sonst konkurriert eine halbe Spanne mit einer ganzen und gewinnt
     # womoeglich ueber die Laenge.
     kept, erweitert = auf_wortgrenzen(text, kept)
+    kept, mehr = auf_kennungen(
+        text, kept, {t.tag for t in pack.get_tags() if t.kennung})
+    erweitert += mehr
+    kept = formen_pruefen(text, kept)
     if stats is not None:
         stats["erweitert"] = erweitert
 
     # --- Stufe 1 und 2: Muster ---------------------------------------------
-    regex_spans = recognize(text)
+    regex_spans = recognize(text, pack.NAME)
 
     # Benutzerregeln laufen wie Packmuster. Sie sind vom Anwender ausdruecklich
     # erklaert — deshalb kein Vetorecht gegen Stufe 1, aber gleichrangig mit
@@ -307,7 +676,7 @@ def merge(
             survivors.append(s)
             continue
         value = text[s.start:s.end]
-        validator = VALIDATORS.get(s.tag)
+        validator = pack.get_validators().get(s.tag)
         if validator and validator(value):
             survivors.append(s)
         else:
@@ -317,13 +686,17 @@ def merge(
     # --- Alles zusammen, Überlappungen nach Stufenvorrang ------------------
     everything = valid + [s for s in regex_spans if s.tag not in checksum_tags] + kept
 
-    def priority(s: Span) -> tuple[int, int, int]:
+    def priority(s: Span) -> tuple[int, int, int, int]:
         stage = stages.get(s.tag, 3)
         # `benutzer` steht ausdruecklich in der Tabelle, gleichrangig mit den
         # Packmustern. Ohne Eintrag zaehlte die Quelle wie das Modell und gewaenne
         # bei gleicher Laenge nur durch einen Zufall der Reihenfolge.
         # `tests/test_user_rules.py` Punkt 5 haelt alle drei Faelle fest.
-        rank = {"regex": 0, "benutzer": 0, "model": 1}.get(s.source, 1)
+        # Seit 2.7.0 gewinnt bei gleicher Laenge die eigene Regel vor dem
+        # Packmuster: der Anwender hat diesen Platzhalter ausdruecklich gewollt.
+        # Anlass war das neue Aktenzeichen-Muster, das «Dossier-Nr. 123» sonst
+        # einer eigenen Regel fuer genau dieses Etikett wegnahm.
+        rank = {"benutzer": -1, "regex": 0, "model": 1}.get(s.source, 1)
         # Reihenfolge: Stufe, dann LAENGE, dann Quelle.
         #
         # Die Laenge muss vor die Quelle. Sonst schluege ein kurzer Regextreffer
@@ -371,9 +744,16 @@ def merge(
         # «fille», «beau-frère», «zio» standen im Klartext (Gegenpruefung
         # 27.11.2026). Gegen Strasse, Ort oder Organisation bleibt der Vorrang
         # ohne Rest (T-INFERENCE-Z4): dort waere der Rest meist Fuelltext.
+        #
+        # Seit 2.7.0 auch gegen ORG: «Sostituto verificatore FFS» (JOBTITLE
+        # 0.94) verlor gegen ORG «FFS Marco Rossi», und «Sostituto
+        # verificatore» stand im Klartext. Die ORG-Spanne bleibt unangetastet,
+        # maskiert wird nur, was sonst niemand deckt, hoechstens drei Woerter.
+        # Gemessen (2000 synthetische Texte): JOBTITLE war mit 292 von 343
+        # Lecks die groesste Quelle, meist genau dieses Kopfwort.
         if s.tag in NACHRANG:
             gegner = {f.tag for f in final if f.start < s.end and s.start < f.end}
-            if not gegner or not gegner <= NAMENSTAGS:
+            if not gegner or not gegner <= REST_GEGEN:
                 continue
         for a, b in belegt.luecken(s.start, s.end):
             while a < b and not text[a].isalnum():
@@ -398,7 +778,7 @@ def merge(
 
 def filter_text(
     text: str,
-    pack,
+    pack: Pack,
     scorer: Scorer | None = None,
     propagate: bool = True,
     thresholds: dict[str, float] | None = None,
@@ -451,13 +831,12 @@ class OnnxScorer:
         pip install onnxruntime tokenizers      # ~60 MB statt ~2 GB
     """
 
-    def __init__(self, model_dir, max_length: int = 512, stride: int = 128,
-                 datei: str = "model.onnx"):
+    def __init__(self, model_dir: str | Path, max_length: int = 512, stride: int = 128,
+                 datei: str = "model.onnx") -> None:
         # `datei` nur fuer `build_release.py --verify`, das die fp32- und
         # die int8-Fassung im selben Verzeichnis gegeneinander laufen
         # laesst. Der Anwender laesst die Vorgabe stehen.
         import json
-        from pathlib import Path
 
         import numpy as np
         import onnxruntime as ort
@@ -525,7 +904,7 @@ class OnnxScorer:
         self.max_length = max_length
         self.stride = stride
 
-    def check_contract(self, pack) -> None:
+    def check_contract(self, pack: Pack) -> None:
         """Labelvertrag gegen den Pack prüfen. Ohne das mappt ein alter
         Checkpoint still auf falsche Labels."""
         if self.label_hash != pack.get_label_hash():
@@ -536,7 +915,6 @@ class OnnxScorer:
             )
 
     def score(self, text: str) -> list[Scored]:
-        from core.alignment import decode
 
         np = self.np
         # `add_special_tokens=False`: die Offsets sollen nur auf echten Text
@@ -596,4 +974,157 @@ class OnnxScorer:
         # 0.0, und die Schwelle wuerfe die Entitaet weg — obwohl das Modell auf
         # Tokenebene richtig lag. Ziffernbasierte Tags merken davon nichts, weil
         # Zahlen in Einzelziffern zerlegt werden.
+        return spannen_aus_paessen(paesse, self.labels, text)
+
+
+# ---------------------------------------------------------------------------
+# Der torch-Laeufer (ausgeliefert, EN-012). Seit 2.7.0 hier und nicht mehr in
+# `tools/evaluate_model.py`; torch und transformers laedt erst `__init__`.
+# ---------------------------------------------------------------------------
+
+class TorchScorer:
+    """Modell aus einem Trainingsordner. Braucht torch nur hier."""
+
+    def __init__(self, model_dir: str, max_length: int = 512,
+                 stride: int = 128) -> None:
+        import torch
+        from transformers import AutoModelForTokenClassification, AutoTokenizer
+
+        self.torch = torch
+        path = Path(model_dir)
+        self.tokenizer = AutoTokenizer.from_pretrained(path, local_files_only=True)
+        # ⚠️ Nur `model.safetensors`. Ohne das Flag faellt `from_pretrained`
+        # still auf `pytorch_model.bin` zurueck — eine Pickle-Datei, die beim
+        # Laden Code ausfuehren kann. Mit dem Flag gibt es diesen Rueckgriff
+        # nicht: fehlt die safetensors-Datei, bricht das Laden ab, statt
+        # etwas anderes zu oeffnen.
+        self.model = AutoModelForTokenClassification.from_pretrained(
+            path, use_safetensors=True, local_files_only=True)
+        self.model.eval()
+        self.device = "cuda" if torch.cuda.is_available() else "cpu"
+        self.model.to(self.device)
+        self.max_length = max_length
+        self.stride = stride
+
+        contract = path / "pack.json"
+        self.labels = (
+            json.loads(contract.read_text(encoding="utf-8"))["labels"]
+            if contract.exists()
+            else [self.model.config.id2label[i]
+                  for i in range(len(self.model.config.id2label))]
+        )
+        self.label_hash = (
+            json.loads(contract.read_text(encoding="utf-8")).get("label_hash")
+            if contract.exists() else None
+        )
+        # Zwei Koepfe (seit 25.11.2026, `train.py --nur-kopf`), siehe
+        # `core.inference.kopf_paesse`.
+        self.kopf_alt = (
+            json.loads(contract.read_text(encoding="utf-8")).get("kopf_alt")
+            if contract.exists() else None
+        )
+
+    def check_contract(self, pack: Pack) -> None:
+        # Streng wie `OnnxScorer.check_contract`: fehlt `pack.json` oder der
+        # Hash darin, ist der Vertrag NICHT geprueft, und das ist ein Abbruch,
+        # kein stilles Durchwinken (Gesamtanalyse 1.12.2026, G11).
+        if self.label_hash is None:
+            raise SystemExit(
+                "ABBRUCH: Das Modell traegt keinen Labelvertrag "
+                "(pack.json fehlt oder hat keinen label_hash).\n"
+                "Ohne ihn ist nicht pruefbar, ob die Labels zum Pack passen."
+            )
+        if self.label_hash != pack.get_label_hash():
+            raise SystemExit(
+                "ABBRUCH: Labelvertrag des Modells passt nicht zum Pack.\n"
+                f"  Modell: {self.label_hash}\n  Pack:   {pack.get_label_hash()}\n"
+                "Der Datensatz wurde mit einer anderen Taxonomie erzeugt."
+            )
+
+    def score(self, text: str) -> list[Scored]:
+
+        torch = self.torch
+
+        # Lange Dokumente in ueberlappende Fenster schneiden.
+        #
+        # Mit `truncation=True` saehe das Modell alles ab Token 512 nie — und am
+        # Ende einer Mail stehen die Signaturbloecke: Name, Firma, Strasse, Ort.
+        # Dieselbe Fensterung wie im `OnnxScorer`: zwei Laeufer, ein Verhalten.
+        #
+        # `add_special_tokens=False` gilt nur fuer die OFFSETS.
+        #
+        #   OnnxScorer  Tokenizer.encode()       23 Token  [2, …] … […, 1]
+        #   Training    hf(text) (Vorgabe)       23 Token  [2, …] … […, 1]
+        #   ohne Sondertoken                     21 Token
+        #
+        # Ohne die Sondertoken je Fenster bekaeme das Modell eine Eingabeform, die
+        # es im Training nie gesehen hat — und das kostet Lecks.
+        #
+        # Die Offsets bleiben ohne Sondertoken — sie haben keine Stelle im Text. Sie
+        # kommen je FENSTER dazu, und die Logit-Indizes verschieben sich deshalb um
+        # eins.
+        cls_id = self.tokenizer.cls_token_id
+        sep_id = self.tokenizer.sep_token_id
+        if cls_id is None or sep_id is None:
+            raise SystemExit(
+                "ABBRUCH: Tokenizer ohne [CLS]/[SEP].\n"
+                "  Das Modell wurde mit beiden trainiert. Ohne sie ist\n"
+                "  jede Vorhersage auf einer fremden Eingabeform.")
+
+        enc = self.tokenizer(text, return_offsets_mapping=True,
+                             add_special_tokens=False)
+        ids = enc["input_ids"]
+        offsets = enc["offset_mapping"]
+
+        paesse: list[dict[tuple[int, int], tuple[str, float]]] = []
+        nutz = self.max_length - 2          # Platz fuer [CLS] und [SEP]
+        step = max(1, nutz - self.stride)
+        # ⚠️ Die Zahl der Fenster steht VOR der Rechnung fest. Das ist der
+        # Grund, warum die Oberflaeche einen echten Balken zeigen kann und
+        # keinen gefuehlten. `melde` bleibt None, wenn niemand zusieht —
+        # auf der Kommandozeile und in den Messungen kostet das nichts.
+
+        fenster = fensterzahl(len(ids), nutz, step)
+        melde = getattr(self, "melde", None)
+        for nr, begin in enumerate(range(0, max(1, len(ids)), step), start=1):
+            if melde is not None:
+                melde(nr, fenster)
+            chunk_ids = ids[begin:begin + nutz]
+            chunk_off = offsets[begin:begin + nutz]
+            if not chunk_ids:
+                break
+            arr = torch.tensor([[cls_id] + chunk_ids + [sep_id]],
+                               device=self.device)
+            with torch.no_grad():
+                logits = self.model(
+                    input_ids=arr,
+                    attention_mask=torch.ones_like(arr),
+                ).logits[0]
+            werte = logits.float().cpu().numpy()
+            for k, (best, conf) in enumerate(kopf_paesse(werte,
+                                                         self.kopf_alt)):
+                if len(paesse) <= k:
+                    paesse.append({})
+                results = paesse[k]
+                for i, (a, b) in enumerate(chunk_off):
+                    if b <= a:
+                        continue
+                    j = i + 1               # [CLS] steht davor
+                    # Bei Ueberlappung gewinnt die sicherere Vorhersage.
+                    prev = results.get((a, b))
+                    if prev is None or float(conf[j]) > prev[1]:
+                        results[(a, b)] = (self.labels[int(best[j])],
+                                           float(conf[j]))
+            if begin + nutz >= len(ids):
+                break
+
+        # Vertrauen aus allen Token, die sich mit der Spanne UEBERSCHNEIDEN —
+        # nicht nur aus den vollstaendig enthaltenen.
+        #
+        # SentencePiece haengt das fuehrende Leerzeichen an das Token: aus
+        # " Schweiz" wird ein Token mit Offset (a, b), wobei a VOR dem
+        # Entitaetsbeginn liegt. Verlangte man Enthaltensein, faende man bei einer
+        # Entitaet aus genau einem Wort-Token gar kein Token, das Vertrauen waere
+        # 0.0, und die Schwelle wuerfe die Entitaet weg — obwohl das Modell auf
+        # Tokenebene richtig lag.
         return spannen_aus_paessen(paesse, self.labels, text)

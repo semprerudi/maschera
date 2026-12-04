@@ -22,7 +22,7 @@ from __future__ import annotations
 import re
 
 from core.masking import Span
-from packs.ch.validators.checksums import is_valid_iban
+from core.pruefsummen import is_valid_iban
 
 # ISO 13616: Gesamtlaenge des IBAN je Land, Laenderkuerzel eingerechnet.
 # Reine Daten — bei Aenderungen hier korrigieren, nicht im Code.

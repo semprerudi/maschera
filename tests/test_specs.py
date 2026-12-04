@@ -18,7 +18,7 @@ from pathlib import Path
 WURZEL = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(WURZEL))
 sys.path.insert(0, str(WURZEL / "tools"))
-import specs_bauen  # noqa: E402
+import specs_bauen
 
 SPECS = WURZEL / "specs"
 failures: list[str] = []
@@ -155,7 +155,7 @@ check(len(_rb(_kapitel, _log, "| 9.1.x | ja |\n", "9.1.0")) == 1,
 print("\n12. Die Werte im Text sind die Werte im Code")
 # Der Katalog sagte, der Heimatort bleibe lesbar; `taxonomy.yaml` maskiert ihn.
 # Das fand nur ein Leser. Was sich vergleichen laesst, wird verglichen.
-import yaml  # noqa: E402
+import yaml
 
 def _lies(rel):
     return (WURZEL / rel).read_text(encoding="utf-8")
@@ -199,9 +199,11 @@ for z in _text06.splitlines():
 check(_zeilen == len(_tags),
       f"06_erkennung.md fuehrt {_zeilen} Tags in den Stufen, es sind {len(_tags)}")
 
-from core.einstellungen import (GROESSEN, GEMESSENE_MINDESTBREITE,  # noqa: E402
+from core.einstellungen import (GROESSEN, GEMESSENE_MINDESTBREITE,
                                 VORGABE_PORT, WIDGET_BREITE, WIDGET_RAHMEN)
-from core.masking import MIN_PART_LEN, PROPAGATE_TAGS  # noqa: E402
+from core.masking import MIN_PART_LEN
+# Seit 2.7.0 im Pack (`weiterverfolgen`), nicht mehr als Liste im Kern.
+PROPAGATE_TAGS = {_t["tag"] for _t in _tax["tags"] if _t.get("weiterverfolgen")}
 
 _steht("specs/02_funktional.md", f"127.0.0.1:{VORGABE_PORT}")
 _sw = _tax["thresholds"]
@@ -215,7 +217,8 @@ _steht("specs/10_oberflaeche.md",
        f"{WIDGET_RAHMEN} Rahmen)",
        f"Grösse {GROESSEN[0]} bis {GROESSEN[-1]} %")
 
-_js = _lies("app/static/maschera.js")
+from oberflaeche_quelle import js_text
+_js = js_text()
 _weg = re.findall(r'"([\w-]+)"', re.search(
     r"const ARBEITSWEG = \[(.*?)\];", _js, re.S).group(1))
 _stand = _lies("specs/10_oberflaeche.md").split("## Tastatur")[1]
@@ -233,7 +236,7 @@ _orte = [_burger.find(_i18n_de[e["schluessel"]]) for e in _adr]
 check(-1 not in _orte and _orte == sorted(_orte),
       "10_oberflaeche.md: das Burgermenue weicht von adressen.json ab")
 
-_serve = _lies("app/serve.py")
+_serve = "\n".join([_lies("app/serve.py")] + [_lies(f"app/{_p.name}") for _p in sorted((WURZEL / "app").glob("dienst_*.py"))])
 for teil in re.findall(r'^\s+"([a-z-]+-src|object-src|base-uri|frame-ancestors)'
                        r' ', _serve, re.M):
     check(teil.split("-")[0] in _lies("specs/13_sicherheit.md"),

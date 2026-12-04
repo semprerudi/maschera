@@ -152,10 +152,11 @@ print("   OK   MASCHERA_REGELN gelesen")
 print("\n5. Eigene Regeln: Wettbewerb ueber die Laenge, keine Stufe")
 # ⚠️⚠️ WAS WIRKLICH GILT: eine eigene Regel steht gleichrangig neben den
 # Packmustern, und die LAENGERE Spanne gewinnt. Bei GLEICHER Laenge gewinnt
-# die Regel — getragen von der Rangtabelle in `merge`, nicht von der
+# die Regel, seit 2.7.0 auch vor einem Packmuster — getragen von der
+# Rangtabelle in `merge`, nicht von der
 # Reihenfolge in einer Liste. Ein Feld `stage`, das dokumentiert ist und
 # nichts bewirkt, waere ein Knopf ohne Wirkung.
-from core.inference import merge as _merge, Scored as _Scored  # noqa: E402
+from core.inference import merge as _merge, Scored as _Scored
 
 _R5 = """
 version: 1
@@ -301,7 +302,7 @@ if not failures:
     print("   OK   letter_digits mit Grenzen, bis Zeilenende, eine Ziffer")
 
 print("\n10. Gegenpruefung 28.11.2026 (mittel): Leertreffer, Backtracking, Kollisionen, negative Abstaende")
-import time as _time10  # noqa: E402
+import time as _time10
 _n10 = len(failures)
 for _p10 in ("'foo|'", "'a*'", "'(x)?'", "'\\b'"):
     _e10 = _lade6(f"rules:\n  - id: r1\n    type: regex\n    pattern: {_p10}\n")
@@ -329,6 +330,45 @@ for _f10 in ("window: -10", "max_distance: -1"):
 check("Hallo Welt" == filter_text("Hallo Welt", pack, None, rules=[]).masked, "leerer Regelsatz veraendert Text")
 if len(failures) == _n10:
     print("   OK   Leertreffer, exponentielle Muster schnell abgelehnt, Fall/fall, negative Abstaende")
+
+print("\n11. Gesamtanalyse 1.12.2026 (G13): wiederholte Stuecke, harte Zeitgrenze beim Anwenden")
+_n11 = len(failures)
+for _p11 in ("'(xy|xyxy)+!'", "'(ab|abab)+c'", "'(Fall|FallFall)+;'"):
+    _t11 = _time10.perf_counter()
+    _e11 = _lade6(f"rules:\n  - id: r1\n    type: regex\n    pattern: {_p11}\n")
+    check(getattr(_e11, "schluessel", None) == "regel_zu_langsam", f"{_p11} angenommen: {_e11!r}")
+    check(_time10.perf_counter() - _t11 < 1.0, f"Pruefung von {_p11} zu langsam")
+# Die Grenze beim Anwenden: eine Regel, die an der Vorpruefung vorbeikaeme,
+# wird nach LAUFZEIT_JE_REGEL abgebrochen statt den Dienst aufzuhalten.
+import regex as _rx11
+_r11 = user_rules._baue({"id": "r1", "type": "regex", "pattern": "FALL-\\d{4}"})
+import dataclasses as _dc11
+_r11 = _dc11.replace(_r11, recognizer=_dc11.replace(_r11.recognizer, regex=_rx11.compile(r"(xy|xyxy)+!")))
+_alt11 = user_rules.LAUFZEIT_JE_REGEL
+user_rules.LAUFZEIT_JE_REGEL = 0.2
+try:
+    _t11 = _time10.perf_counter()
+    try:
+        user_rules.erkenne("xy" * 60 + "?", [_r11])
+        _e11 = None
+    except SystemExit as e:
+        _e11 = e
+    _d11 = _time10.perf_counter() - _t11
+finally:
+    user_rules.LAUFZEIT_JE_REGEL = _alt11
+check(getattr(_e11, "schluessel", None) == "regel_zu_langsam", f"langsame Regel nicht abgebrochen: {_e11!r}")
+check(_d11 < 2.0, f"Abbruch erst nach {_d11:.2f} s")
+# Gegenprobe: eine gewoehnliche Regel trifft wie vorher.
+_g11 = user_rules._baue({"id": "r2", "type": "regex", "pattern": "FALL-\\d{4}"})
+check([(x.start, x.end) for x in user_rules.erkenne("Siehe FALL-2026.", [_g11])] == [(6, 15)],
+      "gewoehnliche Regel trifft nicht mehr")
+# Der Server faengt den Abbruch, statt den Arbeitsprozess zu verlieren.
+_app11 = _Path(__file__).resolve().parent.parent / "app"
+_serve11 = "\n".join(_p.read_text(encoding="utf-8") for _p in [_app11 / "serve.py", *sorted(_app11.glob("dienst_*.py"))])
+check("except Abbruch as e:" in _serve11.split("def anonymisieren", 1)[1].split("@app.", 1)[0],
+      "anonymisieren faengt den Abbruch einer Regel nicht")
+if len(failures) == _n11:
+    print("   OK   (xy|xyxy)+! abgelehnt, Abbruch nach der Zeitgrenze, gewoehnliche Regel trifft")
 
 print()
 if failures:

@@ -31,6 +31,8 @@ Start wie ein fertiges Modell aussieht.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import hashlib
 import json
 import urllib.error
@@ -62,7 +64,7 @@ class Abgelehnt(Exception):
     Kommandozeile.
     """
 
-    def __init__(self, text: str, schluessel: str = "", **werte):
+    def __init__(self, text: str, schluessel: str = "", **werte: object) -> None:
         super().__init__(text)
         self.schluessel = schluessel
         self.werte = {k: str(v) for k, v in werte.items()}
@@ -224,7 +226,7 @@ def _grund_schluessel(fehler: Exception) -> tuple[str, dict]:
 
 
 def _hole_datei(url: str, ziel: Path, erwartet: str, bytes_soll: int,
-                melde=None, abbruch=None) -> None:
+                melde: Callable[[str, int, int], None] | None = None, abbruch: Callable[[], bool] | None = None) -> None:
     """Eine Datei holen, pruefen, erst dann an ihren Platz legen.
 
     Die Pruefsumme wird WAEHREND des Ladens gebildet, nicht danach aus der
@@ -285,7 +287,7 @@ def _hole_datei(url: str, ziel: Path, erwartet: str, bytes_soll: int,
     arbeit.replace(ziel)
 
 
-def hole(m: dict, ziel: Path, melde=None, abbruch=None) -> Path:
+def hole(m: dict, ziel: Path, melde: Callable[[str, int, int], None] | None = None, abbruch: Callable[[], bool] | None = None) -> Path:
     """Das ganze Modell holen. Wirft `Abgelehnt`, wenn etwas nicht stimmt.
 
     `melde(name, geholt, soll)` treibt die Anzeige, `abbruch()` bricht ab.
@@ -310,6 +312,28 @@ def hole(m: dict, ziel: Path, melde=None, abbruch=None) -> Path:
         raise Abgelehnt(f"{ziel} ist nach dem Holen unvollstaendig.",
                         "m_f_unvollstaendig")
     return ziel
+
+
+def pruefe_beim_start(ort: Path, m: dict) -> list[str]:
+    """Die kleinen Dateien eines Modells gegen das Manifest, beim Start.
+
+    Nur wenn der Ordner das Modell des Manifests ist (gleicher Name); eigene
+    Trainingslaeufe tragen andere Namen und bleiben ungeprueft. Die Gewichte
+    (1,2 GB) bleiben aussen vor, das waeren Sekunden; Vertrag, Tokenizer und
+    Konfiguration zusammen brauchen unter 0,1 s (Gesamtanalyse 1.12.2026, G11).
+    """
+    if ort.name != m["name"]:
+        return []
+    schaeden = []
+    for name in PFLICHT:
+        if name == "model.safetensors":
+            continue
+        pfad = ort / name
+        if not pfad.is_file():
+            schaeden.append(f"{name} fehlt")
+        elif _pruefsumme(pfad) != m["dateien"][name]["sha256"]:
+            schaeden.append(f"{name} weicht vom Manifest ab")
+    return schaeden
 
 
 def pruefe(ort: Path, m: dict) -> list[str]:

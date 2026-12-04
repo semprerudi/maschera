@@ -12,7 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
-from gold_berufe import eintragen, finde, markiere  # noqa: E402
+from gold_berufe import eintragen, finde, markiere
 
 failures: list[str] = []
 

@@ -14,7 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from packs import load_pack  # noqa: E402
+from packs import load_pack
 
 
 def main() -> int:

@@ -27,7 +27,13 @@ services:
     # Fehlt die `.env`, faellt es auf `beta` zurueck und der Start
     # scheitert mit «image not found» — sichtbar, nicht still auf einem
     # alten Abbild.
-    image: maschera:${MASCHERA_FASSUNG:-beta}
+    #
+    # Ohne eigenen Bau das veroeffentlichte, signierte Abbild nehmen
+    # (Gesamtanalyse 1.12.2026, G22):
+    #
+    #     MASCHERA_ABBILD=ghcr.io/semprerudi/maschera MASCHERA_FASSUNG=X.Y.Z \
+    #         docker compose -f tools/paket/compose.yaml up -d
+    image: ${MASCHERA_ABBILD:-maschera}:${MASCHERA_FASSUNG:-beta}
     container_name: maschera
     restart: unless-stopped
 

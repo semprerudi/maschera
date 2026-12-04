@@ -37,7 +37,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import bisect
 import re
 import sys
 from pathlib import Path
@@ -46,7 +45,7 @@ HIER = Path(__file__).resolve().parent
 sys.path.insert(0, str(HIER.parent))
 sys.path.insert(0, str(HIER))
 
-from core.inference import Scored, filter_text  # noqa: E402
+from core.inference import filter_text  # noqa: E402
 from core import vorlieben  # noqa: E402
 from dokumente import ALLE, lies, sammle  # noqa: E402
 from packs import load_pack  # noqa: E402
@@ -56,102 +55,7 @@ from packs import load_pack  # noqa: E402
 # Der Laeufer merkt sich die Vertrauenswerte
 # ---------------------------------------------------------------------------
 
-class Mitschreiber:
-    """Legt sich um einen Scorer und behaelt, was er geliefert hat.
-
-    `filter_text` gibt Spannen ohne Vertrauen zurueck — das Vertrauen wird beim
-    Zusammenfuehren verbraucht. Fuer den Bericht wird es aber gebraucht: eine
-    Fundstelle mit 0.31 knapp ueber der Schwelle liest sich anders als eine mit
-    0.99. Deshalb dieser Umweg statt einer Aenderung an `filter_text`.
-    """
-
-    def __init__(self, inner):
-        self.inner = inner
-        self.werte: dict[tuple[str, int, int], float] = {}
-        # Nachschlagehilfe fuer `vertrauen_zu`, siehe dort. `None` heisst
-        # «noch nicht gebaut»; `_stand` merkt sich, fuer wie viele Werte.
-        self._nach_tag: dict[str, list[tuple[int, int, float]]] | None = None
-        self._laengste: dict[str, int] = {}
-        self._stand = -1
-
-    def score(self, text: str) -> list[Scored]:
-        out = self.inner.score(text)
-        # Jeder neue Lauf macht das Gedaechtnis ungueltig. `_stand` allein
-        # reichte nicht: liefert das naechste Dokument gleich viele Spannen,
-        # galt die alte Ordnung weiter (Gegenpruefung 27.11.2026).
-        self._nach_tag = None
-        for s in out:
-            self.werte[(s.tag, s.start, s.end)] = s.score
-        return out
-
-    def vertrauen_zu(self, span) -> float | None:
-        """Vertrauen einer fertigen Fundstelle — nur fuer Modelltreffer.
-
-        Die Werte liegen unter `(tag, start, end)`, und dieser Schluessel stimmt
-        in zwei Faellen nicht:
-
-        1. `auf_wortgrenzen` dehnt Modellspannen aus, BEVOR zusammengefuehrt wird.
-           Danach passt der Schluessel nicht mehr — ausgerechnet bei den
-           ausgedehnten, also den unsicheren Spannen.
-
-        2. Finden Regex und Modell dieselbe Spanne, traefe der Schluessel
-           zufaellig, und an einem deterministischen Treffer stuende eine
-           Modellzahl. Laut `docs/API_OBERFLAECHE.md` ist `vertrauen` bei
-           `regex` und `propagation` null.
-
-        Deshalb: Quelle zuerst, dann der exakte Schluessel, dann die
-        ueberlappende Modellspanne desselben Tags. Bei mehreren die UNSICHERSTE —
-        die Ausdehnung hat Zeichen dazugenommen, ueber die das Modell nichts
-        gesagt hat, und die Anzeige soll nicht sicherer wirken als der Befund.
-
-        **Die einzige Stelle, die den Schluessel aufloest.** `filter_document.py`
-        und `app/serve.py` rufen sie beide auf.
-        """
-        if getattr(span, "source", None) != "model":
-            return None
-        genau = self.werte.get((span.tag, span.start, span.end))
-        if genau is not None:
-            return genau
-
-        # Die Werte einmal nach Tag geordnet und nach Anfang sortiert, dann findet
-        # `bisect` den Einstieg. Ein Durchlauf ueber ALLE Modellwerte je Fundstelle
-        # waechst bei langen Dokumenten quadratisch. `_laengste` je Tag sagt, wie
-        # weit davor eine ueberlappende Spanne beginnen kann.
-        eintraege = self._geordnet().get(span.tag)
-        if not eintraege:
-            return None
-        weit = self._laengste.get(span.tag, 0)
-        i = bisect.bisect_left(eintraege, (span.start - weit,))
-        bester = None
-        for a, b, w in eintraege[i:]:
-            if a >= span.end:
-                break
-            if b > span.start and (bester is None or w < bester):
-                bester = w
-        return bester
-
-    def _geordnet(self) -> dict[str, list[tuple[int, int, float]]]:
-        """Die Modellwerte nach Tag, nach Anfang sortiert. Einmal je Lauf.
-
-        ⚠️ `_stand` statt eines Schalters: `werte` wird zwischen den
-        Durchgaengen geleert und neu gefuellt, und ein Gedaechtnis, das das
-        nicht merkt, antwortet mit den Zahlen des VORIGEN Dokuments. Das
-        waere schlimmer als langsam.
-        """
-        if self._nach_tag is not None and self._stand == len(self.werte):
-            return self._nach_tag
-        nach_tag: dict[str, list[tuple[int, int, float]]] = {}
-        laengste: dict[str, int] = {}
-        for (tag, a, b), w in self.werte.items():
-            nach_tag.setdefault(tag, []).append((a, b, w))
-            if b - a > laengste.get(tag, 0):
-                laengste[tag] = b - a
-        for liste in nach_tag.values():
-            liste.sort()
-        self._nach_tag = nach_tag
-        self._laengste = laengste
-        self._stand = len(self.werte)
-        return nach_tag
+from core.mitschreiber import Mitschreiber  # noqa: E402  (seit 2.7.0 in core/)
 
 
 def _zeile(text: str, pos: int) -> int:
@@ -412,13 +316,13 @@ def verarbeite(dok, pack, scorer, args) -> dict:
     if ergebnis.erweitert:
         print(f"  {ergebnis.erweitert} Modellspannen lagen mitten in einem "
               f"Wort und wurden auf")
-        print(f"  Wortgrenzen gezogen. Eine hohe Zahl heisst: das Modell sieht "
-              f"Text,\n  den es nicht kennt.")
+        print("  Wortgrenzen gezogen. Eine hohe Zahl heisst: das Modell sieht "
+              "Text,\n  den es nicht kennt.")
     print(f"  {len(text)} Zeichen, davon {sum(abgedeckt)} maskiert "
           f"({100 * sum(abgedeckt) / max(1, len(text)):.1f} %) · "
           f"{len(ergebnis.spans)} Fundstellen · "
           f"{len(ergebnis.dictionary)} Woerterbucheintraege")
-    print(f"  Tags: " + ", ".join(f"{k} {v}" for k, v in
+    print("  Tags: " + ", ".join(f"{k} {v}" for k, v in
                                   sorted(je_tag.items(), key=lambda kv: -kv[1])))
     print()
 
@@ -602,7 +506,7 @@ def main() -> int:
             dokumente = lies(datei)
         except SystemExit:
             raise
-        except Exception as fehler:
+        except Exception as fehler:  # noqa: BLE001, eine unlesbare Datei, die naechste kommt dran
             print(f"  FEHLER beim Lesen von {datei.name}: {fehler}\n")
             continue
         # NULL DOKUMENTE IST EIN BEFUND, KEINE RUHE.

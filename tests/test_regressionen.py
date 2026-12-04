@@ -15,9 +15,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from core.detectors import IBAN_LENGTHS  # noqa: E402
-from core.injector import check_template, pruefe_decoys, generate, load_templates, normalize_template  # noqa: E402
-from core.recognizers import recognize  # noqa: E402
+from core.detectors import IBAN_LENGTHS
+from packs.ch.generators.injector import check_template, pruefe_decoys, generate, load_templates, normalize_template
+from core.recognizers import recognize
 
 failures = []
 def check(c, m):
@@ -136,8 +136,8 @@ print("\nZerstueckelung laesst Zeichen im Klartext")
 print("   Original: '12/06/2025' -> '[DATE_1][DATE_2]2[DATE_3]'.")
 print("   Ohne diesen Erkenner zerfallen Daten in Teil-Platzhalter.\n")
 
-from core.inference import Scored, filter_text  # noqa: E402
-from packs import load_pack  # noqa: E402
+from core.inference import Scored, filter_text
+from packs import load_pack
 
 PACK = load_pack("ch")
 

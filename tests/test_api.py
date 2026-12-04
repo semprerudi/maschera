@@ -20,7 +20,6 @@ auffaellt:
     nicht ueber einen Schalter im Klartext landen, den man einmal umlegt.
 """
 import io
-import json
 import sys
 import tempfile
 from pathlib import Path
@@ -28,6 +27,9 @@ from pathlib import Path
 WURZEL = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(WURZEL))
 sys.path.insert(0, str(WURZEL / "app"))
+# Fuer die Pruefungen, die Werkzeuge mit der App vergleichen (Punkt 14).
+# Die App selbst legt `tools/` seit 2.7.0 nicht mehr auf den Suchpfad.
+sys.path.insert(0, str(WURZEL / "tools"))
 
 failures: list[str] = []
 
@@ -45,7 +47,7 @@ except ImportError:
     print("UEBERSPRUNGEN: Flask nicht installiert.")
     raise SystemExit(0)
 
-from serve import Zustand, baue  # noqa: E402
+from serve import Zustand, baue
 
 # Eigene Regeldatei, damit der Test die des Anwenders nicht anfasst.
 ORDNER = tempfile.TemporaryDirectory()
@@ -77,7 +79,7 @@ check(d["hinweise"], "ohne Modell ohne Hinweis — das ist eine Leckquelle")
 # Gegen `MAX_UPLOAD` gerechnet und nicht gegen eine abgeschriebene Zahl —
 # sonst waere die Wache selbst der zweite Verwalter, den sie verhindern
 # soll. Dieselbe Lehre wie bei der ORG-Schwelle sechs Zeilen tiefer.
-from serve import MAX_UPLOAD as _max  # noqa: E402
+from serve import MAX_UPLOAD as _max
 check(d["max_mb"] == _max // (1024 * 1024),
       f"max_mb {d.get('max_mb')} passt nicht zu MAX_UPLOAD")
 check(d["max_mb"] > 0, "die Hilfe bekaeme eine Null als Obergrenze")
@@ -93,7 +95,7 @@ check(all(t["bezeichnung"] for t in d["tags"]),
 # Zeile prueft, dass die Oberflaeche dieselbe Schwelle sieht wie die
 # Kette. Eine abgeschriebene Zahl wird rot, sobald sich die Schwelle durch
 # eine Messung aendert, obwohl der Endpunkt richtig antwortet.
-from packs import load_pack as _load_pack  # noqa: E402
+from packs import load_pack as _load_pack
 _schwellen = _load_pack("ch").get_thresholds()
 _ab = {tag: (e["schwelle"], _schwellen[tag]) for tag, e in eintraege.items()
        if tag in _schwellen and e["schwelle"] != _schwellen[tag]}
@@ -146,7 +148,7 @@ print("3b. Vertrauen wird richtig zugeordnet")
 # Ein erfundener Laeufer, damit der Test ohne Modell prueft, was nur MIT
 # Modell auffiel: eine ausgedehnte Spanne verliert ihren Schluessel, und ein
 # Regextreffer erbt zufaellig eine Modellzahl.
-from core.inference import Scored  # noqa: E402
+from core.inference import Scored
 
 
 class Probelaeufer:
@@ -163,7 +165,7 @@ class Probelaeufer:
 TEXT2 = "Die Mitarbeiterin Bruelhart schrieb an a@b.ch."
 i = TEXT2.index("Bruelhart")
 j = TEXT2.index("a@b.ch")
-from serve import Mitschreiber  # noqa: E402
+from serve import Mitschreiber
 
 z2 = Zustand("ch", regeln_pfad=str(Path(ORDNER.name) / "leer.yaml"))
 z2.scorer = Mitschreiber(Probelaeufer([
@@ -412,8 +414,8 @@ print("10b. Ein fremder Wirtsname kommt nicht durch")
 # die Wache SCHON DEN, sitzt sie vor allen — sie haengt an
 # `before_request` und nicht an einer Liste von Endpunkten, die beim
 # naechsten wieder unvollstaendig waere.
-import os as _os2  # noqa: E402
-from serve import erlaubte_wirte as _ew, wirt_von as _wv  # noqa: E402
+import os as _os2
+from serve import erlaubte_wirte as _ew, wirt_von as _wv
 
 _wirt_vorher = _os2.environ.get("MASCHERA_WIRT")
 try:
@@ -474,7 +476,7 @@ print("11. Klartext-Vorlieben lesen und schreiben")
 # ⚠️ `/api/anonymisieren` liest die Vorlieben bei fehlendem `ohne` selbst
 # aus; ohne diesen Endpunkt koennte die Oberflaeche sie anzeigen, aber
 # nicht sichern.
-import core.vorlieben as _v  # noqa: E402
+import core.vorlieben as _v
 _v.PFAD = Path(ORDNER.name) / "klartext.json"
 
 r = c.get("/api/vorlieben")
@@ -519,7 +521,7 @@ print("12. Vorlagen")
 # ⚠️ Eigene Datei, damit der Test die Vorlagen des Anwenders nicht anfasst.
 # `vorlieben` oben tut das nicht, und das ist ein offener Punkt — hier nicht
 # noch einen dazulegen.
-from core import vorlagen  # noqa: E402
+from core import vorlagen
 
 vorlagen.PFAD = Path(ORDNER.name) / "vorlagen.json"
 
@@ -564,7 +566,7 @@ check(c.get("/api/vorlagen").get_json()["vorlagen"] == [], "Leeren ging nicht")
 print("   OK   gelesen, geschrieben, 8 Faelle abgewiesen")
 
 print("13. Einstellungen")
-from core import einstellungen  # noqa: E402
+from core import einstellungen
 
 einstellungen.PFAD = Path(ORDNER.name) / "einstellungen.json"
 
@@ -642,10 +644,10 @@ print("14. Die schnelle Zeilennummer sagt dasselbe wie die langsame")
 # Sagt die schnelle Fassung eine andere Zahl, zeigt ein Befund auf die
 # falsche Zeile — und der Anwender sucht an der falschen Stelle in seinem
 # Dokument. Das faellt niemandem auf, deshalb steht es hier.
-import bisect as _bi  # noqa: E402
-import random as _rnd  # noqa: E402
+import bisect as _bi
+import random as _rnd
 
-from filter_document import _zeile as _zeile_langsam  # noqa: E402
+from filter_document import _zeile as _zeile_langsam
 
 _zf = _rnd.Random(20260830)
 _text = "".join(_zf.choice("aaabb \n\n.,x") for _ in range(4000))
@@ -671,11 +673,12 @@ for feld in ("aktiv", "schritt", "von", "phase"):
 check(d["aktiv"] is False, "es laeuft nichts, und trotzdem meldet er `aktiv`")
 # ⚠️ Er darf `z.sperre` NICHT nehmen. Sonst antwortet er erst, wenn es
 # nichts mehr zu melden gibt — eine Anzeige, die nach dem Ende erscheint.
-import inspect as _insp  # noqa: E402
+import inspect as _insp
 
-import serve as _serve  # noqa: E402
+import serve as _serve
 
-_quelle = _insp.getsource(_serve.baue)
+import dienst_maskieren as _dmask
+_quelle = _insp.getsource(_dmask.registriere)   # seit 2.7.0 dort (G3)
 _fort = _quelle.split("/api/fortschritt")[1].split("@app.")[0]
 # ⚠️ `with z.sperre`, nicht bloss `z.sperre`: der Text der Begruendung
 # steht als Kommentar IN diesem Endpunkt und nennt sie beim Namen. Beim
@@ -708,20 +711,21 @@ print("   OK   beide Laeufer werden im Konstruktor gebaut")
 
 print("17. Die Schriftgroessen haben vier Verwalter, die sich einig sind")
 # Die Liste steht an VIER Stellen — in `core/einstellungen.py`, in
-# `maschera.js`, im Auswahlfeld von `index.html` und im Vertrag.
+# `app/static/js/`, im Auswahlfeld von `index.html` und im Vertrag.
 #
 # Fehlt eine, hat der Anwender die Wahl im Feld und bekommt vom Server
 # eine 400 zurueck. Oder umgekehrt: der Server nimmt einen Wert an, den
 # niemand auswaehlen kann. Beides faellt erst dem auf, der es probiert.
 #
 # Dasselbe Muster wie der Vorgabeport, der einmal an NEUN Stellen stand.
-import re as _re  # noqa: E402
+import re as _re
 
 _html = (WURZEL / "app" / "static" / "index.html").read_text(encoding="utf-8")
-_js = (WURZEL / "app" / "static" / "maschera.js").read_text(encoding="utf-8")
+from oberflaeche_quelle import js_dateien, js_text
+_js = js_text()
 _vertrag = (WURZEL / "specs" / "07_api.md").read_text(encoding="utf-8")
 
-from core.einstellungen import GROESSEN as _QUELLE  # noqa: E402
+from core.einstellungen import GROESSEN as _QUELLE
 
 _feld = _re.search(r'<select id="einst-schriftgroesse">(.*?)</select>',
                    _html, _re.S)
@@ -729,7 +733,7 @@ check(_feld is not None, "kein Auswahlfeld fuer die Schriftgroesse im HTML")
 _im_feld = tuple(int(x) for x in _re.findall(r'value="(\d+)"', _feld.group(1))) \
     if _feld else ()
 _m_js = _re.search(r"const GROESSEN = \[([^\]]*)\]", _js)
-check(_m_js is not None, "keine GROESSEN in maschera.js")
+check(_m_js is not None, "keine GROESSEN in app/static/js/einstellungen.js")
 _im_js = tuple(int(x) for x in _re.findall(r"\d+", _m_js.group(1))) \
     if _m_js else ()
 _m_v = _re.search(r'"schriftgroesse": \d+,\s*//([^\n]*)', _vertrag)
@@ -739,7 +743,7 @@ _im_vertrag = tuple(int(x) for x in _re.findall(r"\d+", _m_v.group(1))) \
 check(_im_feld == tuple(_QUELLE),
       f"das Auswahlfeld bietet {_im_feld}, der Server nimmt {tuple(_QUELLE)}")
 check(_im_js == tuple(_QUELLE),
-      f"maschera.js kennt {_im_js}, der Server nimmt {tuple(_QUELLE)}")
+      f"app/static/js/ kennt {_im_js}, der Server nimmt {tuple(_QUELLE)}")
 check(_im_vertrag == tuple(_QUELLE),
       f"API_OBERFLAECHE.md nennt {_im_vertrag}, der Server nimmt "
       f"{tuple(_QUELLE)}")
@@ -751,8 +755,8 @@ check(_im_vertrag == tuple(_QUELLE),
 # `app/fenster.py` und der Vertrag. Fehlt einer eine Sprache, bietet die
 # Oberflaeche einen Knopf an, den der Server ablehnt — und keine andere
 # Pruefung merkt es.
-from core.einstellungen import SPRACHEN as _SPR  # noqa: E402
-import fenster as _fenster_spr  # noqa: E402
+from core.einstellungen import SPRACHEN as _SPR
+import fenster as _fenster_spr
 
 # Seit 25.10.2026 zwei Gruppen (Kopf und Willkommensschirm); JEDE bietet
 # genau die Sprachen des Servers.
@@ -798,24 +802,24 @@ if not failures:
           f"angenommen")
 
 # ---------------------------------------------------------------------------
-import re  # noqa: E402
+import re
 print("\n18. Jeder Hinweis-Schluessel steht in allen vier Sprachen")
 # ⚠️ Ein Hinweis besteht aus zwei Haelften an zwei Orten: dem Schluessel im
-# Server und den vier Saetzen in `maschera.js`. Wer nur die erste Haelfte
+# Server und den vier Saetzen in `app/static/js/`. Wer nur die erste Haelfte
 # schreibt, bekommt keinen Fehler — die Oberflaeche faellt still auf die
 # deutsche Fassung zurueck, und unter einer italienischen Oberflaeche
 # stehen deutsche Zeilen. Diese Pruefung macht das laut.
 
-QUELLEN = [WURZEL / "app" / "serve.py", WURZEL / "tools" / "dokumente.py"]
+QUELLEN = [WURZEL / "app" / "serve.py", *sorted((WURZEL / "app").glob("dienst_*.py")), WURZEL / "core" / "dokumente.py"]
 benutzt = set()
 for datei in QUELLEN:
     benutzt |= set(re.findall(r'hinweis\(\s*"([a-z_]+)"', datei.read_text()))
 # Die Teilnamen aus `nicht_gelesen` reisen als Werte, nicht als Aufruf.
 benutzt |= set(re.findall(r'"(t_[a-z]+)":',
-                          (WURZEL / "tools" / "dokumente.py").read_text()))
+                          (WURZEL / "core" / "dokumente.py").read_text()))
 check(len(benutzt) >= 15, f"zu wenige Schluessel gefunden: {sorted(benutzt)}")
 
-js = (WURZEL / "app" / "static" / "maschera.js").read_text()
+js = js_text()
 bloecke = re.findall(r"hinweise: \{(.*?)\n        \},", js, re.S)
 check(len(bloecke) == 4, f"{len(bloecke)} Hinweistabellen statt vier")
 for nr, block in enumerate(bloecke):
@@ -838,13 +842,13 @@ print("\n19. Jeder Meldungs-Schluessel steht in allen vier Sprachen")
 # der nur in einem selten getroffenen Zweig steht, wuerde von keinem
 # Testaufruf erreicht — und genau der bliebe dann unuebersetzt.
 
-MELDEQUELLEN = [WURZEL / "app" / "serve.py",
+MELDEQUELLEN = [WURZEL / "app" / "serve.py", *sorted((WURZEL / "app").glob("dienst_*.py")),
                 WURZEL / "core" / "vorlagen.py",
                 WURZEL / "core" / "vorlieben.py",
                 WURZEL / "core" / "einstellungen.py",
                 # Seit 0.9.61 mit eigenen Schluesseln statt `{grund}`
                 WURZEL / "core" / "user_rules.py",
-                WURZEL / "tools" / "dokumente.py"]
+                WURZEL / "core" / "dokumente.py"]
 gesetzt = set()
 for datei in MELDEQUELLEN:
     roh = datei.read_text()
@@ -907,7 +911,7 @@ d = r.get_json()
 check(d.get("fehler_schluessel") == "regeln_kein_yaml"
       and isinstance(d.get("fehler_werte", {}).get("zeile"), int),
       f"kaputtes YAML ohne Zeile: {d}")
-import io as _io  # noqa: E402
+import io as _io
 r = c.post("/api/lesen", data={"datei": (_io.BytesIO(b"kein pdf"), "x.pdf")},
            content_type="multipart/form-data")
 d = r.get_json()
@@ -919,7 +923,7 @@ check(d.get("fehler_schluessel") == "datei_unlesbar"
 # Docker-Fassung im Netz verriet das Serverpfade an jeden Aufrufer (CodeQL
 # `py/stack-trace-exposure`). Geprueft am echten Aufruf, mit dem Temp-Ordner
 # als Suchwort.
-import tempfile as _tf_api  # noqa: E402
+import tempfile as _tf_api
 check(_tf_api.gettempdir() not in str(d.get("fehler", "")),
       f"die Antwort nennt einen temporaeren Pfad: {d.get('fehler')}")
 check(str(d.get("fehler", "")) == "Datei nicht lesbar",
@@ -938,17 +942,17 @@ if not failures:
 print("\n20. Der Einstellungsdialog schickt JEDES Feld zurueck")
 # ⚠️ `PUT /api/einstellungen` prueft das GANZE Objekt und setzt fuer jedes
 # fehlende Feld die Vorgabe ein. Laesst `sichereEinstellungen()` in
-# `maschera.js` ein Feld aus, setzt jedes Schliessen des Dialogs diese
+# `app/static/js/einstellungen.js` ein Feld aus, setzt jedes Schliessen des Dialogs diese
 # Einstellung still zurueck — «die Einstellung greift nicht, und nach dem
 # Neustart ist sie wieder weg».
 #
 # Deshalb steht die Pruefung gegen `VORGABE` und nicht gegen einzelne
 # Namen: so faengt sie den NAECHSTEN neuen Schluessel mit.
-from core.einstellungen import VORGABE as _VORG  # noqa: E402
+from core.einstellungen import VORGABE as _VORG
 
 _m_s = _re.search(r"async function sichereEinstellungen\(\) \{(.*?)\n  \}\);",
                   _js, _re.S)
-check(_m_s is not None, "sichereEinstellungen() in maschera.js nicht gefunden")
+check(_m_s is not None, "sichereEinstellungen() in app/static/js/einstellungen.js nicht gefunden")
 # ⚠️ NICHT nur zeilenanfangs. `port` steht mitten in einer Zeile —
 # `...(portFeld() ? { port: portFeld() } : {})`, weil ein leeres Feld das
 # Feld absichtlich weglaesst und den Server seine eigene Vorgabe setzen
@@ -996,7 +1000,7 @@ if not failures:
 
 print("21. Jede Wahlliste hat EINEN Verwalter")
 # ⚠️⚠️ WAHLLISTEN MIT MEHREREN VERWALTERN. `THEMEN` und `SCHRIFTEN` stehen
-# in `maschera.js`, in `core/einstellungen.py` und in `index.html`. Ein
+# in `app/static/js/einstellungen.js`, in `core/einstellungen.py` und in `index.html`. Ein
 # Wert, der an einer Stelle fehlt, ist ein Knopf ohne Wirkung oder eine
 # Einstellung, die der Server ablehnt.
 #
@@ -1004,7 +1008,7 @@ print("21. Jede Wahlliste hat EINEN Verwalter")
 # Aufzaehlung hier, sondern der Vergleich der Verwalter gegeneinander.
 # Eine Wache, die eine Liste festnagelt, verbietet die richtige Aenderung
 # mit.
-from core import einstellungen as _E  # noqa: E402
+from core import einstellungen as _E
 
 # ⚠️ NACH DER SACHE FRAGEN, NICHT NACH DER BAUFORM. Gefragt wird: WELCHE
 # WERTE bietet die Oberflaeche an dieser Kennung an — gleich ob als
@@ -1032,7 +1036,7 @@ for _name, _select, _jsmuster in [
           f"{_select} bietet {_im_html}, der Server nimmt {_quelle}")
 
     _m = _re.search(_jsmuster, _js, _re.S)
-    check(_m is not None, f"kein {_name} in maschera.js")
+    check(_m is not None, f"kein {_name} in app/static/js/einstellungen.js")
     # ⚠️ Zwei Schreibweisen: `THEMEN` ist eine Liste aus Zeichenketten,
     # `SCHRIFTEN` ein Objekt — dort stehen die Namen als SCHLUESSEL, ohne
     # Anfuehrung. Beides einsammeln, sonst prueft die Wache bei einem der
@@ -1041,7 +1045,7 @@ for _name, _select, _jsmuster in [
                    or _re.findall(r'(?m)^\s*([a-z]+)\s*:', _m.group(1))) \
         if _m else ()
     check(set(_im_js) == set(_quelle),
-          f"maschera.js kennt fuer {_name} {_im_js}, der Server nimmt "
+          f"app/static/js/ kennt fuer {_name} {_im_js}, der Server nimmt "
           f"{_quelle}")
 
 # ⚠️ `FENSTERMODI` hatte zwar eine Wache — sie nagelte aber den WERT fest
@@ -1055,7 +1059,7 @@ for _m in _modi:
 
 # ⚠️ Und die Gegenrichtung: `THEMEN` darf nicht in `app/serve.py` ein
 # drittes Mal stehen. Der Endpunkt liest die Liste, er kopiert sie nicht.
-_serve = (WURZEL / "app" / "serve.py").read_text(encoding="utf-8")
+_serve = "\n".join(_p.read_text(encoding="utf-8") for _p in [WURZEL / "app" / "serve.py", *sorted((WURZEL / "app").glob("dienst_*.py"))])
 check('"automatisch"' not in _serve,
       "serve.py schreibt die Themenliste ein zweites Mal aus")
 # Eine abgeloeste Schrift in einer alten Einstellungsdatei wird umgesetzt,
@@ -1119,13 +1123,13 @@ print("21c. Die Anwendertexte duzen — in JEDER Sprache")
 # zwei Haenden. Bei einem, das um Vertrauen im Umgang mit Personendaten
 # bittet, ist der Ton kein Beiwerk.
 #
-# ⚠️⚠️ DAS BEISPIELDOKUMENT IST AUSGENOMMEN. `BEISPIEL` in `maschera.js`
+# ⚠️⚠️ DAS BEISPIELDOKUMENT IST AUSGENOMMEN. `BEISPIEL` in `app/static/js/grund.js`
 # ist ein GESCHAEFTSBRIEF — «Wir bitten um eine Rueckmeldung», «Nous vous
 # prions», «Vi preghiamo». Ein Brief an eine Behoerde siezt, und zwar
 # richtigerweise. Die Wache spricht ueber die Anrede des ANWENDERS durch
 # das Werkzeug, nicht ueber den Inhalt eines Dokuments, das durch das
 # Werkzeug laeuft.
-import re as _r5                                                # noqa: E402
+import re as _r5
 
 _ANREDE = {
     "de": _r5.compile(r"\b(Sie|Ihnen|Ihre[nmrs]?|Ihr)\b"),
@@ -1161,8 +1165,8 @@ def _nur_saetze(text: str) -> str:
 
 
 _gesiezt = []
-for _d in ("app/static/maschera.js", "app/static/seiten.js",
-           "app/static/index.html", "app/fenster.py"):
+for _d in (*(str(_p.relative_to(WURZEL)) for _p in js_dateien()),
+           "app/static/seiten.js", "app/static/index.html", "app/fenster.py"):
     _roh = (WURZEL / _d).read_text(encoding="utf-8")
     _roh = _nur_saetze(_roh) if _d.endswith(".py") else _ohne_beispiel(_roh)
     _vorige = ""
@@ -1199,7 +1203,7 @@ if not failures:
           f"keine gefunden (Beispielbrief ausgenommen)")
 
 print("22. Die Hilfe nennt keine Formate, die der Server ablehnt")
-# ⚠️⚠️ Die Formatliste steht in `tools/dokumente.py` (`ALLE`) — und ein
+# ⚠️⚠️ Die Formatliste steht in `core/dokumente.py` (`ALLE`) — und ein
 # zweites Mal in `app/static/seiten.js`, ausgeschrieben, in VIER Sprachen.
 # Vier weitere Verwalter.
 #
@@ -1213,7 +1217,7 @@ print("22. Die Hilfe nennt keine Formate, die der Server ablehnt")
 # vertritt. Deshalb verlangt die Wache nicht jede Endung, sondern JEDEN
 # LESEWEG: ein Weg, den die Hilfe verschweigt, ist ein Weg, von dem
 # niemand weiss.
-import dokumente as _dok  # noqa: E402
+import dokumente as _dok
 
 _seiten_roh = (WURZEL / "app" / "static" / "seiten.js").read_text(
     encoding="utf-8")
@@ -1268,8 +1272,8 @@ if not failures:
 print("\n23. Nach Updates suchen: eine feste Adresse, nur die Nummer, nur auf POST")
 # ⚠️ Die zweite Tuer nach aussen. Geprueft wird, was sie eng haelt — ohne
 # Netz: `NEUESTE_HOLEN` ersetzt den Abruf.
-from core import neueste as _neu  # noqa: E402
-import json as _json21  # noqa: E402
+from core import neueste as _neu
+import json as _json21
 _gefragt = []
 
 
@@ -1298,7 +1302,7 @@ check(_r.status_code == 200 and _d.get("neueste") == "999.0.0"
       f"neuere Fassung nicht erkannt: {_r.status_code} {_d}")
 check("boese" not in _r.get_data(as_text=True),
       "die Antwort reicht eine Adresse von GitHub weiter")
-from serve import VERSION as _V21  # noqa: E402
+from serve import VERSION as _V21
 _r = _frage21(_json21.dumps({"tag_name": "v" + _V21}).encode())
 _d = _r.get_json() or {}
 check(_r.status_code == 200 and _d.get("neuer") is False
@@ -1363,8 +1367,8 @@ if not failures:
 print("\n25. MASCHERA_WIRT=* meldet sich laut, auf allen drei Startwegen")
 # Sicherheitspruefung 16.10.2026 (E6). Fehlt die Variable, gab es schon eine
 # Warnung — schaltete `*` die Pruefung ganz ab, sagte niemand etwas.
-import os  # noqa: E402
-from serve import wirt_warnung as _ww  # noqa: E402
+import os
+from serve import wirt_warnung as _ww
 _alt25 = os.environ.get("MASCHERA_WIRT")
 os.environ["MASCHERA_WIRT"] = "*"
 check(bool(_ww()) and "AUS" in _ww(), "MASCHERA_WIRT=* warnt nicht")
@@ -1374,9 +1378,21 @@ os.environ.pop("MASCHERA_WIRT", None)
 check(_ww() is None, "ohne Variable warnt wirt_warnung (dafuer gibt es die andere)")
 if _alt25 is not None:
     os.environ["MASCHERA_WIRT"] = _alt25
-for _start in ("app/app.py", "app/serve.py", "app/wsgi.py"):
-    _q25 = (WURZEL / _start).read_text(encoding="utf-8")
-    check("print(wirt_warnung()" in _q25, f"{_start} gibt die Warnung nicht aus")
+# Seit 2.7.0 am Verhalten: die Einstiege werden gestartet, und die Warnung
+# muss in ihrer Ausgabe stehen (`tests/start_probe.py`). wsgi ebenso, ueber
+# einen Import mit derselben Umgebung.
+from start_probe import starte as _starte25
+for _start in ("app/app.py", "app/serve.py"):
+    _aus25, _ = _starte25(_start, {"MASCHERA_WIRT": "*"})
+    check("http://" in _aus25 and "AUS" in _aus25,
+          f"{_start} gibt die Warnung nicht aus: {_aus25[-300:]!r}")
+import subprocess as _sp25
+_w25 = _sp25.run([sys.executable, "-c", "import app.wsgi"], cwd=WURZEL,
+                 env={**{k: v for k, v in os.environ.items() if not k.startswith("MASCHERA_")},
+                      "MASCHERA_OHNE_MODELL": "1", "MASCHERA_WIRT": "*"},
+                 capture_output=True, text=True, timeout=120)
+check(_w25.returncode == 0 and "AUS" in _w25.stderr,
+      f"app/wsgi.py gibt die Warnung nicht aus: {_w25.stderr[-300:]!r}")
 if not failures:
     print("   OK   * warnt, benannt und leer nicht; app, serve, wsgi geben sie aus")
 
@@ -1384,8 +1400,8 @@ if not failures:
 print("\n26. Der Name einer hochgeladenen Datei wird nie zum Pfad")
 # E7: unter Windows sind `con.txt` und `aux.pdf` Geraete. Die temporaere Kopie
 # heisst deshalb immer `eingabe.<endung>`.
-import io as _io26  # noqa: E402
-_q26 = (WURZEL / "app" / "serve.py").read_text(encoding="utf-8")
+import io as _io26
+_q26 = "\n".join(_p.read_text(encoding="utf-8") for _p in [WURZEL / "app" / "serve.py", *sorted((WURZEL / "app").glob("dienst_*.py"))])
 check('Path(ordner) / ("eingabe" + endung)' in _q26
       and "Path(ordner) / name" not in _q26,
       "die temporaere Datei traegt wieder den Namen des Anwenders")
@@ -1409,18 +1425,18 @@ _r27 = c.put("/api/einstellungen", json={**gut, "dienste": []})
 check(_r27.status_code == 400, f"leere Dienstliste gespeichert: {_r27.status_code}")
 check((_r27.get_json() or {}).get("fehler_schluessel") == "dienste_leer",
       f"falscher Schluessel: {(_r27.get_json() or {}).get('fehler_schluessel')}")
-import json as _json27  # noqa: E402
-_alt27 = einstellungen.PFAD.read_text(encoding="utf-8") \
-    if einstellungen.PFAD.exists() else None
-einstellungen.PFAD.write_text(_json27.dumps(
+import json as _json27
+_alt27 = einstellungen.pfad().read_text(encoding="utf-8") \
+    if einstellungen.pfad().exists() else None
+einstellungen.pfad().write_text(_json27.dumps(
     {**gut, "dienste": [], "schriftgroesse": 125}), encoding="utf-8")
 _l27 = einstellungen.lade()
 check(_l27["schriftgroesse"] == 125,
       "eine alte Datei mit leerer Dienstliste verliert beim Laden die Schrift")
 if _alt27 is None:
-    einstellungen.PFAD.unlink()
+    einstellungen.pfad().unlink()
 else:
-    einstellungen.PFAD.write_text(_alt27, encoding="utf-8")
+    einstellungen.pfad().write_text(_alt27, encoding="utf-8")
 if not failures:
     print("   OK   PUT [] -> 400 dienste_leer; lade() behaelt die uebrigen Werte")
 
@@ -1428,7 +1444,7 @@ if not failures:
 print("\n28. Eine Testfassung liegt VOR der gleichnamigen fertigen")
 # Teststufe (18.10.2026): wer `3.1.4-test.2` faehrt, soll `3.1.4` angeboten
 # bekommen, aber nicht `2.9.9`.
-from core import neueste as _n28  # noqa: E402
+from core import neueste as _n28
 for _neu28, _alt28, _soll28 in (("3.1.4", "3.1.4-test.2", True),
                                 ("2.9.9", "3.1.4-test.2", False),
                                 ("3.1.4-test.2", "3.1.4-test.2", False),
@@ -1446,7 +1462,7 @@ print("\n29. Das GitHub-Abfragelimit heisst nicht «nicht erreichbar»")
 # Gemessen am 17.10.2026: 0 von 60 Abfragen, GitHub antwortet 403 mit
 # `X-RateLimit-Remaining: 0`, und die App sagte «nicht erreichbar» — bei
 # laufendem Netz.
-import urllib.error as _ue29  # noqa: E402
+import urllib.error as _ue29
 def _wirft29(code, rest):
     def holen(_a):
         raise _ue29.HTTPError(_n28.ADRESSE, code, "x",
@@ -1608,7 +1624,7 @@ r = c.post("/api/lesen", data={"datei": (io.BytesIO(b"Content-Type: image/png\r\
            content_type="multipart/form-data")
 check(r.status_code == 400 and (r.get_json() or {}).get("fehler_schluessel") == "kein_textteil",
       f"leere Mail: {r.status_code} {(r.get_json() or {}).get('fehler_schluessel')}")
-from core import vorlieben as _vl35, vorlagen as _vg35  # noqa: E402
+from core import vorlieben as _vl35, vorlagen as _vg35
 for _mod35, _weg35 in ((_vl35, "/api/vorlieben"), (_vg35, "/api/vorlagen")):
     # Nur im Temporaerordner dieser Pruefung, nie in den echten Einstellungen.
     if not str(_mod35.PFAD).startswith(ORDNER.name):
@@ -1620,6 +1636,8 @@ for _mod35, _weg35 in ((_vl35, "/api/vorlieben"), (_vg35, "/api/vorlagen")):
     try:
         r = c.get(_weg35)
         check(r.status_code == 200, f"{_weg35} mit [] in der Datei: {r.status_code}")
+        # G6 (Gesamtanalyse 1.12.2026): die kaputte Datei wird gemeldet.
+        check((r.get_json() or {}).get("kaputt") is True, f"{_weg35}: kaputte Datei nicht gemeldet")
         r = c.post("/api/anonymisieren", json={"text": "Hallo"})
         check(r.status_code == 200, f"Maskieren mit [] in {_mod35.PFAD.name}: {r.status_code}")
     finally:
@@ -1627,6 +1645,7 @@ for _mod35, _weg35 in ((_vl35, "/api/vorlieben"), (_vg35, "/api/vorlagen")):
             _mod35.PFAD.unlink()
         else:
             _mod35.PFAD.write_text(_alt35, encoding="utf-8")
+    check(c.get(_weg35).get_json().get("kaputt") is False, f"{_weg35}: heile oder fehlende Datei als kaputt gemeldet")
 if not failures:
     print("   OK   kein_textteil statt text_leer; [] in den Dateien kein Absturz")
 
@@ -1699,6 +1718,74 @@ check(r.status_code == 200, f"auch_bspd='oui' gilt nicht: {r.status_code}")
 c.put("/api/vorlieben", json={"klartext": []})
 if len(failures) == _n37:
     print("   OK   «²» und 100.0 abgewiesen, Steuerzeichen, Regeldatei 400 ohne Fremdtext, no-store, Schalter streng")
+
+print("38. Gesamtanalyse 1.12.2026: eine Datei je Anfrage, ehrlicher Hinweis ohne Woerterbuch")
+_n38 = len(failures)
+# G14: zwei Dateien in einem Upload. Vorher las MASCHERA still nur die erste.
+for _ziel in ("/api/lesen", "/api/anonymisieren"):
+    r = c.post(_ziel, data={"a": (io.BytesIO(b"Erste Datei"), "a.txt"),
+                            "b": (io.BytesIO(b"Zweite Datei"), "b.txt")},
+               content_type="multipart/form-data")
+    check(r.status_code == 400 and r.get_json().get("fehler_schluessel") == "mehrere_dateien",
+          f"{_ziel}: zwei Dateien nicht abgewiesen: {r.status_code} {r.get_data()[:80]!r}")
+    r = c.post(_ziel, data={"a": [(io.BytesIO(b"Eins"), "a.txt"), (io.BytesIO(b"Zwei"), "b.txt")]},
+               content_type="multipart/form-data")
+    check(r.status_code == 400, f"{_ziel}: zwei Dateien unter einem Feld nicht abgewiesen: {r.status_code}")
+# Gegenprobe: eine Datei geht weiter durch.
+r = c.post("/api/lesen", data={"a": (io.BytesIO(b"Erste Datei"), "a.txt")},
+           content_type="multipart/form-data")
+check(r.status_code == 200, f"eine Datei abgewiesen: {r.status_code}")
+# G24: ohne Woerterbuch ist der Text NICHT anonymisiert; der Hinweis sagt das nicht mehr.
+_h38 = [h for h in d3["hinweise"] if h["schluessel"] == "ohne_woerterbuch"]
+check(_h38 and "anonym" not in _h38[0]["text"].lower(), f"Hinweis verspricht Anonymisierung: {_h38}")
+_js38 = js_text()
+_seiten38 = (WURZEL / "app" / "static" / "seiten.js").read_text(encoding="utf-8")
+for _satz in ("anonymisiert, keine", "anonymisé définitivement", "anonimizzato definitivamente",
+              "anonymised for good", "Die KI sieht deine Daten nie", "never sees your data",
+              "ne voit jamais tes données", "non vede mai i tuoi dati"):
+    check(_satz not in _js38 + _seiten38, f"Uebertriebene Zusage steht noch da: {_satz!r}")
+# G25: die Quellenangaben, die README und specs/01 verlangen, stehen im
+# Impressum der App, in allen vier Sprachen.
+import re as _re38
+_imp38 = _seiten38[_seiten38.index("const IMPRESSUM_DE"):_seiten38.index("impressum: {")]
+_imp38 = _re38.sub(r'"\s*\+\s*"', "", _imp38)   # Zeilenumbrueche im Quelltext
+for _quelle in ("swisstopo", "eCH-0135", "Zefix", "LINDAS", "CH-ISCO-19", "ESCO",
+                "mmBERT-base", "rizzo-pii", "PyMuPDF", "Open Font License"):
+    check(_imp38.count(_quelle) >= 4, f"Impressum nennt {_quelle!r} nicht in allen Sprachen")
+# G12: der Hostname im Origin zaehlt ohne Ruecksicht auf die Schreibweise.
+r = c.post("/api/anonymisieren", json={"text": "Hallo"},
+           headers={"Host": "localhost:4141", "Origin": "http://LOCALHOST:4141"})
+check(r.status_code != 403, f"Origin in Grossbuchstaben als fremd abgewiesen: {r.status_code}")
+r = c.post("/api/anonymisieren", json={"text": "Hallo"},
+           headers={"Host": "localhost:4141", "Origin": "http://boese.example:4141"})
+check(r.status_code == 403, f"fremder Origin nicht abgewiesen: {r.status_code}")
+# G23: Systeminfo-Felder, grob und ohne Pfad.
+_z38 = c.get("/api/zustand").get_json()
+check(_z38.get("paket") in ("AppImage", "Flatpak", "Windows", "macOS", "Docker", "Quellcode", "gebaut"),
+      f"paket unbekannt: {_z38.get('paket')!r}")
+check(isinstance(_z38.get("system"), str) and "/" not in _z38["system"] and len(_z38["system"]) < 40,
+      f"system zu genau oder mit Pfad: {_z38.get('system')!r}")
+# Leerzeilen (seit 2.7.0, Rueckmeldung 2.12.2026): hoechstens eine am Stueck,
+# auch aus Leerzeichen, geschuetzten Leerzeichen und \r\n. Die Antwort traegt
+# den gestrafften Text als `original`, und die Spannen zeigen in ihn.
+from core.textform import absaetze_straffen as _straff
+check(_straff("\n\nA\r\n\r\n\r\n \u00a0\n\t\nB\n\n\n") == "\n\nA\n\nB\n\n",
+      f"straffen: {_straff(chr(10)*2+'A'+chr(10)*5+'B')!r}")
+check(_straff(TEXT) == TEXT, "ein Text ohne Leerzeilen wurde veraendert")
+check(_straff("A\nB\n\nC") == "A\nB\n\nC", "ein Absatz wurde angetastet")
+r = c.post("/api/anonymisieren", json={"text": "Hallo Erika Muster,\n\n\n\n\n\nAHV-Nr. 756.9217.0769.85\n\n\n\n"})
+_d39 = r.get_json()
+check(r.status_code == 200 and "\n\n\n" not in _d39["maskiert"] and "\n\n\n" not in _d39["original"],
+      f"Leerzeilen nicht zusammengefasst: {_d39.get('maskiert')!r}")
+for _sp in _d39.get("spans", []):
+    if _sp.get("tag") == "AHVN13":
+        check(_d39["original"][_sp["start"]:_sp["end"]].startswith("756"),
+              f"Spanne zeigt nicht in den gestrafften Text: {_sp}")
+r = c.post("/api/lesen", data={"a": (io.BytesIO(b"Eins\n\n\n\n\nZwei"), "a.txt")},
+           content_type="multipart/form-data")
+check(r.get_json().get("original") == "Eins\n\nZwei", f"Lesen strafft nicht: {r.get_json()!r}")
+if len(failures) == _n38:
+    print("   OK   zwei Dateien 400, eine 200, kein «anonymisiert» ohne Woerterbuch, Quellen im Impressum")
 
 print()
 if failures:

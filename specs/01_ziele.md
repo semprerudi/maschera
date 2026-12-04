@@ -14,7 +14,7 @@ Privatpersonen.
 |---|---|
 | Sprachen | DE/FR/IT/EN gleichwertig, ein Modell |
 | Tags | 47, in drei Stufen |
-| Rechtsrahmen | RHG (SR 431.02) Art. 6 + revDSG |
+| Rechtsrahmen | Registerharmonisierungsgesetz (RHG, SR 431.02) Art. 6 + revDSG |
 | Erkennen ≠ Maskieren | getrennt (`TAG_MAP` + `ACTION_MAP`) |
 | Fehlerbudget | drei Klassen, getrennt ausgewiesen |
 | Architektur | **Country Pack**, austauschbar |
@@ -73,6 +73,8 @@ nicht nur hierhin.
 | Ortschaften mit PLZ, Strassen | Bundesamt für Landestopografie (swisstopo) |
 | Heimatorte | Bundesamt für Justiz (BJ/EJPD), eCH-0135 |
 | Firmennamen | Zefix / EHRA über LINDAS, Provide-the-Source |
+| Berufe | BFS, CH-ISCO-19 mit Berufsverzeichnis v1.2.4; für Englisch die ESCO-Klassifikation der Europäischen Kommission; beide angepasst |
+| Familienrollen | im Repository aus Wortteilen gebaut, keine Quelle von aussen |
 
 Die Rohdaten liegen **nicht** im Repository; `packs/ch/nomenclatures/build.py`
 nennt die Bezugsquellen.
@@ -92,6 +94,6 @@ Lizenz: Quellcode MIT, ausgelieferte Pakete AGPL-3.0, siehe `LIZENZ.md`.
 | # | Punkt | Blockiert |
 |---|---|---|
 | 1 | Prüfmechanismus `INSURANCE_CARD` verifizieren; gruppierte Schreibweise | Stufe-1-Einordnung |
-| 2 | UID-Gewichte gegen die offizielle BFS-Spezifikation gegenlesen | Produktiveinsatz |
+| 2 | UID-Gewichte im Dokument eCH-0097 selbst gegenlesen (echte Nummern und python-stdnum bestätigen sie, seit 2.6.0) | keine |
 | 3 | Datenschutzrechtliche Beurteilung der Pseudonymisierung | Produktiveinsatz in Organisationen |
 | 4 | Mit `# ?` markierte Tagbezeichnungen gegen TERMDAT prüfen | keine |

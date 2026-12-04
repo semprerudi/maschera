@@ -7,18 +7,24 @@
 #
 # Ablauf:
 #   pruefen     Tag gegen VERSION, Releasetext vorhanden
+#   tests       die Testsuite und ruff (`tests.yml`); ohne sie kein Paket
 #   pakete      macOS arm64 und Intel, Windows (`pakete.yml`)
 #   appimage    AppImage mit zsync-Adresse und SBOM
 #   flatpak     Flatpak-Buendel (das Modell holt die App beim ersten Start)
-#   docker      Abbild nach GHCR (:X.Y.Z und :latest), signiert, mit SBOM
+#   docker      Abbild nach GHCR, nur unter seinem Digest (ohne Namen), mit SBOM
 #   release     SHA256SUMS, Releasetext, Release als «latest»
+#   abbild      erst danach: :X.Y.Z und :latest auf den Digest, signiert
 #
 # Das Release entsteht erst, wenn alle Pakete gebaut sind. Scheitert einer,
-# gibt es kein halbes Release; nur das Abbild kann dann schon auf GHCR liegen.
+# gibt es kein halbes Release und auch kein neues Abbild unter einem Namen:
+# bis 2.5.1 gingen :X.Y.Z und :latest schon im Job `docker` hinaus, parallel
+# zu den Paketen (Gesamtanalyse 1.12.2026, G21). Ein Abbild nur unter seinem
+# Digest findet niemand, der `docker pull` mit Namen sagt.
 #
 # Rechte: oben nur `contents: read`. Mehr bekommen nur die Jobs, die es
-# brauchen: `docker` (packages, id-token fuer die Signatur) und `release`
-# (contents: write). Jede Action ist auf einen Commit festgenagelt.
+# brauchen: `docker` (packages), `abbild` (packages, id-token fuer die
+# Signatur) und `release` (contents: write). Jede Action ist auf einen Commit
+# festgenagelt.
 name: Release
 on:
   push:
@@ -66,12 +72,19 @@ jobs:
           fi
           echo "fassung=$fassung" >> "$GITHUB_OUTPUT"
 
-  pakete:
+  # Dieselben Pruefungen wie bei jedem Push auf main, hier auf dem Tag.
+  # Bis 2.7.0 baute ein Tag auch dann alle Pakete, wenn eine Pruefung im
+  # oeffentlichen Stand rot war (Gegenpruefung 4.12.2026, G21).
+  tests:
     needs: pruefen
+    uses: ./.github/workflows/tests.yml
+
+  pakete:
+    needs: [pruefen, tests]
     uses: ./.github/workflows/pakete.yml
 
   appimage:
-    needs: pruefen
+    needs: [pruefen, tests]
     # ubuntu-24.04 seit dem 23.11.2026: GitHub schaltet ubuntu-22.04 am
     # 17.4.2027 ab. Die glibc des Runners reist NICHT mit: Python kommt ueber
     # `uv` (fuer alte glibc gebaut), alles andere aus manylinux-Raedern, und
@@ -121,7 +134,7 @@ jobs:
           [ -n "$hoechste" ] || { echo "::error::kein glibc-Bedarf gefunden, Pruefung misst nichts"; exit 1; }
           stufe=${hoechste#GLIBC_2.}
           [ "$stufe" -le 35 ] || { echo "::error::AppImage verlangt $hoechste, mehr als Ubuntu 22.04 hat"; exit 1; }
-      - uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c  # v0.24.3
+      - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56  # v0.24.4
         with:
           path: dist/AppDir
           format: spdx-json
@@ -139,7 +152,7 @@ jobs:
           compression-level: 0
 
   flatpak:
-    needs: pruefen
+    needs: [pruefen, tests]
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     container:
@@ -166,13 +179,14 @@ jobs:
           compression-level: 0
 
   docker:
-    needs: pruefen
+    needs: [pruefen, tests]
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     permissions:
       contents: read
       packages: write
-      id-token: write
+    outputs:
+      digest: ${{ steps.bau.outputs.digest }}
     env:
       ABBILD: ghcr.io/semprerudi/maschera
       FASSUNG: ${{ needs.pruefen.outputs.fassung }}
@@ -194,33 +208,50 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      # Im Release nur unter dem Digest: kein Name, also nichts, was jemand
+      # schon ziehen koennte. Die Namen setzt der Job `abbild` nach dem Release.
       - id: bau
+        if: github.event_name == 'push'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
         with:
           context: .
           file: tools/paket/Dockerfile
           pull: true
-          push: ${{ github.event_name == 'push' }}
-          load: ${{ github.event_name != 'push' }}
           provenance: false
-          tags: |
-            ${{ env.ABBILD }}:${{ env.FASSUNG }}
-            ${{ env.ABBILD }}:latest
-      - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532  # v4.1.3
-        if: github.event_name == 'push'
-      - name: Signieren und pruefen
-        if: github.event_name == 'push'
-        env:
-          DIGEST: ${{ steps.bau.outputs.digest }}
-        run: |
-          cosign sign --yes "$ABBILD@$DIGEST"
-          cosign verify "$ABBILD@$DIGEST" \
-            --certificate-identity "https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v$FASSUNG" \
-            --certificate-oidc-issuer https://token.actions.githubusercontent.com > /dev/null
-          echo "$DIGEST" > digest.txt
-      - uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c  # v0.24.3
+          outputs: type=image,name=${{ env.ABBILD }},push-by-digest=true,name-canonical=true,push=true
+      # Probelauf: nur gebaut und lokal geladen, nichts geht nach GHCR.
+      - id: probe
+        if: github.event_name != 'push'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
         with:
-          image: ${{ env.ABBILD }}:${{ env.FASSUNG }}
+          context: .
+          file: tools/paket/Dockerfile
+          pull: true
+          load: true
+          provenance: false
+          tags: ${{ env.ABBILD }}:${{ env.FASSUNG }}
+      # Bekannte Luecken mit Korrektur halten das Release an, bevor das Abbild
+      # einen Namen bekommt (seit 2.6.0, Gesamtanalyse G15). Vorher lief trivy
+      # nur von Hand im Routine-Check. Ein Programm mit fester Fassung und
+      # Pruefsumme, keine Action: dieselbe Fassung wie im Routine-Check.
+      - name: trivy (Luecken mit Korrektur halten an)
+        env:
+          TRIVY_FASSUNG: "0.76.2"
+          TRIVY_SHA256: bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+          ZIEL: ${{ github.event_name == 'push' && format('{0}@{1}', env.ABBILD, steps.bau.outputs.digest) || format('{0}:{1}', env.ABBILD, env.FASSUNG) }}
+        run: |
+          datei="trivy_${TRIVY_FASSUNG}_Linux-64bit.tar.gz"
+          curl -fsSL -o "/tmp/$datei" \
+            "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_FASSUNG}/$datei"
+          echo "$TRIVY_SHA256  /tmp/$datei" | sha256sum -c
+          tar -xzf "/tmp/$datei" -C /tmp trivy
+          /tmp/trivy image --exit-code 1 --ignore-unfixed \
+            --severity CRITICAL,HIGH --scanners vuln "$ZIEL"
+      - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56  # v0.24.4
+        with:
+          image: ${{ github.event_name == 'push' && format('{0}@{1}', env.ABBILD, steps.bau.outputs.digest) || format('{0}:{1}', env.ABBILD, env.FASSUNG) }}
           format: spdx-json
           output-file: maschera-${{ env.FASSUNG }}-docker.spdx.json
           upload-artifact: false
@@ -228,9 +259,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: docker
-          path: |
-            maschera-*-docker.spdx.json
-            digest.txt
+          path: maschera-*-docker.spdx.json
           retention-days: 7
 
   release:
@@ -240,6 +269,7 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: write
+      id-token: write   # Signatur von SHA256SUMS (seit 2.6.0)
     env:
       FASSUNG: ${{ needs.pruefen.outputs.fassung }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -248,7 +278,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
           path: lauf
-      - name: Feste Namen und Pruefsummen
+      - name: Feste Namen
         run: |
           mkdir aus
           mv lauf/appimage/dist/MASCHERA-latest-x86_64.AppImage* aus/
@@ -258,9 +288,51 @@ jobs:
           mv lauf/MASCHERA-Windows-setup/MASCHERA-*-x64-setup.exe aus/MASCHERA-latest-x64-setup.exe
           mv lauf/MASCHERA-macOS-dmg/MASCHERA-*-arm64.dmg aus/MASCHERA-latest-arm64.dmg
           mv lauf/MASCHERA-macOS-intel-dmg/MASCHERA-*-x86_64.dmg aus/MASCHERA-latest-x86_64.dmg
+      # SBOM auch fuer Windows und die zwei Mac-Pakete (seit 2.6.0, G15/G21):
+      # aus den Paketfassungen, die `pakete.yml` beim Bau festhaelt
+      # (`pip freeze`). syft liest sie als Anforderungsliste.
+      - name: Paketfassungen fuer die SBOM
+        run: |
+          for art in windows macos macos-intel; do
+            mkdir -p "sbom/$art"
+            cp "lauf/paketfassungen-$art/pakete-$art.txt" "sbom/$art/requirements.txt"
+          done
+      - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56  # v0.24.4
+        with:
+          path: sbom/windows
+          format: spdx-json
+          output-file: aus/maschera-${{ env.FASSUNG }}-windows.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56  # v0.24.4
+        with:
+          path: sbom/macos
+          format: spdx-json
+          output-file: aus/maschera-${{ env.FASSUNG }}-macos-arm64.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56  # v0.24.4
+        with:
+          path: sbom/macos-intel
+          format: spdx-json
+          output-file: aus/maschera-${{ env.FASSUNG }}-macos-x86_64.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - name: Pruefsummen
+        run: |
           cd aus
           sha256sum * > SHA256SUMS
           cat SHA256SUMS
+      # SHA256SUMS signiert, ohne Schluessel (Sigstore, wie das Abbild): wer
+      # die Datei prueft, prueft damit alle Pakete (seit 2.6.0, G15).
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab  # v4.1.4
+      - name: SHA256SUMS signieren
+        run: |
+          cosign sign-blob --yes --bundle aus/SHA256SUMS.sigstore.json aus/SHA256SUMS
+          cosign verify-blob --bundle aus/SHA256SUMS.sigstore.json \
+            --certificate-identity "https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v$FASSUNG" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            aus/SHA256SUMS
       - name: Releasetext
         run: |
           sed "s/{FASSUNG}/$FASSUNG/g" tools/paket/release-unten.md > unten.md
@@ -273,3 +345,47 @@ jobs:
           gh release create "v$FASSUNG" aus/* \
             --title "MASCHERA $FASSUNG" --notes-file text.md --latest \
             --verify-tag
+
+  # Erst wenn das Release steht: Namen auf den Digest setzen, dann signieren.
+  # Signiert wird der Digest, auf den der Name danach WIRKLICH zeigt; so gilt
+  # die Signatur auch dann, falls `imagetools create` ein Verzeichnis um das
+  # Abbild legt. Scheitert dieser Job, steht das Release ohne neues Abbild,
+  # und der Job laesst sich allein wiederholen.
+  abbild:
+    needs: [pruefen, docker, release]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    env:
+      ABBILD: ghcr.io/semprerudi/maschera
+      FASSUNG: ${{ needs.pruefen.outputs.fassung }}
+      DIGEST: ${{ needs.docker.outputs.digest }}
+    steps:
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550  # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Namen setzen
+        run: |
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::kein Digest: $DIGEST"; exit 1; }
+          docker buildx imagetools create \
+            --tag "$ABBILD:$FASSUNG" --tag "$ABBILD:latest" "$ABBILD@$DIGEST"
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab  # v4.1.4
+      - name: Signieren und pruefen
+        run: |
+          ziel=$(docker buildx imagetools inspect "$ABBILD:$FASSUNG" --format '{{json .Manifest}}' \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)["digest"])')
+          neu=$(docker buildx imagetools inspect "$ABBILD:latest" --format '{{json .Manifest}}' \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)["digest"])')
+          [ "$ziel" = "$neu" ] || { echo "::error::latest ($neu) zeigt nicht auf $FASSUNG ($ziel)"; exit 1; }
+          echo "gebaut $DIGEST, unter dem Namen $ziel"
+          cosign sign --yes "$ABBILD@$ziel"
+          cosign verify "$ABBILD:$FASSUNG" \
+            --certificate-identity "https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v$FASSUNG" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com > /dev/null

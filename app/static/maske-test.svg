@@ -3,7 +3,7 @@
 <!-- Favicon der TESTSTUFE (seit 2.1): dieselbe Maske wie `maske.svg`,
      unten links ein gelbes Feld mit einem grossen «T». Die Seite tauscht
      das Favicon nur, wenn die Fassung `-test` traegt (`teststufeZeigen()` in
-     maschera.js); ein echter Bau zeigt es nie. Die Pfade sind eine KOPIE von
+     js/start.js); ein echter Bau zeigt es nie. Die Pfade sind eine KOPIE von
      `maske.svg`; `tests/test_oberflaeche.js` Punkt 89 prueft, dass sie
      gleich bleiben. Keine Adresse nach aussen. -->
 <style>

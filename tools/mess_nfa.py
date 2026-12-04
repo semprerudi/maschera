@@ -46,7 +46,8 @@ def soll(kennung: str) -> float:
 
 
 def beispiel() -> str:
-    js = (WURZEL / "app/static/maschera.js").read_text(encoding="utf-8")
+    from oberflaeche_quelle import js_text
+    js = js_text()
     t = re.search(r"^const BEISPIEL = \{.*?^\};", js, re.S | re.M)
     lauf = subprocess.run(
         ["node", "-e", t.group(0) + ";process.stdout.write(JSON.stringify(BEISPIEL))"],

@@ -32,7 +32,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from core.injector import generate  # noqa: E402
+from packs.ch.generators.injector import generate
 
 # Tags, deren Wert ein einzelner Name ist. Ein Komma oder Umbruch darin heisst,
 # dass zwei Werte in eine Spanne gerutscht sind.

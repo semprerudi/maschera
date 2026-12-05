@@ -13,4 +13,4 @@
 # eigene Leseprozess mit Zeitgrenze. `--only-binary` verhindert, dass pip
 # wieder still auf das Quellpaket ausweicht. Gibt es ein Intel-Rad ab 2.2,
 # faellt diese Datei weg (tests/test_fenster.py Punkt 31 haelt sie fest).
-pymupdf==1.28.2
+pymupdf==2.2

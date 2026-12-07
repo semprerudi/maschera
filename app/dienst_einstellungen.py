@@ -10,7 +10,7 @@ from pathlib import Path
 
 from flask import Flask, jsonify, request
 
-from core import einstellungen, user_rules, vorlagen, vorlieben
+from core import einstellungen, pfade, user_rules, vorlagen, vorlieben
 from dienst_antworten import abgelehnt, begruendet, fehler, json_objekt, warnung
 from dienst_hilfen import (_lies_roh,
                            kurzpfad, wahrheitswert)
@@ -42,7 +42,8 @@ def registriere(app: Flask, z: Zustand) -> None:
             # Die Begruendung wie ueberall: der eigene Schluessel, wenn es einen
             # gibt, sonst der allgemeine — nie der Rohtext als `{grund}`.
             if getattr(e, "schluessel", None):
-                schluessel, werte = getattr(e, "schluessel"), getattr(e, "werte", {})
+                # getattr: die Ausnahme ist allgemein typisiert (B009).
+                schluessel, werte = getattr(e, "schluessel"), getattr(e, "werte", {})  # noqa: B009
             else:
                 schluessel, werte = "regeldatei_fehlerhaft", {}
             return jsonify({"pfad": kurzpfad(pfad), "yaml": _lies_roh(pfad),
@@ -102,8 +103,7 @@ def registriere(app: Flask, z: Zustand) -> None:
                                   schluessel="regeln_unlesbar")
 
         pfad = Path(z.regeln_pfad) if z.regeln_pfad else user_rules.vorgabe()
-        pfad.parent.mkdir(parents=True, exist_ok=True)
-        pfad.write_text(roh, encoding="utf-8")
+        pfade.schreibe_privat(pfad, roh)
         return jsonify({
             "pfad": kurzpfad(pfad),
             "regeln": len(geprueft),
@@ -220,6 +220,7 @@ def registriere(app: Flask, z: Zustand) -> None:
     @app.get("/api/einstellungen")
     def einstellungen_lesen() -> ResponseReturnValue:
         return jsonify({**einstellungen.lade(),
+                        "kaputt": einstellungen.kaputt(),
                         "pfad": kurzpfad(einstellungen.pfad())})
 
     @app.put("/api/einstellungen")

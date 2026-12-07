@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 import sys
 from collections import Counter
+from itertools import pairwise
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -166,7 +167,7 @@ print("\n8. Schlaegt der Recognizer auf Decoys an?")
 fp = 0
 for e in examples:
     hits = recognize(e.text)
-    for a, b, kind in e.decoys:
+    for a, b, _kind in e.decoys:
         for h in hits:
             if a < h.end and h.start < b:
                 fp += 1
@@ -185,7 +186,7 @@ natuerlich = register = 0
 for e in examples:
     paare = sorted(((sp.start, sp.end, sp.tag) for sp in e.spans
                     if sp.tag in ("GIVENNAME", "FULLNAME")))
-    for (a1, e1, t1), (a2, _, t2) in zip(paare, paare[1:]):
+    for (_a1, e1, t1), (a2, _, t2) in pairwise(paare):
         # Direkt benachbart: nur Trennzeichen dazwischen, kein Umbruch.
         zwischen = e.text[e1:a2]
         if len(zwischen) > 2 or "\n" in zwischen or t1 == t2:

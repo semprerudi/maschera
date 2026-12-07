@@ -187,7 +187,7 @@ class Recognizer:
 
 
 @lru_cache(maxsize=4)
-def load_recognizers(pack: str = "ch") -> tuple[Recognizer, ...]:
+def load_recognizers(pack: str | None = None) -> tuple[Recognizer, ...]:
     # Ueber den Lader, nicht ueber einen zusammengesetzten Pfad: ein
     # unbekannter Pack ist ein Fehler, kein leeres Verzeichnis.
     path = load_pack(pack).PACK_DIR / "patterns.yaml"
@@ -224,7 +224,7 @@ def load_recognizers(pack: str = "ch") -> tuple[Recognizer, ...]:
     return tuple(out)
 
 
-def recognize(text: str, pack: str = "ch") -> list[Span]:
+def recognize(text: str, pack: str | None = None) -> list[Span]:
     """Alle Regex-Treffer als Spannen. Überlappungen löst der Maskierer auf."""
     candidates: dict[tuple[int, int], list[tuple[int, str]]] = {}
 

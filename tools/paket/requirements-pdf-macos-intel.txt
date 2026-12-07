@@ -13,4 +13,24 @@
 # eigene Leseprozess mit Zeitgrenze. `--only-binary` verhindert, dass pip
 # wieder still auf das Quellpaket ausweicht. Gibt es ein Intel-Rad ab 2.2,
 # faellt diese Datei weg (tests/test_fenster.py Punkt 31 haelt sie fest).
+#
+# ⚠️ Zwei weitere bekannte Luecken dieser Fassung (nachgeschlagen 6.12.2026,
+# Gegenpruefung 5.12.2026 G22):
+#   CVE-2026-120752  PyMuPDF 1.25.3 bis unter 2.0, Pufferueberlauf in
+#                    `JM_set_annot_callout_line`. Nur ueber
+#                    `Page.add_freetext_annot()` erreichbar; MASCHERA schreibt
+#                    keine Anmerkungen. Nicht erreichbar.
+#   CVE-2026-112036  MuPDF bis 1.28.5, doppeltes Freigeben beim Sperren von
+#                    Signaturfeldern. Eine praeparierte PDF kann es ausloesen;
+#                    ob schon `open()` oder `get_text()` dorthin fuehrt, ist
+#                    nicht geprueft. Erreichbar anzunehmen. Ein Absturz trifft
+#                    den eigenen Leseprozess, nicht den Dienst, und die Datei
+#                    wird abgewiesen.
+# Nachgeschlagen 7.12.2026 (Debian-Tracker):
+#   CVE-2026-82035   PyMuPDF bis 1.28.2, Pfad-Traversal beim Schreiben von
+#   CVE-2026-3029    Schriften und Anhaengen. Beide im Kommandozeilenwerkzeug
+#                    (`python -m pymupdf`, extract_objects / embedded get).
+#                    MASCHERA ruft es nicht auf und zaehlt Anhaenge nur
+#                    (`embfile_count`), schreibt nichts aus einem PDF auf die
+#                    Platte. Nicht erreichbar.
 pymupdf==1.28.2

@@ -32,7 +32,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from packs.ch.generators.injector import generate
 
 # Tags, deren Wert ein einzelner Name ist. Ein Komma oder Umbruch darin heisst,
 # dass zwei Werte in eine Spanne gerutscht sind.
@@ -58,6 +57,8 @@ def main() -> int:
         befunde.setdefault(art, []).append(text)
         zaehler[art] += 1
 
+    from packs import load_pack
+    generate = load_pack().get_injector().generate
     beispiele = list(generate(args.n, seed=args.seed, lang=args.lang))
     for ex in beispiele:
         spans = sorted(ex.spans, key=lambda s: s.start)

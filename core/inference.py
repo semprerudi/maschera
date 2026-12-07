@@ -22,13 +22,14 @@ und genau hier liegen die Fehler, die man sonst erst im Betrieb sieht.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from typing import Any
 
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from packs import Pack
+
+from packs import load_pack
 
 import json
 import re
@@ -110,7 +111,7 @@ def kopf_paesse(logits: Any, kopf_alt: int | None) -> list[tuple[Any, Any]]:
     return [(b_alt, alt[zeilen, b_alt]), (idx[b_neu], neu[zeilen, b_neu])]
 
 
-def spannen_aus_paessen(paesse: list[dict], labels: Sequence[str], text: str) -> list["Scored"]:
+def spannen_aus_paessen(paesse: list[dict], text: str) -> list["Scored"]:
     """Je Pass die Tokenlabels zu Spannen machen und alles zusammenlegen.
 
     `paesse` ist je Pass ein dict (Offset -> (Label, Vertrauen)). Das
@@ -171,14 +172,19 @@ def _rand_saeubern(spannen: list["Scored"], text: str) -> list["Scored"]:
 # Bindestrich trennt: «consigliere» + «federale» ist EIN Titel. Das Modell
 # zerlegte mehrteilige Titel (Pruefset berufe, 25.11.2026: 89 Teiltreffer).
 # Nicht fuer Namen oder Orte: «Bern Zuerich» in einer Liste sind zwei.
-ZUSAMMENHAENGEND = frozenset({"JOBTITLE", "FAMILYROLE"})
+#
+# Diese Gruppen und die Wortlisten weiter unten sind Daten des Packs
+# (`packs/<pack>/nachbearbeitung.yaml`, seit 2.8.0, Gemini Ge4). Geladen wird
+# der Pack dieses Prozesses; ein Prozess traegt genau einen (`Zustand`).
+_LISTEN = load_pack().get_nachbearbeitung()
+ZUSAMMENHAENGEND = _LISTEN["tags_zusammenhaengend"]
 
 # Angehaengte Tags des zweiten Kopfs: in `merge` nachrangig (siehe dort).
-NACHRANG = frozenset({"JOBTITLE", "FAMILYROLE"})
+NACHRANG = _LISTEN["tags_nachrang"]
 # Namen, neben denen ein angehaengtes Tag seinen Rest behaelt (`merge`).
-NAMENSTAGS = frozenset({"GIVENNAME", "FULLNAME"})
+NAMENSTAGS = _LISTEN["tags_namen"]
 # Gegen diese Tags behaelt eine angehaengte Spanne ihren Rest (siehe merge).
-REST_GEGEN = NAMENSTAGS | {"ORG"}
+REST_GEGEN = NAMENSTAGS | _LISTEN["tags_rest_gegen"]
 
 
 def _zusammenfuegen(spannen: list["Scored"], text: str) -> list["Scored"]:
@@ -312,7 +318,7 @@ def auf_kennungen(text: str, spans: list[Span], kennungen: set[str],
 _RAND = set(" \t\n,;:«»\"„“”‚‘")
 # Rollenkuerzel aus Projekten und Verwaltung: immer eine Funktion, nie eine
 # Organisation (Rueckmeldung 2.12.2026: «PL ist immer Jobrole»).
-ROLLENKUERZEL = {"PL", "TPL", "GPL", "PO", "BO", "PM", "SM", "BA"}
+ROLLENKUERZEL = _LISTEN["rollenkuerzel"]
 _KUERZEL = re.compile(r"[A-ZÄÖÜ]{2,4}|(?:[A-ZÄÖÜ]\.){2,4}")
 # Zwischen Name und Kuerzel: Komma, Klammer, Strich, Schraegstrich, Leerraum.
 _ZWISCHEN = re.compile(r"[\s,(\-–/]*")
@@ -328,30 +334,14 @@ _FORM = {
 # Anreden und allgemeine Personenwoerter, in vier Sprachen. Das Modell
 # markierte sie in den Uebungstexten als Name oder Organisation («Der», «Le»,
 # «Una», «Mme», «Kollegin»; Messung 2.12.2026). Klein geschrieben verglichen.
-LEERWOERTER = frozenset("""
-der die das des dem den ein eine einer eines einem einen und oder zu zum zur
-von vom bei mit für an am im in auf aus nach über unter herr herrn frau
-kollege kollegin
-le la les l' un une du de d' au aux et ou à mme m mlle monsieur madame
-confrère consœur collègue
-il lo i gli un' una uno del della dei degli delle al alla e o sig sig.ra
-signor signora collega
-the a an all of and or to on at mr mrs ms colleague
-""".split())
+LEERWOERTER = _LISTEN["leerwoerter"]
 
 # Gliederungswoerter von Sitzungs- und Geschaeftsunterlagen (seit 2.7.0,
 # Rueckmeldung 2.12.2026: «Traktanden» stand als `[ORG_…]` im Protokoll).
 # Allein sind sie nie ein Personendatum; in einem laengeren Treffer bleiben
 # sie stehen, die Regel greift nur, wenn der GANZE Treffer eines ist.
-GLIEDERWOERTER = frozenset("""
-traktanden traktandum traktandenliste tagesordnung protokoll sitzungsprotokoll
-beschluss beschlüsse antrag anträge beilage beilagen betreff verteiler
-anwesend abwesend entschuldigt vorsitz protokollführung
-procès-verbal décision décisions annexe annexes objet présents excusés présidence
-verbale decisione decisioni allegato allegati oggetto presenti assenti scusati presidenza
-agenda minutes resolution attachment attachments subject present absent apologies
-""".split())
-_NAMENSTEILE = ("GIVENNAME", "FULLNAME")
+GLIEDERWOERTER = _LISTEN["gliederwoerter"]
+_NAMENSTEILE = NAMENSTAGS
 
 
 def _gliederwort(wort: str) -> bool:
@@ -375,30 +365,33 @@ def _leerwort(wort: str) -> bool:
 # Organisation oder eine Funktion. Maskiert war der Name trotzdem; stand
 # ORG oder JOBTITLE aber im Klartext, stand er ganz da (Gegenpruefung
 # 4.12.2026, G19).
-TITEL = frozenset("""
-dr prof professor professorin dipl ing lic mag
-me maître maitre avv avvocato avvocata dott dott.ssa arch
-herr herrn frau monsieur madame mme mlle signor signora sig sig.ra
-mr mrs ms
-""".split())
+TITEL = _LISTEN["titel"]
+# Anreden in der Mehrzahl: nach ihnen geht der Name ueber «und» weiter
+# («MM. Dubois et Favre», «Herren Meier und Graf»).
+_MEHRZAHL = _LISTEN["mehrzahl"]
+# Abgekuerzte Anreden, genau in dieser Schreibweise (seit 2.8.0, Gegen-
+# pruefung 5.12.2026, G6): «M. Lenoir», «Fr. Meier», «Hrn. Zbinden»,
+# «RA Kurt Bühler». Klein geschrieben waeren «m.» und «fr.» zu viel
+# (Initiale, Franken); «RA» faellt sonst unter die Regel fuer Kuerzel.
+TITEL_FORM = _LISTEN["titel_form"]
 # Fachrichtung nach dem Titel, nur klein geschrieben («Dr. med. Hans»):
 # gross geschrieben ist «Med» eher ein Firmenname («Med ItanaSwiss GmbH»).
-_TITEL_KLEIN = frozenset("med phil iur jur rer nat oec pol sc dent vet h.c".split())
+_TITEL_KLEIN = _LISTEN["titel_klein"]
 # Woerter, die einen Treffer zur Firma machen, auch nach einem Titel:
 # «Dr. Weber Consulting» ist keine Person. Dieselbe Liste wie das Muster
 # fuer Firmennamen mit Bindeglied in packs/ch/patterns.yaml, dazu einige
 # haeufige Firmenwoerter.
-FIRMENWOERTER = frozenset("""
-ag sa spa gmbh sàrl sarl sagl ltd llc inc klg kmg genossenschaft stiftung
-verein anstalt holding treuhand consulting partner partners & co. co
-""".split())
+FIRMENWOERTER = _LISTEN["firmenwoerter"]
 # Verbindungen zwischen zwei Namen im selben Treffer.
-_UND = frozenset("und et e and".split())
+_UND = _LISTEN["und"]
 _WORT = re.compile(r"\S+")
 _SCHLUSS = ".,;:)»\"”"
 
 
 def _titelwort(wort: str) -> bool:
+    form = re.split(r"['’]", wort.rstrip(_SCHLUSS.replace(".", "")))[-1]
+    if form.lstrip("(«\"„“") in TITEL_FORM:
+        return True
     roh = re.split(r"['’]", wort.rstrip(_SCHLUSS))[-1]
     # In Grossbuchstaben ist es ein Kuerzel («SM DR EGZ»), kein Titel.
     if len(roh.rstrip(".")) > 1 and roh.isupper():
@@ -408,6 +401,44 @@ def _titelwort(wort: str) -> bool:
     if roh.rstrip(".").islower() and w.rstrip(".") in _TITEL_KLEIN:
         return True
     return w in TITEL or w.rstrip(".") in TITEL
+
+
+# Nur die Anreden aus `TITEL`: «Professorin» oder «avvocato» koennen eine
+# Funktion sein (JOBTITLE) und duerfen nicht wegfallen.
+_ANREDEN = _LISTEN["anreden"]
+
+
+def _anredewort(wort: str) -> bool:
+    form = wort.rstrip(_SCHLUSS.replace(".", ""))
+    if form in TITEL_FORM and form not in ("RA", "RAin"):
+        return True
+    return wort.rstrip(_SCHLUSS).lower() in _ANREDEN
+
+
+def _mehrzahl(wort: str) -> bool:
+    form = wort.rstrip(_SCHLUSS.replace(".", ""))
+    return form in _MEHRZAHL or form.rstrip(".").lower() in _MEHRZAHL
+
+
+def _mehrzahl_davor(text: str, a: int) -> bool:
+    """Steht vor dem Treffer «MM. Dubois et» oder «Herren Meier und»?
+
+    Das Modell trennt den zweiten Namen ab («et Favre» als ORG, «Favre»
+    als JOBTITLE); er gehoert aber zur Anrede in der Mehrzahl (G6).
+    """
+    woerter = text[max(0, a - 60):a].split()
+    und = bool(woerter) and woerter[-1].lower() in _UND
+    if und:
+        woerter.pop()
+    namen = 0
+    while woerter and _namenswort(woerter[-1]) and not _titelwort(woerter[-1]) \
+            and not woerter[-1].endswith((",", ";", ":")) and namen < 3:
+        woerter.pop()
+        namen += 1
+    if not woerter or not namen or not _mehrzahl(woerter[-1]):
+        return False
+    # Ohne «und» davor muss der Treffer selbst mit «und» beginnen.
+    return und or text[a:].split(maxsplit=1)[0].lower() in _UND
 
 
 def _firma(woerter: list[str]) -> bool:
@@ -436,6 +467,9 @@ def _namen_nach_titel(text: str, a: int, b: int) -> list[tuple[int, int]]:
     """
     davor = re.search(r"(\S+)\s*$", text[max(0, a - 24):a])
     titel_offen = davor is not None and _titelwort(davor.group(1))
+    mehrzahl = davor is not None and titel_offen and _mehrzahl(davor.group(1))
+    if not titel_offen and _mehrzahl_davor(text, a):
+        titel_offen = mehrzahl = True
     namen: list[tuple[int, int]] = []
     lauf: list[tuple[int, int]] = []
 
@@ -456,6 +490,10 @@ def _namen_nach_titel(text: str, a: int, b: int) -> list[tuple[int, int]]:
         if _titelwort(wort):
             schliessen()
             titel_offen = True
+            mehrzahl = _mehrzahl(wort)
+            continue
+        if mehrzahl and wort.lower() in _UND:
+            schliessen()
             continue
         if titel_offen and _namenswort(text[x:y]) and len(lauf) < 3 \
                 and not _leerwort(text[x:y]) and not _firma([text[x:y]]):
@@ -491,7 +529,15 @@ def _rest_behalten(text: str, a: int, b: int) -> tuple[int, int] | None:
         y -= 1
     # Auch ein Leerwort bleibt hier stehen: «Monsieur» aus «Monsieur Gilles
     # Meier» war Teil des Treffers und stuende sonst allein im Klartext.
+    # So heisst auch eine Firma im Handelsregister; eine Testfassung von 2.8.0 versuchte es ohne
+    # und hatte auf 2000 Uebungstexten ein Leck mehr (G7, 6.12.2026).
     if not any(c.isalnum() for c in text[x:y]):
+        return None
+    # Nur klein geschriebene Woerter ohne Ziffer: ein Verb oder Fuellwort,
+    # das das Modell mit in den Treffer zog («M. Lenoir wohnt» -> «wohnt»).
+    # Kein Name, keine Firma, keine Nummer; maskiert waere es nur Laerm.
+    if not any(w.group()[:1].isupper() or any(ch.isdigit() for ch in w.group())
+               for w in woerter):
         return None
     return x, y
 
@@ -560,8 +606,14 @@ def formen_pruefen(text: str, spans: list[Span]) -> list[Span]:
                        for a, b in namensteile)
     # Gliederungswoerter fallen auch neben einem Namen weg («Vorsitz: Petra
     # Arnold»): sie sind nie ein Nachname, anders als «Le» in «Tom Le».
+    # Eine Anrede als ORG oder JOBTITLE faellt auch neben einem Namen weg
+    # («Frau» vor «Wolf», G7): als Name bleibt sie, «Herr» ist auch ein
+    # Nachname.
+    def nur_anrede(s: Span) -> bool:
+        return s.tag in ("ORG", "JOBTITLE") and all(
+            _anredewort(w) for w in text[s.start:s.end].split())
     gesaeubert = [s for s in gesaeubert
-                  if not (_gliederwort(text[s.start:s.end])
+                  if not (_gliederwort(text[s.start:s.end]) or nur_anrede(s)
                           or (_leerwort(text[s.start:s.end]) and allein(s)))]
 
     # 6. Ein Name nach einem Titel ist eine Person, auch wenn das Modell
@@ -623,7 +675,6 @@ def merge(
     text: str,
     model_spans: list[Scored],
     pack: Pack,
-    scorer_present: bool = True,
     stats: dict | None = None,
     thresholds: dict[str, float] | None = None,
     user_spans: list[Span] | None = None,
@@ -804,7 +855,7 @@ def filter_text(
         }
     model_spans = scorer.score(text) if scorer else []
     spans, dropped = merge(text, model_spans, pack,
-                           scorer_present=bool(scorer), stats=stats,
+                           stats=stats,
                            thresholds=thresholds, user_spans=user_spans)
     result: MaskResult = mask(text, spans, pack, do_propagate=propagate,
                               excluded=excluded,
@@ -974,7 +1025,7 @@ class OnnxScorer:
         # 0.0, und die Schwelle wuerfe die Entitaet weg — obwohl das Modell auf
         # Tokenebene richtig lag. Ziffernbasierte Tags merken davon nichts, weil
         # Zahlen in Einzelziffern zerlegt werden.
-        return spannen_aus_paessen(paesse, self.labels, text)
+        return spannen_aus_paessen(paesse, text)
 
 
 # ---------------------------------------------------------------------------
@@ -1132,4 +1183,4 @@ class TorchScorer:
         # Entitaet aus genau einem Wort-Token gar kein Token, das Vertrauen waere
         # 0.0, und die Schwelle wuerfe die Entitaet weg — obwohl das Modell auf
         # Tokenebene richtig lag.
-        return spannen_aus_paessen(paesse, self.labels, text)
+        return spannen_aus_paessen(paesse, text)

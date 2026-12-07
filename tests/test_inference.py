@@ -369,16 +369,16 @@ print("\nZ5. Eine auslaendische IBAN aus dem Modell bleibt maskiert")
 # Mit `/` getrennt: die festen Muster sehen sie nicht, nur das Modell. Dann
 # entscheidet allein die Pruefziffer, und die liess bis 2.5 nur CH/LI gelten.
 _t5 = "IBAN: DE89/3704/0044/0532/0130/00"
-_w5, _v5 = merge(_t5, [Scored("IBAN", 6, len(_t5), 0.99)], PACK, scorer_present=True)
+_w5, _v5 = merge(_t5, [Scored("IBAN", 6, len(_t5), 0.99)], PACK)
 check(any(s.tag == "IBAN" for s in _w5), f"DE-IBAN verworfen: {_v5}")
 _w5, _v5 = merge("IBAN: DE89/3704/0044/0532/0130/01",
-                 [Scored("IBAN", 6, 33, 0.99)], PACK, scorer_present=True)
+                 [Scored("IBAN", 6, 33, 0.99)], PACK)
 check(not any(s.tag == "IBAN" for s in _w5), "eine IBAN mit falscher Pruefziffer gilt")
 print("   OK   gueltige DE-IBAN bleibt, falsche Pruefziffer faellt")
 
 print("\nZ6. Der nicht ueberdeckte Rest einer verlorenen Spanne bleibt maskiert")
 _t6 = "Plaque VD 12345"
-_w6, _ = merge(_t6, [Scored("ORG", 0, 9, 0.9)], PACK, scorer_present=True)
+_w6, _ = merge(_t6, [Scored("ORG", 0, 9, 0.9)], PACK)
 _m6 = {(_t6[s.start:s.end], s.tag) for s in _w6}
 check(("12345", "PLATE") in _m6, f"Rest der Autonummer im Klartext: {_m6}")
 check(("Plaque VD", "ORG") in _m6, f"die laengere Spanne gewinnt nicht mehr: {_m6}")
@@ -389,7 +389,7 @@ print("\nZ7. Eine Familienrolle vor einem Namen behaelt ihren Rest")
 # «fille» stand im Klartext (Gegenpruefung 27.11.2026).
 _t7 = "ma fille Léa Mercier"
 _w7, _ = merge(_t7, [Scored("FAMILYROLE", 3, 11, 0.6), Scored("GIVENNAME", 9, 12, 0.99)],
-               PACK, scorer_present=True)
+               PACK)
 _m7 = {(_t7[s.start:s.end], s.tag) for s in _w7}
 check(("fille", "FAMILYROLE") in _m7, f"«fille» im Klartext: {_m7}")
 check(("Léa", "GIVENNAME") in _m7, f"der Name verliert: {_m7}")
@@ -537,6 +537,82 @@ for _t11, _roh11, _tag11 in [
 if len(failures) == _n11:
     print("   OK   Namen nach Dr./Prof./Maître/Avv./Herr maskiert, kein Punkt am "
           "Anfang, BA nach Beatrix Ammann ist die Person; Firma und PL bleiben")
+
+print("\nZ12. Jede Anrede, voll und abgekuerzt, in vier Sprachen, mit ORG und JOBTITLE im Klartext")
+# Gegenpruefung 5.12.2026 (G6): 2.7.0 kannte «Monsieur» und «Herr», nicht
+# «M.», «Fr.», «Hrn.», «RA». Mit ORG im Klartext standen die Namen da.
+# Eine Achse statt Einzelfaelle: jede Form mal Sprache mal Klartext-Art.
+_n12 = len(failures)
+_saetze12 = {
+    "de": ("Rückruf an {a} Kurt Bühler bis Montag.", ("Kurt", "Bühler")),
+    "fr": ("Nous avons reçu {a} Pascal Lenoir hier.", ("Pascal", "Lenoir")),
+    "it": ("Abbiamo sentito {a} Luca Fontana ieri.", ("Luca", "Fontana")),
+    "en": ("We met {a} John Carter yesterday.", ("John", "Carter")),
+}
+_formen12 = {
+    "de": "Herr Herrn Hr. Hrn. Hr Hrn Frau Fr. RA RAin Dr. Dr Prof. Dres.",
+    "fr": "Monsieur M. MM. Madame Mme Mlle Me Maître Dr",
+    "it": "Signor Signora Sig. Sig.ra Sigg. Avv. Dott. Ing. Egr.",
+    "en": "Mr Mr. Mrs Mrs. Ms Ms. Mx Dr. Prof.",
+}
+_aus12 = []
+for _sp, (_vorlage, _teile) in _saetze12.items():
+    for _a in _formen12[_sp].split():
+        _t = _vorlage.format(a=_a)
+        _stueck = f"{_a} {_teile[0]} {_teile[1]}"
+        for _art in ("ORG", "JOBTITLE"):
+            _r = filter_text(_t, PACK, _Fest(_orte(_t, (_art, _stueck, 0.6))),
+                             excluded={_art})
+            for _n in _teile:
+                if _n in _r.masked:
+                    _aus12.append(f"{_sp} {_a!r} {_art}: {_r.masked!r}")
+                    break
+# Mehrzahl: der zweite Name nach «und» gehoert noch zur Anrede.
+for _t, _vor, _nach in [("MM. Dubois et Favre sont présents.", "MM.", ("Dubois", "Favre")),
+                        ("Die Herren Meier und Graf kommen.", "Herren", ("Meier", "Graf")),
+                        ("Egr. Sigg. Rossi e Bianchi, buongiorno.", "Sigg.", ("Rossi", "Bianchi")),
+                        ("Messrs. Smith and Jones agreed.", "Messrs.", ("Smith", "Jones"))]:
+    _stueck = f"{_vor} {_nach[0]} " + _t.split(_nach[0] + " ")[1].split(_nach[1])[0] + _nach[1]
+    for _art in ("ORG", "JOBTITLE"):
+        _r = filter_text(_t, PACK, _Fest(_orte(_t, (_art, _stueck, 0.6))), excluded={_art})
+        if any(_n in _r.masked for _n in _nach):
+            _aus12.append(f"Mehrzahl {_vor!r} {_art}: {_r.masked!r}")
+# So trennte ch-v71f es wirklich: «Dubois» als Name, «et Favre» als ORG
+# und «Favre» noch einmal als JOBTITLE.
+_t = "MM. Dubois et Favre sont présents."
+_r = filter_text(_t, PACK, _Fest(_orte(_t, ("FULLNAME", "Dubois", 0.78),
+                                       ("ORG", "et Favre", 0.55),
+                                       ("JOBTITLE", "Favre", 0.97))),
+                 excluded={"ORG", "JOBTITLE"})
+if "Favre" in _r.masked:
+    _aus12.append(f"Mehrzahl getrennt: {_r.masked!r}")
+check(not _aus12, f"Namen nach Anrede im Klartext ({len(_aus12)}): {_aus12[:5]}")
+# Ein klein geschriebener Rest ist Laerm, kein Datum: die AppImage 2.7.1-test.1
+# maskierte «M. Lenoir wohnt» zu «[ORG_1] [FULLNAME_2] [ORG_2]», mit «wohnt»
+# als Organisation. Der Name bleibt maskiert, das Verb steht wieder da.
+_t = "M. Lenoir wohnt in Bern."
+_r = filter_text(_t, PACK, _Fest(_orte(_t, ("ORG", "M. Lenoir wohnt", 0.6))))
+check("Lenoir" not in _r.masked and "wohnt" in _r.masked,
+      f"Rest aus Kleinwoertern: {_r.masked!r}")
+# G7: eine Anrede allein ist kein Personendatum, auch neben einem Namen;
+# eine Funktion wie «Professorin» bleibt maskiert.
+_t = "Herr Koch und Frau Wolf trafen Monsieur Blanc."
+_w12, _ = merge(_t, _orte(_t, ("FULLNAME", "Koch", 0.9), ("ORG", "Frau", 0.6),
+                          ("FULLNAME", "Wolf", 0.9), ("ORG", "Monsieur", 0.6),
+                          ("FULLNAME", "Blanc", 0.9)), PACK)
+check(not any(_t[x.start:x.end] in ("Frau", "Monsieur") for x in _w12),
+      f"Anrede als eigener Treffer: {[(x.tag, _t[x.start:x.end]) for x in _w12]}")
+_t = "Sie ist Professorin an der Universität."
+_w12, _ = merge(_t, _orte(_t, ("JOBTITLE", "Professorin", 0.9)), PACK)
+check(any(_t[x.start:x.end] == "Professorin" for x in _w12),
+      "«Professorin» als Funktion fiel weg")
+_t = "Herr Hans Herr wohnt hier."
+_w12, _ = merge(_t, _orte(_t, ("FULLNAME", "Hans Herr", 0.9)), PACK)
+check(any(_t[x.start:x.end] == "Hans Herr" for x in _w12),
+      "der Nachname «Herr» fiel weg")
+if len(failures) == _n12:
+    print("   OK   41 Anredeformen und 4 in der Mehrzahl x 2 Klartext-Arten: kein Name lesbar; Anrede allein "
+          "faellt weg, Professorin und Nachname Herr bleiben")
 
 if failures:
     print(f"FEHLGESCHLAGEN — {len(failures)}:")

@@ -16,7 +16,7 @@ import re
 
 # Leer heisst hier auch: geschuetztes Leerzeichen, schmale Leerzeichen,
 # unsichtbare Trenner und Tabulatoren. Sichtbare Zeichen bleiben.
-_LEERZEILE = re.compile(r"^[ \t  -​  　﻿]+$", re.M)
+_LEERZEILE = re.compile(r"^[ \t\u00a0\u2000-\u200b\u202f\u205f\u3000\ufeff]+$", re.M)
 _ZU_VIEL = re.compile(r"\n{3,}")
 
 

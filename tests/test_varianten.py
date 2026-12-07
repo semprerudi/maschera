@@ -137,7 +137,7 @@ for etiketten, wert, laengen, vorn, trenner in NUMMERN:
             v = "+" + teile[0] + s + "(0)" + s.join(teile[1:])
         else:
             v = vorn + s.join(teile)
-        for etikett, satz in zip(etiketten, SAETZE):
+        for etikett, satz in zip(etiketten, SAETZE, strict=True):
             text = satz.format(e=etikett, v=v)
             maskiert = filter_text(text, PACK, None).masked
             _n1 += 1
@@ -339,7 +339,7 @@ with tempfile.TemporaryDirectory() as _ordner:
     except (ValueError, IndexError):
         check(False, f"PDF-Varianten: kein Ergebnis: {lauf.stderr[-300:]!r}")
         ergebnis = []
-    for (ort, s, t, w, n), brotli, aus in zip(_faelle + _gegen, soll, ergebnis):
+    for (ort, s, t, w, n), brotli, aus in zip(_faelle + _gegen, soll, ergebnis, strict=True):
         form = f"{ort} {s.decode()}{t!r}{w.replace(b'{n}', n).decode()}"
         if brotli:
             check(aus == "pdf_brotli", f"PDF nicht abgewiesen: {form} -> {aus}")

@@ -75,7 +75,7 @@ text = "Hans Meier wohnt in Bern."
 spans = [Span("GIVENNAME", 0, 4), Span("FULLNAME", 5, 10), Span("CITY", 20, 24)]
 offsets = [(0, 0), (0, 4), (5, 10), (11, 16), (17, 19), (20, 24), (24, 25), (0, 0)]
 a = align(text, spans, offsets, LABELS)
-print("   ", list(zip([text[s:e] for s, e in offsets], a.labels)))
+print("   ", list(zip([text[s:e] for s, e in offsets], a.labels, strict=True)))
 check(a.labels[1] == "B-GIVENNAME", "erstes Token falsch")
 check(a.labels[2] == "B-FULLNAME", "zweites Token falsch")
 check(a.ids[0] == IGNORE_INDEX and a.ids[-1] == IGNORE_INDEX,

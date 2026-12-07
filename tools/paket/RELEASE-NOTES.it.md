@@ -1,35 +1,34 @@
-# MASCHERA 2.7.0
+# MASCHERA 2.8.0
 
-**Molte meno fughe, e tutto quello che ci avete segnalato.** Su 2000 testi di esercizio, 35 dati personali restano leggibili in tutto o in parte, contro 398 con 2.5.1. Due verifiche complete da parte di secondi modelli di IA, **Google Gemini Neon** (in Antigravity) e **Qwen3.8-27B** (in locale, in Unsloth Studio), sono state riprodotte e corrette con **Claude Code (Anthropic, Claude Opus 5.5)**, ogni riscontro con un proprio test. 2.6.0 non è uscita da sola; le sue modifiche sono incluse qui.
+**Pacchetti tracciabili, la finestra dell'applicazione riservata a sé stessa, e i nomi dopo un appellativo abbreviato riconosciuti.** I pacchetti per Windows, macOS, AppImage e Docker installano ormai solo pacchetti Python fissati con somma di controllo e contengono le licenze di tutto ciò che includono; Windows e macOS ricavano la distinta dei componenti dal pacchetto stesso. Il riconoscimento è preciso come in 2.7.0 (35 fughe su 2000 testi di esercizio, 6 sui documenti di riferimento).
 
 ## Riconoscimento
 
-- **Le professioni restano mascherate per intero.** Finora la prima parola restava spesso leggibile («Analyste», «Sostituto verificatore») quando il resto veniva letto come organizzazione.
-- I **numeri d'incarto** vengono mascherati per intero, non a pezzi («526.4-1441/3/2/1»), anche dietro la loro etichetta sulla riga seguente.
-- Un'**età** dopo un nome («Anna Meier (65)») e i **nomi di luogo** composti vengono mascherati in modo più affidabile.
-- Un numero AVS con cifra di controllo errata viene mascherato se sulla stessa riga c'è un'etichetta AVS.
-- **Un nome dopo un titolo** («Dr. Marco Berset», «Maître Olivier Favre», «l'Avv. Matteo Fontana») vale come nome, anche se il modello lo ritiene un'organizzazione. Finora era mascherato, ma leggibile non appena le organizzazioni dovevano restare in chiaro.
-- **Meno mascheramenti inutili:** articoli, formule di saluto, titoli di verbali («Traktanden», «Protokoll», «procès-verbal», «verbale», «agenda») e voci come «Presidenza» restano leggibili. Sigle di ruolo come «PL» sono una professione, le iniziali subito dopo un nome («Petra Arnold, PA») un nome.
-- Su 2000 testi di esercizio: tasso di fuga 0,04 % (35 fughe; 2.5.1: 0,15 %, 398). I documenti di riferimento restano a 6 fughe. La punteggiatura accanto a un segnaposto non conta più come fuga.
+- **I nomi dopo un appellativo abbreviato** («M. Lenoir», «Fr. Meier», «Hrn. Zbinden», «RA Kurt Bühler») sono una persona, anche quando il modello li considera un'organizzazione. Finora restavano leggibili non appena le organizzazioni dovevano restare in chiaro. Dopo un appellativo al plurale questo vale anche per il secondo nome («MM. Dubois et Favre», «Herren Meier und Graf»).
+- Un appellativo che il modello considera da solo un'organizzazione («Frau», «Monsieur») resta leggibile. Nell'intestazione di una lettera, dove il modello prende appellativo e nome insieme per un'organizzazione, l'appellativo può ancora diventare un segnaposto di organizzazione; nessun nome resta in chiaro.
+- Se un'e-mail inoltrata non si può decodificare, un avviso lo segnala. Finora il suo testo grezzo passava senza una parola, e i nomi che conteneva non erano verificati.
 
 ## Interfaccia
 
-- **Segnala un problema** apre una finestra: cosa serve in una segnalazione, l'avvertenza di non incollare mai dati personali veri, e le informazioni di sistema da copiare in una segnalazione preparata su GitHub.
-- Nella finestra dell'app, **Salva e riavvia** funziona di nuovo.
-- Le lunghe serie di righe vuote da e-mail e PDF diventano un solo a capo di paragrafo.
-- Con la tastiera, una cornice mostra il campo attivo, e Tab resta in una finestra di dialogo aperta.
-- Un file danneggiato con modelli o tipi in chiaro viene segnalato invece di sembrare vuoto.
-- Senza dizionario, MASCHERA non dice più «anonimizzato definitivamente», e la schermata di benvenuto non promette più che l'IA non vede mai i tuoi dati: ciò che è sfuggito resta nel testo.
+- Prima di lasciare in chiaro organizzazioni o funzioni, un avviso spiega che il modello a volte include un nome in un risultato «nome, funzione, azienda», e che questi nomi restano allora leggibili.
+- Se il file delle impostazioni non si può leggere, le impostazioni lo dicono invece di usare in silenzio i valori predefiniti.
+- Formulazioni più professionali in menu, messaggi, guida, note legali, benvenuto e finestra di avvio, in tutte e quattro le lingue.
+- «Segnalare un problema» riporta nelle informazioni di sistema gli ultimi cinque errori tecnici: ora, chiave e tipo, mai il loro testo. Restano in memoria e compaiono solo sul Suo computer.
 
 ## Sicurezza e pacchetti
 
-- Le regole personali si fermano dopo 2 secondi per regola e per testo invece di bloccare il servizio.
-- La pagina d'errore della finestra non inserisce più l'errore come HTML. Contratto, tokenizer e configurazione del modello vengono verificati all'avvio con le loro somme di controllo.
-- L'AppImage porta la sua fonte di aggiornamento in formato GitHub: Gear Lever e l'installatore di pacchetti di CachyOS ricordano da dove viene.
-- Una versione viene costruita solo se la suite di test passa sul commit etichettato.
-- `SHA256SUMS` è firmato con cosign, ora SBOM anche per Windows e i due Mac. L'immagine Docker e l'AppImage sono circa 170 MB più piccole.
+- **Nella finestra dell'applicazione l'interfaccia appartiene solo a lei:** ogni avvio crea una chiave di sessione, e gli altri programmi sullo stesso computer vengono respinti. Le modalità server e browser restano invariate.
+- **Pacchetti fissati con somma di controllo:** Windows, macOS, AppImage e Docker installano le loro dipendenze Python solo da liste bloccate (`tools/paket/sperre/`); il Flatpak era già fissato con somme di controllo. La stessa costruzione non prende più pacchetti diversi a seconda del giorno, e un file sostituito ferma la costruzione.
+- Lo SBOM di Windows e macOS elenca ciò che si trova nel pacchetto, non l'intero ambiente di costruzione. L'immagine Docker porta una provenienza firmata (SLSA); il README mostra come verificarla.
+- Windows, macOS, AppImage e Docker contengono i testi di licenza di tutte le librerie incluse in `lizenzen-dritter.txt`; nel Flatpak si trovano nei metadati di ogni libreria.
+- Regole, modelli, preferenze e impostazioni sono leggibili solo da Lei e vengono scritti in un unico passo: se la scrittura si interrompe, il vecchio file resta intatto.
+- Il servizio locale non risponde più all'indirizzo `0.0.0.0`; su Linux e macOS una pagina web estranea poteva raggiungerlo così.
+- L'avvio verifica anche i pesi del modello rispetto al manifesto, non solo i file piccoli. Il pacchetto per Mac Intel, con il suo modello ONNX, è coperto da `SHA256SUMS`.
+- Per il pacchetto Mac Intel, il codice sorgente elenca tutte le falle note del suo PyMuPDF 1.28.2 e se MASCHERA può raggiungerle.
 
 ## Sotto il cofano
 
-- Il codice è suddiviso in parti più piccole (servizio, finestra, interfaccia), il pacchetto svizzero è sostituibile, e ogni funzione porta tipi verificati da mypy.
-- Nuovi test in un vero browser (Chromium): nessun errore nella console, parti nascoste davvero nascoste, focus da tastiera, larghezza da telefono senza scorrimento laterale. Copertura dei test: 79 %.
+- I rilievi dei controlli completi di **Google Gemini Neon** (in Antigravity), **Qwen3.8-27B** (in locale, in Unsloth Studio) e **Claude Opus 5.5** sono stati riprodotti e corretti con **Claude Code (Anthropic, Claude Opus 5.5)**, ciascuno con il proprio test.
+- Il lettore di documenti, l'avvio della finestra e il pacchetto svizzero sono suddivisi in parti più piccole e con un nome. ESLint ora verifica l'interfaccia, ruff più classi di regole, e diversi test richiamano il codice invece di cercare nel suo testo.
+- Il README mostra il flusso di lavoro come breve animazione.
+- Il sito ha una nuova pagina in quattro lingue su come proteggere i documenti da ChatGPT & Co.: [www.maschera.ch/it/proteggere-documenti-chatgpt/](https://www.maschera.ch/it/proteggere-documenti-chatgpt/).

@@ -1,0 +1,13 @@
+# Bau des Windows-Pakets auf GitHub (pakete.yml, Job `windows`).
+#
+# Die Laufzeit aus `requirements-paket.txt`, dazu das Fenster und der Bau.
+# torch kommt einzeln vom CPU-Index (WINDOWS.md Abschnitt 3); die Sperrliste
+# `sperre/windows.txt` fuehrt es deshalb nicht, `sperre/windows-torch.txt`
+# allein. Installiert wird nur aus den Sperrlisten (seit 2.8.0, G8);
+# erzeugt von `tools/paket/sperren.fish`.
+
+-r requirements-paket.txt
+pywebview>=6.2.1,<7       # festgelegt, siehe requirements-appimage.txt
+pyinstaller               # friert das Paket ein
+pystray                   # der Infobereich (WINDOWS.md)
+pillow                    # das Symbol im Infobereich

@@ -257,7 +257,7 @@ for _kod in ("utf-16-be", "gibt-es-nicht"):
 # die faellt an `file_size` aus dem ZIP-Verzeichnis — also wird die
 # Grenze fuer diesen einen Aufruf heruntergesetzt. Eine 65-MB-Probedatei
 # haette den Laeufer eine Minute lang beschaeftigt, um dasselbe zu sagen.
-import dokumente as _dok
+import core.dokumente.docx as _dok  # die Grenze gilt im Teilmodul
 _gross = baue("gross.docx", p("Nur ein Satz, aber ueber der Grenze."))
 _alt = _dok.DOCX_HOECHSTENS
 _dok.DOCX_HOECHSTENS = 10
@@ -464,7 +464,7 @@ check(docx_zu_text(_d17)[0] == "Erfunden Muster", "einziges word/Document.xml ab
 _R17 = ('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
         '<Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/'
         'relationships/{typ}" Target="{ziel}"{modus}/></Relationships>')
-def _teile17(name, extra, koerper=p("Text")):
+def _teile17(name, extra, koerper=p("Text")):  # noqa: B008 (ein fester Absatz, nie veraendert)
     _, h = docx_zu_text(baue(name, koerper, extra))
     return [t for x in h if x["schluessel"] == "nicht_gelesen" for t in x["werte"].get("teile", [])]
 _ext = ' TargetMode="External"'

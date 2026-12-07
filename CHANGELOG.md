@@ -1,5 +1,137 @@
 # Änderungen
 
+## 2.8.0 (7.12.2026)
+
+### Erkennung
+- Namen nach abgekürzten Anreden («M. Lenoir», «Fr. Meier», «Hrn. Zbinden», «RA Kurt
+  Bühler») sind eine Person, auch wenn das Modell sie eine Organisation nennt. Bisher blieben
+  sie lesbar, sobald Organisationen im Klartext standen; die Versionshinweise zu 2.7.0
+  versprachen das schon. Nach einer Anrede in der Mehrzahl gilt das auch für den zweiten
+  Namen («MM. Dubois et Favre», «Herren Meier und Graf»). Eine Prüfachse deckt 41 Formen in
+  vier Sprachen ab (Gegenprüfung 5.12.2026, G6).
+- Eine Anrede, die das Modell allein als Organisation erkennt («Frau», «Monsieur»), bleibt
+  lesbar (G7). Im Briefkopf, wo das Modell Anrede und Name als eine Organisation liefert,
+  wird die Anrede noch zu `[ORG_n]`, im ganzen Brief; kein Leck, folgt in der nächsten
+  Fassung (Gegenprüfung 7.12.2026, G12).
+- Bleiben nach dem Herauslösen eines Namens nur klein geschriebene Wörter übrig («M. Lenoir
+  wohnt»), werden sie nicht mehr als Organisation maskiert. Messung unverändert.
+- Lässt sich eine weitergeleitete Mail nicht entschlüsseln, sagt ein Hinweis das. Bisher lief
+  ihr Rohtext wortlos weiter, und die Namen darin waren nicht geprüft (G3).
+
+### Oberfläche
+- Lässt sich die Datei mit den Einstellungen nicht lesen, sagen die Einstellungen das. Bisher
+  galten still die Vorgaben, wie wenn es keine Datei gäbe (Gemini G7).
+- Wer Organisationen oder Funktionen dauerhaft im Klartext lässt, bekommt vorher einen
+  Hinweis: Das Modell zieht manche Namen in einen Treffer «Name, Funktion, Firma», und diese
+  Namen bleiben dann lesbar. Auf 2000 Übungstexten waren es 375 Namensteile (G13).
+- Professionellere Formulierungen in Menüs, Meldungen, Hilfe, Impressum, Willkommen und
+  im Startfenster, in allen vier Sprachen. Eine Prüfung hält die Form fest und erreicht jetzt
+  auch das Startfenster, dessen Texte in einer eigenen Datei stehen.
+- Italienische Knöpfe und Menüpunkte stehen im Infinitiv («Segnalare un problema»,
+  «Scaricare», «Cercare aggiornamenti»), wie auf Französisch und Deutsch. Die Befehlsform
+  wird von der Prüfung zurückgewiesen.
+
+- «Fehler melden» nennt in der Systeminfo die letzten fünf technischen Fehler: Uhrzeit,
+  Schlüssel und Art, nie ihren Text. Wer MASCHERA per Doppelklick startet, hat kein Terminal,
+  und diese Zeilen gingen bisher verloren. Sie liegen nur im Speicher und erscheinen nur
+  lokal (Gemini Ge24).
+
+### Aufbau
+
+- Der Dokumentleser ist ein Paket statt einer Datei mit 1974 Zeilen: `core/dokumente/` mit
+  je einem Teil für Gemeinsames, Mail, die PDF-Wache, den Leseprozess und Word. Alle Namen
+  bleiben unter `core.dokumente` erreichbar; der Leseprozess startet aus `leser.py` (Ge1).
+- Der Start des Fensters steht in benannten Schritten (Modell, Adresse, Dienst, Fenster,
+  Ablagefach) statt in einer Funktion mit 428 Zeilen (G1, Ge3).
+- `app/app.py` heisst jetzt `app/oberflaeche.py`. Der alte Name war derselbe wie der Ordner,
+  und `from app import …` traf je nach Umgebung das Modul oder den Ordner (Ge2).
+- Der Name des Länderpakets steht einmal, als `packs.VORGABE`; Packs werden als Ordner
+  gefunden. Dienst, Fenster und Werkzeuge folgen `MASCHERA_PACK`. Wortlisten der
+  Nachbearbeitung (Anreden, Titel, Gliederungs- und Firmenwörter, Rollenkürzel) liegen in
+  `packs/ch/nachbearbeitung.yaml`, «Häufig» und die Platzhalterfarben der Oberfläche in
+  `packs/ch/oberflaeche.yaml`. Werkzeuge mit `--pack` holen ihre Generatoren über den Pack.
+  Messung unverändert (Ge4, Opus G2).
+
+### Pakete
+- Die Pakete für Windows, macOS, AppImage und Docker installieren ihre Python-Abhängigkeiten
+  nur noch aus Sperrlisten (das Flatpak war schon mit Prüfsummen festgelegt): jede Fassung
+  fest, jedes Rad mit Prüfsumme (`tools/paket/sperre/`, erzeugt von `tools/paket/sperren.fish`).
+  Bisher holte derselbe Bau an zwei Tagen verschiedene Pakete, und ein ausgetauschtes Rad
+  wäre nicht aufgefallen (G8, Gemini Ge12). Der Windows-Bau läuft auf einer festen
+  Fassung des GitHub-Runners statt auf der jeweils neuesten und maskiert im Rauchtest dieselben
+  Referenzbriefe wie beide Mac-Pakete, Zeichen für Zeichen (Gemini Ge22).
+- Die SBOM von Windows und macOS kommt aus dem, was im Paket liegt, nicht mehr aus der
+  ganzen Bauumgebung (G9, Gemini Ge13).
+- Das Docker-Abbild trägt einen signierten Herkunftsnachweis (SLSA): welcher Workflow es
+  aus welchem Commit gebaut hat. Das README zeigt die Prüfung (G10).
+- Windows, macOS, AppImage und Docker tragen die Lizenztexte aller mitgelieferten
+  Python-Bibliotheken in `lizenzen-dritter.txt`, erzeugt beim Bau; im Flatpak stehen sie in
+  den Metadaten der einzelnen Bibliotheken. LIZENZ.md und das Impressum nennen PyTorch,
+  Flask, transformers und die Schriften mit Namen (Gemini Ge26).
+- Docker-Abbild und AppImage lassen das Paket `kernels` weg, wie schon Windows und macOS.
+  transformers 5.26 verlangt es, MASCHERA braucht es nicht: es lädt Rechenkerne aus dem Netz
+  nach, was MASCHERA ohnehin abschaltet. Auch der Export und der Vergleich des ONNX-Modells
+  für den Intel-Mac laden jetzt ohne; ein Probelauf auf GitHub brach dort ab.
+- Dependabot schlägt für das Intel-Mac-Paket kein PyMuPDF ab 2.0 mehr vor: Dafür gibt es kein
+  Rad für macOS x86_64, der Vorschlag hätte den Bau gebrochen.
+
+### Dokumentation
+- Die Webseite hat eine erste Themenseite, «Dokumente vor ChatGPT & Co. schützen», in
+  allen vier Sprachen. Jede Startseite verweist auf die Fassung ihrer Sprache. Eine Prüfung
+  hält Titel, Beschreibung, Sprachverweise und Anrede fest, auch auf den Startseiten; dabei
+  fiel eine französische Stelle auf, die noch duzte.
+- Paketgrössen in README und auf der Webseite stimmen wieder: Windows und macOS mit
+  Apple-Chip rund 1,5 GB, Flatpak rund 0,4 GB. Eine Prüfung hält README, README.de, Webseite
+  und Katalog untereinander gleich (G18).
+- Das README zeigt den Ablauf als kurzes GIF, auf Deutsch und Englisch, mit dem erfundenen
+  Beispiel der App. `tools/demo_gif.py` nimmt es mit leerer Konfiguration neu auf. Die
+  Bildschirmfotos und die Bilder des Willkommensschirms sind neu aufgenommen.
+
+### Prüfungen
+- Port-Wahl, Ablagefach und die Wache gegen σ-Vielfache werden aufgerufen, statt Wörter im
+  Quelltext zu suchen: der Start läuft gegen einen belegten Port, das Ablagefach entsteht mit
+  Qt ohne Bildschirm in allen vier Sprachen (Gegenprüfung G14, Qwen Qw18).
+- ESLint prüft die Oberfläche (`tools/eslint.config.mjs`, feste Fassung, ohne `package.json`).
+  Er fand eine nie gelesene Variable und eine überflüssige Ausnahme. Erklären zwei Teile
+  denselben Namen, bricht er ab: im Browser wäre das ein Fehler beim Laden (Gemini Ge10, Qwen
+  Qw2).
+- ruff prüft zusätzlich Bugbear und die Fehlerklassen von Pylint. Jeder Treffer ist einzeln
+  entschieden: `zip` im Kern verlangt gleich lange Seiten, ein unsichtbares Leerzeichen im
+  Quelltext steht als `\u200b` da (G5). CONTRIBUTING.md beschreibt den neuen Aufbau und die
+  Regeln (Qwen Qw17).
+- Der Abdeckungslauf misst die Typprüfung nicht mehr mit; sie startete mypy unter coverage
+  und kostete über eine Minute (Gemini G20). Zwei nie gelesene Parameter in `merge` und
+  `spannen_aus_paessen` sind entfernt (Gemini G8).
+- Der Testläufer zeigt bei einer übersprungenen Prüfung den ganzen Grund, nicht nur die
+  Überschrift davor. Die Prüfung langer Dokumente findet den Tokenizer auch im
+  Trainingsordner und läuft damit in jedem Klon mit Modell (G15).
+
+### Sicherheit
+
+- Im Fenster gehört die Schnittstelle nur noch der eigenen Oberfläche: Jeder Start erzeugt
+  einen Sitzungsschlüssel, die Oberfläche trägt ihn als geschütztes Cookie, und andere
+  Programme auf demselben Rechner bekommen 403. «Im Browser öffnen» nimmt den Schlüssel
+  mit. Server- und Browserbetrieb bleiben, wie sie waren (Qwen G8).
+- SECURITY.md nennt die Grenzen und den Weg, eine fehlerhafte Fassung zurückzuziehen
+  (Qwen G10).
+- Einstellungsdateien werden atomar geschrieben: erst eine Ersatzdatei, dann ausgewechselt.
+  Bricht das Schreiben ab, bleibt die alte Datei ganz (Gemini G16).
+- Der lokale Dienst antwortet nicht mehr auf den Namen `0.0.0.0`. Unter Linux und macOS
+  konnte eine fremde Webseite ihn über diese Adresse erreichen (Gemini G16).
+- Regeln, Vorlagen, Vorlieben und Einstellungen sind nur noch für den Anwender lesbar (Ordner
+  0700, Dateien 0600). Bisher entstanden sie mit den Vorgaberechten, meist für alle Benutzer
+  der Maschine lesbar. Mit `compose.yaml` ist `/tmp` im Container nicht mehr ausführbar (Ge16).
+- Der Start prüft auch die Gewichte des Modells gegen das Manifest, nicht nur die kleinen
+  Dateien. Die Prüfung läuft neben dem Laden und kostet kaum Zeit; ein ausgetauschtes
+  Gewicht bricht den Start ab (G11). Das Intel-Mac-Paket mit seinem ONNX-Modell ist
+  stattdessen über `SHA256SUMS` gedeckt.
+- Für das Intel-Mac-Paket stehen alle bekannten Lücken seiner PyMuPDF 1.28.2 mit ihrer
+  Erreichbarkeit im Kopf von `tools/paket/requirements-pdf-macos-intel.txt` und in EN-033;
+  das README nennt die zwei, die MASCHERA erreichen kann (G22).
+- Fehlermeldungen an die Oberfläche tragen nur noch den eigenen Satz, nicht den Text einer
+  Ausnahme (CodeQL «Information exposure through an exception»). Eine Prüfung in den
+  Oberflächentests baute einen regulären Ausdruck mit einem wirkungslosen Ersetzen (CodeQL).
+
 ## 2.7.0 (4.12.2026)
 
 ### Erkennung (Rückmeldung 2.12.2026)

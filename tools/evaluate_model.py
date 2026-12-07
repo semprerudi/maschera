@@ -45,7 +45,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True)
     ap.add_argument("--data", required=True)
-    ap.add_argument("--pack", default="ch")
+    from packs import aktiv
+    ap.add_argument("--pack", default=aktiv())
     ap.add_argument("--regeln", default=None,
                     help="eigene Regeln, Vorgabe ~/.config/maschera/regeln.yaml")
     ap.add_argument("--limit", type=int, default=0, help="0 = alle")
@@ -106,7 +107,7 @@ def main() -> int:
     print("Kette:", "nur Modell" if args.no_rules else "Modell + Regex + Pruefsummen")
     print(format_report(report, top=10))
 
-    for text, gold, pred in cases[:args.show]:
+    for text, _gold, pred in cases[:args.show]:
         print("\n" + "-" * 68)
         print(mask(text, pred, pack).text)
 

@@ -3,7 +3,7 @@
 
     gunicorn --workers 1 --threads 8 --bind 0.0.0.0:4141 app.wsgi:anwendung
 
-`app/app.py` startet den Flask-Entwicklungsserver, und der ist fuer einen
+`app/oberflaeche.py` startet den Flask-Entwicklungsserver, und der ist fuer einen
 Betrieb im Netz nicht gedacht. Hinter einem Reverse Proxy laeuft
 MASCHERA deshalb unter gunicorn.
 
@@ -33,15 +33,11 @@ from core import umgebung  # noqa: E402
 umgebung.abschotten()
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-# `app.app`, nicht `app`. `app/` liegt auf dem Suchpfad UND ist als
-# Namensraumpaket importierbar — `from app import …` ist damit zweideutig
-# und trifft je nach Umgebung die falsche Seite:
-#
-#     ImportError: cannot import name 'baue_mit_oberflaeche' from 'app'
-#
-# Ein `__init__.py` daneben machte es schlimmer: dann waere `app` sicher
-# das Paket und `app/app.py` nur noch ueber `app.app` erreichbar.
-from app.app import baue_mit_oberflaeche  # noqa: E402
+# Bis 2.7 hiess das Modul `app/app.py`, wie der Ordner: `from app import …`
+# war zweideutig (Ordner auf dem Suchpfad UND Namensraumpaket) und traf je
+# nach Umgebung die falsche Seite. Seit 2.8.0 heisst es `oberflaeche`
+# (Gemini Ge2), und die Frage stellt sich nicht mehr.
+from oberflaeche import baue_mit_oberflaeche  # noqa: E402
 from serve import VERSION, Zustand, wirt_warnung  # noqa: E402
 
 _modell = os.environ.get("MASCHERA_MODELL")
@@ -55,7 +51,7 @@ if not (_modell or _onnx or _ohne):
         "  Ohne Modell leckt jeder Name. Das ist kein Betriebszustand.")
 
 _zustand = Zustand(
-    os.environ.get("MASCHERA_PACK", "ch"),
+    None,                           # MASCHERA_PACK, sonst packs.VORGABE
     _modell, _onnx,
     int(os.environ.get("MASCHERA_MAX_LENGTH", "512")),
     os.environ.get("MASCHERA_REGELN") or None,

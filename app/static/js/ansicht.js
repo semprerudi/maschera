@@ -252,7 +252,7 @@ function zeichne() {
   // Knopfbeschriftung auf «Kopiert» steht. Er haengt am Dienst, nicht am
   // Zustand des Knopfes — genau beim Kopieren geht ja etwas hinaus.
   const warnsatz = s.onlineWarnung.replace("{}", dienstJetzt().name);
-  // Seit 2.0 steht hier kurz «Verlaesst dein Geraet» — die Zone, die vorher
+  // Seit 2.0 steht hier kurz «Verlaesst Ihr Geraet» — die Zone, die vorher
   // als Leiste ueber der Spalte stand, gleich neben dem Knopf, der hinaus-
   // schickt. Der lange Satz mit dem Dienst bleibt als Tooltip.
   $("onlinewarnung-text").textContent = s.zoneHinaus;

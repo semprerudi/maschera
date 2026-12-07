@@ -69,18 +69,26 @@ echo "── 3. Abhaengigkeiten nach usr/lib/python (mit Qt, rund 2 GB)"
 # torch EINZELN vom CPU-Index, ohne Abhaengigkeiten, als Datei mitgegeben;
 # alles andere nur von PyPI. Ein Zusatzindex haette fuer jedes Paket
 # gegolten (Dependency Confusion, Kopf von `requirements-paket.txt`).
+#
+# Installiert wird aus den Sperrlisten (seit 2.8.0, G8): jede Fassung fest,
+# jedes Rad mit sha256, `--require-hashes --no-deps`. Erzeugt von
+# `tools/paket/sperren.fish` aus `requirements-appimage.txt`.
 set -l TORCHRAD (mktemp -d)
 $BAU/usr/python/bin/python3 -m pip download --quiet --no-cache-dir \
-    --no-deps --index-url https://download.pytorch.org/whl/cpu \
-    "torch>=2.13" -d $TORCHRAD
+    --no-deps --require-hashes --index-url https://download.pytorch.org/whl/cpu \
+    -r tools/paket/sperre/linux-torch.txt -d $TORCHRAD
 or exit 1
 $BAU/usr/python/bin/python3 -m pip install --quiet --no-cache-dir \
-    --target $BAU/usr/lib/python \
-    -r tools/paket/requirements-appimage.txt $TORCHRAD/torch-*.whl
+    --target $BAU/usr/lib/python --no-deps --no-index $TORCHRAD/torch-*.whl
+or exit 1
+$BAU/usr/python/bin/python3 -m pip install --quiet --no-cache-dir \
+    --target $BAU/usr/lib/python --require-hashes --no-deps \
+    -r tools/paket/sperre/linux-appimage.txt
 or exit 1
 # PyMuPDF ohne Abhaengigkeiten, sonst kaeme onnxruntime mit (EN-033).
 $BAU/usr/python/bin/python3 -m pip install --quiet --no-cache-dir \
-    --target $BAU/usr/lib/python --no-deps -r requirements-pdf.txt
+    --target $BAU/usr/lib/python --require-hashes --no-deps \
+    -r tools/paket/sperre/pdf.txt
 or exit 1
 rm -rf $TORCHRAD
 
@@ -109,6 +117,12 @@ rm -rf $BAU/usr/python/lib/python3.*/site-packages/pip \
 for teil in (string match -rv '^#|^$' < tools/paket/ballast.txt)
     rm -rf $BAU/usr/lib/python/$teil
 end
+# `kernels` verlangt transformers 5.26, MASCHERA laedt ohne
+# (`use_kernels=False`, `USE_HUB_KERNELS=NO`). Mit dem Paket wollte
+# transformers bei jedem Laden Rechenkerne vom Hub holen. Dieselbe Liste wie
+# `AUSSCHLIESSEN` in windows_bauen.py und im Dockerfile.
+# Seit 2.8.0 fehlt es in der Sperrliste; die Zeile bleibt als Rueckhalt.
+rm -rf $BAU/usr/lib/python/kernels $BAU/usr/lib/python/kernels-*.dist-info
 echo "   ok    torch $torchfassung"
 
 echo "── 4. MASCHERA selbst"
@@ -144,6 +158,10 @@ find $BAU/usr/lib/maschera/runs/ch-v71f -type f '(' -name '*.bin' -o -name '*.pt
 # wer es weitergibt, gibt den Text mit. `tests/test_fenster.py` Punkt 12.
 mkdir -p $BAU/usr/share/licenses/maschera
 cp LICENSE LICENSE-AGPL-3.0.txt LIZENZ.md $BAU/usr/share/licenses/maschera/
+# Dazu die Lizenzen der Bibliotheken (seit 2.8.0, Ge26).
+$BAU/usr/python/bin/python3 tools/paket/drittlizenzen.py --pfad $BAU/usr/lib/python \
+    --aus $BAU/usr/share/licenses/maschera/lizenzen-dritter.txt
+or exit 1
 
 echo "── 5. Symbol und Eintrag"
 # `maske.svg` liegt in der Oberflaeche; AppImage will PNG.

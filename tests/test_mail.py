@@ -168,6 +168,7 @@ print("\n6. ⚠️ Ein Outlook-.msg wird als OLE2 erkannt und gelesen")
 import tempfile
 
 import dokumente as _D
+import core.dokumente.mail as _DM  # die inneren Namen der Mail-Teile
 
 # ⚠️ AN DER SIGNATUR, NICHT AN DER ENDUNG. Genau so kam sie beim Anwender
 # an: ein `.msg`, das `.eml` hiess. Ein kaputter Klumpen mit richtiger
@@ -211,18 +212,18 @@ _voll = _OleDoppel({
     "__substg1.0_0E04001F": "Support".encode("utf-16-le"),
     "__substg1.0_1000001F": RUMPF.encode("utf-16-le"),
 })
-check(_D._msg_strom(_voll, "1000") == RUMPF,
+check(_DM._msg_strom(_voll, "1000") == RUMPF,
       "der UTF-16-Rumpf kommt nicht zurueck")
-check(_D._msg_strom(_voll, "0037") == "Rueckfrage zum Dossier",
+check(_DM._msg_strom(_voll, "0037") == "Rueckfrage zum Dossier",
       "der Betreff kommt nicht zurueck")
-check(_D._msg_strom(_voll, "9999") == "",
+check(_DM._msg_strom(_voll, "9999") == "",
       "eine fehlende Eigenschaft liefert nicht leer")
 
 # ⚠️ Die 8-Bit-Fassung `001E` ist der andere Fall, den Outlook schreibt.
 _acht = _OleDoppel({"__substg1.0_1000001E": "Grüezi Müller".encode("cp1252")})
-check(_D._msg_strom(_acht, "1000") == "Grüezi Müller",
+check(_DM._msg_strom(_acht, "1000") == "Grüezi Müller",
       f"die 8-Bit-Fassung kommt falsch zurueck: "
-      f"{_D._msg_strom(_acht, '1000')!r}")
+      f"{_DM._msg_strom(_acht, '1000')!r}")
 
 # ⚠️ UND DIE GANZE FUNKTION, indem `olefile.OleFileIO` fuer die Dauer der
 # Pruefung durch den Doppelgaenger ersetzt wird. Damit laeuft `msg_zu_text`
@@ -392,8 +393,8 @@ _mitzeit = _OleDoppel({
     "__substg1.0_0C1A001F": "Hans Muster".encode("utf-16-le"),
     "__substg1.0_0C1F001F": "hans@muster.example".encode("utf-16-le"),
 })
-check(_D._msg_zeit(_mitzeit).startswith("28.11.2025 07:25"),
-      f".msg-Datum nicht gelesen: {_D._msg_zeit(_mitzeit)!r}")
+check(_DM._msg_zeit(_mitzeit).startswith("28.11.2025 07:25"),
+      f".msg-Datum nicht gelesen: {_DM._msg_zeit(_mitzeit)!r}")
 print("   OK   alle Textteile, weitergeleitete Kopfzeilen, Datum aus der Eigenschaftstabelle")
 
 print("\n10. Reply-To, Sender und Bcc; Binaeres ohne Endung")
@@ -476,7 +477,7 @@ _ole11 = _OleOrdner({
     "__attach_version1.0_#00000000/__substg1.0_3707001F": _u("ausweis.pdf"),
     "__substg1.0_1000001F": _u("Rumpf"),
 })
-_alt11 = _D.olefile_oeffnen if hasattr(_D, "olefile_oeffnen") else None
+_alt11 = _DM.olefile_oeffnen if hasattr(_DM, "olefile_oeffnen") else None
 import olefile as _of11
 _orig11 = _of11.OleFileIO
 _of11.OleFileIO = lambda *_a, **_k: _ole11
@@ -547,6 +548,17 @@ check("--BND" not in _d14.text and "Grueezi" in _d14.text, f".eml mit BOM roh ge
 check(any(h["schluessel"] == "anhang_uebersprungen" for h in _d14.hinweise),
       f"Anhang nicht gemeldet: {[h['schluessel'] for h in _d14.hinweise]}")
 print("   OK   BOM entfernt, MIME gelesen, Anhang gemeldet")
+
+print("\n15. Gegenpruefung 5.12.2026 (G3): unlesbare Weiterleitung wird gemeldet")
+# base64 mit falscher Auffuellung: `b64decode` wirft, und bis 2.7.0 lief der
+# Rohtext still weiter. Jetzt bleibt er, und ein Hinweis sagt es.
+_t15, _h15 = mail_zu_text(message_from_bytes(
+    b"From: a@b.example\r\nContent-Type: multipart/mixed; boundary=X\r\n\r\n--X\r\n"
+    b"Content-Type: message/rfc822\r\nContent-Transfer-Encoding: base64\r\n\r\n"
+    b"QUJDQQ\r\n--X--\r\n", policy=policy.default))
+check("mail_innen_unlesbar" in schluessel(_h15),
+      f"unlesbare Weiterleitung ohne Hinweis: {schluessel(_h15)}")
+print("   OK   Hinweis mail_innen_unlesbar")
 
 if uebersprungen:
     # ⚠️ `UEBERSPRUNGEN` am Zeilenanfang — `run_tests.py` erkennt den

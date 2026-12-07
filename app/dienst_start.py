@@ -1,4 +1,4 @@
-"""Der Start von der Kommandozeile, fuer `app/app.py` und `app/serve.py`.
+"""Der Start von der Kommandozeile, fuer `app/oberflaeche.py` und `app/serve.py`.
 
 Bis 2.7.0 stand derselbe Ablauf zweimal da, Zeile fuer Zeile: dieselben
 Argumente, dieselbe Pflicht zu einem Modell, dieselben Warnungen fuer einen
@@ -32,7 +32,8 @@ def starten(beschreibung: str, baue_app: Callable, pfad: str,
                     help="Release-Ordner mit model.onnx")
     ap.add_argument("--ohne-modell", action="store_true",
                     help="nur Stufe 1 und 2, Namen bleiben im Klartext")
-    ap.add_argument("--pack", default="ch")
+    ap.add_argument("--pack", default=None,
+                    help="Pack, sonst MASCHERA_PACK, sonst packs.VORGABE")
     ap.add_argument("--max-length", type=int, default=512)
     ap.add_argument("--regeln", default=None,
                     help="eigene Regeln, Vorgabe ~/.config/maschera/regeln.yaml")
@@ -40,6 +41,8 @@ def starten(beschreibung: str, baue_app: Callable, pfad: str,
     # ⚠️ Aus `core.einstellungen`, nicht als Zahl hier. Siehe dort.
     ap.add_argument("--port", type=int, default=einstellungen.VORGABE_PORT)
     args = ap.parse_args()
+    from packs import aktiv
+    args.pack = args.pack or aktiv()
 
     if not (args.model or args.onnx or args.ohne_modell):
         ap.error("Entweder --model, --onnx oder --ohne-modell angeben.")

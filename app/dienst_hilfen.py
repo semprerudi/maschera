@@ -19,7 +19,7 @@ from core.hinweise import hinweis
 # Bildern wird schnell gross; seit 23.11.2026 deshalb 25 MB statt 10. Das
 # haelt ein versehentlich abgelegtes Archiv weiter vom Speicher fern. Davor
 # liegen: Traefik mit 50 MB (`compose.traefik.yaml`), der Auspackschutz fuer
-# .docx mit 64 MB (`DOCX_HOECHSTENS` in `core/dokumente.py`).
+# .docx mit 64 MB (`DOCX_HOECHSTENS` in `core/dokumente/docx.py`).
 MAX_UPLOAD = 25 * 1024 * 1024
 
 
@@ -42,7 +42,12 @@ MAX_UPLOAD = 25 * 1024 * 1024
 # Namen, unter dem der Dienst erreichbar ist. `MASCHERA_WIRT=*` schaltet
 # die Pruefung ab — ausdruecklich, mit einem Zeichen, das kein Wirtsname
 # sein kann, nicht als Nebenwirkung einer leeren Variablen.
-WIRTE_LOKAL = ("127.0.0.1", "localhost", "::1", "0.0.0.0")
+# `0.0.0.0` steht NICHT darin: es ist eine Adresse zum Binden, kein Name,
+# den ein Browser fuer diesen Rechner schickt. Unter Linux und macOS
+# erreicht eine fremde Seite ueber `http://0.0.0.0:4141` trotzdem den
+# lokalen Dienst («0.0.0.0 Day»). Bis 2.7.0 antwortete er darauf mit 200
+# (Gegenpruefung Gemini 4.12.2026, G16).
+WIRTE_LOKAL = ("127.0.0.1", "localhost", "::1")
 
 
 def erlaubte_wirte() -> set[str] | None:

@@ -130,7 +130,7 @@ nenne die ausgelassenen.
   mit Wissen über Flask, Werkzeuge, die Kernfunktionen nachbauen)?
 - Grösse und Zuschnitt der Module: Welche Dateien sind zu gross oder tun zu
   viel (zum Beispiel `app/serve.py`, `app/static/js/`,
-  `core/dokumente.py`)? Zahlen nennen (Zeilen, Funktionen, längste
+  `core/dokumente/`)? Zahlen nennen (Zeilen, Funktionen, längste
   Funktion) und einen konkreten Schnitt vorschlagen.
 - Abhängigkeiten zwischen Modulen: Zyklen, globaler Zustand,
   Modulvariablen, die beim Import arbeiten.

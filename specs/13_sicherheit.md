@@ -24,6 +24,13 @@
 | `PUT /api/vorlagen` | `vorlagen.json` |
 | `PUT /api/einstellungen` | `einstellungen.json` |
 
+Seit 2.8.0 schreiben alle vier über `pfade.schreibe_privat()`: der eigene Ordner bekommt
+die Rechte 0700, jede Datei 0600, auch eine schon vorhandene. Regeln und Vorlagen können
+Namen tragen. Ein eigener Pfad für `--regeln` behält die Rechte seines Ordners. Im
+Container ist das Dateisystem schreibgeschützt, `/tmp` ein tmpfs mit `noexec`, `nosuid`
+und `nodev`, ohne Fähigkeiten und ohne neue Rechte (`compose.yaml`,
+`compose.traefik.yaml`). Prüfung: T-API-39, T-FENSTER-43.
+
 ⚠️ **Der zweite Satz ist der wichtigere:** kein Dokumentinhalt, kein
 Wörterbuch, kein Protokoll. Eine hochgeladene Datei liegt nur für die Dauer des Lesens in
 einem temporären Verzeichnis. Ein weiterer Fall, der
@@ -47,6 +54,7 @@ nachgeholtes Modell liegt unter `~/.local/share/maschera/modelle/`.
 | Eingeschleuster Code schickt Text fort | Kein `innerHTML` mit Serverdaten, kein `eval`, keine Inline-Skripte, dazu Content Security Policy auf jeder Antwort |
 | Fremde Webseite spricht den lokalen Dienst an (DNS Rebinding) | Wirtsprüfung auf **allen** Endpunkten. `MASCHERA_WIRT` nennt weitere Namen, `*` schaltet sie mit lauter Warnung ab |
 | Fremde Webseite im selben Browser schickt ein Formular (CSRF) | `POST` und `PUT` nur mit `Sec-Fetch-Site: same-origin` oder `none`, sonst mit passendem `Origin`. Sonst 403 `fremde_seite` (seit 2.5.1, T-API-31) |
+| Anderes Programm auf demselben Rechner spricht den Dienst des Fensters an | Sitzungsschlüssel je Start: Cookie `HttpOnly`/`SameSite=Strict`, sonst 403 `sitzung_fehlt` auf allen `/api/`-Endpunkten (seit 2.8.0, T-API-40). Grenze: ein Programm desselben Benutzers kann den Speicher des Fensters lesen; Server- und Browserbetrieb haben keinen Schlüssel |
 | Dienst ist im Netz erreichbar | Vorgabe `127.0.0.1`. `0.0.0.0` warnt, im Netz nur mit Anmeldung davor |
 | Pfadausbruch beim Hochladen | Der Dateiname wird nie zum Pfad, auch keine Gerätenamen unter Windows |
 | Fehlermeldungen verraten Serverdaten | Antworten nennen den Text einer Ausnahme nicht, er steht nur im Protokoll. Meldungen der Dokumentleser nennen nur den Dateinamen, nie den Pfad |
@@ -54,11 +62,11 @@ nachgeholtes Modell liegt unter `~/.local/share/maschera/modelle/`.
 | Präpariertes Word-XML (DTD, Entities, ZIP-Bombe, Verschachtelung) | Gelesen wird seit 2.5.1 in einem eigenen Prozess mit Zeitgrenze (Speichergrenze unter Linux und in Docker), verschachtelte Tabellen werden nicht mehr vervielfacht, mehr als 200 Ebenen abgewiesen. Eine DTD wird im ganzen Dokumentteil gesucht, auch in UTF-16, und abgewiesen. Ausgepackt wird höchstens 64 MB, stückweise und mit harter Grenze, denn die Grössenangabe im ZIP lässt sich fälschen. Kaputtes XML bricht mit Meldung ab |
 | Ein Leser übersieht einen Scan | Scan ohne Textebene ist ein Fehler mit Begründung, keine leere Meldung |
 | Besonders schützenswerte Daten werden versehentlich Klartext | Tags mit `bspd` verlangen `auch_bspd` |
-| Gefälschtes Modell | Fester Commit, Prüfsumme je Datei, nur `safetensors` |
-| Gefälschtes Paket | SHA256SUMS, SBOM, Signatur des Docker-Abbilds mit cosign |
+| Gefälschtes Modell | Fester Commit, Prüfsumme je Datei beim Holen und bei jedem Start, seit 2.8.0 samt Gewichten (läuft neben dem Laden), nur `safetensors`. Geprüft wird ein Ordner mit dem Namen des Manifests; eigene Trainingsläufe nicht. Das ONNX-Modell des Intel-Pakets liegt im Paket neben dem Code und ist wie dieser über `SHA256SUMS` gedeckt |
+| Gefälschtes Paket | SHA256SUMS, SBOM, Signatur des Docker-Abbilds mit cosign. Seit 2.8.0 Sperrlisten mit Prüfsummen für jedes Python-Paket, die SBOM von Windows und macOS aus dem eingepackten Inhalt und ein signierter Herkunftsnachweis am Abbild (NFA-083) |
 | Veraltete Systembibliotheken im Docker-Abbild | Jeder Bau holt die Sicherheitsupdates von Debian (`apt-get upgrade`), pip ist entfernt. Vor dem Release prüft trivy das Abbild: von Hand im Routine-Check und seit 2.6.0 im Release-Workflow, wo eine Lücke mit Korrektur (hoch oder kritisch) das Release anhält, bevor das Abbild einen Namen bekommt |
 | Dependency Confusion | Keine zusätzliche Paketquelle. torch kommt einzeln als Datei ohne Abhängigkeiten, alles andere nur von PyPI |
-| Präpariertes PDF greift den Decoder an (CVE-2026-111497) | Drei Stufen in `core/dokumente.py`: Brotli-Namen vor dem Öffnen überschreiben, verdeckte Filter abweisen (auch jedes `/F` mit Verweis im Kopf eines Stroms, seit 2.5.1), Objekte und Ströme vor dem Textauszug prüfen. Seit 2.5.1 dahinter PyMuPDF 2.2 mit Brotli 1.2.1 und ein eigener Prozess mit Zeitgrenze und, unter Linux und in Docker, Speichergrenze, siehe EN-033 |
+| Präpariertes PDF greift den Decoder an (CVE-2026-111497) | Drei Stufen in `core/dokumente/` (`pdf.py`, `leser.py`): Brotli-Namen vor dem Öffnen überschreiben, verdeckte Filter abweisen (auch jedes `/F` mit Verweis im Kopf eines Stroms, seit 2.5.1), Objekte und Ströme vor dem Textauszug prüfen. Seit 2.5.1 dahinter PyMuPDF 2.2 mit Brotli 1.2.1 und ein eigener Prozess mit Zeitgrenze und, unter Linux und in Docker, Speichergrenze, siehe EN-033 |
 | Telemetrie einer Bibliothek | PyMuPDF nur als Kern (`requirements-pdf.txt` mit `--no-deps`), ohne die Zusatzpakete mit onnxruntime. Abgeschaltet und per Prüfung festgehalten. onnxruntime ist nur im Mac-Paket für Intel, dort mit `ORT_DISABLE_TELEMETRY`. Hugging Face ist an allen Einstiegen offline geschaltet |
 | Personendaten im öffentlichen Repository | Echte Dokumente liegen ausserhalb des Baums. Eine Wache prüft Pfade, Namen und interne Dateien vor jeder Veröffentlichung |
 

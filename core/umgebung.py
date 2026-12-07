@@ -1,6 +1,6 @@
 """Schalter, die vor jedem fremden Import stehen muessen (seit 2.7.0 hier).
 
-Bis 2.7.0 stand derselbe Block in allen vier Einstiegen (`app/app.py`,
+Bis 2.7.0 stand derselbe Block in allen vier Einstiegen (`app/oberflaeche.py`,
 `app/serve.py`, `app/fenster.py`, `app/wsgi.py`; Gesamtanalyse G4). Eine
 Kopie, die einen Schalter nicht nachgetragen bekommt, schickt auf genau
 diesem Weg wieder etwas hinaus.

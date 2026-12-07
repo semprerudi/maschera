@@ -40,7 +40,7 @@ except ImportError:
     print("UEBERSPRUNGEN: Flask nicht installiert.")
     raise SystemExit(0)
 
-from app import baue_mit_oberflaeche
+from oberflaeche import baue_mit_oberflaeche
 from serve import Zustand
 
 ORDNER = tempfile.TemporaryDirectory()
@@ -613,7 +613,7 @@ def _zeichnung_stand(pfad: Path) -> float:
     if jetzt != _ohne_kommentare(kopf.stdout):
         return pfad.stat().st_mtime
     eintraege = [z.split() for z in verlauf.stdout.split("\n") if z.strip()]
-    for (h, zeit), naechster in zip(eintraege, eintraege[1:] + [None]):
+    for (h, zeit), naechster in zip(eintraege, eintraege[1:] + [None], strict=True):
         if naechster is None:
             return float(zeit)
         davor = git("show", f"{naechster[0]}:{rel}")

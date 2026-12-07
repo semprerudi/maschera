@@ -382,7 +382,7 @@ START_SAETZE = {
         "erster": "Der erste Start dauert etwas länger.",
         "w_titel": "Willkommen",
         "w_text": "MASCHERA ersetzt Personendaten in einem Text durch "
-                  "Platzhalter, damit du ihn einem KI-Werkzeug geben "
+                  "Platzhalter, damit Sie ihn einem KI-Werkzeug geben "
                   "kannst, ohne die Daten preiszugeben. Die Antwort setzt "
                   "MASCHERA anschliessend wieder zurück.",
         "w_sprache": "Sprache",
@@ -415,7 +415,7 @@ START_SAETZE = {
         "m_f_nicht_gefunden":
             "Nicht gefunden (HTTP {code}). Die Adresse im Manifest stimmt nicht.",
         "m_f_gegenstelle":
-            "Die Gegenstelle hat ein Problem (HTTP {code}), nicht du. Später nochmals.",
+            "Die Gegenstelle hat ein Problem (HTTP {code}), nicht bei Ihnen. Bitte später nochmals versuchen.",
         "m_f_http":
             "Unerwartete Antwort (HTTP {code}).",
         "m_f_keine_verbindung":
@@ -432,7 +432,7 @@ START_SAETZE = {
         "erster": "Le premier démarrage prend un peu plus de temps.",
         "w_titel": "Bienvenue",
         "w_text": "MASCHERA remplace les données personnelles d’un texte "
-                  "par des marqueurs, pour que tu puisses le confier à un "
+                  "par des marqueurs, pour que vous puissiez le confier à un "
                   "outil d’IA sans divulguer ces données. MASCHERA "
                   "rétablit ensuite les valeurs dans la réponse.",
         "w_sprache": "Langue",
@@ -465,11 +465,11 @@ START_SAETZE = {
         "m_f_nicht_gefunden":
             "Introuvable (HTTP {code}). L’adresse du manifeste est fausse.",
         "m_f_gegenstelle":
-            "Le serveur distant a un problème (HTTP {code}), pas toi. Réessaie plus tard.",
+            "Le serveur distant a un problème (HTTP {code}), pas vous. Réessayez plus tard.",
         "m_f_http":
             "Réponse inattendue (HTTP {code}).",
         "m_f_keine_verbindung":
-            "Pas de connexion. Vérifie le réseau et réessaie.",
+            "Pas de connexion. Vérifiez le réseau et réessayez.",
         "m_f_nicht_schreibbar":
             "Impossible d’écrire {datei} : disque plein ou pas de droits d’écriture ?",
         "m_f_unvollstaendig":
@@ -482,7 +482,7 @@ START_SAETZE = {
         "erster": "Il primo avvio richiede un po’ più di tempo.",
         "w_titel": "Benvenuto",
         "w_text": "MASCHERA sostituisce i dati personali di un testo con "
-                  "segnaposto, così puoi darlo a uno strumento di IA "
+                  "segnaposto, così può darlo a uno strumento di IA "
                   "senza rivelarli. Poi MASCHERA ripristina i valori "
                   "nella risposta.",
         "w_sprache": "Lingua",
@@ -500,7 +500,7 @@ START_SAETZE = {
         "m_kosten": "Verranno scaricati circa {gb} GB. Con rete mobile "
                     "e/o roaming possono sorgere costi di trasmissione "
                     "reali.",
-        "m_holen": "Scarica ora",
+        "m_holen": "Scaricare ora",
         "m_spaeter": "Più tardi",
         "m_laedt": "Download e verifica in corso …",
         "m_ende": "Senza modello non si lavora. MASCHERA si chiude e "
@@ -516,16 +516,16 @@ START_SAETZE = {
         "m_f_nicht_gefunden":
             "Non trovato (HTTP {code}). L’indirizzo nel manifesto non è corretto.",
         "m_f_gegenstelle":
-            "Il server remoto ha un problema (HTTP {code}), non tu. Riprova più tardi.",
+            "Il server remoto ha un problema (HTTP {code}), non Lei. Riprovi più tardi.",
         "m_f_http":
             "Risposta inattesa (HTTP {code}).",
         "m_f_keine_verbindung":
-            "Nessuna connessione. Controlla la rete e riprova.",
+            "Nessuna connessione. Controlli la rete e riprovi.",
         "m_f_nicht_schreibbar":
             "Impossibile scrivere {datei}: disco pieno o mancano i permessi di scrittura?",
         "m_f_unvollstaendig":
             "Dopo il download manca qualcosa. Non è stato preso nulla.",
-        "m_abbrechen": "Annulla",
+        "m_abbrechen": "Annullare",
     },
     "en": {
         "unter": "Local masking for Swiss documents",
@@ -619,7 +619,7 @@ def startseite(schritt: str = "s_laden", modell: dict | None = None) -> str:
     # Die ausdrueckliche Farbwahl gilt auch hier. Sonst folgte der
     # Startbildschirm dem System, waehrend die Oberflaeche dahinter die Wahl
     # des Anwenders traegt, und es gaebe einen hellen Blitz. Dieselbe
-    # Ueberlegung wie in der Wurzelroute in `app/app.py`.
+    # Ueberlegung wie in der Wurzelroute in `app/oberflaeche.py`.
     try:
         from core import einstellungen as _e
         thema = _e.lade().get("thema", "automatisch")

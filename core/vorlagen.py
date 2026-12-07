@@ -142,8 +142,7 @@ def kaputt() -> bool:
 
 def speichere(roh: Any) -> Path:
     liste = pruefe(roh)
-    pfad().parent.mkdir(parents=True, exist_ok=True)
-    pfad().write_text(
-        json.dumps({"vorlagen": liste}, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8")
+    pfade.schreibe_privat(
+        pfad(),
+        json.dumps({"vorlagen": liste}, ensure_ascii=False, indent=2) + "\n")
     return pfad()

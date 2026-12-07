@@ -10,7 +10,7 @@ import sys
 from flask import Flask, jsonify, request
 
 from core import neueste
-from dienst_antworten import fehler
+from dienst_antworten import ereignisse, fehler, merke
 from dienst_hilfen import (MAX_UPLOAD, WIRTE_LOKAL, _hinweise_ohne_modell, kurzpfad, paketart, wirt_von)
 from typing import TYPE_CHECKING
 
@@ -52,6 +52,10 @@ def registriere(app: Flask, z: Zustand, VERSION: str) -> None:
             "paket": paketart(),
             "system": f"{platform.system()} {platform.machine()}",
             "python": platform.python_version(),
+            # Die letzten technischen Fehler (seit 2.8.0, Ge24), ohne Text.
+            # Nur unter einem lokalen Namen: auf einem geteilten Server
+            # gehoeren die Fehler anderer nicht in die eigene Systeminfo.
+            "ereignisse": ereignisse() if wirt_von(request.host) in WIRTE_LOKAL else [],
         })
 
     # -- Neueste Fassung ----------------------------------------------------
@@ -75,14 +79,17 @@ def registriere(app: Flask, z: Zustand, VERSION: str) -> None:
             fassung = neueste.nachsehen(holen)
         except neueste.NichtErreichbar as e:
             print(f"Nach Updates suchen: {e}", file=sys.stderr, flush=True)
+            merke("neueste_nicht_erreichbar", e)
             return fehler("GitHub ist nicht erreichbar.", 503,
                           schluessel="neueste_nicht_erreichbar")
         except neueste.Begrenzt as e:
             print(f"Nach Updates suchen: {e}", file=sys.stderr, flush=True)
+            merke("neueste_begrenzt", e)
             return fehler("GitHub begrenzt gerade die Abfragen.", 503,
                           schluessel="neueste_begrenzt")
         except neueste.Unlesbar as e:
             print(f"Nach Updates suchen: {e}", file=sys.stderr, flush=True)
+            merke("neueste_unlesbar", e)
             return fehler("Die Antwort von GitHub war nicht lesbar.", 502,
                           schluessel="neueste_unlesbar")
         return jsonify({"aktuell": VERSION, "neueste": fassung,
@@ -99,16 +106,21 @@ def registriere(app: Flask, z: Zustand, VERSION: str) -> None:
         sprache = request.args.get("sprache", "de")
         try:
             bez = z.pack.get_bezeichnungen(sprache)
-        except ValueError as e:
-            return fehler(str(e), schluessel="sprache_unbekannt",
+        except ValueError:
+            return fehler(f"Unbekannte Sprache: {sprache}",
+                          schluessel="sprache_unbekannt",
                           sprache=sprache,
                           moeglich=", ".join(z.pack.SPRACHEN))
         schwellen = z.pack.get_thresholds()
         gruppen = z.pack.get_gruppen()
         gruppe_von = {t: g for g, liste in gruppen.items() for t in liste}
+        # Haeufige Tags und Platzhalterfarben vom Pack (seit 2.8.0, Ge4).
+        oberflaeche = z.pack.get_oberflaeche()
+        farben = oberflaeche["farben"]
         return jsonify({
             "gruppen": [{"gruppe": g, "tags": liste}
                         for g, liste in gruppen.items()],
+            "haeufig": oberflaeche["haeufig"],
             "label_hash": z.pack.get_label_hash(),
             "sprache": sprache,
             "sprachen": list(z.pack.SPRACHEN),
@@ -124,6 +136,7 @@ def registriere(app: Flask, z: Zustand, VERSION: str) -> None:
                     "pruefsumme": t.override == "checksum",
                     "schwelle": schwellen.get(t.tag),
                     "gruppe": gruppe_von.get(t.tag),
+                    "farbe": farben.get(t.tag),
                 }
                 for t in z.pack.get_tags()
             ],

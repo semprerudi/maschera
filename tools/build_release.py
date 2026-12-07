@@ -32,7 +32,8 @@ Ergebnis in `out/`:
 """
 from __future__ import annotations
 
-import argparse, json, sys
+import argparse, importlib, json, sys
+from itertools import pairwise
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -69,7 +70,8 @@ def main() -> int:
     ap.add_argument("--out", default="release/ch")
     ap.add_argument("--data", default=None,
                     help="dataset.jsonl, bestimmt das beschnittene Vokabular")
-    ap.add_argument("--pack", default="ch")
+    from packs import aktiv
+    ap.add_argument("--pack", default=aktiv())
     ap.add_argument("--no-trim", action="store_true")
     ap.add_argument("--no-quantize", action="store_true")
     ap.add_argument("--verify", action="store_true",
@@ -100,7 +102,10 @@ def main() -> int:
     # Graph fuer jede Laenge und jedes Gerät derselbe, und onnxruntime braucht
     # keine Sonderoperatoren.
     model = AutoModelForTokenClassification.from_pretrained(
-        ckpt, use_safetensors=True, attn_implementation="eager")
+        ckpt, use_safetensors=True, attn_implementation="eager",
+        # Wie core/inference.py: ohne die Angabe bricht transformers 5.26
+        # ab, wenn das Paket `kernels` fehlt (Job onnx-export, 7.12.2026).
+        use_kernels=False)
     before = sum(p.numel() for p in model.parameters())
     print(f"Checkpoint: {before/1e6:.0f}M Parameter, "
           f"Vokabular {model.config.vocab_size}")
@@ -135,7 +140,8 @@ def main() -> int:
         words = []
         # Nicht glob("*.json") — `_fingerabdruck.json` hat kein `entries`. Die
         # Konvention steht in `nomenklaturdateien()`.
-        from packs.ch.nomenclatures.build import nomenklaturdateien
+        nomenklaturdateien = importlib.import_module(
+            f"packs.{a.pack}.nomenclatures.build").nomenklaturdateien
         dist = (Path(__file__).resolve().parent.parent
                 / f"packs/{a.pack}/nomenclatures/dist")
         for datei in nomenklaturdateien(dist):
@@ -244,9 +250,9 @@ def main() -> int:
 
         print(f"\n  {'':<14}{'Micro-F1':>10}{'Lecks':>8}"
               f"{'Uebermask':>11}")
-        for name, f1, lecks, over, gold in zeilen:
+        for name, f1, lecks, over, _gold in zeilen:
             print(f"  {name:<14}{f1:>10.4f}{lecks:>8}{over:>11}")
-        for a_, b_ in zip(zeilen, zeilen[1:]):
+        for a_, b_ in pairwise(zeilen):
             print(f"  {'  ' + a_[0] + ' -> ' + b_[0]:<14}"
                   f"{b_[1] - a_[1]:>+10.4f}{b_[2] - a_[2]:>+8}"
                   f"{b_[3] - a_[3]:>+11}")

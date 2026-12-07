@@ -90,9 +90,9 @@ gedacht wurde; suche, woran nicht.
 
 | Bereich | Wo | Wonach |
 |---|---|---|
-| `pdf` | `core/dokumente.py` (PDF), `tests/test_scan_pdf.py` | ob die Vorprüfung auf Brotli-komprimierte Ströme jede Schreibweise erkennt (Proben nur mit kurzen, kaputten Daten wie in `test_scan_pdf.py`), Scans ohne Textebene, still ausgelassene Inhalte |
-| `word` | `core/dokumente.py` (DOCX) | Grössen- und Tiefengrenzen, DTD, Teile, die still wegfallen |
-| `mail` | `core/dokumente.py` (eml, msg, mbox) | Teile und Kopfzeilen, die still wegfallen, Kodierungen |
+| `pdf` | `core/dokumente/pdf.py`, `core/dokumente/leser.py`, `tests/test_scan_pdf.py` | ob die Vorprüfung auf Brotli-komprimierte Ströme jede Schreibweise erkennt (Proben nur mit kurzen, kaputten Daten wie in `test_scan_pdf.py`), Scans ohne Textebene, still ausgelassene Inhalte |
+| `word` | `core/dokumente/docx.py` | Grössen- und Tiefengrenzen, DTD, Teile, die still wegfallen |
+| `mail` | `core/dokumente/mail.py`, `core/dokumente/__init__.py` (mbox) | Teile und Kopfzeilen, die still wegfallen, Kodierungen |
 | `api` | `app/serve.py` | jeder Endpunkt mit falschen Typen, Grössen, Köpfen, fremder Herkunft |
 | `muster` | `packs/ch/patterns.yaml`, `core/detectors.py` | Schweizer Schreibweisen in vier Sprachen, die durchrutschen oder halb maskiert werden, **mit** Modell gemessen |
 | `regeln` | `core/user_rules.py` | eigene Regeln, die nicht tun, was ihre Beschreibung sagt, Rückwandlung |

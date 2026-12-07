@@ -194,8 +194,8 @@ for _lauf in range(200):
     _belegt = Belegung()                  # das, was wirklich laeuft
     _alt: list[tuple[int, int]] = []      # der alte Weg, unveraendert
 
-    def _frei_alt(a: int, b: int) -> bool:
-        return not any(a < e and s < b for s, e in _alt)
+    def _frei_alt(a: int, b: int, alt: list[tuple[int, int]] = _alt) -> bool:
+        return not any(a < e and s < b for s, e in alt)
 
     # ⚠️ Die Eingabe darf sich UEBERLAPPEN — sonst prueft der Vergleich
     # genau den Fall nicht, wegen dem verschmolzen wird.

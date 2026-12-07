@@ -56,7 +56,9 @@ haben dasselbe Muster?*
 - Jede Bedienung bekommt ein Zeichen.
 - Keine Gedankenstriche in Texten für Menschen. Eine Erklärung sagt zuerst, was
   man tun kann.
-- Anrede in der Du-Form (fr `tu`, it `tu`).
+- Anrede in der Sie-Form (fr `vous`, it `Lei`). `tests/test_api.py` Punkt 21c weist
+  jede Du-Form in den Texten der Oberfläche und des Startfensters zurück; der Beispielbrief
+  ist ein Dokument und ausgenommen.
 - Die Kennung im Namen heisst **CH**, im Schriftzug MAS·CH·ERA.
 - Unterstützt werden Deutsch, Französisch, Italienisch und Englisch. Rätoromanisch
   fehlt, und so steht es auch überall nach aussen.

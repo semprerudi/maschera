@@ -28,7 +28,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from core.alignment import align, decode
-from packs.ch.generators.injector import generate
 from packs import load_pack
 
 # Zeichen und Formen, bei denen es erfahrungsgemaess knirscht
@@ -113,9 +112,9 @@ def main() -> int:
 
     # --- 4. Round-Trip ueber echte Beispiele -------------------------------
     print(f"\n4. Round-Trip mit echten Offsets, {args.n} Beispiele")
-    pack = load_pack("ch")
+    pack = load_pack()
     labels = list(pack.get_labels())
-    examples = generate(args.n, seed=31337)
+    examples = pack.get_injector().generate(args.n, seed=31337)
 
     bad, conflicts, dropped, weiter = 0, 0, 0, 0
     lengths: list[int] = []
@@ -145,7 +144,7 @@ def main() -> int:
             #
             # Fehlt dagegen ein Zeichen oder stimmt der Inhalt nicht, bleibt etwas im
             # Klartext stehen — ein Platzhalter, der Vollstaendigkeit vortaeuscht.
-            paare = [(w, g) for w, g in zip(want, got) if w != g]
+            paare = [(w, g) for w, g in zip(want, got, strict=False) if w != g]
             inhalt = [
                 (w, g) for w, g in paare
                 if not (w[0] == g[0] and w[1] in g[1] and len(g[1]) > len(w[1]))

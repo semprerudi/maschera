@@ -228,14 +228,14 @@ def je_dokument(cases, meta, pack, ohne=None) -> str:
     z.append("JE DOKUMENT")
     z.append(f"{'Dokument':<18}{'Spr':>4}{'Typ':>16}{'Zeich':>7}"
              f"{'Gold':>6}{'Leck':>6}{'Leckrate':>10}{'F1':>8}{'Uebermask':>11}")
-    for fall, (kennung, lang, typ, zeichen) in zip(cases, meta):
+    for fall, (kennung, lang, typ, zeichen) in zip(cases, meta, strict=False):
         gold, rate, f1, lecks, over = _kennzahlen([fall], pack, ohne)
         z.append(f"{kennung:<18}{lang:>4}{typ[:15]:>16}{zeichen:>7}"
                  f"{gold:>6}{lecks:>6}{100*rate:>9.2f} %{f1:>8.3f}{over:>11}")
 
     for titel, stelle in (("NACH SPRACHE", 1), ("NACH DOKUMENTTYP", 2)):
         gruppen: dict[str, list] = {}
-        for fall, m in zip(cases, meta):
+        for fall, m in zip(cases, meta, strict=False):
             gruppen.setdefault(m[stelle], []).append(fall)
         if len(gruppen) < 2:
             continue
@@ -301,7 +301,7 @@ def lecks_ohne_wert(cases, meta, pack, ohne=None) -> int:
     zahl = 0
     print(f"{'Dokument':<18} {'Tag':<12} {'Start':>6} {'Ende':>6} "
           f"{'offen':>7}  Vorhersagen dort (Tag, rel. Anfang..Ende)")
-    for (text, gold, pred), m in zip(cases, meta):
+    for (text, gold, pred), m in zip(cases, meta, strict=False):
         for g in gold:
             if actions.get(g.tag) != "mask":
                 continue
@@ -330,7 +330,7 @@ def lecks_ohne_wert(cases, meta, pack, ohne=None) -> int:
     # Uebermaskierung je vorhergesagtem Tag: maskierende Spannen ohne jede
     # Goldspanne darunter. Nur Zahlen, kein Wert.
     ueber: dict[str, int] = {}
-    for (text, gold, pred), m in zip(cases, meta):
+    for (_text, gold, pred), _m in zip(cases, meta, strict=False):
         for p in pred:
             if actions.get(p.tag) == "mask" and not any(
                     g.start < p.end and p.start < g.end for g in gold):
@@ -344,7 +344,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default=None)
     ap.add_argument("--onnx", default=None)
-    ap.add_argument("--pack", default="ch")
+    from packs import aktiv
+    ap.add_argument("--pack", default=aktiv())
     ap.add_argument("--regeln", default=None,
                     help="eigene Regeln, Vorgabe ~/.config/maschera/regeln.yaml")
     ap.add_argument("--max-length", type=int, default=512)
@@ -441,7 +442,7 @@ def main() -> int:
     print()
     print(je_dokument(cases, meta, pack, ohne))
 
-    for text, gold, pred in cases[:args.zeige]:
+    for text, _gold, pred in cases[:args.zeige]:
         print("\n" + "-" * 74)
         print(mask(text, pred, pack).text)
 

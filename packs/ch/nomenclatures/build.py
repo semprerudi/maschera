@@ -270,7 +270,7 @@ def build_ortschaften() -> tuple[str, list[dict], dict] | None:
         plz = read_csv_column(path, ["PLZ", "PLZ4", "Postleitzahl", "NPA", "ZIP"])
     except SystemExit:
         plz = [""] * len(names)
-    records = [{"name": n, "plz": p.strip()} for n, p in zip(names, plz) if n]
+    records = [{"name": n, "plz": p.strip()} for n, p in zip(names, plz, strict=True) if n]
 
     # Wache gegen verschmolzene Zeilen: traegt ein CSV-Feld einen
     # Zeilenumbruch oder ist ein Anfuehrungszeichen unpaarig, haengt der Leser
@@ -558,7 +558,7 @@ def build_strassen() -> tuple[str, list[dict], dict] | None:
     # allen genannten Ortschaften.
     paare = re.compile(r"(\d{4})\s+([^,;]+?)(?=\s*[,;]\s*\d{4}|\s*$)")
     records = []
-    for n, z, o in zip(names, plz, ort):
+    for n, z, o in zip(names, plz, ort, strict=True):
         if not n:
             continue
         treffer = paare.findall(z or "")

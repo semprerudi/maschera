@@ -196,6 +196,9 @@ def main() -> int:
     # unter AGPL-3.0 (LIZENZ.md). Bis 2.5.0 fehlten sie (Gegenpruefung 28.11.2026).
     for lizenz in ("LICENSE", "LICENSE-AGPL-3.0.txt", "LIZENZ.md"):
         argumente += ["--add-data", f"{WURZEL / lizenz}{trenner}lizenzen"]
+    # Dazu die Lizenzen der Bibliotheken (seit 2.8.0, Ge26).
+    wb.drittlizenzen(BAU / "lizenzen-dritter.txt")
+    argumente += ["--add-data", f"{BAU / 'lizenzen-dritter.txt'}{trenner}lizenzen"]
     import PyInstaller.__main__
     PyInstaller.__main__.run(argumente)
 

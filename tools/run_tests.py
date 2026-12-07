@@ -32,6 +32,7 @@ SUITE = [
     ("Eigene Regeln", "tests/test_user_rules.py"),
     ("Modell holen",  "tests/test_modell.py"),
     ("Goldpfad",      "tests/test_goldpfad.py"),
+    ("Pack",          "tests/test_pack.py"),
     ("Gold-Markierung", "tests/test_gold_markup.py"),
     ("Gold-Berufe",     "tests/test_gold_berufe.py"),
     ("Klartext-Vorlieben", "tests/test_vorlieben.py"),
@@ -55,6 +56,7 @@ SUITE = [
     ("Oberflaechenlogik", "tests/test_oberflaeche.js"),
     ("Browser",           "tests/test_browser.py"),
     ("Typen",             "tests/test_typen.py"),
+    ("JS-Linter",         "tests/test_jslint.py"),
 ]
 
 # Pruefungen der eigenen Arbeitsumgebung werden nicht veroeffentlicht. Sie
@@ -131,8 +133,11 @@ for name, path in SUITE:
             sprung.append((name, "node nicht installiert"))
             continue
         befehl = ["node", path]
-    elif ABDECKUNG:
+    elif ABDECKUNG and not path.endswith("test_typen.py"):
         # Quelle, Teildaten und Unterprozesse stehen in pyproject.toml.
+        # Ohne die Typpruefung: sie startet mypy, und `patch = subprocess`
+        # mass dessen Laeufe mit, ueber eine Minute fuer null Zeilen
+        # Anwendungscode (Gegenpruefung Gemini 4.12.2026, G20).
         befehl = [sys.executable, "-m", "coverage", "run", path]
     else:
         befehl = [sys.executable, path]
@@ -148,9 +153,21 @@ for name, path in SUITE:
     if weg:
         # Der Grund steht in der Zeile mit der Marke, nicht in der ersten
         # (Gegenpruefung 27.11.2026: dort stand die Ueberschrift von Punkt 1).
-        grund = next((z for z in r.stdout.splitlines()
-                      if z.lstrip().startswith("UEBERSPRUNGEN")),
-                     r.stdout.strip().splitlines()[0])
+        # Und die eingerueckten Zeilen DARUNTER: endet die Marke mit einem
+        # Doppelpunkt, steht der Grund dort, und die Zusammenfassung zeigte
+        # bis 2.7.0 nur «NICHT VOLLSTAENDIG GELAUFEN:» und nichts danach
+        # (Gegenpruefung 5.12.2026, G15).
+        _zeilen = r.stdout.splitlines()
+        _i = next((i for i, z in enumerate(_zeilen)
+                   if z.lstrip().startswith("UEBERSPRUNGEN")), None)
+        if _i is None:
+            grund = r.stdout.strip().splitlines()[0]
+        else:
+            grund = _zeilen[_i].strip()
+            for _z in _zeilen[_i + 1:]:
+                if not _z.startswith((" ", "\t")) or not _z.strip():
+                    break
+                grund += "\n      " + _z.strip()
         sprung.append((name, grund))
     elif not ok:
         fails.append((name, r.stdout[-1500:] + r.stderr[-800:]))

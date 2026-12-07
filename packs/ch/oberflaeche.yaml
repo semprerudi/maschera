@@ -1,0 +1,25 @@
+# Was die Oberflaeche vom Pack wissen muss (seit 2.8.0, Gemini Ge4).
+#
+# Bis 2.7 standen beide Listen mit Schweizer Tagnamen in
+# `app/static/js/grund.js`; ein zweiter Pack haette das Skript aendern muessen.
+# Ausgeliefert ueber `/api/tags` (`haeufig`, und `farbe` je Tag).
+
+# Zuoberst im Kontextmenue, in dieser Reihenfolge: sie decken den Grossteil
+# der Korrekturen ab.
+haeufig: [FULLNAME, GIVENNAME, STREET, ZIPCODE, CITY, EMAIL, PHONE, DATE, CASE_ID, ORG]
+
+# Tags mit eigener Platzhalterfarbe. Der Wert ist der Name einer Palette in
+# `grund.js` (`TYPE_COLORS`); die Farben selbst stehen im Blatt. Alle
+# uebrigen Tags tragen die Farbe ihrer Gruppe.
+farben:
+  FULLNAME: fullname
+  CITY: city
+  STREET: street
+  ZIPCODE: street
+  DATE: date
+  EMAIL: email
+  PHONE: phone
+  ORG: org
+  CASE_ID: case_id
+  AHVN13: ahvn13
+  IBAN: ahvn13

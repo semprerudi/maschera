@@ -356,7 +356,8 @@ def main() -> int:
                     help="Release-Ordner mit model.onnx statt --model")
     ap.add_argument("--ohne-modell", action="store_true",
                     help="nur Stufe 1 und 2 — Grundlinie ohne Modell")
-    ap.add_argument("--pack", default="ch")
+    from packs import aktiv
+    ap.add_argument("--pack", default=aktiv())
     ap.add_argument("--max-length", type=int, default=512)
     ap.add_argument("--klartext", action="store_true",
                     help="Originalwerte in Bericht und Ausgabe aufnehmen "

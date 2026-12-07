@@ -990,7 +990,6 @@ function zeichneVokabular() {
   const s = t();
   const w = (z.antwort && z.antwort.woerterbuch) || {};
   const schluessel = Object.keys(w);
-  const spans = (z.antwort && z.antwort.spans) || [];
 
   // FILTER NACH GRUPPE (seit 2.0, Entwurf des UX-Architekten) statt einer
   // Plakette je Tag: «Alle» und je Gruppe ein Knopf mit Anzahl. Gezaehlt

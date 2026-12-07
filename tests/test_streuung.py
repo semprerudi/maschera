@@ -87,12 +87,18 @@ if len(failures) == vorher:
 
 print("\n3. Die Wache gegen σ-Vielfache bei zu wenigen Laeufen")
 vorher = len(failures)
-check("< 3" in QUELLE,
-      "keine Schwelle n < 3 im Quelltext — die σ-Vielfachen sind "
-      "ungeschuetzt")
-check("keine Vielfachen" in QUELLE,
-      "kein Zweig, der bei zu wenigen Laeufen auf die Vielfachen "
-      "verzichtet")
+# Seit 2.8.0 (G14) ein Aufruf statt der Suche nach «< 3» im Quelltext:
+# dieselben Zahlen, einmal aus zwei und einmal aus drei Laeufen.
+from streuung import einzellauf_zeile as _ez3
+_sp3 = ["lecks", "f1"]
+_mi3, _sg3, _we3 = {"lecks": 10.0, "f1": 0.9}, {"lecks": 0.5, "f1": 0.004}, {"lecks": 13.0, "f1": 0.85}
+_zwei3 = _ez3("ch-x", _we3, 2, _mi3, _sg3, _sp3)
+_drei3 = _ez3("ch-x", _we3, 3, _mi3, _sg3, _sp3)
+check("σ" not in _zwei3.replace("kein belastbares σ", "")
+      and "keine Vielfachen" in _zwei3,
+      f"aus zwei Laeufen werden Vielfache ausgegeben: {_zwei3!r}")
+check("lecks +6.0σ" in _drei3 and "f1 -12.5σ" in _drei3,
+      f"aus drei Laeufen fehlen die Vielfachen: {_drei3!r}")
 if len(failures) == vorher:
     print("   OK   unter drei Laeufen keine Vielfachen")
 

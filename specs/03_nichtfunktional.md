@@ -69,8 +69,10 @@ Teile der Python-Umgebung, die MASCHERA nie lädt (Testprogramme und Header von 
 stehen einmal in `tools/paket/ballast.txt`; Docker-Abbild und AppImage entfernen sie
 (seit 2.7.0). Die eingefrorenen Pakete für Windows und macOS lassen zudem `kernels` weg
 (`AUSSCHLIESSEN` in `tools/paket/windows_bauen.py`): transformers bringt es mit, es lädt
-Rechenkerne aus dem Netz nach, und ohne seine Datendateien startete das Paket nicht. Das
-Modell lädt überall mit `use_kernels=False`, und `core/umgebung.py` setzt `USE_HUB_KERNELS=NO`.
+Rechenkerne aus dem Netz nach, und ohne seine Datendateien startete das Paket nicht. Seit
+2.8.0 entfernen auch Docker-Abbild und AppImage `kernels` nach der Installation; das Flatpak
+ist auf eine transformers-Fassung ohne `kernels` festgelegt. Das Modell lädt überall mit
+`use_kernels=False`, und `core/umgebung.py` setzt `USE_HUB_KERNELS=NO`.
 Status `verbindlich`. Prüfung: T-FENSTER-41, T-FENSTER-42.
 
 ## Erkennungsgüte
@@ -163,6 +165,17 @@ Prüfung: T-MODELL-12, T-FENSTER-25, T-MODELL-15.
 
 Status `verbindlich`. Prüfung: T-FENSTER-32.
 
+### NFA-083 Feste Pakete mit Prüfsummen
+
+Docker, AppImage und die Pakete für Windows und macOS installieren ihre
+Python-Abhängigkeiten nur aus den Sperrlisten in `tools/paket/sperre/`: jede
+Fassung fest, jedes Rad mit sha256, `--require-hashes --no-deps`. Erzeugt werden
+sie mit `tools/paket/sperren.fish` aus den Listen `requirements-*.txt`, deren
+Grenzen sie einhalten müssen. Die SBOM der Pakete für Windows und macOS kommt aus
+dem, was PyInstaller eingepackt hat (`tools/paket/sbom_liste.py`), nicht aus der
+Bauumgebung. Das Docker-Abbild trägt einen mit cosign signierten Herkunftsnachweis
+(SLSA). Seit 2.8.0. Status `verbindlich`. Prüfung: T-FENSTER-44, T-FENSTER-26.
+
 ### NFA-044 Kein Text wird Code
 
 Kein `innerHTML` mit Serverdaten, kein `eval`, kein Inline-Skript. Status `verbindlich`.
@@ -254,7 +267,9 @@ abgelegt ([EN-037](15_entscheide.md)). Die Referenz nennt das Modell, mit dem si
 angelegt wurde; es muss das ausgelieferte aus `packs/ch/modell.json` sein (seit
 27.11.2026). Seit dem 23.11.2026. Status `verbindlich`.
 Im Release-Lauf hält auch ein Windows-Programm, das nicht startet, das Release an (seit 2.5.1,
-Entscheid 28.11.2026); im Handlauf bleibt es ein Messwert. Die Fassungen mit torch
+Entscheid 28.11.2026); im Handlauf bleibt es ein Messwert. Seit 2.8.0 maskiert auch das
+Windows-Paket im Rauchtest die vier Referenzbriefe, und eine Abweichung hält das Release an
+wie ein Fehlstart. Die Fassungen mit torch
 (Windows, Mac arm64) brechen ab, wenn onnxruntime in der Bauumgebung liegt. Prüfung:
 T-FENSTER-33, T-FENSTER-34, T-MODELL-13.
 
@@ -267,9 +282,10 @@ Ein aktueller Browser mit OKLCH und `color-mix`. Eine Untergrenze fehlt. Status 
 
 ### NFA-070 Prüfbar ohne Modell
 
-In einem frischen Klon ohne Modell, GPU und Downloads laufen 29 von 36 Prüfungen durch; zwei
-brauchen das Modell, drei die gebaute Nomenklatur, eine (seit 2.7.0) Playwright mit Chromium,
-eine mypy, und alle sieben melden sich als übersprungen.
+In einem frischen Klon ohne Modell, GPU und Downloads laufen 30 von 38 Prüfungen durch; zwei
+brauchen das Modell, drei die gebaute Nomenklatur, eine pywebview, eine (seit 2.7.0) Playwright
+mit Chromium, eine (seit 2.8.0) ESLint über `npx`, und alle acht melden sich als übersprungen.
+Seit 2.8.0 nachgezählt im öffentlichen Stand, ohne Netz.
 Ein Quellexport ohne `.git` genügt.
 Status `verbindlich`, `ohne Prüfung`.
 
@@ -306,7 +322,18 @@ Fassung im Workflow fest). Weitere Regeln kommen dazu, wenn ihr Bestand abgebaut
 (seit 2.6.0). Seit 2.7.0 dazu `E402` und `BLE001`, beide nur mit Begründung am Ort, und
 `RUF100`, das ein `noqa` meldet, das nichts mehr unterdrückt. Dazu `ANN`: jede Signatur in `app/`, `core/` und
 `packs/` trägt Typen; `Any` bleibt erlaubt, wo eine Bibliothek keine liefert. Ob sie
-zueinander passen, prüft mypy (`tests/test_typen.py`, ohne mypy übersprungen). Status `verbindlich`. Prüfung: T-FENSTER-37.
+zueinander passen, prüft mypy (`tests/test_typen.py`, ohne mypy übersprungen). Seit 2.8.0
+dazu `B` (Bugbear) und `PLE` (Fehlerklassen von Pylint), jeder Treffer einzeln entschieden;
+ausgenommen bleibt B904, Begründung in `pyproject.toml`. Status `verbindlich`. Prüfung: T-FENSTER-37.
+
+### NFA-084 Linter für die Oberfläche
+
+ESLint prüft `seiten.js` und die Teile unter `app/static/js/` mit den Fehlerklassen aus
+`eslint:recommended` (`tools/eslint.config.mjs`, Fassung fest). Die Teile sind gewöhnliche
+Skripte im selben globalen Raum; die Konfiguration liest die Namen jedes Teils und gibt sie den
+anderen als bekannt mit. Erklären zwei Teile denselben Namen, bricht sie ab. Die benutzten
+Browser-Schnittstellen stehen ausdrücklich in einer Liste. Ein Modulsystem gibt es nicht.
+Seit 2.8.0. Status `verbindlich`. Prüfung: T-JSLINT-1, T-JSLINT-2.
 
 ### NFA-077 Oberfläche in Teilen
 
@@ -325,9 +352,12 @@ je Tag wissen muss, steht als Feld in `taxonomy.yaml`: `schwere` (Gewicht eines 
 `kennung` (bis ans Ende der Nummer dehnen), `weiterverfolgen` (`wert` oder `teile`); kein
 Schweizer Tagname steht im Code von `core/` und `app/`. Die Gruppen der Oberfläche
 kommen aus `gruppen:` in `taxonomy.yaml` über `/api/tags` (T-OBERFLAECHE-26). Der Generator für Übungstexte
-liegt im Pack (`generators/injector.py`). Werkzeuge ohne eigene Angabe nehmen den Pack
-aus `MASCHERA_PACK`, sonst `ch` (seit 2.7.0).
-Status `verbindlich`. Prüfung: T-PATTERNS-16.
+liegt im Pack (`generators/injector.py`, über `get_injector()`). Seit 2.8.0 steht der
+Name des Packs einmal, als `packs.VORGABE`; Packs werden als Ordner gefunden, und Dienst,
+Fenster und Werkzeuge nehmen `MASCHERA_PACK`, sonst die Vorgabe. Die Wortlisten der
+Nachbearbeitung (`nachbearbeitung.yaml`) sowie «Häufig» und die Platzhalterfarben der
+Oberfläche (`oberflaeche.yaml`) sind Daten des Packs.
+Status `verbindlich`. Prüfung: T-PATTERNS-16, T-PACK-1, T-PACK-2, T-PACK-3, T-PACK-4.
 
 ### NFA-079 Testläufer
 

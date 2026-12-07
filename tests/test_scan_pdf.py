@@ -40,7 +40,7 @@ except ImportError:
     print("UEBERSPRUNGEN: Flask nicht installiert.")
     raise SystemExit(0)
 
-from app import baue_mit_oberflaeche
+from oberflaeche import baue_mit_oberflaeche
 from dokumente import lies
 from serve import Zustand
 
@@ -503,7 +503,7 @@ check((r.get_json() or {}).get("fehler_schluessel") == "pdf_brotli",
 print(f"   OK   {len(_FAELLE)} Faelle abgewiesen, {len(_gesund)} gesunde gelesen")
 
 print("9. Der PDF-Leser laeuft in einem eigenen Prozess (seit 2.5.1)")
-import dokumente as _d9
+import core.dokumente.leser as _d9  # dort steht, was die Pruefung austauscht
 from core.hinweise import Abbruch as _A9
 _alt9 = (_d9._leser_befehl, _d9.PDF_ZEITLIMIT)
 try:

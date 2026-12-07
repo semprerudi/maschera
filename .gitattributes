@@ -1,0 +1,6 @@
+# Aus dem Code erzeugt (`tools/specs_bauen.py`), seit 2.8.0 als erzeugt
+# markiert (Gemini Ge29): GitHub klappt sie in Diffs zu und zaehlt sie nicht
+# zur Sprachstatistik. Sie bleiben im Baum, damit der Katalog ohne Bau
+# lesbar ist; ob sie aktuell sind, prueft `tests/test_specs.py` Punkt 2.
+specs/erzeugt/** linguist-generated=true
+tools/paket/sperre/** linguist-generated=true

@@ -652,7 +652,6 @@ function verbinde() {
     zeichne();
   });
 
-  // eslint-disable-next-line no-inner-declarations
   async function inZwischenablage(text, spanne) {
     try {
       await navigator.clipboard.writeText(text);

@@ -102,20 +102,11 @@ check(fenster.belegt("127.0.0.1", vorschlag) is None,
 print(f"   OK   ab {BELEGT - 1} vorgeschlagen: {vorschlag}")
 halter.close()
 
-# ⚠️ Und `main()` NIMMT ihn, ohne Dialog. Der Qt-Dialog, der vorher
-# fragte, war nur deutsch — und unter Windows gibt es kein Qt: dort brach
-# der Start bei belegtem Port wortlos ab. Geprueft wird die Quelle von
-# `main()`: bei belegtem Port kein Qt, sondern `naechster_freier`, und die
-# Wahl wird gesichert.
-import inspect as _insp
-_main = _insp.getsource(fenster.main)
-_zweig = _main[_main.index("grund = belegt(wirt, port)"):]
-_zweig = _zweig[:_zweig.index('adresse = f"http://')]
-check("naechster_freier(wirt, port)" in _zweig and "qtpy" not in _zweig
-      and "QDialog" not in _zweig,
-      "bei belegtem Port fragt main() wieder einen Dialog")
-check("est.speichere(" in _zweig,
-      "der ausgewichene Port wird nicht gesichert")
+# ⚠️ Und der Start NIMMT ihn, ohne Dialog. Der Qt-Dialog, der vorher
+# fragte, war nur deutsch, und unter Windows gibt es kein Qt: dort brach
+# der Start bei belegtem Port wortlos ab. Geprueft wird das VERHALTEN (seit
+# 2.8.0, G14): `Start.adresse_waehlen` laeuft gegen einen belegten Port und
+# muss ausweichen und die Wahl sichern. Siehe Punkt 5 fuer den Ablauf.
 check(not hasattr(fenster, "frage_nach_adresse"),
       "der deutsche Qt-Dialog fuer den Port ist wieder da")
 
@@ -152,21 +143,54 @@ for schlecht in (0, 65536, -1, "abc", None):
 print("   OK   5 unmoegliche Werte abgewiesen")
 
 
-print("\n5. Das Fenster nimmt keinen Zufallsport")
-# ⚠️ Quelltextpruefung, weil der Fehler genau so aussah: eine Funktion,
-# die sich einen Port GIBT, statt den eingestellten zu NEHMEN.
+print("\n5. Der Start nimmt den gespeicherten Port, weicht aus und sichert")
+# Bis 2.7 suchte dieser Punkt die Woerter «einstellungen» und «speichere»
+# im Quelltext; ein Kommentar haette gereicht (Gegenpruefung G14). Jetzt
+# laeuft `Start.adresse_waehlen` wirklich, im Browserzweig, damit die
+# Pruefung auf ein laufendes Fenster aussen vor bleibt.
+import argparse as _ap5
+_alt5 = est.lade()
+_frei5 = fenster.naechster_freier("127.0.0.1", 47310)
+check(_frei5 is not None, "kein freier Port fuer die Probe")
+est.speichere({**_alt5, "adresse": "127.0.0.1", "port": _frei5})
+_s5 = fenster.Start(_ap5.Namespace(im_browser=True))
+os.environ.pop("MASCHERA_PORT", None)
+check(_s5.adresse_waehlen() is None and _s5.port == _frei5
+      and _s5.adresse == f"http://127.0.0.1:{_frei5}/",
+      f"der gespeicherte Port {_frei5} wird nicht genommen: {_s5.port}")
+# Belegt: ausweichen, ohne Dialog, und die neue Wahl steht danach in der Datei.
+_halter5 = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+_halter5.bind(("127.0.0.1", _frei5))
+_halter5.listen(1)
+try:
+    _s5b = fenster.Start(_ap5.Namespace(im_browser=True))
+    check(_s5b.adresse_waehlen() is None and _s5b.port != _frei5
+          and _s5b.port > 0,
+          f"bei belegtem Port {_frei5} wird nicht ausgewichen: {_s5b.port}")
+    check(est.lade()["port"] == _s5b.port,
+          f"der ausgewichene Port {_s5b.port} wurde nicht gesichert, "
+          f"in der Datei steht {est.lade()['port']}")
+    # Eine Uebersteuerung gilt nur fuer diesen Start und wird nie gesichert.
+    _vor5 = est.lade()["port"]
+    os.environ["MASCHERA_PORT"] = str(_frei5)
+    _s5c = fenster.Start(_ap5.Namespace(im_browser=True))
+    check(_s5c.adresse_waehlen() is None and _s5c.port != _frei5,
+          "mit MASCHERA_PORT auf einen belegten Port wird nicht ausgewichen")
+    check(est.lade()["port"] == _vor5,
+          "eine Uebersteuerung durch MASCHERA_PORT wurde gespeichert")
+finally:
+    os.environ.pop("MASCHERA_PORT", None)
+    _halter5.close()
+    est.speichere(_alt5)
+# Das Verbot bleibt eine Quelltextpruefung: dort ist sie stark (G14).
 QUELLE = "\n".join(_p.read_text(encoding="utf-8") for _p in [WURZEL / "app" / "fenster.py", *sorted((WURZEL / "app").glob("fenster_*.py"))])
-check("einstellungen" in QUELLE,
-      "fenster.py liest die gespeicherten Einstellungen nicht")
 check("bind((\"127.0.0.1\", 0))" not in QUELLE
       and "bind(('127.0.0.1', 0))" not in QUELLE,
-      "fenster.py laesst sich noch einen zufaelligen Port geben — dann "
+      "fenster.py laesst sich noch einen zufaelligen Port geben, dann "
       "horcht der Dienst jedes Mal woanders, und die Einstellung des "
       "Anwenders bewirkt nichts")
-check("speichere" in QUELLE,
-      "die im Dialog gewaehlte Adresse wird nicht gesichert — dann fragt "
-      "das Werkzeug bei jedem Start dasselbe")
-print("   OK   liest die Einstellungen, sichert die Wahl")
+print(f"   OK   nimmt {_frei5}, weicht bei belegtem Port aus und sichert, "
+      f"Uebersteuerung bleibt ungesichert")
 
 
 print("\n6. Der Vorgabeport hat GENAU EINEN Verwalter")
@@ -288,15 +312,17 @@ for ort in ("app", "core", "tools", "tests", "docs", "specs"):
                                        ".yml", ".fish", ".md"}
                 and pfad.name not in {"Dockerfile", "AppRun"}):
             continue
-        for nr, z in enumerate(
-                pfad.read_text(encoding="utf-8").splitlines(), 1):
-            # Eine Geschichtsangabe («seit 2.5.1», «Nachtrag 2.5.1») ist keine
-            # zweite Quelle der Fassung, sondern ein Datum im Text. Sie stand
-            # beim Release jedes Mal an Dutzenden Stellen in specs/ und
-            # Kommentaren (2.5.1: 41) und musste vorher umgeschrieben werden.
-            # Ausgenommen ist nur genau diese Form; jede andere Nennung zaehlt.
-            z = _re.sub(rf"(?i)\b(?:seit|nachtrag|bis|ab)\s+{_re.escape(FASSUNG)}\b",
-                        "", z)
+        # Eine Geschichtsangabe («seit 2.5.1», «Nachtrag 2.5.1») ist keine
+        # zweite Quelle der Fassung, sondern ein Datum im Text. Sie stand
+        # beim Release jedes Mal an Dutzenden Stellen in specs/ und
+        # Kommentaren (2.5.1: 41) und musste vorher umgeschrieben werden.
+        # Ausgenommen ist nur genau diese Form; jede andere Nennung zaehlt.
+        # Auf dem ganzen Text, nicht je Zeile: «seit» am Zeilenende und die
+        # Nummer auf der naechsten war beim Release 2.8.0 fuenfmal ein Halt.
+        _ganz = _re.sub(rf"(?i)\b(?:seit|nachtrag|bis|ab)(\s+){_re.escape(FASSUNG)}\b",
+                        lambda m: "\n" * m.group(1).count("\n"),
+                        pfad.read_text(encoding="utf-8"))
+        for nr, z in enumerate(_ganz.splitlines(), 1):
             if FASSUNG in z and not z.strip().startswith(("#", "//", "*")):
                 fund.append(f"{pfad.relative_to(WURZEL)}:{nr}  {z.strip()[:50]}")
 
@@ -451,7 +477,7 @@ else:
 # Fenster braucht einen Bildschirm; dort bleibt es beim Quelltext.
 sys.path.insert(0, str(WURZEL / "tests"))
 from start_probe import starte as _starte11
-for _e in ("app.py", "serve.py"):
+for _e in ("oberflaeche.py", "serve.py"):
     _aus11, _name11 = _starte11(f"app/{_e}")
     if sys.platform.startswith("linux"):
         check(_name11 == "maschera",
@@ -525,7 +551,7 @@ with _tf.TemporaryDirectory() as _tmp:
     _drin = [_e for _e in _draussen if list(_ziel.glob(_e))]
     check(not _drin, f"der Windows-Zwischenstand enthaelt {_drin}")
     check(not (_ziel / "tools").exists(), "Windows nimmt tools/ noch mit")
-    check((_ziel / "core" / "dokumente.py").is_file()
+    check((_ziel / "core" / "dokumente" / "leser.py").is_file()
           and (_ziel / "core" / "mitschreiber.py").is_file(),
           "Windows nimmt den Dokumentleser oder den Mitschreiber nicht mit")
     _cache = [str(_p) for _p in _ziel.rglob("__pycache__")]
@@ -558,6 +584,16 @@ for _verpackung in ("appimage_bauen.fish", "ch.maschera.Maschera.yml",
     _fehlt = [n for n in ("LICENSE-AGPL-3.0.txt", "LIZENZ.md")
               if n not in _code]
     check(not _fehlt, f"{_verpackung} liefert {_fehlt} nicht mit")
+# Seit 2.8.0 (Ge26) auch die Lizenzen der Bibliotheken, erzeugt beim Bau.
+# Flatpak und Arch nicht: dort bringt jedes Paket seine Metadaten selbst mit.
+for _verpackung in ("appimage_bauen.fish", "Dockerfile", "maschera.iss", "macos_bauen.py",
+                    "windows_bauen.py"):
+    _code = ohne_kommentare((WURZEL / "tools/paket" / _verpackung).read_text(encoding="utf-8"))
+    if _verpackung == "maschera.iss":
+        _code = re.sub(r"(?m)^\s*;.*$", "", _code)
+    check("lizenzen-dritter.txt" in _code and (
+              _verpackung == "maschera.iss" or "drittlizenzen" in _code),
+          f"{_verpackung} liefert die Lizenzen der Bibliotheken nicht mit")
 
 # ⚠️ Jede Fassung, die eine Verpackung nennt, ist die aus
 # `app/serve.py`. `<release version=…>` in der metainfo ist fuer Flathub
@@ -943,11 +979,49 @@ for _spr, _worte in fenster.TRAY_WORTE.items():
         check(_w.strip(), f"TRAY_WORTE[{_spr}] traegt ein leeres Wort")
 
 # ⚠️ UND BEIDE WERDEN GESETZT. Ein gefuehrtes Wort, das nichts
-# beschriftet, sieht nach Pflege aus und ist keine.
-check("menu.addAction(zeigen_wort, umschalten)" in _quelle_f,
-      "«Fenster zeigen» steht in TRAY_WORTE und beschriftet nichts")
-check("menu.addAction(beenden_wort, beenden)" in _quelle_f,
-      "«Beenden» steht in TRAY_WORTE und beschriftet nichts")
+# beschriftet, sieht nach Pflege aus und ist keine. Seit 2.8.0 (G14) baut
+# ein eigener Prozess das Symbol wirklich, mit Qt ohne Bildschirm
+# (`offscreen`), in jeder Sprache, und loest beide Eintraege aus. Eigener
+# Prozess, weil `tray_moeglich()` oben ohne QApplication geprueft wird.
+import json as _js17
+import subprocess as _sp17
+_probe17 = r"""
+import json, sys
+sys.path.insert(0, sys.argv[1]); sys.path.insert(0, sys.argv[1] + "/app")
+from qtpy.QtWidgets import QApplication
+from qtpy.QtCore import QObject
+import fenster_tray as ft
+app = QApplication([])
+aus = {}
+for spr in ft.TRAY_WORTE:
+    gerufen = []
+    halter = QObject()
+    tray = ft.tray_bauen(halter, lambda: gerufen.append("zeigen"),
+                         lambda: gerufen.append("beenden"), spr)
+    akt = tray.contextMenu().actions()
+    for a in akt:
+        a.trigger()
+    tray.activated.emit(tray.ActivationReason.Trigger)
+    aus[spr] = {"texte": [a.text() for a in akt], "gerufen": gerufen}
+print(json.dumps(aus))
+"""
+_qt17 = _sp17.run([sys.executable, "-c", _probe17, str(WURZEL)],
+                  capture_output=True, text=True, timeout=120,
+                  env={**os.environ, "QT_QPA_PLATFORM": "offscreen"})
+if _qt17.returncode != 0 and "No module named" in _qt17.stderr:
+    print("   UEBER Qt fehlt in dieser Umgebung, Ablagefach nicht gebaut")
+else:
+    check(_qt17.returncode == 0,
+          f"tray_bauen bricht ab: {_qt17.stderr.strip()[-300:]}")
+    _aus17 = _js17.loads(_qt17.stdout.strip().splitlines()[-1]) if _qt17.returncode == 0 else {}
+    for _spr, (_beenden17, _zeigen17) in fenster.TRAY_WORTE.items():
+        _e17 = _aus17.get(_spr, {})
+        check(_e17.get("texte") == [_zeigen17, _beenden17],
+              f"Ablagefach {_spr}: Eintraege {_e17.get('texte')}, erwartet "
+              f"«{_zeigen17}» und «{_beenden17}»")
+        check(_e17.get("gerufen") == ["zeigen", "beenden", "zeigen"],
+              f"Ablagefach {_spr}: Eintraege und Linksklick rufen "
+              f"{_e17.get('gerufen')}, erwartet zeigen, beenden, zeigen")
 
 # ⚠️ UND DER EINTRAG STEHT UEBERALL. Ihn nur dort zu setzen, wo der
 # Klick das Fenster nicht hervorholt, hiesse, den Schreibtisch ueber
@@ -1210,7 +1284,7 @@ check(_q.returncode != 0 or "BrokenPipeError" in _qerr,
 
 # ⚠️ Und `main()` muss sie ALS ERSTES rufen. Danach waere zu spaet: die
 # ersten Zeilen sind genau die, die beim Laden gedruckt werden.
-_m_main = _re.search(r"def main\(\) -> int:(.*?)args = ap\.parse_args\(\)",
+_m_main = _re.search(r"def main\(\) -> int:(.*?)args, ap = argumente\(\)",
                      _quelle, _re.S)
 check(_m_main is not None, "`main()` nicht gefunden")
 if _m_main:
@@ -1253,7 +1327,7 @@ check(not _tot.exists(), "die tote Sockeldatei wird nicht weggeraeumt")
 
 # Und `main()` fragt VOR dem Modell.
 if _m_main is not None:
-    _vor_modell = _quelle[_quelle.index("def main() -> int:"):]
+    _vor_modell = _quelle[_quelle.index("def adresse_waehlen("):]
     check("laeuft_schon()" in _vor_modell,
           "`main()` fragt nicht, ob schon eine laeuft")
     check(_vor_modell.index("laeuft_schon()") < _vor_modell.index("belegt(wirt, port)"),
@@ -1428,17 +1502,18 @@ check(not _offen,
       f"sie an die Seite weiter und steigt in sie hinein")
 _methoden = sorted(n for n in dir(_b)
                    if not n.startswith("_") and callable(getattr(_b, n)))
-check(_methoden == ["holen", "neustart", "spaeter", "sprache", "weiter"],
+check(_methoden == ["holen", "im_browser", "neustart", "spaeter", "sprache", "weiter"],
       f"die Bruecke bietet der Seite {_methoden} an, erwartet sind "
-      f"holen, neustart, spaeter, sprache, weiter")
-# Die kleine Bruecke der laufenden Oberflaeche: nur `neustart`.
+      f"holen, im_browser, neustart, spaeter, sprache, weiter")
+# Die kleine Bruecke der laufenden Oberflaeche: `neustart` und seit 2.8.0
+# `im_browser` (der Browser braucht den Sitzungsschluessel des Fensters).
 _k = fenster.Bruecke()
 _k._fenster = object()
 check(not [n for n in vars(_k) if not n.startswith("_")],
       "die kleine Bruecke traegt oeffentliche Felder")
 _km = sorted(n for n in dir(_k)
              if not n.startswith("_") and callable(getattr(_k, n)))
-check(_km == ["neustart"], f"die kleine Bruecke bietet {_km} an")
+check(_km == ["im_browser", "neustart"], f"die kleine Bruecke bietet {_km} an")
 
 # Der Nachfolger startet auf demselben Weg — und wartet auf den Vorgaenger.
 _nb = fenster.neustart_befehl
@@ -1771,6 +1846,10 @@ else:
             _lauf26 = " ".join(_st.get("run", "") for _st in _abbild26.get("steps", []))
             check(":latest" in _lauf26 and "cosign sign" in _lauf26 and "cosign verify" in _lauf26,
                   "release.yml: Job abbild setzt :latest nicht oder signiert nicht")
+            # G10 (seit 2.8.0): signierte Herkunftsangabe am Abbild, geprueft.
+            check("cosign attest --yes --type slsaprovenance1" in _lauf26
+                  and "cosign verify-attestation --type slsaprovenance1" in _lauf26,
+                  "release.yml: Job abbild haengt keine geprüfte Herkunftsangabe an")
             check("id-token" not in _jobs26.get("docker", {}).get("permissions", {}),
                   "release.yml: Job docker hat noch das Recht zum Signieren")
             # G15 (seit 2.6.0): trivy haelt vor dem Benennen an, mit fester
@@ -1917,7 +1996,7 @@ else:
     runpy.run_path(sys.argv[1], run_name="pruefung")
 print("ERST", getattr(Haken, "erst", ("keiner", [])))
 """ % (_sch31,)
-for _f31 in ("app/app.py", "app/fenster.py", "app/serve.py", "app/wsgi.py"):
+for _f31 in ("app/oberflaeche.py", "app/fenster.py", "app/serve.py", "app/wsgi.py"):
     _env31 = {k: v for k, v in os.environ.items() if k not in _sch31 and not k.startswith("MASCHERA_")}
     _env31["MASCHERA_OHNE_MODELL"] = "1"
     _r31 = _sp7f.run([sys.executable, "-c", _haken31, _f31], cwd=WURZEL, env=_env31,
@@ -1958,15 +2037,23 @@ check(_unten31 is not None and (int(_unten31[1]), int(_unten31[2])) >= (2, 2),
 _intel31 = (WURZEL / "tools/paket/requirements-pdf-macos-intel.txt").read_text(encoding="utf-8")
 check(re.search(r"^pymupdf==1\.28\.2$", _intel31, re.M) is not None,
       "requirements-pdf-macos-intel.txt traegt nicht genau pymupdf==1.28.2")
+# Dependabot schlug am 5.12.2026 2.2 fuer die Intel-Liste vor, ohne Intel-Rad.
+# Unter tools/paket bleibt PyMuPDF deshalb unter 2, in der Wurzel nur unter 3.
+_dep31 = (WURZEL / ".github/dependabot.yml").read_text(encoding="utf-8")
+_paket31 = _dep31.split('directory: "/tools/paket"', 1)[1].split("package-ecosystem", 1)[0]
+check(re.search(r'dependency-name: "pymupdf"\s*\n\s*versions: \[">=2"\]', _paket31) is not None,
+      "dependabot.yml: unter /tools/paket fehlt pymupdf >=2 in ignore (kein Intel-Rad)")
 _pk31 = (WURZEL / ".github/workflows/pakete.yml").read_text(encoding="utf-8")
-check(len(re.findall(r"pip install --no-deps --only-binary=:all: -r tools/paket/requirements-pdf-macos-intel\.txt", _pk31)) == 1
-      and "requirements-pdf-macos-intel" not in _pk31.split("  macos-intel:", 1)[0]
-      and "requirements-pdf-macos-intel" not in _pk31.split("  macos-intel-rosetta:", 1)[1],
+check(len(re.findall(r"pip install --require-hashes --no-deps --only-binary=:all: -r tools/paket/sperre/pdf-macos-intel\.txt", _pk31)) == 1
+      and "pdf-macos-intel" not in _pk31.split("  macos-intel:", 1)[0]
+      and "pdf-macos-intel" not in _pk31.split("  macos-intel-rosetta:", 1)[1],
       "die Intel-Liste fuer PyMuPDF steht nicht genau einmal, nur im Intel-Job, mit --no-deps --only-binary")
 for _f31, _soll31 in ((".github/workflows/pakete.yml", 3), (".github/workflows/tests.yml", 1),
                       ("tools/paket/Dockerfile", 1), ("tools/paket/appimage_bauen.fish", 1)):
-    _q31 = (WURZEL / _f31).read_text(encoding="utf-8")
-    _n31 = len(re.findall(r"--no-deps[^\n]*requirements-pdf\.txt", _q31))
+    # Fortgesetzte Zeilen zusammengezogen; seit 2.8.0 lesen Docker und
+    # AppImage die Sperrliste `sperre/pdf.txt` (Punkt 44).
+    _q31 = re.sub(r"\\\n\s*", " ", (WURZEL / _f31).read_text(encoding="utf-8"))
+    _n31 = len(re.findall(r"--no-deps[^\n]*(?:requirements-pdf|sperre/pdf|/bau/pdf)\.txt", _q31))
     check(_n31 == _soll31, f"{_f31}: {_n31} statt {_soll31} Installationen von requirements-pdf.txt mit --no-deps")
 _fp31 = (WURZEL / "tools/paket/flatpak-python-deps.json").read_text(encoding="utf-8")
 check("pip3 install --no-index --no-deps" in _fp31,
@@ -1974,12 +2061,15 @@ check("pip3 install --no-index --no-deps" in _fp31,
 check(re.search(r"pymupdf-2\.\d+[^\"]*\.whl", _fp31) is not None, "Flatpak traegt nicht PyMuPDF 2.x")
 check(not re.search(r"onnxruntime|pymupdf_layout|pymupdf-layout|pymupdf4llm", _fp31),
       "Flatpak traegt onnxruntime oder die Zusatzpakete von PyMuPDF")
-for _f31 in ("core/dokumente.py", "tests/test_scan_pdf.py"):
+for _f31 in (*sorted(str(_d.relative_to(WURZEL)) for _d in (WURZEL / "core/dokumente").glob("*.py")),
+              "tests/test_scan_pdf.py"):
     check(not re.search(r"^\s*import fitz", (WURZEL / _f31).read_text(encoding="utf-8"), re.M),
           f"{_f31}: Rueckgriff auf `import fitz` (nur `fitz` hatten Fassungen vor 1.24)")
-# pywebview festgelegt (6.x schaltete Downloads still ab).
+# pywebview festgelegt (6.x schaltete Downloads still ab). Seit 2.8.0
+# stehen die Bauten auf GitHub in eigenen Listen statt in pakete.yml.
 for _f31 in ("tools/paket/requirements-appimage.txt", "tools/paket/requirements-flatpak.txt",
-             ".github/workflows/pakete.yml"):
+             "tools/paket/requirements-windows.txt", "tools/paket/requirements-macos.txt",
+             "tools/paket/requirements-macos-intel-bau.txt"):
     # Ohne Kommentare: dort steht «pywebview» auch als Wort.
     _q31 = re.sub(r"(^|\s)#.*$", "", (WURZEL / _f31).read_text(encoding="utf-8"), flags=re.M)
     _angaben31 = re.findall(r"(?:^|[\s\"])(pywebview(?:\[qt\])?[<>=][^\s\"]*|pywebview(?=\s))", _q31, re.M)
@@ -2065,7 +2155,11 @@ check(re.search(r"^onnxruntime==1\.23\.2\b", _intel33, re.M) is not None,
       "requirements-macos-intel.txt: onnxruntime nicht fest auf 1.23.2")
 check("onnx_vergleich.py --torch runs/ch-v71f --onnx onnx-fp32 --streng" in _wf33,
       "pakete.yml: ONNX-Export ohne strengen Vergleich mit torch")
-check('"onnxruntime==1.23.2"' in _wf33,
+# Seit 2.8.0 steht die Fassung in den Sperrlisten (Punkt 44): beide gleich.
+_ort33 = [re.search(r"^onnxruntime==(\S+)", (WURZEL / "tools/paket/sperre" / _n).read_text(encoding="utf-8"), re.M)
+          for _n in ("linux-onnx.txt", "macos-intel.txt")]
+check(all(_ort33) and {_m[1] for _m in _ort33} == {"1.23.2"}
+      and "sperre/linux-onnx.txt" in _wf33,
       "pakete.yml: Export prueft nicht mit derselben onnxruntime wie das Paket")
 check("--no-quantize" in _wf33 and "--no-trim" in _wf33,
       "pakete.yml: Intel-Modell nicht als unbeschnittenes FP32 exportiert")
@@ -2122,6 +2216,11 @@ _pak34 = (WURZEL / ".github/workflows/pakete.yml").read_text(encoding="utf-8")
 _rauch34 = re.search(r"- name: Rauchtest \(haelt im Release an\)\n\s+continue-on-error: (.+)", _pak34)
 check(_rauch34 is not None and _rauch34[1].strip() == "${{ github.event_name == 'workflow_dispatch' }}",
       f"pakete.yml: Windows-Rauchtest haelt das Release nicht an ({_rauch34[1] if _rauch34 else 'fehlt'})")
+# Seit 2.8.0 (Ge22) auch dort die Referenzbriefe, und eine Abweichung haelt an.
+_win34 = _pak34.split("- name: Rauchtest (haelt im Release an)", 1)[-1].split("upload-artifact", 1)[0]
+check("referenz_pruefen.py http://127.0.0.1:4141 || ref=1" in _win34
+      and '[ "$ref" = 0 ] || {' in _win34 and "exit 1; }" in _win34.split('[ "$ref" = 0 ]', 1)[-1],
+      "pakete.yml: der Windows-Rauchtest vergleicht nicht mit der Referenz")
 check("uses: ./.github/workflows/pakete.yml" in (WURZEL / ".github/workflows/release.yml").read_text(encoding="utf-8"),
       "release.yml ruft pakete.yml nicht auf")
 _wb34 = (WURZEL / "tools/paket/windows_bauen.py").read_text(encoding="utf-8")
@@ -2131,7 +2230,7 @@ check(re.search(r'liste = importe\(\)\n(?:\s*#.*\n)*\s*if "onnxruntime" in liste
 check('if arch == "arm64" and "onnxruntime" in liste:' in _mb34,
       "macos_bauen.py nimmt fuer arm64 ein installiertes onnxruntime mit")
 if len(failures) == _vor34:
-    print("   OK   Rauchtest im Release scharf, onnxruntime nur im Intel-Mac-Paket")
+    print("   OK   Rauchtest mit Referenz im Release scharf, onnxruntime nur im Intel-Mac-Paket")
 
 print("\n35. Gegenpruefung 28.11.2026 (gering): kein Zugriffsprotokoll, vier Schalter, pip weg")
 _vor35 = len(failures)
@@ -2162,7 +2261,8 @@ check("<script>" not in _seite36 and "<img" not in _seite36,
 check("&lt;script&gt;" in _seite36, "Fehlertext fehlt oder anders maskiert")
 check("Content-Security-Policy" in _seite36 and "default-src 'none'" in _seite36,
       "Fehlerseite ohne eigene CSP")
-_haupt36 = _insp.getsource(fenster.main)
+import inspect as _insp
+_haupt36 = _insp.getsource(fenster.Start.laden_und_starten)
 check("load_html(startfehler_html(e))" in _haupt36 and "f\"pre-wrap'>{e}" not in _haupt36,
       "main setzt den Fehlertext wieder selbst ins HTML")
 if len(failures) == _vor36:
@@ -2173,14 +2273,18 @@ _vor37 = len(failures)
 import tomllib as _toml37
 _py37 = _toml37.loads((WURZEL / "pyproject.toml").read_text(encoding="utf-8"))
 _wahl37 = set(_py37.get("tool", {}).get("ruff", {}).get("lint", {}).get("select", []))
-check({"F", "E9"} <= _wahl37, f"pyproject.toml: ruff prueft nicht F und E9: {_wahl37}")
+check({"F", "E9", "E402", "BLE001", "RUF100", "ANN", "B", "PLE"} <= _wahl37,
+      f"pyproject.toml: ruff prueft nicht alle vereinbarten Klassen: {_wahl37}")
+# Seit 2.8.0 (G5): ausgenommen ist nur, was begruendet ist.
+_aus37 = set(_py37.get("tool", {}).get("ruff", {}).get("lint", {}).get("ignore", []))
+check(_aus37 <= {"ANN401", "B904"}, f"pyproject.toml: unbegruendete Ausnahmen in ruff: {_aus37}")
 import yaml as _yaml37
 _tw37 = _yaml37.safe_load((WURZEL / ".github/workflows/tests.yml").read_text(encoding="utf-8"))
 _lauf37 = " ".join(_st.get("run", "") for _st in _tw37.get("jobs", {}).get("ruff", {}).get("steps", []))
 check(re.search(r"ruff==\d+\.\d+\.\d+", _lauf37) and "ruff check" in _lauf37,
       "tests.yml: kein Job ruff mit fester Fassung")
 if len(failures) == _vor37:
-    print("   OK   F und E9, Job ruff mit fester Fassung")
+    print("   OK   F, E9, E402, BLE001, RUF100, ANN, B, PLE; Job ruff mit fester Fassung")
 
 print("\n38. AppImage: Update-Angabe im GitHub-Format, damit Paketmanager die Quelle kennen")
 # Rueckmeldung 2.12.2026: Gear Lever und der CachyOS-Paketinstaller merkten
@@ -2290,8 +2394,141 @@ check('for modul in AUSSCHLIESSEN:\n        argumente += ["--exclude-module", mo
       "windows_bauen.py gibt AUSSCHLIESSEN nicht an PyInstaller")
 check('for modul in wb.AUSSCHLIESSEN:\n        argumente += ["--exclude-module", modul]' in _mb42,
       "macos_bauen.py gibt AUSSCHLIESSEN nicht an PyInstaller")
+# Seit 2.8.0 auch Docker und AppImage (Gemini-Bericht 5.12.2026): dort lief
+# es dank `use_kernels=False` harmlos mit, aber ohne Grund. Flatpak ist auf
+# eine transformers-Fassung ohne `kernels` festgelegt (flatpak-python-deps).
+_df42 = (WURZEL / "tools/paket/Dockerfile").read_text(encoding="utf-8")
+_ai42 = (WURZEL / "tools/paket/appimage_bauen.fish").read_text(encoding="utf-8")
+_fp42 = (WURZEL / "tools/paket/flatpak-python-deps.json").read_text(encoding="utf-8")
+check("pip uninstall -y kernels" in _df42, "das Dockerfile laesst kernels drin")
+check("rm -rf $BAU/usr/lib/python/kernels $BAU/usr/lib/python/kernels-*.dist-info" in _ai42,
+      "appimage_bauen.fish laesst kernels drin")
+check("kernels" not in _fp42, "das Flatpak bringt kernels mit")
 if len(failures) == _vor42:
-    print("   OK   windows_bauen und macos_bauen schliessen kernels aus")
+    print("   OK   Windows, macOS, Docker und AppImage ohne kernels, Flatpak hat es nicht")
+
+print("\n43. Der Container ist gehaertet, in beiden Compose-Dateien")
+# Gegenpruefung Gemini 5.12.2026 (Ge16): `/tmp` war beschreibbar UND
+# ausfuehrbar, der einzige solche Ort im schreibgeschuetzten Container.
+# Die Haertung stand bis dahin nur in den Dateien, in keiner Pruefung.
+_vor43 = len(failures)
+# `compose.traefik.yaml` nennt den eigenen Server und bleibt im oeffentlichen
+# Paket zurueck (`oeffentlich_paket.py`); dort wird nur `compose.yaml` geprueft.
+_arbeitsbaum43 = (WURZEL / "tools" / "intern.txt").is_file()
+for _c43 in ("tools/paket/compose.yaml", "tools/paket/compose.traefik.yaml"):
+    if not (WURZEL / _c43).is_file() and not _arbeitsbaum43 and "traefik" in _c43:
+        continue
+    _t43 = (WURZEL / _c43).read_text(encoding="utf-8")
+    check(re.search(r"^\s*read_only: true", _t43, re.M), f"{_c43}: nicht schreibgeschuetzt")
+    _tmp43 = re.search(r"^\s*- /tmp:(\S+)", _t43, re.M)
+    check(_tmp43 and {"noexec", "nosuid", "nodev"} <= set(_tmp43.group(1).split(",")),
+          f"{_c43}: /tmp ohne noexec,nosuid,nodev")
+    check("no-new-privileges:true" in _t43, f"{_c43}: ohne no-new-privileges")
+    check(re.search(r"cap_drop:\s*\n\s*- ALL", _t43), f"{_c43}: Faehigkeiten nicht abgelegt")
+if len(failures) == _vor43:
+    print("   OK   read_only, /tmp noexec/nosuid/nodev, no-new-privileges, cap_drop ALL")
+
+print("\n44. Docker und AppImage installieren nur aus Sperrlisten mit Pruefsummen")
+# Seit 2.8.0 (G8, Ge12): die Listen `requirements-*.txt` nennen nur
+# Untergrenzen, und derselbe Bau zog an zwei Tagen verschiedene Pakete.
+# `tools/paket/sperren.fish` erzeugt daraus die Sperrlisten; die Bauwege
+# installieren mit `--require-hashes --no-deps`. Hier: jede Sperrliste
+# traegt Pruefsummen, deckt ihre Quellliste ab und erfuellt deren Grenzen,
+# und kein pip-Aufruf in den Bauwegen geht an ihr vorbei.
+from packaging.requirements import Requirement as _Req44
+from packaging.utils import canonicalize_name as _kn44
+_vor44 = len(failures)
+_sp44 = WURZEL / "tools/paket/sperre"
+
+def _sperre44(name):
+    """{paket: fassung} und die Zahl der Pakete ohne Pruefsumme."""
+    _t = (_sp44 / name).read_text(encoding="utf-8")
+    check(_t.startswith("# ERZEUGT von tools/paket/sperren.fish"),
+          f"sperre/{name}: nicht von sperren.fish erzeugt")
+    _bloecke = re.split(r"\n(?=[a-z0-9])", re.sub(r"(?m)^#.*\n?", "", _t).strip())
+    _pakete, _ohne = {}, 0
+    for _b in _bloecke:
+        _m = re.match(r"([A-Za-z0-9_.\-]+)==(\S+)", _b)
+        check(_m is not None, f"sperre/{name}: Zeile ohne feste Fassung: {_b[:60]}")
+        if _m:
+            _pakete[_kn44(_m[1])] = _m[2]
+            _ohne += "--hash=sha256:" not in _b
+    check(_ohne == 0, f"sperre/{name}: {_ohne} Paket(e) ohne Pruefsumme")
+    return _pakete
+
+def _quelle44(pfad, gesehen=None):
+    """Die Anforderungen einer Liste, mit `-r` aufgeloest."""
+    _anf = []
+    for _z in pfad.read_text(encoding="utf-8").splitlines():
+        _z = _z.split("#", 1)[0].strip()
+        if _z.startswith("-r "):
+            _anf += _quelle44(pfad.parent / _z[3:].strip())
+        elif _z:
+            _anf.append(_Req44(_z))
+    return _anf
+
+# Sperrliste, Quellliste, wo torch herkommt (None: in der Liste selbst,
+# "": gar nicht), was nicht hinein darf.
+_plan44 = (
+    ("linux-paket.txt", "tools/paket/requirements-paket.txt", "linux-torch.txt", ("torch", "pymupdf")),
+    ("linux-appimage.txt", "tools/paket/requirements-appimage.txt", "linux-torch.txt", ("torch", "pymupdf")),
+    ("linux-onnx.txt", "tools/paket/requirements-onnx-export.txt", "linux-torch.txt", ("torch", "pymupdf")),
+    ("windows.txt", "tools/paket/requirements-windows.txt", "windows-torch.txt", ("torch", "pymupdf")),
+    ("macos.txt", "tools/paket/requirements-macos.txt", None, ("pymupdf",)),
+    ("macos-intel.txt", "tools/paket/requirements-macos-intel-bau.txt", "", ("torch", "pymupdf")),
+    ("pdf.txt", "requirements-pdf.txt", "", ()),
+    ("pdf-macos-intel.txt", "tools/paket/requirements-pdf-macos-intel.txt", "", ()),
+)
+_alle44 = {_n: _sperre44(_n) for _n in sorted(p.name for p in _sp44.glob("*.txt"))}
+check(set(_alle44) == {_p[0] for _p in _plan44} | {"linux-torch.txt", "windows-torch.txt",
+                                                    "macos-intel-numpy.txt"},
+      f"sperre/: unerwartete oder fehlende Listen: {sorted(_alle44)}")
+for _t44 in ("linux-torch.txt", "windows-torch.txt"):
+    _s44 = _alle44.get(_t44, {})
+    check(list(_s44) == ["torch"] and "+cpu" in _s44.get("torch", ""),
+          f"sperre/{_t44} traegt nicht genau torch in der CPU-Fassung: {_s44}")
+_np44 = _alle44.get("macos-intel-numpy.txt", {})
+check(list(_np44) == ["numpy"] and _np44.get("numpy") == _alle44.get("macos-intel.txt", {}).get("numpy"),
+      f"sperre/macos-intel-numpy.txt traegt nicht das numpy der Intel-Liste: {_np44}")
+for _n44 in ("pdf.txt", "pdf-macos-intel.txt"):
+    check(list(_alle44.get(_n44, {})) == ["pymupdf"], f"sperre/{_n44} traegt mehr als PyMuPDF")
+for _n44, _q44, _tq44, _fremde44 in _plan44:
+    _s44 = _alle44.get(_n44, {})
+    for _fremd44 in ("kernels", *_fremde44):
+        check(_fremd44 not in _s44, f"sperre/{_n44}: {_fremd44} gehoert nicht hinein")
+    for _r44 in _quelle44(WURZEL / _q44):
+        if _kn44(_r44.name) == "torch" and _tq44:
+            _fass44 = _alle44.get(_tq44, {}).get("torch", "").split("+")[0] or None
+        else:
+            _fass44 = _s44.get(_kn44(_r44.name))
+        check(_fass44 is not None, f"sperre/{_n44}: {_r44.name} aus {_q44} fehlt")
+        if _fass44 is not None:
+            check(_r44.specifier.contains(_fass44, prereleases=True),
+                  f"sperre/{_n44}: {_r44.name}=={_fass44} verletzt «{_r44}» aus {_q44}")
+# Die Bauwege: jeder pip-Aufruf mit Pruefsummen oder ohne Index, und keine
+# offene Liste mehr. Der Testlauf (tests.yml) baut nichts, was ausgeliefert
+# wird, und bleibt offen.
+for _f44, _soll44 in (("tools/paket/Dockerfile", ("linux-paket.txt", "linux-torch.txt", "pdf.txt")),
+                      ("tools/paket/appimage_bauen.fish",
+                       ("linux-appimage.txt", "linux-torch.txt", "pdf.txt")),
+                      (".github/workflows/pakete.yml",
+                       ("macos.txt", "linux-onnx.txt", "linux-torch.txt", "macos-intel.txt",
+                        "macos-intel-numpy.txt", "pdf-macos-intel.txt", "windows.txt",
+                        "windows-torch.txt", "pdf.txt"))):
+    _q44 = re.sub(r"(^|\s)#.*$", "", (WURZEL / _f44).read_text(encoding="utf-8"), flags=re.M)
+    _q44 = re.sub(r"\\\n\s*", " ", _q44)
+    for _sp in _soll44:
+        check(f"sperre/{_sp}" in _q44, f"{_f44}: liest sperre/{_sp} nicht")
+    check(not re.search(r"-r\s+\S*requirements", _q44),
+          f"{_f44}: installiert noch aus einer offenen Liste")
+    _aufrufe44 = re.findall(r"pip[3]? (?:install|download)[^\n&]*", _q44)
+    check(len(_aufrufe44) >= 3, f"{_f44}: zu wenige pip-Aufrufe gefunden ({len(_aufrufe44)})")
+    for _a44 in _aufrufe44:
+        check("--require-hashes" in _a44 or "--no-index" in _a44,
+              f"{_f44}: pip ohne Pruefsummen: {_a44.strip()[:90]}")
+if len(failures) == _vor44:
+    print(f"   OK   {len(_alle44)} Sperrlisten, {sum(map(len, _alle44.values()))} Pakete mit sha256, "
+          f"Docker, AppImage und pakete.yml ohne offene Liste")
 
 print()
 if failures:

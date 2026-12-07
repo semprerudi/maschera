@@ -47,7 +47,6 @@ from pathlib import Path
 HIER = Path(__file__).resolve().parent
 sys.path.insert(0, str(HIER.parent))
 
-from packs.ch.generators.injector import DECOYS, check_template, pruefe_decoy_stellung  # noqa: E402
 from core.recognizers import recognize  # noqa: E402
 from packs import load_pack  # noqa: E402
 
@@ -135,11 +134,11 @@ def frage(endpunkt: str, modell: str, system: str, nutzer: str,
 def bekannte_slots(pack) -> tuple[set[str], set[str], set[str]]:
     tags = {t.tag for t in pack.get_tags()}
     makros = set()
-    pfad = HIER.parent / "packs" / "ch" / "macros.yaml"
+    pfad = pack.PACK_DIR / "macros.yaml"
     if pfad.is_file():
         daten = yaml.safe_load(pfad.read_text(encoding="utf-8")) or {}
         makros = set(daten.get("macros", {}))
-    decoys = set(DECOYS)
+    decoys = set(pack.get_injector().DECOYS)
     return tags, makros, decoys
 
 
@@ -216,6 +215,7 @@ def nutzerauftrag(domaene: str, tags: list[str], anzahl: int) -> str:
 # ---------------------------------------------------------------------------
 
 def pruefe(t: dict, pack, lang: str, tags: list[str]) -> list[str]:
+    inj = pack.get_injector()
     text = t.get("text", "")
     befunde: list[str] = []
     bekannte_tags, makros, decoys = bekannte_slots(pack)
@@ -232,7 +232,7 @@ def pruefe(t: dict, pack, lang: str, tags: list[str]) -> list[str]:
             familie = inhalt[1:]
             if familie not in decoys:
                 befunde.append(f"unbekannte Ablenkerfamilie {{{inhalt}}}")
-            elif lang not in DECOYS[familie]:
+            elif lang not in inj.DECOYS[familie]:
                 befunde.append(f"{{{inhalt}}} hat keine {lang}-Variante")
         else:
             basis = inhalt.split(":")[0].split("|")[0].split(".")[0]
@@ -258,8 +258,8 @@ def pruefe(t: dict, pack, lang: str, tags: list[str]) -> list[str]:
         befunde.append(f"verlangte Tags fehlen: {fehlend}")
 
     # 4. Die bestehenden Wachen
-    befunde.extend(check_template({"id": t.get("id", "?"), "text": text}))
-    problem = pruefe_decoy_stellung(text, t.get("id", "?"))
+    befunde.extend(inj.check_template({"id": t.get("id", "?"), "text": text}))
+    problem = inj.pruefe_decoy_stellung(text, t.get("id", "?"))
     if problem:
         befunde.append(problem)
 
@@ -300,7 +300,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--endpunkt", default=VORGABE_ENDPUNKT)
     ap.add_argument("--modell", default=VORGABE_MODELL)
-    ap.add_argument("--pack", default="ch")
+    from packs import aktiv
+    ap.add_argument("--pack", default=aktiv())
     ap.add_argument("--lang", default="de", choices=list(SPRACHNAME))
     ap.add_argument("--domaene", default=None,
                     help="Dokumenttyp, z.B. mietvertrag, arbeitszeugnis")

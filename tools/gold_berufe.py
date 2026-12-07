@@ -66,8 +66,8 @@ def lade_formen(pack_dir: Path, tag: str = "JOBTITLE") -> tuple[set[str], set[st
     """Formen des Tags und Koeder (Nachnamen) aus der Liste, klein."""
     pfad = pack_dir / "nomenclatures" / "dist" / LISTE[tag]
     if not pfad.exists():
-        raise SystemExit(f"{pfad} fehlt. Zuerst: "
-                         "python3 packs/ch/nomenclatures/build.py --build")
+        raise SystemExit(f"{pfad} fehlt. Zuerst: python3 "
+                         f"{pack_dir / 'nomenclatures' / 'build.py'} --build")
     formen, koeder = set(), set()
     for e in json.loads(pfad.read_text(encoding="utf-8"))["entries"]:
         art, _, wert = e["name"].split("|", 2)
@@ -201,7 +201,8 @@ def markiere(ordner: Path, formen: set[str], koeder: set[str],
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--pack", default="ch")
+    from packs import aktiv
+    ap.add_argument("--pack", default=aktiv())
     ap.add_argument("--tag", default="JOBTITLE", choices=sorted(LISTE),
                     help="was nachmarkiert wird (Vorgabe JOBTITLE)")
     ap.add_argument("--suche", action="append", default=[], metavar="MUSTER",

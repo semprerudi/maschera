@@ -34,12 +34,36 @@ The model is not in the repository. «The model» in the README says where it
 lives; its checksums are in `packs/ch/modell.json`. Start the service with
 `python3 app/serve.py --model runs/ch-v71f`.
 
+## Where things are
+
+- `app/serve.py` builds the Flask service; the endpoints live in
+  `app/dienst_*.py`, the desktop window in `app/fenster*.py`.
+- `app/static/` is the interface: `index.html`, `maschera.css` and the
+  scripts in `app/static/js/` (plain scripts, loaded in order, no bundler).
+- `core/` is the recognition chain and everything it needs; the document
+  readers are the package `core/dokumente/`.
+- `packs/` holds one directory per country pack. `packs/ch/` is the only
+  one today; code asks `packs.load_pack()` instead of naming it
+  (`tests/test_pack.py` enforces this).
+- `tools/paket/` builds the packages. Dependencies come from the hash-locked
+  lists in `tools/paket/sperre/`; after changing a `requirements-*.txt`,
+  run `fish tools/paket/sperren.fish` to regenerate them.
+
 ## Checks
 
 ```sh
 python3 tools/run_tests.py
-ruff check
+uvx ruff==0.17.1 check .
 ```
+
+ruff runs in the version the workflow pins. Beyond plain errors it checks
+Bugbear (`B`), Pylint errors (`PLE`), broad `except` clauses (`BLE001`) and
+type annotations on every signature in `app/`, `core/` and `packs/`
+(`ANN`); `pyproject.toml` says why each rule is there. mypy checks that the
+annotations fit together (`tests/test_typen.py`, skipped without mypy). The
+interface logic is tested with Node: `node tests/test_oberflaeche.js`, and
+ESLint checks the scripts (`npx --yes eslint@10.16.0 -c tools/eslint.config.mjs`,
+run by `tests/test_jslint.py`).
 
 Without the model and without the built name lists, some checks report
 themselves as **skipped**. A skipped check has checked nothing; the runner

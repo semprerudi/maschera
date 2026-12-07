@@ -70,7 +70,7 @@ if sys.stderr is None:
     sys.stderr = open(os.devnull, "w", encoding="utf-8")
 
 def leser(argv, basis) -> bool:
-    """Der Dokumentleser im eigenen Prozess (seit 2.5.1, `core/dokumente.py`).
+    """Der Dokumentleser im eigenen Prozess (seit 2.5.1, `core/dokumente/leser.py`).
 
     Eingefroren startet MASCHERA sich dafuer selbst mit `--maschera-lesen
     <pdf|docx> <pfad>`. Genau diese Form und nichts anderes: der Pfad wird

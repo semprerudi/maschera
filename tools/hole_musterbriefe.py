@@ -64,7 +64,8 @@ from core import pfade  # noqa: E402
 def _ziel() -> Path:
     """Zur Aufrufzeit aufgeloest, nicht beim Import — sonst gaebe es
     `MASCHERA_GOLD` nur fuer den, der es vor dem Start gesetzt hat."""
-    return pfade.gold_schreiben("ch", "markup")
+    from packs import aktiv
+    return pfade.gold_schreiben(aktiv(), "markup")
 
 # name | sprache | url
 # Aendert sich eine URL, meldet `--holen` das mit Klartext statt es
@@ -184,7 +185,7 @@ def docx_zu_text(rohdaten: bytes) -> str:
 def befehl_liste() -> int:
     ziel_ordner = _ziel()
     print(f"{len(QUELLEN)} Quellen, Ziel: {ziel_ordner}\n")
-    for name, lang, url in QUELLEN:
+    for name, lang, _url in QUELLEN:
         vorhanden = ("vorhanden"
                      if (ziel_ordner / f"{name}.txt").is_file() else "—")
         print(f"  [{lang}] {name:32} {vorhanden}")

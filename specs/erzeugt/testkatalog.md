@@ -7,7 +7,7 @@ Jede Prüfung mit ihren Punkten. Die Kennung `T-<DATEI>-<PUNKT>` ist stabil, sol
 | Prüfung | Punkte | Meldungen |
 |---|---:|---:|
 | `tests/test_alignment.py` | 9 | 21 |
-| `tests/test_api.py` | 44 | 274 |
+| `tests/test_api.py` | 47 | 304 |
 | `tests/test_app.py` | 25 | 116 |
 | `tests/test_befunde.py` | 7 | 8 |
 | `tests/test_browser.py` | 8 | 19 |
@@ -15,19 +15,21 @@ Jede Prüfung mit ihren Punkten. Die Kennung `T-<DATEI>-<PUNKT>` ist stabil, sol
 | `tests/test_dist_frisch.py` | 4 | 4 |
 | `tests/test_dokumente_docx.py` | 19 | 77 |
 | `tests/test_evaluate.py` | 9 | 27 |
-| `tests/test_fenster.py` | 43 | 282 |
+| `tests/test_fenster.py` | 45 | 311 |
 | `tests/test_gold_berufe.py` | 3 | 14 |
 | `tests/test_gold_ersetzen.py` | 7 | 17 |
 | `tests/test_gold_markup.py` | 7 | 15 |
 | `tests/test_goldpfad.py` | 7 | 10 |
-| `tests/test_inference.py` | 6 | 58 |
+| `tests/test_inference.py` | 6 | 63 |
 | `tests/test_injector.py` | 10 | 18 |
+| `tests/test_jslint.py` | 2 | 3 |
 | `tests/test_labelvertrag_eingefroren.py` | 5 | 8 |
 | `tests/test_langes_dokument.py` | 4 | 8 |
-| `tests/test_mail.py` | 14 | 83 |
+| `tests/test_mail.py` | 15 | 84 |
 | `tests/test_masking.py` | 12 | 18 |
-| `tests/test_modell.py` | 17 | 59 |
-| `tests/test_oberflaeche.js` | 102 | 625 |
+| `tests/test_modell.py` | 17 | 63 |
+| `tests/test_oberflaeche.js` | 102 | 636 |
+| `tests/test_pack.py` | 4 | 12 |
 | `tests/test_patterns.py` | 13 | 26 |
 | `tests/test_rauschen.py` | 7 | 15 |
 | `tests/test_regressionen.py` | 1 | 14 |
@@ -41,7 +43,7 @@ Jede Prüfung mit ihren Punkten. Die Kennung `T-<DATEI>-<PUNKT>` ist stabil, sol
 | `tests/test_varianten.py` | 4 | 11 |
 | `tests/test_vertrauen.py` | 9 | 17 |
 | `tests/test_vorlieben.py` | 7 | 18 |
-| **Summe** | **454** | **2028** |
+| **Summe** | **466** | **2123** |
 
 ## `tests/test_alignment.py`
 
@@ -119,6 +121,8 @@ Die Endpunkte aus `specs/07_api.md`.
 - AHVN13 ohne Pruefsumme
 - NATIONALITY nicht bspd
 - Sprache fehlt in der Antwort
+- `haeufig` nicht wie der Pack: …
+- `farbe` je Tag nicht wie der Pack
 - …: 47 Tags erwartet
 - …: Tag ohne Bezeichnung
 - …: … ist …, erwartet …
@@ -265,6 +269,9 @@ Die Endpunkte aus `specs/07_api.md`.
 - Vorgabeadresse fehlt
 - Vorgabeport …
 - Claude fehlt
+- ohne Datei als kaputt gemeldet: …
+- verdorbene Datei … nicht gemeldet
+- verdorbene Datei liefert nicht die Vorgabe
 - die Vorgabe der Dienste ist nicht alphabetisch: …
 - Mistral fehlt in der Vorgabe: …
 - gewaehlt ist nicht Claude, sondern …
@@ -315,6 +322,7 @@ Die Endpunkte aus `specs/07_api.md`.
 
 ### T-API-18: Jeder Hinweis-Schluessel steht in allen vier Sprachen
 
+- core/dokumente/ hat nur … Teile
 - zu wenige Schluessel gefunden: …
 - … Hinweistabellen statt vier
 - Sprachtabelle … ohne: …
@@ -361,9 +369,10 @@ Die Endpunkte aus `specs/07_api.md`.
 - HILFE_… fehlt in seiten.js
 - die vier Hilfetexte sind verschieden gebaut: …, (Absaetze, Ueberschriften). Wer eine Sprache aendert, aendert alle vier, sonst steht in dreien etwas Ueberholtes
 
-### T-API-21C: Die Anwendertexte duzen, in JEDER Sprache
+### T-API-21C: Die Anwendertexte siezen, in JEDER Sprache
 
-- Anwendertext siezt: …, entschieden ist durchgehend duzen, und eine halb geduzte Oberflaeche liest sich wie aus zwei Haenden
+- …: nichts zu pruefen gefunden, ist der Anwendertext umgezogen?
+- Anwendertext duzt: …, entschieden ist durchgehend siezen (Sie, vous, Lei), und eine halb geduzte Oberflaeche liest sich wie aus zwei Haenden
 
 ### T-API-22: Die Hilfe nennt keine Formate, die der Server ablehnt
 
@@ -504,6 +513,38 @@ Die Endpunkte aus `specs/07_api.md`.
 - Leerzeilen nicht zusammengefasst: …
 - Spanne zeigt nicht in den gestrafften Text: …
 - Lesen strafft nicht: …
+
+### T-API-39: Einstellungen nur fuer den Anwender lesbar (Ge16)
+
+- …: nicht geschrieben, Rechte nicht pruefbar
+- …: Rechte … statt 0o600
+- eigener Ordner … statt 0o700
+- eine schon vorhandene offene Datei blieb offen
+- Inhalt falsch oder Ersatzdatei liegen geblieben
+- ein gescheiterter Schreibvorgang hat die alte Datei verdorben
+- nach dem Fehler liegt eine Ersatzdatei herum
+- ein fremder Ordner wurde umgestellt
+
+### T-API-40: Im Fenster gehoert die Schnittstelle der eigenen Oberflaeche (Qwen G8)
+
+- … … ohne Schluessel: …
+- ein falscher Schluessel kam durch
+- der richtige Schluessel in der Kopfzeile wurde abgewiesen
+- die Oberflaeche selbst braucht keinen Schluessel
+- ein falscher Schluessel in der Adresse setzte ein Cookie
+- nach dem Schluessel keine Umleitung ohne ihn: … …
+- Cookie ohne HttpOnly oder SameSite=Strict: …
+- mit dem Cookie wird die Schnittstelle weiter abgewiesen
+- mit dem Cookie wird POST abgewiesen
+- ohne Schluessel gebaut wird trotzdem verlangt
+
+### T-API-41: Die letzten technischen Fehler, ohne Text, nur lokal (Gemini Ge24)
+
+- nicht genau die letzten fuenf Fehler: …
+- ein Ereignis traegt mehr als Zeit, Schluessel und Art: …
+- der Lesefehler fehlt in den Ereignissen: …
+- ein Ereignis nennt Dateiname oder Pfad: …
+- unter fremdem Namen sichtbar: …
 
 ## `tests/test_app.py`
 
@@ -1041,8 +1082,6 @@ Das eigene Fenster: Adresse, Port und dass die Wahl bleibt.
 - der Vorschlag … ist genau der belegte Port
 - der Vorschlag … liegt nicht oberhalb
 - der Vorschlag … ist selbst nicht frei
-- bei belegtem Port fragt main() wieder einen Dialog
-- der ausgewichene Port wird nicht gesichert
 - der deutsche Qt-Dialog fuer den Port ist wieder da
 
 ### T-FENSTER-3: Die Wahl ueberlebt die Sitzung
@@ -1056,11 +1095,15 @@ Das eigene Fenster: Adresse, Port und dass die Wahl bleibt.
 
 - Port … wurde angenommen
 
-### T-FENSTER-5: Das Fenster nimmt keinen Zufallsport
+### T-FENSTER-5: Der Start nimmt den gespeicherten Port, weicht aus und sichert
 
-- fenster.py liest die gespeicherten Einstellungen nicht
+- kein freier Port fuer die Probe
+- der gespeicherte Port … wird nicht genommen: …
+- bei belegtem Port … wird nicht ausgewichen: …
+- der ausgewichene Port … wurde nicht gesichert, in der Datei steht …
+- mit MASCHERA_PORT auf einen belegten Port wird nicht ausgewichen
+- eine Uebersteuerung durch MASCHERA_PORT wurde gespeichert
 - fenster.py laesst sich noch einen zufaelligen Port geben, dann horcht der Dienst jedes Mal woanders, und die Einstellung des Anwenders bewirkt nichts
-- die im Dialog gewaehlte Adresse wird nicht gesichert, dann fragt das Werkzeug bei jedem Start dasselbe
 
 ### T-FENSTER-6: Der Vorgabeport hat GENAU EINEN Verwalter
 
@@ -1104,6 +1147,7 @@ Das eigene Fenster: Adresse, Port und dass die Wahl bleibt.
 - Bytecode im Windows-Zwischenstand: …
 - … laesst … nicht weg, Werkstattdateien fahren zum Anwender (siehe draussen.txt)
 - … liefert … nicht mit
+- … liefert die Lizenzen der Bibliotheken nicht mit
 - … nennt sich in der ERSTEN Fassungsangabe …, app/serve.py sagt …, zwei Fassungen fuer ein Paket
 - keine Fassungsangabe in tools/paket/ gefunden, metainfo.xml traegt eine, die Suche greift nicht mehr
 - SECURITY.md nennt …, VERSION … gehoert zu …
@@ -1155,8 +1199,9 @@ Das eigene Fenster: Adresse, Port und dass die Wahl bleibt.
 - tray_moeglich() meldet ein Ablagefach ohne QApplication
 - TRAY_WORTE[…] fuehrt … Woerter, erwartet sind Beenden und Fenster zeigen
 - TRAY_WORTE[…] traegt ein leeres Wort
-- «Fenster zeigen» steht in TRAY_WORTE und beschriftet nichts
-- «Beenden» steht in TRAY_WORTE und beschriftet nichts
+- tray_bauen bricht ab: …
+- Ablagefach …: Eintraege …, erwartet «…» und «…»
+- Ablagefach …: Eintraege und Linksklick rufen …, erwartet zeigen, beenden, zeigen
 - das Ablagefach raet wieder am Schreibtisch herum, der Eintrag steht ueberall, dann braucht es keine Erkennung
 - ohne Ablagefach wird das Schliessen abgefangen, dann ist die App weg, ohne Fenster und ohne Symbol
 - mit Ablagefach schliesst das X trotzdem
@@ -1239,7 +1284,7 @@ Das eigene Fenster: Adresse, Port und dass die Wahl bleibt.
 ### T-FENSTER-23: Die Bruecken zur Seite zeigen nur ihre Methoden
 
 - die Bruecke traegt oeffentliche Felder: …, pywebview reicht sie an die Seite weiter und steigt in sie hinein
-- die Bruecke bietet der Seite … an, erwartet sind holen, neustart, spaeter, sprache, weiter
+- die Bruecke bietet der Seite … an, erwartet sind holen, im_browser, neustart, spaeter, sprache, weiter
 - die kleine Bruecke traegt oeffentliche Felder
 - die kleine Bruecke bietet … an
 - Windows startet nicht die .exe neu
@@ -1302,6 +1347,7 @@ Das eigene Fenster: Adresse, Port und dass die Wahl bleibt.
 - release.yml setzt im Job docker schon Namen auf das Abbild
 - release.yml benennt das Abbild nicht erst nach dem Release
 - release.yml: Job abbild setzt :latest nicht oder signiert nicht
+- release.yml: Job abbild haengt keine geprüfte Herkunftsangabe an
 - release.yml: Job docker hat noch das Recht zum Signieren
 - release.yml: SHA256SUMS wird nicht signiert
 - release.yml: keine SBOM fuer …
@@ -1339,6 +1385,7 @@ Das eigene Fenster: Adresse, Port und dass die Wahl bleibt.
 - …: pymupdf in einer aufgeloesten Liste zieht onnxruntime nach
 - requirements-pdf.txt: pymupdf ohne Untergrenze >=2.2 (Brotli 1.2.1, CVE-2026-111497)
 - requirements-pdf-macos-intel.txt traegt nicht genau pymupdf==1.28.2
+- dependabot.yml: unter /tools/paket fehlt pymupdf >=2 in ignore (kein Intel-Rad)
 - die Intel-Liste fuer PyMuPDF steht nicht genau einmal, nur im Intel-Job, mit --no-deps --only-binary
 - …: … statt … Installationen von requirements-pdf.txt mit --no-deps
 - Flatpak installiert mit Aufloesung: PyMuPDF holte die Zusatzpakete
@@ -1379,6 +1426,7 @@ Das eigene Fenster: Adresse, Port und dass die Wahl bleibt.
 ### T-FENSTER-34: Windows-Rauchtest haelt das Release an; kein fremdes onnxruntime im Bau
 
 - pakete.yml: Windows-Rauchtest haelt das Release nicht an (…)
+- pakete.yml: der Windows-Rauchtest vergleicht nicht mit der Referenz
 - release.yml ruft pakete.yml nicht auf
 - windows_bauen.py nimmt ein installiertes onnxruntime mit
 - macos_bauen.py nimmt fuer arm64 ein installiertes onnxruntime mit
@@ -1400,7 +1448,8 @@ Das eigene Fenster: Adresse, Port und dass die Wahl bleibt.
 
 ### T-FENSTER-37: Gesamtanalyse 1.12.2026 (G5): ruff mit festen Regeln und festem Job
 
-- pyproject.toml: ruff prueft nicht F und E9: …
+- pyproject.toml: ruff prueft nicht alle vereinbarten Klassen: …
+- pyproject.toml: unbegruendete Ausnahmen in ruff: …
 - tests.yml: kein Job ruff mit fester Fassung
 
 ### T-FENSTER-38: AppImage: Update-Angabe im GitHub-Format, damit Paketmanager die Quelle kennen
@@ -1436,6 +1485,33 @@ Das eigene Fenster: Adresse, Port und dass die Wahl bleibt.
 - AUSSCHLIESSEN nennt kernels nicht
 - windows_bauen.py gibt AUSSCHLIESSEN nicht an PyInstaller
 - macos_bauen.py gibt AUSSCHLIESSEN nicht an PyInstaller
+- das Dockerfile laesst kernels drin
+- appimage_bauen.fish laesst kernels drin
+- das Flatpak bringt kernels mit
+
+### T-FENSTER-43: Der Container ist gehaertet, in beiden Compose-Dateien
+
+- …: nicht schreibgeschuetzt
+- …: /tmp ohne noexec,nosuid,nodev
+- …: ohne no-new-privileges
+- …: Faehigkeiten nicht abgelegt
+
+### T-FENSTER-44: Docker und AppImage installieren nur aus Sperrlisten mit Pruefsummen
+
+- sperre/…: nicht von sperren.fish erzeugt
+- sperre/…: Zeile ohne feste Fassung: …
+- sperre/…: … Paket(e) ohne Pruefsumme
+- sperre/: unerwartete oder fehlende Listen: …
+- sperre/… traegt nicht genau torch in der CPU-Fassung: …
+- sperre/macos-intel-numpy.txt traegt nicht das numpy der Intel-Liste: …
+- sperre/… traegt mehr als PyMuPDF
+- sperre/…: … gehoert nicht hinein
+- sperre/…: … aus … fehlt
+- sperre/…: …==… verletzt «…» aus …
+- …: liest sperre/… nicht
+- …: installiert noch aus einer offenen Liste
+- …: zu wenige pip-Aufrufe gefunden (…)
+- …: pip ohne Pruefsummen: …
 
 ## `tests/test_gold_berufe.py`
 
@@ -1660,6 +1736,11 @@ Test der Stufenzusammenfuehrung (SPEC §3, §4).
 - «…» steht mit ORG/JOBTITLE im Klartext da: …
 - Treffer beginnt mit einem Punkt: …
 - «…» ist nicht mehr …: …
+- Namen nach Anrede im Klartext (…): …
+- Rest aus Kleinwoertern: …
+- Anrede als eigener Treffer: …
+- «Professorin» als Funktion fiel weg
+- der Nachname «Herr» fiel weg
 
 ## `tests/test_injector.py`
 
@@ -1712,6 +1793,19 @@ Test des Injektors (SPEC §8, §11).
 - Probevorlage mit {KOEDER} liess sich nicht fuellen
 - {KOEDER} muss FULLNAME taggen, ist …
 - … Koeder fehlen in der Berufsliste: sie wuerden nur als Name gelernt
+
+## `tests/test_jslint.py`
+
+ESLint ueber die Oberflaeche (seit 2.8.0, Gemini Ge10, Qwen Qw2).
+
+### T-JSLINT-1: Jeder Teil der Oberflaeche ist im Linter, und die Fassung ist fest
+
+- index.html laedt zu wenige Teile: …
+- tools/eslint.config.mjs nennt nicht eslint@…
+- tools/eslint.config.mjs prueft no-undef oder no-redeclare nicht
+
+### T-JSLINT-2: ESLint findet nichts
+
 
 ## `tests/test_labelvertrag_eingefroren.py`
 
@@ -1893,6 +1987,10 @@ Der Mail-Einleser: nur der Textinhalt, und nichts, was nur so aussieht.
 - .eml mit BOM roh gelesen: …
 - Anhang nicht gemeldet: …
 
+### T-MAIL-15: Gegenpruefung 5.12.2026 (G3): unlesbare Weiterleitung wird gemeldet
+
+- unlesbare Weiterleitung ohne Hinweis: …
+
 ## `tests/test_masking.py`
 
 Test von Maskierung, Propagation und Rückführung.
@@ -2042,9 +2140,10 @@ Das Nachladen des Modells, ohne Netz, ohne Fenster, ohne 1,2 GB.
 - Windows: das Modell landet im wandernden Profil: …
 - XDG_CONFIG_HOME wird unter Windows ignoriert, dann greift keine Wache mehr an den Einstellungen vorbei
 
-### T-MODELL-12: Ein Modell wird nur aus safetensors geladen
+### T-MODELL-12: Ein Modell wird nur aus safetensors und ohne Hub-Rechenkerne geladen
 
 - …: from_pretrained ohne use_safetensors=True
+- …: from_pretrained ohne use_kernels=False
 - nur … Aufrufe gefunden, 2+ erwartet, dann sucht die Wache an der falschen Stelle
 
 ### T-MODELL-13: Die Referenz der Mac-Pakete gehoert zum ausgelieferten Modell
@@ -2061,6 +2160,9 @@ Das Nachladen des Modells, ohne Netz, ohne Fenster, ohne 1,2 GB.
 
 - label_hash=…: … statt …
 - echtes Modell als beschaedigt gemeldet
+- fehlende Gewichte nicht gemeldet
+- ausgetauschte Gewichte nicht erkannt
+- echte Gewichte als beschaedigt gemeldet
 - Aenderung nicht erkannt: …
 - falsche config.json nicht erkannt: …
 - fremder Modellname geprueft
@@ -2144,6 +2246,10 @@ Die Oberflaechenlogik gegen eine strenge DOM-Attrappe.
 - bsPD ohne ⚠, der gestrichelte Rand las sich wie ein hoeherer Knopf
 - die Bezeichnung fehlt im Knopf, 45 Abkuerzungen sind keine Wahl
 - … Gruppen gezeichnet, mindestens 2 erwartet
+- ORG hat keinen Schalter
+- ORG im Klartext ohne Hinweis auf lesbare Namen: …
+- nach Nein trotzdem gespeichert
+- nach Ja wird ORG nicht gespeichert
 
 ### T-OBERFLAECHE-13: Abgelehnte Regeln werden GEMELDET, nicht verschluckt
 
@@ -2240,6 +2346,9 @@ Die Oberflaechenlogik gegen eine strenge DOM-Attrappe.
 - … Tags in den Gruppen des Packs, 47 erwartet
 - Gruppen der Oberflaeche … != Pack
 - GRUPPE_VON ordnet nicht wie der Pack
+- «Haeufig» kommt nicht vom Pack: …
+- eigene Farben kommen nicht vom Pack: …
+- oberflaeche.yaml nennt Paletten, die grund.js nicht kennt: …
 
 ### T-OBERFLAECHE-27: Der gewaehlte Dienst wird sofort gemerkt
 
@@ -2502,6 +2611,8 @@ Die Oberflaechenlogik gegen eine strenge DOM-Attrappe.
 - … fehlt in …
 - die Oberflaeche weiss nicht, wo sie laeuft
 - der Eintrag `selbst` haengt nicht am eigenen Fenster
+- «Im Browser oeffnen» ist im Fenster wieder ein Verweis auf die eigene Adresse
+- der Knopf ruft die Bruecke nicht
 - … hat kein Zeichen in adressen.json
 - … zeigt auf das Zeichen «…», das es in MENUEBILDER nicht gibt
 - das Zeichen «…» wird von keinem Eintrag benutzt
@@ -2653,7 +2764,7 @@ Die Oberflaechenlogik gegen eine strenge DOM-Attrappe.
 - `--auf-farbe` wird als Flaeche benutzt, das ist die Schrift
 - `--papier` wird als Schrift benutzt, das ist die Flaeche
 - ist verschwunden, die Zuordnung gehoert ins Skript
-- nur … Farbverweise im Skript, 72+ erwartet
+- nur … Farbverweise im Skript, 66+ erwartet
 
 ### T-OBERFLAECHE-73: Der Dunkelmodus kennt jede Marke, die es hell gibt
 
@@ -2982,12 +3093,14 @@ Die Oberflaechenlogik gegen eine strenge DOM-Attrappe.
 - Tab aus der Seite hinter dem Dialog landet nicht im Dialog
 - Tab setzt data-tastatur nicht
 - kein Fokusrahmen fuer die randlosen Textfelder
+- Systeminfo nennt Fehler, obwohl keine gemeldet sind
 - «Fehler melden» oeffnet keinen Dialog oder hat keine Vorlage und keinen Sicherheitsweg
 - «Systeminfo» steht noch als eigener Eintrag im Menue
 - «Fehler melden»: Warnung fehlt oder die Systeminfo geht in die Adresse
 - die GitHub-Vorlage fehler.yml fehlt oder hat kein Feld fuer die Systeminfo
 - das Vorlagenmenue zeigt eine kaputte Datei nicht an
 - die Einstellungen zeigen eine kaputte Klartextdatei nicht an
+- die Einstellungen zeigen eine kaputte einstellungen.json nicht an
 - die Kachelhoehe ist nicht auf 3 zu 5 begrenzt
 
 ### T-OBERFLAECHE-100: Umbau Schritt 4: die Oberflaeche in Teilen, eine Reihenfolge
@@ -2999,6 +3112,34 @@ Die Oberflaechenlogik gegen eine strenge DOM-Attrappe.
 - ausliefern.fish: Muster ui_neu nicht gefunden
 - ausliefern.fish zaehlt … nicht als Oberflaeche
 - start() steht nicht am Ende des letzten Teils
+
+## `tests/test_pack.py`
+
+Der Pack ist ein Parameter, kein fester Name (seit 2.8.0, Gemini Ge4, Opus G2).
+
+### T-PACK-1: Kein fester Packname in Kern, Dienst und Werkzeugen
+
+- nur … Dateien gefunden, Suchpfad falsch?
+- …: fester Pack …, `packs.aktiv()`, `load_pack()` oder `pack.get_injector()` nehmen
+- Ausnahme … gibt es nicht mehr, streichen
+
+### T-PACK-2: Der Lader findet Packs selbst und kennt eine Vorgabe
+
+- AVAILABLE … statt …
+- die Vorgabe steht nicht vorne
+- ohne MASCHERA_PACK nicht die Vorgabe
+- load_pack() ohne Namen laedt nicht die Vorgabe
+- ein unbekannter Pack aus MASCHERA_PACK wurde still angenommen
+- der Pack liefert keinen Dokumentgenerator ueber get_injector()
+
+### T-PACK-3: Der Dienst folgt MASCHERA_PACK
+
+- serve.py mit MASCHERA_PACK=xx lief an: …
+
+### T-PACK-4: Die Wortlisten der Nachbearbeitung kommen aus dem Pack
+
+- core.inference.… ist nicht die Liste des Packs (…)
+- core/inference.py traegt wieder eine Wortliste (Zeile …)
 
 ## `tests/test_patterns.py`
 
@@ -3345,8 +3486,8 @@ Was `tools/streuung.py` zusagt, als Pruefung statt als Kommentar.
 
 ### T-STREUUNG-3: Die Wache gegen σ-Vielfache bei zu wenigen Laeufen
 
-- keine Schwelle n < 3 im Quelltext, die σ-Vielfachen sind ungeschuetzt
-- kein Zweig, der bei zu wenigen Laeufen auf die Vielfachen verzichtet
+- aus zwei Laeufen werden Vielfache ausgegeben: …
+- aus drei Laeufen fehlen die Vielfachen: …
 
 ### T-STREUUNG-4: Kein zweiter Lader fuer die Golddokumente
 

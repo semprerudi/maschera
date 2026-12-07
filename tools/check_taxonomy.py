@@ -19,7 +19,8 @@ from packs import load_pack
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("pack", nargs="?", default="ch")
+    from packs import aktiv
+    ap.add_argument("pack", nargs="?", default=aktiv())
     ap.add_argument("--labels", action="store_true", help="volle BIO-Liste ausgeben")
     args = ap.parse_args()
 

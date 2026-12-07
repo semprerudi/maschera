@@ -313,6 +313,12 @@ function systeminfoText(d) {
     `System: ${d.system || "?"}, Python ${d.python || "?"}`,
     `Modell: ${modell}, Labelvertrag ${String(d.label_hash || "?").slice(0, 8)}, ${d.tags || "?"} Tags`,
     `Oberfläche: ${z.sprache}`,
+    // Die letzten technischen Fehler (seit 2.8.0, Ge24): Zeit, Schluessel,
+    // Art. Der Server schickt nie den Text einer Ausnahme mit.
+    ...(Array.isArray(d.ereignisse) && d.ereignisse.length
+      ? ["Letzte Fehler:", ...d.ereignisse.map(e =>
+          `  ${e.zeit || "?"} ${e.schluessel || "?"} (${e.art || "?"})`)]
+      : []),
   ].join("\n");
 }
 
@@ -506,6 +512,23 @@ function zeichneBurger() {
       b.addEventListener("click", () => {
         burgerAuf(false);
         neuesteZeigen(e.url || "");
+      });
+      menu.append(b);
+      continue;
+    }
+    // «Im Browser oeffnen» im Fenster: ueber die Bruecke (seit 2.8.0). Die
+    // Schnittstelle des Fensters braucht seinen Sitzungsschluessel; den kennt
+    // nur Python, und ein blosser Verweis oeffnete eine Seite, die nichts
+    // kann. Das Skript bekommt den Schluessel nie zu sehen.
+    if (e.selbst && imEigenenFenster() && window.pywebview.api
+        && typeof window.pywebview.api.im_browser === "function") {
+      const b = el("button", null);
+      b.type = "button";
+      b.append(zeichenSinnbild(e.bild, MENUEBILDER),
+               document.createTextNode(wort));
+      b.addEventListener("click", () => {
+        burgerAuf(false);
+        Promise.resolve(window.pywebview.api.im_browser()).catch(() => {});
       });
       menu.append(b);
       continue;

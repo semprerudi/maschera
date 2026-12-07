@@ -1,35 +1,34 @@
-# MASCHERA 2.7.0
+# MASCHERA 2.8.0
 
-**Beaucoup moins de fuites, et tout ce que vous nous avez signalé.** Sur 2000 textes d'exercice, 35 données personnelles restent lisibles en tout ou en partie, contre 398 avec 2.5.1. Deux contrôles complets par des seconds modèles d'IA, **Google Gemini Neon** (dans Antigravity) et **Qwen3.8-27B** (en local, dans Unsloth Studio), ont été reproduits et corrigés avec **Claude Code (Anthropic, Claude Opus 5.5)**, chaque constatation avec son propre test. 2.6.0 n'a pas été publiée séparément ; ses changements sont inclus ici.
+**Des paquets traçables, la fenêtre de l'application réservée à elle-même, et les noms après une civilité abrégée reconnus.** Les paquets pour Windows, macOS, AppImage et Docker n'installent plus que des paquets Python fixés avec somme de contrôle et contiennent les licences de tout ce qu'ils embarquent ; Windows et macOS tirent leur liste des composants du paquet lui-même. La détection est aussi précise qu'en 2.7.0 (35 fuites sur 2000 textes d'exercice, 6 sur les documents de référence).
 
 ## Détection
 
-- **Les professions restent masquées en entier.** Jusqu'ici, le premier mot restait souvent lisible (« Analyste », « Sostituto verificatore ») quand le reste était lu comme une organisation.
-- Les **numéros de dossier** sont masqués en entier, pas en morceaux (« 526.4-1441/3/2/1 »), aussi derrière leur étiquette à la ligne suivante.
-- Un **âge** après un nom (« Anna Meier (65) ») et les **noms de lieux** composés sont masqués plus sûrement.
-- Un numéro AVS avec un chiffre de contrôle faux est masqué si une étiquette AVS figure sur la même ligne.
-- **Un nom après un titre** (« Dr Marco Berset », « Maître Olivier Favre », « l'Avv. Matteo Fontana ») compte comme nom, même si le modèle y voit une organisation. Jusqu'ici, il était masqué, mais lisible dès que les organisations devaient rester en clair.
-- **Moins de masquage inutile :** articles, formules de politesse, titres de procès-verbaux (« Traktanden », « Protokoll », « procès-verbal », « verbale », « agenda ») et intitulés comme « Présidence » restent lisibles. Les sigles de rôle comme « PL » sont une profession, des initiales juste après un nom (« Petra Arnold, PA ») un nom.
-- Sur 2000 textes d'exercice : taux de fuite 0,04 % (35 fuites ; 2.5.1 : 0,15 %, 398). Les documents de référence restent à 6 fuites. La ponctuation à côté d'un espace réservé ne compte plus comme fuite.
+- **Les noms après une civilité abrégée** (« M. Lenoir », « Fr. Meier », « Hrn. Zbinden », « RA Kurt Bühler ») sont une personne, même quand le modèle les prend pour une organisation. Jusqu'ici, ils restaient lisibles dès que les organisations devaient rester en clair. Après une civilité au pluriel, cela vaut aussi pour le second nom (« MM. Dubois et Favre », « Herren Meier und Graf »).
+- Une civilité que le modèle prend seule pour une organisation (« Frau », « Monsieur ») reste lisible. Dans un en-tête de lettre, où le modèle prend civilité et nom ensemble pour une organisation, la civilité peut encore devenir un marqueur d'organisation ; aucun nom ne reste visible.
+- Si un courriel transféré ne peut pas être décodé, une remarque le signale. Jusqu'ici, son texte brut passait sans un mot, et les noms qu'il contenait n'étaient pas vérifiés.
 
 ## Interface
 
-- **Signaler un problème** ouvre une boîte de dialogue : ce qui doit figurer dans un signalement, l'avertissement de ne jamais coller de vraies données personnelles, et les informations système à copier dans un signalement préparé sur GitHub.
-- Dans la fenêtre de l'app, **Enregistrer et redémarrer** fonctionne à nouveau.
-- Les longues suites de lignes vides des courriels et PDF deviennent un seul saut de paragraphe.
-- Au clavier, un cadre montre le champ actif, et Tab reste dans une boîte de dialogue ouverte.
-- Un fichier endommagé de modèles ou de types en clair est signalé au lieu de paraître vide.
-- Sans dictionnaire, MASCHERA ne dit plus « anonymisé définitivement », et l'écran d'accueil ne promet plus que l'IA ne voit jamais tes données : ce qui a été manqué reste dans le texte.
+- Avant de laisser les organisations ou les fonctions en clair, une remarque explique que le modèle englobe parfois un nom dans un résultat « nom, fonction, entreprise », et que ces noms restent alors lisibles.
+- Si le fichier des réglages ne peut pas être lu, les réglages le disent au lieu de reprendre en silence les valeurs par défaut.
+- Formulations plus professionnelles dans les menus, les messages, l'aide, les mentions légales, l'accueil et la fenêtre de démarrage, dans les quatre langues.
+- « Signaler un problème » indique dans les informations système les cinq dernières erreurs techniques : heure, clé et type, jamais leur texte. Elles restent en mémoire et n'apparaissent que sur votre propre ordinateur.
 
 ## Sécurité et paquets
 
-- Les règles personnelles s'arrêtent après 2 secondes par règle et par texte au lieu de bloquer le service.
-- La page d'erreur de la fenêtre n'insère plus l'erreur en HTML. Le contrat, le tokenizer et la configuration du modèle sont vérifiés au démarrage par leurs sommes de contrôle.
-- L'AppImage porte sa source de mise à jour au format GitHub : Gear Lever et l'installateur de paquets de CachyOS retiennent d'où elle vient.
-- Une version n'est construite que si la suite de tests passe sur le commit étiqueté.
-- `SHA256SUMS` est signé avec cosign, SBOM désormais aussi pour Windows et les deux Mac. L'image Docker et l'AppImage sont environ 170 Mo plus petites.
+- **Dans la fenêtre de l'application, l'interface n'appartient qu'à elle :** chaque démarrage crée une clé de session, et les autres programmes du même ordinateur sont refusés. Les modes serveur et navigateur restent inchangés.
+- **Paquets fixés avec somme de contrôle :** Windows, macOS, AppImage et Docker n'installent leurs dépendances Python qu'à partir de listes verrouillées (`tools/paket/sperre/`) ; le Flatpak était déjà fixé avec des sommes de contrôle. Une même construction ne prend plus des paquets différents selon le jour, et un fichier remplacé arrête la construction.
+- Le SBOM de Windows et de macOS indique ce qui se trouve dans le paquet, pas tout l'environnement de construction. L'image Docker porte une provenance signée (SLSA) ; le README montre comment la vérifier.
+- Windows, macOS, AppImage et Docker contiennent les textes de licence de toutes les bibliothèques fournies dans `lizenzen-dritter.txt` ; dans le Flatpak, ils figurent dans les métadonnées de chaque bibliothèque.
+- Les règles, modèles, préférences et réglages ne sont lisibles que par vous et sont écrits en une seule étape : si l'écriture s'interrompt, l'ancien fichier reste intact.
+- Le service local ne répond plus à l'adresse `0.0.0.0` ; sous Linux et macOS, une page web étrangère pouvait l'atteindre par là.
+- Le démarrage vérifie aussi les poids du modèle par rapport au manifeste, pas seulement les petits fichiers. Le paquet pour Mac Intel, avec son modèle ONNX, est couvert par `SHA256SUMS`.
+- Pour le paquet Mac Intel, le code source indique toutes les failles connues de son PyMuPDF 1.28.2 et si MASCHERA peut les atteindre.
 
 ## Sous le capot
 
-- Le code est découpé en parties plus petites (service, fenêtre, interface), le paquet suisse est interchangeable, et chaque fonction porte des types vérifiés par mypy.
-- Nouveaux tests dans un vrai navigateur (Chromium) : pas d'erreur dans la console, parties cachées vraiment cachées, focus clavier, largeur de téléphone sans défilement latéral. Couverture des tests : 79 %.
+- Les constatations des contrôles complets par **Google Gemini Neon** (dans Antigravity), **Qwen3.8-27B** (en local, dans Unsloth Studio) et **Claude Opus 5.5** ont été reproduites et corrigées avec **Claude Code (Anthropic, Claude Opus 5.5)**, chacune avec son propre test.
+- Le lecteur de documents, le démarrage de la fenêtre et le paquet suisse sont découpés en parties plus petites et nommées. ESLint vérifie désormais l'interface, ruff davantage de classes de règles, et plusieurs tests appellent le code au lieu de chercher dans son texte.
+- Le README montre le déroulement sous forme de courte animation.
+- Le site a une nouvelle page en quatre langues pour protéger vos documents avant ChatGPT & Co. : [www.maschera.ch/fr/proteger-documents-chatgpt/](https://www.maschera.ch/fr/proteger-documents-chatgpt/).

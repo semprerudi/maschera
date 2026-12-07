@@ -367,7 +367,7 @@ finally:
             os.environ[_k] = _v
 print("   OK   APPDATA fuer Einstellungen, LOCALAPPDATA fuer das Modell")
 
-print("\n12. Ein Modell wird nur aus safetensors geladen")
+print("\n12. Ein Modell wird nur aus safetensors und ohne Hub-Rechenkerne geladen")
 # ⚠️ OHNE `use_safetensors=True` faellt `from_pretrained` still auf
 # `pytorch_model.bin` zurueck — eine Pickle-Datei, die beim Laden Code
 # ausfuehren kann (CVE-2025-32434 betraf `torch.load`, der Weg dorthin ist
@@ -382,7 +382,7 @@ import re as _re12
 _orte12 = [*(WURZEL / "app").rglob("*.py"), *(WURZEL / "core").rglob("*.py"),
            WURZEL / "tools" / "evaluate_model.py",
            WURZEL / "tools" / "build_release.py",
-           WURZEL / "core" / "dokumente.py",
+           WURZEL / "tools" / "onnx_vergleich.py",
            WURZEL / "tools" / "filter_document.py"]
 _gefunden12 = 0
 for _datei12 in _orte12:
@@ -395,10 +395,17 @@ for _datei12 in _orte12:
         check("use_safetensors=True" in _m12.group(1),
               f"{_datei12.relative_to(WURZEL)}: from_pretrained ohne "
               f"use_safetensors=True")
+        # 7.12.2026: transformers 5.26 schaltet ohne Angabe die Rechenkerne
+        # vom Hub ein und bricht ab, wo `kernels` fehlt (in jedem Paket und
+        # im Job onnx-export). Lokal faellt das nicht auf.
+        check("use_kernels=False" in _m12.group(1),
+              f"{_datei12.relative_to(WURZEL)}: from_pretrained ohne "
+              f"use_kernels=False")
 check(_gefunden12 >= 2,
       f"nur {_gefunden12} Aufrufe gefunden, 2+ erwartet — dann sucht die "
       f"Wache an der falschen Stelle")
-print(f"   OK   {_gefunden12} Aufrufe, alle mit use_safetensors=True")
+print(f"   OK   {_gefunden12} Aufrufe, alle mit use_safetensors=True "
+      f"und use_kernels=False")
 
 print("\n13. Die Referenz der Mac-Pakete gehoert zum ausgelieferten Modell")
 # Der Rauchtest beider Mac-Pakete vergleicht mit `tests/referenz_mac/`. Nach
@@ -469,14 +476,29 @@ with tempfile.TemporaryDirectory() as _t15:
     if all((_quelle / n).is_file() for n in _klein):
         for _n in _klein:
             (_ort / _n).write_bytes((_quelle / _n).read_bytes())
-        check(modell.pruefe_beim_start(_ort, _m15) == [], "echtes Modell als beschaedigt gemeldet")
+        check(modell.pruefe_beim_start(_ort, _m15, gewichte=False) == [],
+              "echtes Modell als beschaedigt gemeldet")
+        # Seit 2.8.0 die Gewichte mit (G11): fehlen sie, oder ist es eine
+        # andere Datei, meldet der Start es.
+        check(any("model.safetensors fehlt" in x
+                  for x in modell.pruefe_beim_start(_ort, _m15)),
+              "fehlende Gewichte nicht gemeldet")
+        (_ort / "model.safetensors").write_bytes(b"\0" * 64)
+        check(any("model.safetensors weicht" in x
+                  for x in modell.pruefe_beim_start(_ort, _m15)),
+              "ausgetauschte Gewichte nicht erkannt")
+        (_ort / "model.safetensors").unlink()
+        if (_quelle / "model.safetensors").is_file():
+            (_ort / "model.safetensors").symlink_to(_quelle / "model.safetensors")
+            check(modell.pruefe_beim_start(_ort, _m15) == [],
+                  "echte Gewichte als beschaedigt gemeldet")
         (_ort / "tokenizer_config.json").write_bytes(b"{}")
         _sch = modell.pruefe_beim_start(_ort, _m15)
         check(any("tokenizer_config.json" in x for x in _sch), f"Aenderung nicht erkannt: {_sch}")
-        print("   (mit echtem Modell geprueft)")
+        print("   (mit echtem Modell geprueft, samt Gewichten)")
     else:
         (_ort / "config.json").write_text("{}", encoding="utf-8")
-        _sch = modell.pruefe_beim_start(_ort, _m15)
+        _sch = modell.pruefe_beim_start(_ort, _m15, gewichte=False)
         check(any("config.json" in x for x in _sch), f"falsche config.json nicht erkannt: {_sch}")
     # Ein eigener Trainingslauf mit anderem Namen bleibt ungeprueft.
     _anders = Path(_t15) / "ch-eigener-lauf"

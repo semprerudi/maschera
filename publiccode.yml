@@ -1,0 +1,145 @@
+# publiccode.yml, Standard 0.4 (https://yml.publiccode.tools).
+# Ohne softwareVersion und releaseDate: VERSION in app/serve.py ist die
+# einzige Quelle der Fassungsnummer.
+publiccodeYmlVersion: "0.4"
+
+name: MASCHERA
+url: "https://github.com/semprerudi/maschera"
+landingURL: "https://www.maschera.ch/"
+logo: docs/bilder/logo-hell.png
+
+platforms:
+  - windows
+  - mac
+  - linux
+  - web
+
+categories:
+  - it-security
+  - compliance-management
+  - document-management
+
+developmentStatus: stable
+softwareType: "standalone/desktop"
+
+description:
+  de:
+    localisedName: MASCHERA
+    genericName: Pseudonymisierung von Personendaten
+    shortDescription: >-
+      Maskiert Personendaten in Schweizer Dokumenten lokal, bevor sie an
+      einen KI-Dienst gehen. Ohne GPU, ohne Netz, umkehrbar.
+    longDescription: >-
+      MASCHERA ersetzt Namen, AHV-Nummern, Adressen, IBAN und weitere
+      Personendaten in Schweizer Dokumenten durch Platzhalter wie
+      [FULLNAME_1]. Der maskierte Text geht von Hand an einen KI-Dienst,
+      die Antwort kommt zurück, und MASCHERA setzt die echten Werte wieder
+      ein. Die Erkennung läuft vollständig auf dem eigenen Gerät, auf einer
+      gewöhnlichen CPU: Prüfsummen für Schweizer Kennungen, Muster mit
+      Kontextankern in vier Sprachen und ein Sprachmodell. Im Betrieb wird
+      nichts gesendet, ausser auf Klick die Frage nach Updates. Es handelt sich um Pseudonymisierung nach revDSG:
+      Solange das Wörterbuch besteht, bleiben die Daten Personendaten. Ohne
+      Wörterbuch ist der Vorgang nicht umkehrbar. Kein Werkzeug findet jedes
+      Personendatum; der maskierte Text ist vor der Weitergabe zu prüfen.
+    documentation: "https://github.com/semprerudi/maschera/blob/main/README.de.md"
+    features:
+      - 47 Arten von Personendaten, darunter AHV-Nummer, UID, IBAN, QR-Referenz, EGID/EWID und ZSR
+      - Prüfsummen für Schweizer Kennungen
+      - Deutsch, Französisch, Italienisch und Englisch
+      - Läuft lokal auf der CPU, ohne GPU und ohne Netzverbindung
+      - Umkehrbar über ein Wörterbuch, auf Wunsch ohne Wörterbuch
+      - PDF mit Textebene, Word, E-Mails (EML, MSG, MBOX) und Textdateien
+      - Windows, macOS, Linux und Docker
+  fr:
+    localisedName: MASCHERA
+    genericName: Pseudonymisation de données personnelles
+    shortDescription: >-
+      Masque en local les données personnelles des documents suisses avant
+      qu'ils partent vers un service d'IA. Sans GPU, sans réseau, réversible.
+    longDescription: >-
+      MASCHERA remplace les noms, numéros AVS, adresses, IBAN et autres
+      données personnelles des documents suisses par des marqueurs comme
+      [FULLNAME_1]. Le texte masqué est transmis à la main à un service d'IA,
+      la réponse revient, et MASCHERA rétablit les vraies valeurs. La
+      détection tourne entièrement sur votre appareil, sur un CPU ordinaire :
+      sommes de contrôle pour les identifiants suisses, motifs avec mots
+      d'ancrage en quatre langues et un modèle de langue. Rien n'est envoyé, sauf la recherche de mises à
+      jour sur clic.
+      Il s'agit d'une pseudonymisation au sens de la nLPD : tant que le
+      dictionnaire existe, les données restent des données personnelles.
+      Aucun outil ne trouve chaque donnée personnelle ; le texte masqué doit
+      être vérifié avant transmission.
+    documentation: "https://www.maschera.ch/fr/"
+    features:
+      - 47 types de données personnelles, dont numéro AVS, IDE, IBAN, référence QR, EGID/EWID et RCC
+      - Sommes de contrôle pour les identifiants suisses
+      - Allemand, français, italien et anglais
+      - Fonctionne en local sur le CPU, sans GPU ni connexion réseau
+      - Réversible grâce à un dictionnaire, ou sans dictionnaire
+      - Windows, macOS, Linux et Docker
+  it:
+    localisedName: MASCHERA
+    genericName: Pseudonimizzazione di dati personali
+    shortDescription: >-
+      Maschera in locale i dati personali nei documenti svizzeri prima che
+      vadano a un servizio di IA. Senza GPU, senza rete, reversibile.
+    longDescription: >-
+      MASCHERA sostituisce nomi, numeri AVS, indirizzi, IBAN e altri dati
+      personali nei documenti svizzeri con segnaposto come [FULLNAME_1]. Il
+      testo mascherato viene trasmesso a mano a un servizio di IA, la
+      risposta torna indietro e MASCHERA reinserisce i valori reali. Il
+      riconoscimento avviene interamente sul Suo dispositivo, su una normale
+      CPU: cifre di controllo per gli identificativi svizzeri, schemi con
+      parole d'àncora in quattro lingue e un modello linguistico. Non viene
+      inviato nulla, salvo la ricerca di aggiornamenti su clic. Si tratta di pseudonimizzazione ai sensi della nLPD:
+      finché il dizionario esiste, i dati restano dati personali. Nessuno
+      strumento trova ogni dato personale; il testo mascherato va
+      controllato prima di trasmetterlo.
+    documentation: "https://www.maschera.ch/it/"
+    features:
+      - 47 tipi di dati personali, tra cui numero AVS, IDI, IBAN, riferimento QR, EGID/EWID e RCC
+      - Cifre di controllo per gli identificativi svizzeri
+      - Tedesco, francese, italiano e inglese
+      - Funziona in locale sulla CPU, senza GPU né connessione di rete
+      - Reversibile tramite un dizionario, oppure senza dizionario
+      - Windows, macOS, Linux e Docker
+  en:
+    localisedName: MASCHERA
+    genericName: Pseudonymisation of personal data
+    shortDescription: >-
+      Masks personal data in Swiss documents locally before they go to an
+      AI service. No GPU, no network, reversible.
+    longDescription: >-
+      MASCHERA replaces names, AHV numbers, addresses, IBANs and other
+      personal data in Swiss documents with placeholders such as
+      [FULLNAME_1]. The masked text is passed to an AI service by hand, the
+      answer comes back, and MASCHERA puts the real values back in.
+      Detection runs entirely on your own device, on an ordinary CPU:
+      checksums for Swiss identifiers, patterns with context anchors in four
+      languages, and a language model. Nothing is sent, except the update
+      check on click. This is
+      pseudonymisation under the Swiss FADP: as long as the dictionary
+      exists, the data remain personal data. No tool finds every personal
+      detail; review the masked text before passing it on.
+    documentation: "https://github.com/semprerudi/maschera/blob/main/README.md"
+    features:
+      - 47 kinds of personal data, including AHV number, UID, IBAN, QR reference, EGID/EWID and ZSR
+      - Checksums for Swiss identifiers
+      - German, French, Italian and English
+      - Runs locally on the CPU, without GPU or network connection
+      - Reversible through a dictionary, or without one
+      - Windows, macOS, Linux and Docker
+
+legal:
+  license: MIT
+
+maintenance:
+  type: community
+
+localisation:
+  localisationReady: true
+  availableLanguages:
+    - de
+    - fr
+    - it
+    - en

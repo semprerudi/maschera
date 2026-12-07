@@ -7,7 +7,7 @@
 
 ### Free PII masking for Swiss documents, on your own device.
 
-**English** · [Deutsch](README.de.md)
+**English** · [Deutsch](README.de.md) · [Français](https://www.maschera.ch/fr/) · [Italiano](https://www.maschera.ch/it/)
 
 <p>
 <img src="https://img.shields.io/badge/tags-47-1f5f3d" alt="47 tags">
@@ -49,11 +49,16 @@ stay behind. MASCHERA replaces them with placeholders:
 You give the masked text to the service of your choice. Paste the answer
 back, and MASCHERA puts the real values in again.
 
+<p align="center">
+  <img src="docs/bilder/demo-en.gif" width="960" alt="An invented letter is masked, sent with a prompt template, and the answer comes back with the real values restored">
+</p>
+
 Made for everyone who works with Swiss documents: federal, cantonal and
 municipal administrations, companies, law firms, associations and private
 individuals. Useful wherever the Swiss Federal Act on Data Protection
-(FADP/revDSG) or the GDPR applies: personal data stays out of the text
-you share. It does not replace your own check.
+(FADP/revDSG) or the GDPR applies: what MASCHERA finds stays out of the
+text you share. It does not replace your own check (see the measurements
+below).
 
 **Detection runs entirely on your device.** While it runs, nothing is
 downloaded and nothing is sent: no fonts, no icons, no analytics. There
@@ -247,9 +252,9 @@ first start?**
 | | Package | Model | For whom |
 |---|---|---|---|
 | **AppImage** | about 1.7 GB | included | one executable file; no installation, no dependencies |
-| **Flatpak** | about 0.3 GB, plus the KDE runtime from Flathub | fetched, 1.2 GB | Debian, Ubuntu, Fedora, openSUSE, Arch, wherever Flatpak runs |
-| **Windows installer** | about 1.4 GB | included | Windows 11, 64-bit; installs without administrator rights |
-| **macOS disk image, Apple silicon** | about 1.4 GB | included | Macs with Apple silicon, macOS 14 Sonoma or newer; not signed |
+| **Flatpak** | about 0.4 GB, plus the KDE runtime from Flathub | fetched, 1.2 GB | Debian, Ubuntu, Fedora, openSUSE, Arch, wherever Flatpak runs |
+| **Windows installer** | about 1.5 GB | included | Windows 11, 64-bit; installs without administrator rights |
+| **macOS disk image, Apple silicon** | about 1.5 GB | included | Macs with Apple silicon, macOS 14 Sonoma or newer; not signed |
 | **macOS disk image, Intel** | about 1.2 GB | included, as ONNX | Intel Macs, macOS 13.4 Ventura or newer; not signed |
 | **Docker** | about 4.2 GB | included | running as a service; interface in the browser |
 
@@ -300,6 +305,12 @@ synthetic cases it masks exactly the same; it needs less memory. As of December
 2026, GitHub announces Intel Mac build machines until about August 2027; when
 they end, this package may end too.
 
+For PDF the Intel build carries an older PyMuPDF (1.28.2), because the current one
+is not available for Intel Macs. Two known vulnerabilities are not fixed in it
+(CVE-2026-111497, CVE-2026-112036). MASCHERA rejects PDFs with the affected filter
+beforehand and reads every PDF in a separate process with a time limit. On an Intel
+Mac, still only open PDFs whose origin you know.
+
 The Apple silicon build has been tested on one Mac so far, including
 "Copy and open …"; the Intel build so far only in GitHub's build. Messages from Apple Mail cannot be dragged straight into
 the window (Mail hands over no file); drag them to the desktop first, then in.
@@ -310,7 +321,7 @@ A ready-made image, about 4.2 GB, the model included:
 
 ```sh
 docker run -d --name maschera -p 127.0.0.1:4141:4141 \
-    ghcr.io/semprerudi/maschera:2.7.0
+    ghcr.io/semprerudi/maschera:2.8.0
 ```
 
 Then open `http://127.0.0.1:4141` in the browser. The server keeps
@@ -342,11 +353,13 @@ cosign verify-blob --bundle SHA256SUMS.sigstore.json \
 ```
 
 The Docker image is signed (keyless, with [cosign](https://github.com/sigstore/cosign))
-from 1.0.2 on; 1.0.1 is not. The signature is tied to the GitHub account's
-`noreply` address, the same one that appears on the commits:
+from 1.0.2 on; 1.0.1 is not. Which command applies depends on the image's
+version; put it in place of `X.Y.Z` (`:latest` is always the newest release, see
+the last command). The first images were signed by hand, tied to the GitHub
+account's `noreply` address, the same one that appears on the commits:
 
 ```sh
-cosign verify ghcr.io/semprerudi/maschera:latest \
+cosign verify ghcr.io/semprerudi/maschera:X.Y.Z \
     --certificate-identity 30689933+semprerudi@users.noreply.github.com \
     --certificate-oidc-issuer https://github.com/login/oauth
 ```
@@ -356,18 +369,27 @@ Newer images are signed by the repository's own workflow
 the workflow's identity:
 
 ```sh
-cosign verify ghcr.io/semprerudi/maschera:latest \
+cosign verify ghcr.io/semprerudi/maschera:X.Y.Z \
     --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/abbild-signieren.yml@refs/heads/main \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
 From 2.1.1 on, the release workflow (`.github/workflows/release.yml`) builds and
-signs the image when a version is tagged. Verify those with the tag in the
-identity:
+signs the image when a version is tagged, `:latest` included. Verify those with
+the tag in the identity:
 
 ```sh
-cosign verify ghcr.io/semprerudi/maschera:2.7.0 \
-    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v2.7.0 \
+cosign verify ghcr.io/semprerudi/maschera:2.8.0 \
+    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v2.8.0 \
+    --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+From 2.8.0 on, the image also carries a signed provenance statement (SLSA):
+which workflow built it from which commit. Check it with:
+
+```sh
+cosign verify-attestation --type slsaprovenance1 ghcr.io/semprerudi/maschera:2.8.0 \
+    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v2.8.0 \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
@@ -400,15 +422,16 @@ builds. `tools/paket/WINDOWS.md` (German) describes the Windows build as it was 
 python3 tools/run_tests.py
 ```
 
-36 checks. They need the packages from `requirements.txt` and
+38 checks. They need the packages from `requirements.txt` and
 `requirements-dev.txt`, but no model, no GPU and no other downloads:
-**29 pass straight away in a fresh clone.**
+**30 pass straight away in a fresh clone.**
 
 Two need the model and say so; three more skip points as long as the
 nomenclature has not been built
 (`python3 packs/ch/nomenclatures/build.py`); the window check needs
 pywebview, the browser check Chromium (`python -m playwright install
-chromium`). All of them show up in the output:
+chromium`), and the JavaScript check fetches ESLint through `npx` on its
+first run. All of them show up in the output:
 **a skipped check has checked nothing**, and the runner does not count it
 as passed.
 
@@ -464,7 +487,7 @@ tools/             tools
 
 
 train.py           training (needs torch + GPU)
-tests/             35 test files
+tests/             37 test files
 specs/             full requirements catalog (German)
 ```
 

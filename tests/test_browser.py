@@ -54,7 +54,7 @@ def dienst_starten(konf: str) -> tuple[subprocess.Popen, str]:
     env = {k: v for k, v in os.environ.items() if not k.startswith("MASCHERA_")}
     env.update({"XDG_CONFIG_HOME": konf, "PYTHONUNBUFFERED": "1",
                 "CUDA_VISIBLE_DEVICES": ""})
-    p = subprocess.Popen([sys.executable, str(WURZEL / "app/app.py"),
+    p = subprocess.Popen([sys.executable, str(WURZEL / "app/oberflaeche.py"),
                           "--ohne-modell", "--port", str(port)],
                          cwd=WURZEL, env=env, stdout=subprocess.PIPE,
                          stderr=subprocess.STDOUT, text=True)

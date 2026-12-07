@@ -179,6 +179,16 @@ def iscc() -> Path:
     raise SystemExit("Inno Setup (ISCC.exe) nicht gefunden")
 
 
+def drittlizenzen(aus: Path) -> None:
+    """Lizenzen der Bibliotheken der Bauumgebung (seit 2.8.0, Ge26).
+
+    Der Installer legt die Datei neben die eigenen Lizenzen
+    (`maschera.iss`), das Mac-Paket nimmt sie als Daten mit.
+    """
+    subprocess.run([sys.executable, str(Path(__file__).with_name("drittlizenzen.py")),
+                    "--aus", str(aus)], check=True)
+
+
 def main() -> int:
     if os.name != "nt":
         raise SystemExit("Dieses Skript baut unter Windows.")
@@ -206,6 +216,7 @@ def main() -> int:
 
     zwischen = BAU / "maschera"
     zusammenstellen(zwischen)
+    drittlizenzen(BAU / "lizenzen-dritter.txt")
 
     trenner = os.pathsep
     argumente = [

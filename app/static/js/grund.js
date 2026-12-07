@@ -35,19 +35,23 @@ const GROUP_PALETTE = {
   plain:    ["var(--ph-gruppe-plain-fl)", "var(--ph-gruppe-plain-ra)", "var(--ph-gruppe-plain-sc)"]
 };
 
+/* Die Paletten mit eigenem Namen. WELCHES Tag welche traegt, sagt seit 2.8.0
+ * der Pack (`farbe` je Tag in `/api/tags`, aus `oberflaeche.yaml`); vorher
+ * stand hier eine Tabelle mit Schweizer Tagnamen (Gemini Ge4).
+ */
 const TYPE_COLORS = {
-  FULLNAME: ["var(--ph-tag-fullname-fl)", "var(--ph-tag-fullname-ra)", "var(--ph-tag-fullname-sc)"],
-  CITY:     ["var(--ph-tag-city-fl)", "var(--ph-tag-city-ra)", "var(--ph-tag-city-sc)"],
-  STREET:   ["var(--ph-tag-street-fl)", "var(--ph-tag-street-ra)", "var(--ph-tag-street-sc)"],
-  ZIPCODE:  ["var(--ph-tag-street-fl)", "var(--ph-tag-street-ra)", "var(--ph-tag-street-sc)"],
-  DATE:     ["var(--ph-tag-date-fl)", "var(--ph-tag-date-ra)", "var(--ph-tag-date-sc)"],
-  EMAIL:    ["var(--ph-tag-email-fl)", "var(--ph-tag-email-ra)", "var(--ph-tag-email-sc)"],
-  PHONE:    ["var(--ph-tag-phone-fl)", "var(--ph-tag-phone-ra)", "var(--ph-tag-phone-sc)"],
-  ORG:      ["var(--ph-tag-org-fl)", "var(--ph-tag-org-ra)", "var(--ph-tag-org-sc)"],
-  CASE_ID:  ["var(--ph-tag-case_id-fl)", "var(--ph-tag-case_id-ra)", "var(--ph-tag-case_id-sc)"],
-  AHVN13:   ["var(--ph-tag-ahvn13-fl)", "var(--ph-tag-ahvn13-ra)", "var(--ph-tag-ahvn13-sc)"],
-  IBAN:     ["var(--ph-tag-ahvn13-fl)", "var(--ph-tag-ahvn13-ra)", "var(--ph-tag-ahvn13-sc)"]
+  fullname: ["var(--ph-tag-fullname-fl)", "var(--ph-tag-fullname-ra)", "var(--ph-tag-fullname-sc)"],
+  city:     ["var(--ph-tag-city-fl)", "var(--ph-tag-city-ra)", "var(--ph-tag-city-sc)"],
+  street:   ["var(--ph-tag-street-fl)", "var(--ph-tag-street-ra)", "var(--ph-tag-street-sc)"],
+  date:     ["var(--ph-tag-date-fl)", "var(--ph-tag-date-ra)", "var(--ph-tag-date-sc)"],
+  email:    ["var(--ph-tag-email-fl)", "var(--ph-tag-email-ra)", "var(--ph-tag-email-sc)"],
+  phone:    ["var(--ph-tag-phone-fl)", "var(--ph-tag-phone-ra)", "var(--ph-tag-phone-sc)"],
+  org:      ["var(--ph-tag-org-fl)", "var(--ph-tag-org-ra)", "var(--ph-tag-org-sc)"],
+  case_id:  ["var(--ph-tag-case_id-fl)", "var(--ph-tag-case_id-ra)", "var(--ph-tag-case_id-sc)"],
+  ahvn13:   ["var(--ph-tag-ahvn13-fl)", "var(--ph-tag-ahvn13-ra)", "var(--ph-tag-ahvn13-sc)"]
 };
+// Tag -> Name der Palette, gefuellt von `oberflaecheSetzen()`.
+const FARBE_VON = {};
 
 const TYPE_FALLBACK = [
   ["var(--ph-rest-1-fl)", "var(--ph-rest-1-ra)", "var(--ph-rest-1-sc)"],
@@ -81,12 +85,12 @@ const SRC_STYLE = {
   rule:        "1px dotted var(--color-neutral-500)"
 };
 
-/* Die zehn haeufigsten zuoberst im Kontextmenue — sie decken den Grossteil
- * der Korrekturen ab, und niemand soll fuer «Nachname» durch 45 Eintraege
- * scrollen.
+/* Die haeufigsten zuoberst im Kontextmenue — sie decken den Grossteil der
+ * Korrekturen ab, und niemand soll fuer «Nachname» durch 47 Eintraege
+ * scrollen. Seit 2.8.0 vom Pack (`haeufig` in `/api/tags`), gefuellt von
+ * `oberflaecheSetzen()`; dieselbe Liste bleibt dasselbe Objekt.
  */
-const FREQUENT = ["FULLNAME", "GIVENNAME", "STREET", "ZIPCODE", "CITY",
-                  "EMAIL", "PHONE", "DATE", "CASE_ID", "ORG"];
+const FREQUENT = [];
 
 // `[a-z]*` wie `PLACEHOLDER_RE` in core/masking.py und specs/07: mit `?`
 // wurde ein Vokabular mit `[FULLNAME_1aa]` ganz abgewiesen (Gegenpruefung
@@ -220,6 +224,23 @@ const DIENSTE = [
  * Vollstaendigkeit prueft der Pack (`validate()`), die Uebernahme
  * `tests/test_oberflaeche.js` Punkt 26.
  */
+/* Haeufige Tags und eigene Farben vom Pack (seit 2.8.0). Fehlt beides, hat
+ * das Menue keine Rubrik «Haeufig» und jedes Tag die Farbe seiner Gruppe:
+ * sichtbar schlichter, nicht falsch.
+ */
+function oberflaecheSetzen(d) {
+  FREQUENT.length = 0;
+  for (const k of Object.keys(FARBE_VON)) delete FARBE_VON[k];
+  for (const tag of ((d && Array.isArray(d.haeufig)) ? d.haeufig : [])) {
+    if (typeof tag === "string") FREQUENT.push(tag);
+  }
+  for (const e of ((d && Array.isArray(d.tags)) ? d.tags : [])) {
+    if (e && typeof e.tag === "string" && typeof e.farbe === "string") {
+      FARBE_VON[e.tag] = e.farbe;
+    }
+  }
+}
+
 const TAG_GRUPPEN = {};
 const GRUPPE_VON = {};
 function gruppenSetzen(liste) {
@@ -437,7 +458,8 @@ function typOf(tag) {
 }
 
 function farbe(typ) {
-  if (TYPE_COLORS[typ]) return TYPE_COLORS[typ];
+  const eigen = FARBE_VON[typ];
+  if (eigen && TYPE_COLORS[eigen]) return TYPE_COLORS[eigen];
   // Die Palette des Entwurfs traegt englische Gruppennamen, die Zuordnung
   // hier deutsche. Eine Uebersetzung, damit beide bleiben duerfen.
   const englisch = { person: "person", herkunft: "origin",

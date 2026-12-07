@@ -19,8 +19,17 @@ include = ["app/**/*.py", "core/**/*.py", "packs/**/*.py", "tools/**/*.py",
 # ANN (seit 2.7.0, Qwen G7): jede Signatur in app/, core/ und packs/
 # traegt Typen. `Any` bleibt erlaubt (ANN401), wo eine Bibliothek keine
 # liefert (pywebview, Qt, olefile, PyMuPDF).
-select = ["F", "E9", "E402", "BLE001", "RUF100", "ANN"]
-ignore = ["ANN401"]
+#
+# B und PLE seit 2.8.0 (Gesamtanalyse G5): Bugbear und die Fehlerklassen
+# von Pylint finden Fehler, nicht Stil. Jeder Treffer ist einzeln
+# entschieden: `zip` mit `strict=True`, wo beide Seiten gleich lang sein
+# muessen (im Kern immer), sonst `strict=False` oder `pairwise`;
+# unsichtbare Zeichen im Quelltext als `\u`-Folge. Ausgenommen ist B904
+# (`raise` in `except` ohne `from`): die Verkettung aendert nur den
+# Ruecklauf auf stderr, nie die Meldung an den Anwender, und 35 Stellen
+# nachzuziehen bringt nichts. Neuer Code verkettet trotzdem.
+select = ["F", "E9", "E402", "BLE001", "RUF100", "ANN", "B", "PLE"]
+ignore = ["ANN401", "B904"]
 
 [tool.ruff.lint.per-file-ignores]
 # Die Pruefdateien holen ihre Importe abschnittsweise, dort, wo ein Punkt

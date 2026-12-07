@@ -351,6 +351,23 @@ def lade() -> dict:
         return pruefe(VORGABE)
 
 
+def kaputt() -> bool:
+    """Liegt eine Datei da, die `lade` nicht lesen kann?
+
+    `lade` faellt dann still auf die Vorgabe zurueck, damit die Bedienung
+    laeuft. Die Schnittstelle sagt es aber, wie bei Vorlieben und Vorlagen;
+    bis 2.7.0 sah eine verdorbene Datei hier aus wie keine (Gegenpruefung
+    Gemini 4.12.2026, G7).
+    """
+    if not pfad().exists():
+        return False
+    try:
+        pruefe(json.loads(pfad().read_text(encoding="utf-8")))
+    except (OSError, ValueError, Abgelehnt):
+        return True
+    return False
+
+
 def speichere(roh: Any) -> dict:
     sauber = pruefe(roh)
     # ⚠️ NUR BEIM SPEICHERN, nicht in `pruefe()`. Ohne Dienst weiss
@@ -362,7 +379,6 @@ def speichere(roh: Any) -> dict:
     if not sauber["dienste"]:
         raise Abgelehnt("Mindestens ein Dienst ist noetig.",
                         schluessel="dienste_leer")
-    pfad().parent.mkdir(parents=True, exist_ok=True)
-    pfad().write_text(json.dumps(sauber, ensure_ascii=False, indent=2) + "\n",
-                    encoding="utf-8")
+    pfade.schreibe_privat(
+        pfad(), json.dumps(sauber, ensure_ascii=False, indent=2) + "\n")
     return sauber

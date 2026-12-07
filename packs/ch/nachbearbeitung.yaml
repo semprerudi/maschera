@@ -1,0 +1,80 @@
+# Wortlisten und Tag-Gruppen der Nachbearbeitung (`core/inference.py`).
+#
+# Seit 2.8.0 hier und nicht im Code (Gemini Ge4): `specs/04` verspricht,
+# dass alles Laenderspezifische Daten im Pack ist. Ein zweiter Pack bringt
+# seine eigene Fassung dieser Datei mit. Woerter je Zeile durch Leerraum
+# getrennt; Gross- und Kleinschreibung zaehlt nur bei `titel_form` und
+# `mehrzahl`, die uebrigen werden klein verglichen. Begruendungen zu den
+# einzelnen Listen stehen an ihrer Benutzung in `core/inference.py`.
+#
+# Jede Aenderung hier verschiebt die Messung: vorher und nachher
+# `tools/mess_synthetisch.py` und das Gold laufen lassen.
+
+tags:
+  # Teile, die nur Leerraum oder ein Bindestrich trennt, gehoeren zusammen
+  zusammenhaengend: [JOBTITLE, FAMILYROLE]
+  # angehaengte Tags des zweiten Kopfs, in `merge` nachrangig
+  nachrang: [JOBTITLE, FAMILYROLE]
+  # Namen; neben ihnen behaelt ein angehaengtes Tag seinen Rest
+  namen: [GIVENNAME, FULLNAME]
+  # dazu behaelt eine angehaengte Spanne ihren Rest auch gegen diese
+  rest_gegen: [ORG]
+
+# Rollenkuerzel aus Projekten und Verwaltung: immer eine Funktion
+rollenkuerzel: |
+  PL TPL GPL PO BO PM SM BA
+
+# Allein nie ein Personendatum: Artikel, Praepositionen, Anreden,
+# allgemeine Personenwoerter (de, fr, it, en)
+leerwoerter: |
+  der die das des dem den ein eine einer eines einem einen und oder zu zum zur
+  von vom bei mit für an am im in auf aus nach über unter herr herrn frau
+  kollege kollegin
+  le la les l' un une du de d' au aux et ou à mme m mlle monsieur madame
+  confrère consœur collègue
+  il lo i gli un' una uno del della dei degli delle al alla e o sig sig.ra
+  signor signora collega
+  the a an all of and or to on at mr mrs ms colleague
+
+# Gliederungswoerter von Sitzungs- und Geschaeftsunterlagen
+gliederwoerter: |
+  traktanden traktandum traktandenliste tagesordnung protokoll sitzungsprotokoll
+  beschluss beschlüsse antrag anträge beilage beilagen betreff verteiler
+  anwesend abwesend entschuldigt vorsitz protokollführung
+  procès-verbal décision décisions annexe annexes objet présents excusés présidence
+  verbale decisione decisioni allegato allegati oggetto presenti assenti scusati presidenza
+  agenda minutes resolution attachment attachments subject present absent apologies
+
+# Titel und Anreden vor einem Personennamen, klein, ohne Schlusspunkt
+titel: |
+  dr prof professor professorin dipl ing lic mag
+  me maître maitre avv avvocato avvocata dott dott.ssa arch
+  herr herrn frau monsieur madame mme mlle signor signora sig sig.ra
+  mr mrs ms herren damen messieurs mesdames signori signore
+
+# Anreden in der Mehrzahl: danach geht der Name ueber «und» weiter
+mehrzahl: |
+  MM. Messrs. Sigg. Dres. Mes herren damen messieurs mesdames signori signore
+
+# Abgekuerzte Anreden, genau in dieser Schreibweise
+titel_form: |
+  M. MM. Mes Me. Fr. Fr Hr. Hr Hrn. Hrn RA RAin Dres. Sigg. Egr. Gent.mo Gent.ma
+  Messrs. Mx. Mx
+
+# Fachrichtung nach dem Titel, nur klein geschrieben («Dr. med. Hans»)
+titel_klein: |
+  med phil iur jur rer nat oec pol sc dent vet h.c
+
+# Woerter, die einen Treffer zur Firma machen, auch nach einem Titel
+firmenwoerter: |
+  ag sa spa gmbh sàrl sarl sagl ltd llc inc klg kmg genossenschaft stiftung
+  verein anstalt holding treuhand consulting partner partners & co. co
+
+# Verbindungen zwischen zwei Namen im selben Treffer
+und: |
+  und et e and
+
+# Nur die Anreden aus `titel`: «Professorin» kann eine Funktion sein
+anreden: |
+  herr herrn frau monsieur madame mme mlle signor signora sig sig.ra mr mrs ms
+  herren damen messieurs mesdames signori signore

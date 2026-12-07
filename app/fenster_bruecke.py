@@ -68,6 +68,7 @@ def einrichten(webview: Any) -> bool:
                   "Neustart aus dem Fenster fehlt")
         return neu, finish
 
-    setattr(load_js_files, "_maschera", True)
-    setattr(util, "load_js_files", load_js_files)
+    # setattr statt Zuweisung: mypy kennt die Attribute nicht (B010).
+    setattr(load_js_files, "_maschera", True)  # noqa: B010
+    setattr(util, "load_js_files", load_js_files)  # noqa: B010
     return True

@@ -2,7 +2,7 @@
 
     from core import modell
     ort = modell.suche("ch-v71f")          # None, wenn es fehlt
-    m   = modell.manifest("ch")            # woher, wie gross, welche Pruefsumme
+    m   = modell.manifest()               # woher, wie gross, welche Pruefsumme
     modell.hole(m, ziel, melde=...)        # holt und prueft
 
 Es gibt zwei Zuschnitte, und sie unterscheiden sich nur hier:
@@ -132,12 +132,15 @@ def modell_ziel(name: str) -> Path:
     return pfade.modell(name)
 
 
-def manifest(pack: str = "ch") -> dict:
+def manifest(pack: str | None = None) -> dict:
     """Woher das Modell kommt, wie gross es ist, welche Pruefsummen gelten.
 
     Das steht im Pack und nicht hier: das Modell gehoert zum Pack, und ein
     zweiter Pack braeuchte ein anderes.
     """
+    if pack is None:
+        from packs import aktiv
+        pack = aktiv()
     datei = WURZEL / "packs" / pack / "modell.json"
     if not datei.is_file():
         raise Abgelehnt(
@@ -196,7 +199,7 @@ def _grund(fehler: Exception) -> str:
                     f"Manifest nicht.")
         if 500 <= code < 600:
             return (f"HTTP {code}: die Gegenstelle hat ein Problem, nicht "
-                    f"du. Spaeter nochmals.")
+                    f"Ihr Rechner. Bitte spaeter nochmals versuchen.")
         return f"HTTP {code}"
     grund = getattr(fehler, "reason", fehler)
     return f"keine Verbindung ({grund})"
@@ -314,19 +317,24 @@ def hole(m: dict, ziel: Path, melde: Callable[[str, int, int], None] | None = No
     return ziel
 
 
-def pruefe_beim_start(ort: Path, m: dict) -> list[str]:
-    """Die kleinen Dateien eines Modells gegen das Manifest, beim Start.
+def pruefe_beim_start(ort: Path, m: dict, gewichte: bool = True) -> list[str]:
+    """Die Dateien eines Modells gegen das Manifest, beim Start.
 
     Nur wenn der Ordner das Modell des Manifests ist (gleicher Name); eigene
-    Trainingslaeufe tragen andere Namen und bleiben ungeprueft. Die Gewichte
-    (1,2 GB) bleiben aussen vor, das waeren Sekunden; Vertrag, Tokenizer und
-    Konfiguration zusammen brauchen unter 0,1 s (Gesamtanalyse 1.12.2026, G11).
+    Trainingslaeufe tragen andere Namen und bleiben ungeprueft.
+
+    Seit 2.8.0 samt den Gewichten (Gegenpruefung 5.12.2026, G11): ein
+    ausgetauschtes `model.safetensors` fuehrt keinen Code aus, kann aber
+    still mehr durchlassen. 1,2 GB zu hashen dauert rund eine halbe bis
+    wenige Sekunden; `app/serve.py` laesst das deshalb NEBEN dem Laden des
+    Modells laufen, das dieselbe Datei ohnehin liest. `gewichte=False` nur
+    fuer Pruefungen ohne Gewichte.
     """
     if ort.name != m["name"]:
         return []
     schaeden = []
     for name in PFLICHT:
-        if name == "model.safetensors":
+        if name == "model.safetensors" and not gewichte:
             continue
         pfad = ort / name
         if not pfad.is_file():

@@ -44,7 +44,8 @@ VORLAGE = "https://huggingface.co/{repo}/resolve/{rev}/{{datei}}"
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Modell-Manifest erzeugen.")
-    ap.add_argument("--pack", default="ch")
+    from packs import aktiv
+    ap.add_argument("--pack", default=aktiv())
     ap.add_argument("--aus", required=True,
                     help="Verzeichnis mit dem fertigen Modell")
     ap.add_argument("--repo", required=True,

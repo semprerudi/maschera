@@ -2,13 +2,13 @@
 
 # Endpunkte
 
-Aus den Dekoratoren in `app/app.py` und `app/dienst_*.py`. Der Vertrag steht in [07_api.md](../07_api.md).
+Aus den Dekoratoren in `app/oberflaeche.py` und `app/dienst_*.py`. Der Vertrag steht in [07_api.md](../07_api.md).
 
 | Methode | Pfad | Datei | Beschreibung |
 |---|---|---|---|
-| GET | `/` | `app/app.py` | Die Oberflaeche, mit dem gewaehlten Thema schon im `<html>`. |
-| GET | `/<path:datei>` | `app/app.py` |  |
-| POST, PUT, DELETE, PATCH | `/api/<path:rest>` | `app/app.py` |  |
+| GET | `/` | `app/oberflaeche.py` | Die Oberflaeche, mit dem gewaehlten Thema schon im `<html>`. |
+| GET | `/<path:datei>` | `app/oberflaeche.py` |  |
+| POST, PUT, DELETE, PATCH | `/api/<path:rest>` | `app/oberflaeche.py` |  |
 | GET | `/api/regeln` | `app/dienst_einstellungen.py` |  |
 | PUT | `/api/regeln` | `app/dienst_einstellungen.py` |  |
 | GET | `/api/vorlieben` | `app/dienst_einstellungen.py` |  |

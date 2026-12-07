@@ -78,7 +78,7 @@ def logits_vergleich(torch_dir: str, onnx_dir: str, max_length: int) -> tuple[fl
     tok = Tokenizer.from_file(str(Path(onnx_dir) / "tokenizer.json"))
     tok.no_truncation()
     modell = AutoModelForTokenClassification.from_pretrained(
-        torch_dir, use_safetensors=True)
+        torch_dir, use_safetensors=True, use_kernels=False)
     modell.eval()
     opt = ort.SessionOptions()
     sitzung = ort.InferenceSession(str(Path(onnx_dir) / "model.onnx"), opt,
@@ -103,7 +103,7 @@ def spannen_vergleich(torch_dir: str, onnx_dir: str, max_length: int) -> dict:
     from evaluate_model import TorchScorer
     from packs import load_pack
 
-    pack = load_pack("ch")
+    pack = load_pack()              # MASCHERA_PACK, sonst packs.VORGABE
     schwellen = pack.get_thresholds()
     links = TorchScorer(torch_dir, max_length)
     rechts = OnnxScorer(onnx_dir, max_length)

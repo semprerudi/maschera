@@ -123,6 +123,26 @@ def _zeile(name: str, werte: dict, spalten, genau=False, breite=18) -> str:
     return z
 
 
+def einzellauf_zeile(name: str, werte: dict, n: int, mittel: dict,
+                     sigma: dict, spalten) -> str:
+    """Ein Einzellauf gegen eine Bedingung aus `n` Laeufen, als eine Zeile.
+
+    Unter drei Laeufen NICHT bloss warnen, sondern schweigen: ein z-Wert
+    gegen ein σ aus zwei Laeufen ist keine abgeschwaechte Aussage, sondern
+    eine erfundene (`tests/test_streuung.py` Punkt 3 ruft das auf).
+    """
+    if n < 3:
+        return (f"  {name:<16}n={n} — kein belastbares σ, keine Vielfachen")
+    teile = []
+    for s in spalten:
+        sg = sigma[s]
+        if sg == 0:
+            continue
+        z = (werte[s] - mittel[s]) / sg
+        teile.append(f"{s} {z:+.1f}σ")
+    return f"  {name:<16}" + "  ".join(teile)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--bedingung", action="append", default=[],
@@ -131,7 +151,8 @@ def main() -> int:
     ap.add_argument("--einzeln", action="append", default=[], metavar="PFAD",
                     help="Ein Lauf ohne Bedingung — wird gegen die "
                          "Bedingungen gestellt.")
-    ap.add_argument("--pack", default="ch")
+    from packs import aktiv
+    ap.add_argument("--pack", default=aktiv())
     ap.add_argument("--max-length", type=int, default=512)
     ap.add_argument("--tag", action="append", default=None, metavar="TAG",
                     help="Zusaetzliche Tag-F1 in der Tabelle. Vorgabe: ORG.")
@@ -260,21 +281,8 @@ def main() -> int:
                 if name not in streuung:
                     print(f"  {name:<16}nur ein Lauf — kein Vergleich")
                     continue
-                if len(ergebnis[name]) < 3:
-                    # Hier NICHT bloss warnen, sondern schweigen: ein
-                    # z-Wert gegen ein σ aus zwei Laeufen ist keine
-                    # abgeschwaechte Aussage, sondern eine erfundene.
-                    print(f"  {name:<16}n={len(ergebnis[name])} — kein "
-                          f"belastbares σ, keine Vielfachen")
-                    continue
-                teile = []
-                for s in spalten:
-                    sg = streuung[name][s]
-                    if sg == 0:
-                        continue
-                    z = (werte[s] - mittel[name][s]) / sg
-                    teile.append(f"{s} {z:+.1f}σ")
-                print(f"  {name:<16}" + "  ".join(teile))
+                print(einzellauf_zeile(name, werte, len(ergebnis[name]),
+                                       mittel[name], streuung[name], spalten))
             print("  Ein Einzellauf gegen ein Mittel ist ein Hinweis, kein")
             print("  Beleg — solange von ihm selbst nur ein Lauf vorliegt.")
             print("  Und ein σ aus vier Werten ist selbst noch unsicher:")

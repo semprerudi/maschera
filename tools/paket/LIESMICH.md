@@ -9,6 +9,10 @@ Bauskripte lesen sie dort über `tools/paket/fassung.fish`.
 | `compose.yaml` | Betrieb mit Docker Compose. Port nur auf 127.0.0.1 |
 | `bauen.fish` | baut das Abbild und hinterlegt die Fassung für `compose` |
 | `requirements-paket.txt` | die Laufzeit des Pakets — mit torch, begründet |
+| `requirements-*.txt` | was jeder Bauweg braucht, mit Untergrenzen |
+| `sperren.fish` | erzeugt daraus die Sperrlisten in `sperre/`: feste Fassungen mit sha256 |
+| `sperre/` | was **wirklich** installiert wird; Docker, AppImage, Windows und macOS nehmen nur diese (seit 2.8.0); das Flatpak ist über `flatpak-python-deps.json` mit Prüfsummen festgelegt |
+| `sbom_liste.py` | die SBOM-Liste aus dem, was PyInstaller eingepackt hat |
 | `appimage_bauen.fish` | baut die AppImage nach `dist/` |
 | `AppRun`, `maschera.desktop` | der Start der AppImage |
 | `ch.maschera.Maschera.yml` | das Flatpak |
@@ -123,7 +127,7 @@ statt vorausgesetzt.
 
 | | |
 |---|---|
-| **Keine Anmeldung** | Das Werkzeug hat keine. `app/app.py` warnt beim Start ausdrücklich. Ohne Proxy mit Anmeldung kann jeder, der den Namen kennt, Personendaten hochladen |
+| **Keine Anmeldung** | Das Werkzeug hat keine. `app/oberflaeche.py` warnt beim Start ausdrücklich. Ohne Proxy mit Anmeldung kann jeder, der den Namen kennt, Personendaten hochladen |
 | **Einstellungen sind gemeinsam** | Regeln, Vorlagen und Vorlieben liegen in **einem** Verzeichnis. Bei mehreren Nutzern sieht jeder die Regeln aller |
 | **Ein Dokument zur Zeit** | Eine Sperre um die ganze Kette. Zwei gleichzeitige Anfragen warten aufeinander |
 

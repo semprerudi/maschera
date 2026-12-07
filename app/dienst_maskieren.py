@@ -85,7 +85,7 @@ def registriere(app: Flask, z: Zustand, _durchlauf: Callable[..., dict]) -> None
             try:
                 dokumente = lies(pfad)
             # `SystemExit` gehoert dazu, und es ist KEINE `Exception`.
-            # `core/dokumente.py` meldet damit die Faelle, die es ausdruecklich nicht
+            # `core/dokumente/` meldet damit die Faelle, die es ausdruecklich nicht
             # liest: altes `.doc`, fehlendes `pymupdf`, kaputtes ZIP. Ohne diese Zeile
             # wuerde eine saubere Absage zur 500 und saehe aus wie ein Absturz.
             except (Exception, SystemExit) as e:  # noqa: BLE001

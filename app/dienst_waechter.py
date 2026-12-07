@@ -16,6 +16,11 @@ if TYPE_CHECKING:
     from flask.typing import ResponseReturnValue
 
 
+# Name des Cookies und der Kopfzeile, die den Schluessel tragen.
+SITZUNG_COOKIE = "maschera_sitzung"
+SITZUNG_KOPF = "X-Maschera-Sitzung"
+
+
 def einrichten(app: Flask) -> None:
     # -- Wirtsname ----------------------------------------------------------
 
@@ -41,6 +46,37 @@ def einrichten(app: Flask) -> None:
             f"Lokal ist er unter 127.0.0.1 erreichbar; hinter einem "
             f"Proxy gehoert der Name in MASCHERA_WIRT.",
             403, schluessel="wirt_unbekannt", wirt=wirt)
+
+    # -- Sitzungsschluessel (nur im Fenster) ---------------------------------
+
+    @app.before_request
+    def nur_mit_sitzung() -> ResponseReturnValue | None:
+        """Im Fenster gehoert die Schnittstelle nur der eigenen Oberflaeche.
+
+        Seit 2.8.0 (Qwen G8, Entscheid 7.12.2026). Die Pruefung auf fremde
+        Seiten unten haelt Webseiten ab, aber nicht ein anderes Programm auf
+        demselben Rechner: ohne Browserkopfzeilen kam jede Anfrage durch. Das
+        Fenster erzeugt beim Start einen Zufallsschluessel
+        (`app.config["SITZUNG"]`), die Oberflaeche traegt ihn als Cookie, und
+        jede Anfrage an `/api/` braucht ihn.
+
+        Ohne Schluessel (Server, `--im-browser`, `serve.py`) gilt alles wie
+        bisher. Die Grenze: ein Programm, das als derselbe Benutzer laeuft,
+        kann den Speicher des Fensters lesen; gegen das schuetzt kein
+        Schluessel. Er haelt die einfachen Wege ab: ein Skript, ein anderes
+        Konto auf derselben Maschine, ein Werkzeug, das `localhost` abfragt.
+        """
+        soll = app.config.get("SITZUNG")
+        if not soll or not request.path.startswith("/api/"):
+            return None
+        import hmac
+        ist = (request.cookies.get(SITZUNG_COOKIE)
+               or request.headers.get(SITZUNG_KOPF) or "")
+        if hmac.compare_digest(ist.encode(), soll.encode()):
+            return None
+        return fehler("Anfrage ohne Sitzungsschluessel abgelehnt. Diese "
+                      "Schnittstelle gehoert dem MASCHERA-Fenster.", 403,
+                      schluessel="sitzung_fehlt")
 
     # -- Fremde Seiten ------------------------------------------------------
 

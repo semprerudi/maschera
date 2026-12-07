@@ -62,6 +62,8 @@ Source: "{#Quelle}\_internal\maschera\runs\*"; DestDir: "{app}\_internal\mascher
 Source: "..\..\LICENSE"; DestDir: "{app}\lizenzen"; Flags: ignoreversion
 Source: "..\..\LICENSE-AGPL-3.0.txt"; DestDir: "{app}\lizenzen"; Flags: ignoreversion
 Source: "..\..\LIZENZ.md"; DestDir: "{app}\lizenzen"; Flags: ignoreversion
+; Die Lizenzen der Bibliotheken, erzeugt von windows_bauen.py (seit 2.8.0).
+Source: "..\..\dist\windows-bau\lizenzen-dritter.txt"; DestDir: "{app}\lizenzen"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\MASCHERA"; Filename: "{app}\MASCHERA.exe"

@@ -44,6 +44,9 @@ class Abgelehnt(ValueError):
 
     def __init__(self, text: str, schluessel: str | None = None, **werte: object) -> None:
         super().__init__(text)
+        # Der eigene Satz als Feld: Antworten lesen `text`, nie `str(e)`
+        # (CodeQL py/stack-trace-exposure, Alarm 17, Gegenpruefung G12).
+        self.text = text
         self.schluessel = schluessel
         self.werte = werte
 
@@ -51,7 +54,7 @@ class Abgelehnt(ValueError):
 class Abbruch(SystemExit):
     """Ein Abbruch mit Begruendung — fuer die Kommandozeile und die Oberflaeche.
 
-    Erbt von `SystemExit`, weil `user_rules` und `core/dokumente.py` so
+    Erbt von `SystemExit`, weil `user_rules` und `core/dokumente/` so
     abbrechen, seit es sie gibt: auf der Kommandozeile endet das Programm
     mit dem deutschen Satz, und jeder bestehende `except SystemExit` faengt
     weiter. Neu sind `schluessel` und `werte` daneben.
@@ -64,5 +67,6 @@ class Abbruch(SystemExit):
 
     def __init__(self, text: str, schluessel: str, **werte: object) -> None:
         super().__init__(text)
+        self.text = text
         self.schluessel = schluessel
         self.werte = werte

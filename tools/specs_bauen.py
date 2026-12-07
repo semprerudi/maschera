@@ -291,10 +291,10 @@ def erkennungsregeln() -> str:
 
 def endpunkte() -> str:
     zeilen = [KOPF, "# Endpunkte\n\n",
-              "Aus den Dekoratoren in `app/app.py` und `app/dienst_*.py`. Der "
+              "Aus den Dekoratoren in `app/oberflaeche.py` und `app/dienst_*.py`. Der "
               "Vertrag steht in [07_api.md](../07_api.md).\n\n",
               "| Methode | Pfad | Datei | Beschreibung |\n|---|---|---|---|\n"]
-    for rel in ("app/app.py", "app/serve.py",
+    for rel in ("app/oberflaeche.py", "app/serve.py",
                 *sorted(f"app/{p.name}" for p in (WURZEL / "app").glob("dienst_*.py"))):
         baum = ast.parse((WURZEL / rel).read_text(encoding="utf-8"))
         for f in ast.walk(baum):

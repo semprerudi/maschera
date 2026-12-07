@@ -58,10 +58,12 @@ wird der `Host:`-Kopf geprüft. Ein Name, der nicht dazugehört, bekommt
   "fehler_werte": { "wirt": "boese.example.com" } }
 ```
 
-Immer erlaubt sind `127.0.0.1`, `localhost`, `::1` und `0.0.0.0`, sonst
+Immer erlaubt sind `127.0.0.1`, `localhost` und `::1`, sonst
 schlüge der `HEALTHCHECK` des Abbilds fehl, der 127.0.0.1 ruft. Hinter
 einem Reverse Proxy kommt dessen Name in **`MASCHERA_WIRT`** dazu;
 `MASCHERA_WIRT=*` schaltet die Prüfung ab.
+`0.0.0.0` ist seit 2.8.0 nicht mehr erlaubt: unter Linux und macOS erreichte eine fremde
+Webseite den lokalen Dienst über diese Adresse.
 
 ## Fremde Webseiten schreiben nicht (seit 2.5.1)
 
@@ -74,6 +76,21 @@ offen; lesen kann eine fremde Seite ohnehin nicht, das verhindert CORS.
 Grund: Ein einfaches Formular braucht keine CORS-Vorabfrage. Eine fremde Seite im
 selben Browser konnte so «Nach Updates suchen» oder einen langen Lauf auslösen
 (Gegenprüfung 27.11.2026). Prüfung: T-API-31.
+
+## Im Fenster nur mit Sitzungsschlüssel (seit 2.8.0)
+
+Das Fenster erzeugt bei jedem Start einen Zufallsschlüssel und öffnet die Oberfläche
+einmal als `/?sitzung=<schlüssel>`. Der Dienst antwortet mit **303** auf `/` und setzt
+den Schlüssel als Cookie `maschera_sitzung` (`HttpOnly`, `SameSite=Strict`); ein
+falscher Schlüssel setzt keines. Danach braucht **jede** Anfrage an `/api/`, auch
+`GET`, das Cookie oder die Kopfzeile `X-Maschera-Sitzung`, sonst **403** mit dem
+Schlüssel `sitzung_fehlt`. «Im Browser öffnen» geht im Fenster über die Brücke
+(`im_browser()`): Python öffnet den Browser mit dem Schlüssel, das Skript der Seite
+bekommt ihn nie zu sehen.
+
+Ohne Fenster (Server, `--im-browser`, `serve.py`, `oberflaeche.py`) gibt es keinen
+Schlüssel, und alles gilt wie oben. Grund: ein anderes Programm auf demselben Rechner
+schickte ohne Browserkopfzeilen jede Anfrage durch (Qwen G8). Prüfung: T-API-40.
 
 Ein JSON-Körper, der kein Objekt ist (etwa `[1]`), gilt als leer: Jeder Endpunkt
 meldet sein fehlendes Feld mit 400. `ohne` muss eine Liste von Tags sein
@@ -305,6 +322,10 @@ Die Antwort trägt `tags`, die gewählte `sprache`, die Liste `sprachen` und den
 Beides kommt aus `gruppen:` in `taxonomy.yaml`; die Oberfläche kennt keinen Tag
 mehr beim Namen, um ihn einzuordnen.
 
+Seit 2.8.0 dazu `haeufig`, die Tags, die das Kontextmenü zuoberst zeigt, und je
+Tag `farbe`, der Name einer Platzhalterpalette oder `null` (dann gilt die Farbe
+der Gruppe). Beides kommt aus `packs/<pack>/oberflaeche.yaml`.
+
 `GET /api/tags?sprache=fr`, `de` (Vorgabe), `fr`, `it`, `en`. Alle vier
 vollständig; sie stehen in `packs/ch/bezeichnungen.yaml`. Kein
 Vertragsbestandteil des Modells, ein Tag darf umbenannt werden, ohne dass
@@ -355,7 +376,7 @@ mitzuschicken.
 
 `kaputt` (seit 2.6.0): die Datei liegt da, lässt sich aber nicht lesen. Dann gilt
 sie als leer, damit das Werkzeug benutzbar bleibt; gemeldet wird es trotzdem. Dasselbe
-Feld trägt `GET /api/vorlagen`.
+Feld tragen `GET /api/vorlagen` und seit 2.8.0 `GET /api/einstellungen`.
 
 ### `GET|PUT /api/vorlagen`
 
@@ -397,7 +418,8 @@ Adresse, Port, Dienste, Darstellung, Fensterschalter
   "fenstermodus": "widget",        // voll | widget
   "marken": [],                    // beispiel | willkommen | anleitung
   "dienste": [ { "id": "claude", "name": "Claude",
-                 "url": "https://claude.ai/new" } ] }
+                 "url": "https://claude.ai/new" } ],
+  "kaputt": false }                // Datei da, aber unlesbar
 ```
 
 ⚠️ **`PUT` prüft das ganze Objekt** und setzt für jedes fehlende Feld die
@@ -466,7 +488,9 @@ Läuft der Server, mit welchem Modell, unter welchem Labelvertrag.
   "label_hash": "6abcddcc…", "tags": 47,
   "modell": "runs/ch-v71f", "ohne_modell": false, "max_mb": 25,
   "hinweise": [], "lokal": true,
-  "paket": "AppImage", "system": "Linux x86_64", "python": "3.13.9" }
+  "paket": "AppImage", "system": "Linux x86_64", "python": "3.13.9",
+  "ereignisse": [{ "zeit": "14:02:11", "schluessel": "datei_unlesbar",
+                   "art": "ValueError" }] }
 ```
 
 `paket`, `system` und `python` (seit 2.6.0) füllen die Systeminfo im Dialog «Fehler melden»
@@ -474,8 +498,14 @@ Läuft der Server, mit welchem Modell, unter welchem Labelvertrag.
 Betriebssystem und Prozessorart ohne Fassung des Kerns, die Python-Fassung. Kein Pfad,
 kein Rechnername.
 
+`ereignisse` (seit 2.8.0) sind die letzten fünf technischen Fehler des Dienstes: Uhrzeit,
+eigener Schlüssel und Art der Ausnahme, **nie** ihr Text, der einen Pfad oder Dateinamen
+tragen kann. Sie liegen nur im Speicher und stehen in der Systeminfo, damit ein Fehlerbericht
+auch ohne Terminal etwas sagt. Unter einem nicht lokalen Namen bleibt die Liste leer: auf einem
+geteilten Server gehören die Fehler anderer nicht in die eigene Systeminfo (T-API-41).
+
 `lokal` sagt, ob der Browser über einen lokalen Namen kommt (`127.0.0.1`,
-`localhost`, `::1`, `0.0.0.0`). Dann zeigt die Oberfläche «100% lokal»,
+`localhost`, `::1`). Dann zeigt die Oberfläche «100% lokal»,
 sonst «Speichert nichts»: dann steht ein Server zwischen Gerät und
 Erkennung, und «lokal» wäre falsch.
 

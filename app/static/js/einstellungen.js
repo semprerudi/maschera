@@ -107,6 +107,8 @@ function tagKnopf(tag) {
   return b;
 }
 
+const NAMEN_NAHE = ["ORG", "JOBTITLE"];
+
 async function tagUmlegen(tag, meta) {
   const an = z.klartext.includes(tag);
   // Beim EINschalten eines besonders schuetzenswerten Tags fragen. Der
@@ -115,6 +117,14 @@ async function tagUmlegen(tag, meta) {
   // Fehlgriff Lesbarkeit, bei der Religionszugehoerigkeit den Zweck des
   // ganzen Werkzeugs.
   if (!an && meta.bspd && !(await frage(t().bspdFrage.replace("{}", tag)))) {
+    return;
+  }
+  // ORG und JOBTITLE im Klartext lassen Namen offen, die das Modell in
+  // einen Treffer «Name, Funktion, Firma» zieht: auf 2000 Uebungstexten
+  // 375 Namen statt keinem (Gegenpruefung 5.12.2026, G13). Kein Verbot,
+  // aber nicht ohne Hinweis.
+  if (!an && NAMEN_NAHE.includes(tag)
+      && !(await frage(t().namenFrage.replace("{}", tag)))) {
     return;
   }
   const neu = an ? z.klartext.filter((x) => x !== tag)
@@ -491,6 +501,13 @@ async function merkeSprache() {
 async function ladeEinstellungen() {
   try {
     const d = await holeEinstellungen();
+    // Seit 2.8.0 (G7): die Datei liegt da, laesst sich aber nicht lesen.
+    // Es gilt die Vorgabe, und das soll man sehen, nicht erraten.
+    if (d.kaputt === true) {
+      const b = $("einst-dienste-befund");
+      b.className = "einst-befund schlecht";
+      b.textContent = t().einstKaputt;
+    }
     if (Array.isArray(d.dienste) && d.dienste.length) {
       z.dienste = d.dienste.map((x) => ({ ...x }));
       if (!z.dienste.some((x) => x.id === z.dienst)) z.dienst = z.dienste[0].id;

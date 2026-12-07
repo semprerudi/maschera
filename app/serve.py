@@ -7,7 +7,7 @@
     python3 app/serve.py --ohne-modell            # nur Stufe 1 und 2
 
 Dies ist derselbe Kern, den das eigene Fenster (`app/fenster.py`) benutzt —
-ohne Browser, ohne Fenster. `app/app.py` legt die Auslieferung der
+ohne Browser, ohne Fenster. `app/oberflaeche.py` legt die Auslieferung der
 Oberflaeche darum; die Endpunkte sind dieselben.
 
 ⚠️ GRUNDSAETZE, die im Code stehen und nicht in einer Konfiguration:
@@ -71,7 +71,7 @@ from core import user_rules  # noqa: E402
 from core.hinweise import Abbruch, hinweis  # noqa: E402
 from core.inference import filter_text  # noqa: E402
 from core.textform import absaetze_straffen  # noqa: E402
-from packs import load_pack  # noqa: E402
+from packs import aktiv, load_pack  # noqa: E402,F401
 
 from core.dokumente import ALLE, lies  # noqa: E402,F401
 from core.mitschreiber import Mitschreiber  # noqa: E402
@@ -101,7 +101,7 @@ if TYPE_CHECKING:
 # hier heraus. `tests/test_fenster.py` Punkt 7 prueft, dass es bei dieser
 # einen Stelle bleibt. In einem Fehlerbericht sagt sie, welcher Stand
 # gemeint ist.
-VERSION = "2.7.0"
+VERSION = "2.8.0"
 
 
 class Zustand:
@@ -111,11 +111,11 @@ class Zustand:
     eine eigene Anwendung ohne Modell, ohne globalen Zustand zu beruehren.
     """
 
-    def __init__(self, pack_name: str = "ch", model: str | None = None,
+    def __init__(self, pack_name: str | None = None, model: str | None = None,
                  onnx: str | None = None, max_length: int = 512,
                  regeln_pfad: str | None = None) -> None:
         self.pack = load_pack(pack_name)
-        self.pack_name = pack_name
+        self.pack_name = self.pack.NAME
         self.max_length = max_length
         self.regeln_pfad = regeln_pfad
         self.sperre = threading.Lock()
@@ -139,14 +139,22 @@ class Zustand:
         elif model:
             from core.inference import TorchScorer
             from core import modell as _modell
-            _schaeden = _modell.pruefe_beim_start(
-                Path(model), _modell.manifest(pack_name))
+            from concurrent.futures import ThreadPoolExecutor
+            # Die Pruefsummen laufen NEBEN dem Laden: beide lesen dieselben
+            # 1,2 GB, und hashlib gibt die Sperre des Interpreters frei.
+            # Weicht etwas ab, bricht der Start ab, bevor das Modell auch nur
+            # einen Text gesehen hat (safetensors fuehrt beim Laden keinen
+            # Code aus).
+            with ThreadPoolExecutor(max_workers=1) as _pool:
+                _pruefung = _pool.submit(_modell.pruefe_beim_start,
+                                         Path(model), _modell.manifest(pack_name))
+                roh = TorchScorer(model, max_length)
+                _schaeden = _pruefung.result()
             if _schaeden:
                 raise Abbruch(
                     "ABBRUCH: Das Modell stimmt nicht mit dem Manifest "
                     "ueberein: " + "; ".join(_schaeden),
                     "modell_weicht_ab", teile="; ".join(_schaeden))
-            roh = TorchScorer(model, max_length)
             roh.check_contract(self.pack)
             self.scorer = Mitschreiber(roh)
             self.modellname = model
@@ -361,7 +369,7 @@ def baue(z: Zustand) -> Flask:
 
 def main() -> int:
     # Ablauf, Argumente und Warnungen in `dienst_start.py`, gemeinsam mit
-    # `app/app.py` (seit 2.7.0).
+    # `app/oberflaeche.py` (seit 2.7.0).
     import dienst_start
     return dienst_start.starten(
         "Flask-Kern von MASCHERA.", baue, "/api/zustand")

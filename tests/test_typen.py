@@ -5,10 +5,10 @@ Ob sie stimmen, prueft erst mypy. Beim ersten Lauf fand es 115 Stellen,
 darunter falsche Angaben, die nie aufgefallen waren (Hinweise als Text
 erklaert, waren Woerterbuecher).
 
-Drei Aufrufe statt einem: `app/app.py` heisst wie der Ordner `app/`, und
-die Module in `app/` importieren sich ohne Paketnamen (`serve`,
-`dienst_*`). Deshalb laeuft `app/` aus dem Ordner selbst, `app/wsgi.py`
-(importiert `app.app` als Paket) mit dem Kern zusammen.
+Drei Aufrufe statt einem: die Module in `app/` importieren sich ohne
+Paketnamen (`serve`, `dienst_*`, `oberflaeche`). Deshalb laeuft `app/` aus
+dem Ordner selbst, samt `wsgi.py` (seit 2.8.0: das Modul heisst nicht mehr
+wie der Ordner, Gemini Ge2).
 
 Ohne mypy meldet sich die Pruefung als uebersprungen.
 """
@@ -28,11 +28,11 @@ if importlib.util.find_spec("mypy") is None:
 
 GEMEINSAM = ["--ignore-missing-imports", "--no-error-summary",
              "--cache-dir", os.devnull]
-APP = sorted(p.name for p in (WURZEL / "app").glob("*.py") if p.name != "wsgi.py")
+APP = sorted(p.name for p in (WURZEL / "app").glob("*.py"))
 LAEUFE = [
     ("core", WURZEL, ["core"], {}),
     ("app", WURZEL / "app", APP, {"MYPYPATH": str(WURZEL)}),
-    ("packs und wsgi", WURZEL, ["packs", "app/wsgi.py", "--explicit-package-bases"], {}),
+    ("packs", WURZEL, ["packs", "--explicit-package-bases"], {}),
 ]
 
 failures: list[str] = []

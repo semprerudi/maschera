@@ -8,7 +8,7 @@ import json
 import os
 import threading
 
-from fenster_tray import BEENDEN, neustart_ausloesen
+from fenster_tray import BEENDEN, im_browser_oeffnen, neustart_ausloesen
 from pathlib import Path
 from typing import Any
 
@@ -41,6 +41,7 @@ class Onboarding:
         # Speicher voll ist. `tests/test_fenster.py` Punkt 23 haelt das fest.
         self._geholt = False
         self._fenster: Any = None     # setzt `main()`, sobald es steht
+        self._browser: str | None = None  # Adresse mit Schluessel, ebenso
 
     # -- von der Seite gerufen ---------------------------------------------
 
@@ -105,6 +106,10 @@ class Onboarding:
     def neustart(self) -> None:
         """«Speichern & neu starten» — siehe `neustart_ausloesen()`."""
         neustart_ausloesen(self._fenster)
+
+    def im_browser(self) -> None:
+        """«Im Browser oeffnen» — siehe `im_browser_oeffnen()`."""
+        im_browser_oeffnen(self._browser)
 
     def holen(self) -> None:
         """Das Modell holen. Laeuft im eigenen Faden, meldet in die Seite.

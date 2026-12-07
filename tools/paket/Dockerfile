@@ -15,33 +15,51 @@
 # Sicherheitsupdates von Debian.
 FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS bau
 
-# Die Laufzeitliste des Pakets, `requirements-paket.txt`, nicht
+# Die Laufzeit des Pakets aus `requirements-paket.txt`, nicht
 # `requirements.txt`. Warum es zwei Listen gibt, sagt ihr eigener Kopf.
-COPY tools/paket/requirements-paket.txt /bau/requirements.txt
+# Installiert wird aus den Sperrlisten (seit 2.8.0, G8): jede Fassung fest,
+# jedes Rad mit sha256, `--require-hashes --no-deps`. Erzeugt von
+# `tools/paket/sperren.fish`.
+COPY tools/paket/sperre/linux-paket.txt /bau/sperre.txt
+COPY tools/paket/sperre/linux-torch.txt /bau/torch.txt
 # PyMuPDF ohne Abhaengigkeiten, sonst kaeme onnxruntime mit (EN-033).
-COPY requirements-pdf.txt /bau/requirements-pdf.txt
+COPY tools/paket/sperre/pdf.txt /bau/pdf.txt
 # Was die Laufzeit nie laedt, kommt nach dem Einrichten weg (G22).
 COPY tools/paket/ballast.txt /bau/ballast.txt
+# Die Lizenzen der Bibliotheken, nach dem Ballast erzeugt (seit 2.8.0, Ge26).
+COPY tools/paket/drittlizenzen.py /bau/drittlizenzen.py
 #
 # torch kommt EINZELN vom CPU-Index, ohne Abhaengigkeiten, und wird als
 # Datei mitgegeben; alles andere nur von PyPI. Ein Zusatzindex haette fuer
 # jedes Paket gegolten (Dependency Confusion, Kopf von
 # `requirements-paket.txt`).
 #
+# `kernels` geht wieder hinaus: transformers 5.26 verlangt es, MASCHERA
+# laedt aber mit `use_kernels=False` und `USE_HUB_KERNELS=NO`, und mit dem
+# Paket wollte transformers bei jedem Laden Rechenkerne vom Hub holen
+# (UEBERGABE 12.87). Dieselbe Liste wie `AUSSCHLIESSEN` in windows_bauen.py.
+# Seit 2.8.0 steht es nicht in der Sperrliste und kommt gar nicht erst
+# hinein; die Zeile unten bleibt als Rueckhalt.
+#
 # ⚠️⚠️ Die letzte Zeile SIEHT TROTZDEM NACH, ob es die CPU-Fassung ist.
 # CUDA-Bibliotheken in einem Abbild ohne GPU fielen nicht auf, weil der
 # Dienst damit laeuft. Eine Zusage im Kommentar ist keine Pruefung.
+#
+# pip wird nicht mehr aufgefrischt: das waere das einzige Paket ohne
+# Pruefsumme. Das pip aus dem Abbild genuegt und geht am Ende hinaus.
 RUN python -m venv /opt/venv \
- && /opt/venv/bin/pip install --no-cache-dir --upgrade pip \
- && /opt/venv/bin/pip download --no-cache-dir --no-deps \
-      --index-url https://download.pytorch.org/whl/cpu "torch>=2.13" -d /bau/torch \
- && /opt/venv/bin/pip install --no-cache-dir -r /bau/requirements.txt /bau/torch/torch-*.whl \
- && /opt/venv/bin/pip install --no-cache-dir --no-deps -r /bau/requirements-pdf.txt \
+ && /opt/venv/bin/pip download --no-cache-dir --no-deps --require-hashes \
+      --index-url https://download.pytorch.org/whl/cpu -r /bau/torch.txt -d /bau/torch \
+ && /opt/venv/bin/pip install --no-cache-dir --no-deps --no-index /bau/torch/torch-*.whl \
+ && /opt/venv/bin/pip install --no-cache-dir --require-hashes --no-deps -r /bau/sperre.txt \
+ && /opt/venv/bin/pip install --no-cache-dir --require-hashes --no-deps -r /bau/pdf.txt \
  && /opt/venv/bin/python -c "import torch, sys; v = torch.__version__; \
 print('torch', v); sys.exit(0 if '+cpu' in v else 1)" \
+ && /opt/venv/bin/python -m pip uninstall -y kernels \
  && /opt/venv/bin/python -m pip uninstall -y pip \
  && cd /opt/venv/lib/python3.13/site-packages \
- && grep -v -e '^#' -e '^$' /bau/ballast.txt | xargs rm -rf
+ && grep -v -e '^#' -e '^$' /bau/ballast.txt | xargs rm -rf \
+ && /opt/venv/bin/python /bau/drittlizenzen.py --aus /bau/lizenzen-dritter.txt
 
 
 FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
@@ -108,6 +126,7 @@ COPY --chown=maschera:maschera app/ app/
 # Die Lizenztexte — das Abbild steht unter AGPL-3.0.
 COPY --chown=maschera:maschera LICENSE LICENSE-AGPL-3.0.txt LIZENZ.md \
      lizenzen/
+COPY --from=bau --chown=maschera:maschera /bau/lizenzen-dritter.txt lizenzen/
 # ⚠️ KEIN `__init__.py`. `gunicorn app.wsgi:anwendung` findet `app`
 # als NAMENSRAUMPAKET (seit Python 3.3 ohne `__init__.py`). Ein leeres
 # `__init__.py` hier hat beim ersten Anlauf genau den Import gebrochen,
@@ -140,13 +159,13 @@ EXPOSE 4141
 # Wirts.
 #
 # Wer daraus schliesst, MASCHERA sei fuer den offenen Betrieb gedacht,
-# liest es falsch. `app/app.py` warnt beim Start ausdruecklich, und die
+# liest es falsch. `app/oberflaeche.py` warnt beim Start ausdruecklich, und die
 # Warnung bleibt im Protokoll stehen.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --retries=3 \
   CMD python -c "import urllib.request as u; \
 u.urlopen('http://127.0.0.1:4141/api/zustand', timeout=4)" || exit 1
 
-# gunicorn, nicht `app/app.py`: der Flask-Entwicklungsserver ist fuer den
+# gunicorn, nicht `app/oberflaeche.py`: der Flask-Entwicklungsserver ist fuer den
 # Betrieb nicht gedacht.
 #
 # EIN Arbeiter, acht Faeden. Zwei Prozesse haetten jeder ihr eigenes Modell

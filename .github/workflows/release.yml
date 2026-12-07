@@ -289,8 +289,9 @@ jobs:
           mv lauf/MASCHERA-macOS-dmg/MASCHERA-*-arm64.dmg aus/MASCHERA-latest-arm64.dmg
           mv lauf/MASCHERA-macOS-intel-dmg/MASCHERA-*-x86_64.dmg aus/MASCHERA-latest-x86_64.dmg
       # SBOM auch fuer Windows und die zwei Mac-Pakete (seit 2.6.0, G15/G21):
-      # aus den Paketfassungen, die `pakete.yml` beim Bau festhaelt
-      # (`pip freeze`). syft liest sie als Anforderungsliste.
+      # aus den Paketfassungen, die `pakete.yml` nach dem Bau festhaelt:
+      # seit 2.8.0 (G9) aus dem, was PyInstaller eingepackt hat
+      # (`tools/paket/sbom_liste.py`). syft liest sie als Anforderungsliste.
       - name: Paketfassungen fuer die SBOM
         run: |
           for art in windows macos macos-intel; do
@@ -387,5 +388,42 @@ jobs:
           echo "gebaut $DIGEST, unter dem Namen $ziel"
           cosign sign --yes "$ABBILD@$ziel"
           cosign verify "$ABBILD:$FASSUNG" \
+            --certificate-identity "https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v$FASSUNG" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com > /dev/null
+      # Herkunftsnachweis (seit 2.8.0, G10): eine signierte SLSA-Angabe am
+      # Abbild, welcher Workflow es aus welchem Commit gebaut hat. Mit cosign
+      # wie die Signatur oben, keine weitere Action. `provenance: false` im
+      # Job docker bleibt: buildx haengte sonst eine unsignierte Angabe an,
+      # die das Abbild zum Index macht und nichts beweist.
+      - name: Herkunft anhaengen und pruefen
+        run: |
+          ziel=$(docker buildx imagetools inspect "$ABBILD:$FASSUNG" --format '{{json .Manifest}}' \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)["digest"])')
+          python3 - <<'PY' > herkunft.json
+          import json, os
+          e = os.environ
+          repo = f"{e['GITHUB_SERVER_URL']}/{e['GITHUB_REPOSITORY']}"
+          print(json.dumps({
+              "buildDefinition": {
+                  "buildType": f"{repo}/.github/workflows/release.yml",
+                  "externalParameters": {
+                      "workflow": {"ref": e["GITHUB_REF"], "repository": repo,
+                                   "path": ".github/workflows/release.yml"},
+                      "dockerfile": "tools/paket/Dockerfile",
+                  },
+                  "resolvedDependencies": [{
+                      "uri": f"git+{repo}@{e['GITHUB_REF']}",
+                      "digest": {"gitCommit": e["GITHUB_SHA"]},
+                  }],
+              },
+              "runDetails": {
+                  "builder": {"id": f"{repo}/.github/workflows/release.yml@{e['GITHUB_REF']}"},
+                  "metadata": {"invocationId":
+                      f"{repo}/actions/runs/{e['GITHUB_RUN_ID']}/attempts/{e['GITHUB_RUN_ATTEMPT']}"},
+              },
+          }, indent=2))
+          PY
+          cosign attest --yes --type slsaprovenance1 --predicate herkunft.json "$ABBILD@$ziel"
+          cosign verify-attestation --type slsaprovenance1 "$ABBILD:$FASSUNG" \
             --certificate-identity "https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v$FASSUNG" \
             --certificate-oidc-issuer https://token.actions.githubusercontent.com > /dev/null

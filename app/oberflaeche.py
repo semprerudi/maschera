@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Die Oberflaeche von MASCHERA.
 
-    python3 app/app.py --ohne-modell
-    python3 app/app.py --model runs/ch-v71f
+    python3 app/oberflaeche.py --ohne-modell
+    python3 app/oberflaeche.py --model runs/ch-v71f
 
 **Kein zweiter Server.** `app.py` baut dieselbe Anwendung wie `serve.py`
 und haengt die Auslieferung der Oberflaeche daran. Ein Codepfad, eine
@@ -39,9 +39,10 @@ from core import umgebung  # noqa: E402
 umgebung.abschotten()
 sys.path.insert(0, str(WURZEL / "app"))
 
-from flask import Flask, jsonify, send_from_directory  # noqa: E402
+from flask import Flask, jsonify, redirect, request, send_from_directory  # noqa: E402
 
 from core import einstellungen  # noqa: E402
+from dienst_waechter import SITZUNG_COOKIE  # noqa: E402
 from serve import Zustand, baue  # noqa: E402
 from typing import TYPE_CHECKING  # noqa: E402
 
@@ -51,9 +52,16 @@ if TYPE_CHECKING:
 OBERFLAECHE = Path(__file__).resolve().parent / "static"
 
 
-def baue_mit_oberflaeche(z: Zustand, statisch: Path | None = None) -> Flask:
-    """Den Kern aus `serve.py`, dazu die Auslieferung der Oberflaeche."""
+def baue_mit_oberflaeche(z: Zustand, statisch: Path | None = None,
+                         sitzung: str | None = None) -> Flask:
+    """Den Kern aus `serve.py`, dazu die Auslieferung der Oberflaeche.
+
+    `sitzung`: der Schluessel des Fensters (seit 2.8.0). Mit ihm braucht jede
+    Anfrage an `/api/` das Cookie, das `/?sitzung=<schluessel>` einmal setzt;
+    siehe `nur_mit_sitzung()` in `dienst_waechter.py`.
+    """
     app = baue(z)
+    app.config["SITZUNG"] = sitzung
     ordner = Path(statisch or OBERFLAECHE)
 
     @app.get("/")
@@ -72,6 +80,19 @@ def baue_mit_oberflaeche(z: Zustand, statisch: Path | None = None) -> Flask:
         Ist das Thema «automatisch», wird nichts gesetzt — nur ohne Attribut
         greift `prefers-color-scheme` im Blatt.
         """
+        # Der Schluessel kommt EINMAL in der Adresse und wird sofort zum
+        # Cookie: HttpOnly (kein Skript liest ihn), SameSite=Strict (keine
+        # fremde Seite schickt ihn mit). Die Umleitung nimmt ihn aus der
+        # Adresszeile und dem Verlauf.
+        soll = app.config.get("SITZUNG")
+        angeboten = request.args.get("sitzung")
+        if soll and angeboten is not None:
+            import hmac
+            weiter = redirect("/", code=303)
+            if hmac.compare_digest(angeboten.encode(), soll.encode()):
+                weiter.set_cookie(SITZUNG_COOKIE, soll, httponly=True,
+                                  samesite="Strict", path="/")
+            return weiter
         roh = (ordner / "index.html").read_text(encoding="utf-8")
         try:
             thema = einstellungen.lade().get("thema", "automatisch")

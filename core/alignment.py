@@ -185,7 +185,7 @@ def decode(
             out.append(Span(current_tag, a, b))
         current_tag = None
 
-    for (ts, te), label in zip(offsets, labels):
+    for (ts, te), label in zip(offsets, labels, strict=True):
         if te <= ts or label == "":
             continue
         if label == "O":

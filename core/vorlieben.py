@@ -123,10 +123,10 @@ def kaputt() -> bool:
 
 def speichere(tags: set[str], pack: Pack, auch_bspd: bool = False) -> Path:
     tags = pruefe(set(tags), pack, auch_bspd)
-    pfad().parent.mkdir(parents=True, exist_ok=True)
-    pfad().write_text(
+    pfade.schreibe_privat(
+        pfad(),
         json.dumps({"klartext": sorted(tags)}, ensure_ascii=False, indent=2)
-        + "\n", encoding="utf-8")
+        + "\n")
     return pfad()
 
 

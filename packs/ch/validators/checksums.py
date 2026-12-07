@@ -74,7 +74,7 @@ def uid_check_digit(first8: str) -> int | None:
     """Prüfziffer der UID. None = Ergebnis 10, solche Nummern werden nie vergeben."""
     if len(first8) != 8 or not first8.isdigit():
         raise ValueError("UID erwartet genau 8 Ziffern vor der Prüfziffer")
-    total = sum(int(d) * w for d, w in zip(first8, _UID_WEIGHTS))
+    total = sum(int(d) * w for d, w in zip(first8, _UID_WEIGHTS, strict=True))
     check = 11 - (total % 11)
     if check == 10:
         return None

@@ -95,7 +95,7 @@ for pfad in sorted(SPECS.rglob("*.md")):
 
 print("\n7. Kein Gedankenstrich in den Texten")
 for pfad in handdateien():
-    for nr, zeile in enumerate(ohne_code(pfad.read_text(encoding="utf-8"))
+    for _nr, zeile in enumerate(ohne_code(pfad.read_text(encoding="utf-8"))
                                .splitlines(), 1):
         check(not re.search(r"[—–]", zeile),
               f"{pfad.name}: Gedankenstrich in «{zeile.strip()[:50]}»")

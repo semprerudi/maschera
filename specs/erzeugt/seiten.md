@@ -12,7 +12,7 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
 [
  [
   "p",
-  "MASCHERA ersetzt Personendaten in einem Text durch Platzhalter, damit du ihn einem KI-Werkzeug geben kannst, ohne die Daten preiszugeben. Aus «Andrea Brülhart» wird «[FULLNAME_1]». Die Antwort setzt MASCHERA anschliessend wieder zurück."
+  "MASCHERA ersetzt Personendaten in einem Text durch Platzhalter, damit Sie ihn einem KI-Werkzeug geben können, ohne die Daten preiszugeben. Aus «Andrea Brülhart» wird «[FULLNAME_1]». Die Antwort setzt MASCHERA anschliessend wieder zurück."
  ],
  [
   "h",
@@ -24,16 +24,16 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
  ],
  [
   "p",
-  "Eine Ausnahme wählst du selbst: «Nach Updates suchen» im Menü fragt GitHub einmal nach der neuesten Fassungsnummer. Mitgeschickt wird nichts, und ohne diesen Klick fragt MASCHERA nie."
+  "Eine Ausnahme wählen Sie selbst: «Nach Updates suchen» im Menü fragt GitHub einmal nach der neuesten Fassungsnummer. Mitgeschickt wird nichts, und ohne diesen Klick fragt MASCHERA nie."
  ],
  [
   "p",
-  "Je nach Paket liegt das Modell schon darin, oder es wird einmal beim ersten Start geholt: aus einer benannten Quelle, mit Prüfsumme, und erst nachdem du zugestimmt hast. Du kannst auch ablehnen und es später tun. Danach ist es hier und bleibt hier."
+  "Je nach Paket liegt das Modell schon darin, oder es wird einmal beim ersten Start geholt: aus einer benannten Quelle, mit Prüfsumme, und erst nachdem Sie zugestimmt haben. Sie können auch ablehnen und es später tun. Danach ist es hier und bleibt hier."
  ],
  [
   "p",
   [
-   "Es gibt in MASCHERA keinen Endpunkt, der Text verschickt, und es wird auch keinen geben. Der Weg nach draussen führt immer über deine Zwischenablage: du kopierst, du fügst ein. Damit bleibt sichtbar, was hinausgeht. Bereich ",
+   "Es gibt in MASCHERA keinen Endpunkt, der Text verschickt, und es wird auch keinen geben. Der Weg nach draussen führt immer über Ihre Zwischenablage: Sie kopieren, Sie fügen ein. Damit bleibt sichtbar, was hinausgeht. Bereich ",
    [
     "b",
     "03 Prompt"
@@ -43,7 +43,7 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
  ],
  [
   "p",
-  "Geschrieben wird nur, was du ausdrücklich speicherst: deine Regeln, Vorlagen, Vorlieben und Einstellungen. Kein Dokumentinhalt, kein Wörterbuch, kein Protokoll."
+  "Geschrieben wird nur, was Sie ausdrücklich speichern: Ihre Regeln, Vorlagen, Vorlieben und Einstellungen. Kein Dokumentinhalt, kein Wörterbuch, kein Protokoll."
  ],
  [
   "h",
@@ -77,7 +77,7 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
    [
     "03 Prompt",
     [
-     "Deine Frage an das KI-Werkzeug. Darunter steht, was wirklich hinausgeht. Die orange gestrichelte Zone bedeutet: ab hier verlässt es das Gerät. ",
+     "Ihre Frage an das KI-Werkzeug. Darunter steht, was wirklich hinausgeht. Die orange gestrichelte Zone bedeutet: ab hier verlässt es das Gerät. ",
      [
       "b",
       "Alles kopieren und … öffnen"
@@ -89,7 +89,7 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
  ],
  [
   "rot",
-  "Ab hier arbeitest du selbst online. Nimm den Prompt zum KI-Dienst, arbeite dort, bis das Ergebnis stimmt, und komm mit der Antwort hierher zurück."
+  "Ab hier arbeiten Sie selbst online. Nehmen Sie den Prompt zum KI-Dienst, arbeiten Sie dort, bis das Ergebnis stimmt, und kommen Sie mit der Antwort hierher zurück."
  ],
  [
   "tab",
@@ -105,7 +105,7 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
       "b",
       "Vokabular einpflegen"
      ],
-     " setzt deine echten Daten wieder ein, über das Wörterbuch."
+     " setzt Ihre echten Daten wieder ein, über das Wörterbuch."
     ]
    ]
   ]
@@ -131,7 +131,7 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
  ],
  [
   "p",
-  "MASCHERA maskiert im Zweifel zu viel. Ein Ortsname, der wie ein Nachname aussieht, wird ersetzt. Das ist Absicht: ein zu viel ersetztes Wort kostet dich einen Handgriff, ein übersehenes kostet die Daten einer Person."
+  "MASCHERA maskiert im Zweifel zu viel. Ein Ortsname, der wie ein Nachname aussieht, wird ersetzt. Das ist Absicht: ein zu viel ersetztes Wort kostet Sie einen Handgriff, ein übersehenes kostet die Daten einer Person."
  ],
  [
   "p",
@@ -144,12 +144,12 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
  [
   "p",
   [
-   "Dossiernummern, Fallnummern, interne Projektnamen: was nur bei dir vorkommt, kennt kein Modell. Unter ",
+   "Dossiernummern, Fallnummern, interne Projektnamen: was nur bei Ihnen vorkommt, kennt kein Modell. Unter ",
    [
     "b",
     "Einstellungen → Eigene Regeln"
    ],
-   " trägst du es als YAML ein. Die Schlüssel sind englisch, damit dieselbe Datei in jeder Bediensprache funktioniert; die Werte bleiben in der Sprache deiner Dokumente."
+   " tragen Sie es als YAML ein. Die Schlüssel sind englisch, damit dieselbe Datei in jeder Bediensprache funktioniert; die Werte bleiben in der Sprache Ihrer Dokumente."
   ]
  ],
  [
@@ -179,12 +179,12 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
     "b",
     "übersehen"
    ],
-   ". Sieh dir den maskierten Text an, ",
+   ". Sehen Sie sich den maskierten Text an, ",
    [
     "b",
     "bevor"
    ],
-   " du ihn hinausgibst. Das ist der einzige Handgriff, den dir kein Werkzeug abnimmt."
+   " Sie ihn hinausgeben. Das ist der einzige Handgriff, den Ihnen kein Werkzeug abnimmt."
   ]
  ],
  [
@@ -207,7 +207,7 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
 [
  [
   "p",
-  "MASCHERA remplace les données personnelles d’un texte par des marqueurs, pour que tu puisses le confier à un outil IA sans livrer ces données. « Andrea Brülhart » devient « [FULLNAME_1] ». MASCHERA rétablit ensuite la réponse."
+  "MASCHERA remplace les données personnelles d’un texte par des marqueurs, pour que vous puissiez le confier à un outil IA sans livrer ces données. « Andrea Brülhart » devient « [FULLNAME_1] ». MASCHERA rétablit ensuite la réponse."
  ],
  [
   "h",
@@ -219,16 +219,16 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
  ],
  [
   "p",
-  "Une exception, c’est toi qui la choisis : « Rechercher des mises à jour » dans le menu demande une fois à GitHub le numéro de la version la plus récente. Rien n’est envoyé, et sans ce clic MASCHERA ne demande jamais."
+  "Une exception, c’est vous qui la choisissez : « Rechercher des mises à jour » dans le menu demande une fois à GitHub le numéro de la version la plus récente. Rien n’est envoyé, et sans ce clic MASCHERA ne demande jamais."
  ],
  [
   "p",
-  "Selon le paquet, le modèle y est déjà, ou il est récupéré une seule fois au premier démarrage : d’une source nommée, avec une somme de contrôle, et seulement après ton accord. Tu peux aussi refuser et le faire plus tard. Ensuite il reste ici."
+  "Selon le paquet, le modèle y est déjà, ou il est récupéré une seule fois au premier démarrage : d’une source nommée, avec une somme de contrôle, et seulement après votre accord. Vous pouvez aussi refuser et le faire plus tard. Ensuite il reste ici."
  ],
  [
   "p",
   [
-   "MASCHERA n’a aucun point d’accès qui expédie du texte, et il n’y en aura pas. La sortie passe toujours par ton presse-papiers : tu copies, tu colles. Ce qui sort reste ainsi visible. La zone ",
+   "MASCHERA n’a aucun point d’accès qui expédie du texte, et il n’y en aura pas. La sortie passe toujours par votre presse-papiers : vous copiez, vous collez. Ce qui sort reste ainsi visible. La zone ",
    [
     "b",
     "03 Prompt"
@@ -238,7 +238,7 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
  ],
  [
   "p",
-  "N’est écrit que ce que tu enregistres expressément : tes règles, tes modèles, tes préférences et tes réglages. Aucun contenu de document, aucun vocabulaire, aucun journal."
+  "N’est écrit que ce que vous enregistrez expressément : vos règles, vos modèles, vos préférences et vos réglages. Aucun contenu de document, aucun vocabulaire, aucun journal."
  ],
  [
   "h",
@@ -272,7 +272,7 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
    [
     "03 Prompt",
     [
-     "Ta question à l’outil IA. En dessous s’affiche ce qui sort réellement. La zone orange en pointillés signifie : à partir d’ici, cela quitte l’appareil. ",
+     "Votre question à l’outil IA. En dessous s’affiche ce qui sort réellement. La zone orange en pointillés signifie : à partir d’ici, cela quitte l’appareil. ",
      [
       "b",
       "Tout copier et ouvrir …"
@@ -284,7 +284,7 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
  ],
  [
   "rot",
-  "À partir d’ici, tu travailles toi-même en ligne. Emporte le prompt vers le service d’IA, travaille là-bas jusqu’à ce que le résultat te convienne, puis reviens ici avec la réponse."
+  "À partir d’ici, vous travaillez vous-même en ligne. Emportez le prompt vers le service d’IA, travaillez là-bas jusqu’à ce que le résultat vous convienne, puis revenez ici avec la réponse."
  ],
  [
   "tab",
@@ -300,7 +300,7 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
       "b",
       "Appliquer le vocabulaire"
      ],
-     " remet tes données réelles en place, via le vocabulaire."
+     " remet vos données réelles en place, via le vocabulaire."
     ]
    ]
   ]
@@ -326,7 +326,7 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
  ],
  [
   "p",
-  "Dans le doute, MASCHERA masque trop. Un nom de lieu qui ressemble à un nom de famille sera remplacé. C’est voulu : un mot remplacé en trop te coûte un geste, un mot oublié coûte les données d’une personne."
+  "Dans le doute, MASCHERA masque trop. Un nom de lieu qui ressemble à un nom de famille sera remplacé. C’est voulu : un mot remplacé en trop vous coûte un geste, un mot oublié coûte les données d’une personne."
  ],
  [
   "p",
@@ -339,12 +339,12 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
  [
   "p",
   [
-   "Numéros de dossier, numéros d’affaire, noms de projets internes : ce qui n’existe que chez toi, aucun modèle ne le connaît. Sous ",
+   "Numéros de dossier, numéros d’affaire, noms de projets internes : ce qui n’existe que chez vous, aucun modèle ne le connaît. Sous ",
    [
     "b",
     "Réglages → Règles personnelles"
    ],
-   " tu les saisis en YAML. Les clés sont en anglais, pour que le même fichier fonctionne dans toutes les langues d’interface ; les valeurs restent dans la langue de tes documents."
+   " vous les saisissez en YAML. Les clés sont en anglais, pour que le même fichier fonctionne dans toutes les langues d’interface ; les valeurs restent dans la langue de vos documents."
   ]
  ],
  [
@@ -379,7 +379,7 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
     "b",
     "avant"
    ],
-   " de le transmettre. C’est le seul geste qu’aucun outil ne fera à ta place."
+   " de le transmettre. C’est le seul geste qu’aucun outil ne fera à votre place."
   ]
  ],
  [
@@ -402,7 +402,7 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
 [
  [
   "p",
-  "MASCHERA sostituisce i dati personali di un testo con segnaposto, così puoi darlo a uno strumento IA senza rivelarli. Da «Andrea Brülhart» diventa «[FULLNAME_1]». La risposta viene poi ripristinata da MASCHERA."
+  "MASCHERA sostituisce i dati personali di un testo con segnaposto, così può darlo a uno strumento IA senza rivelarli. Da «Andrea Brülhart» diventa «[FULLNAME_1]». La risposta viene poi ripristinata da MASCHERA."
  ],
  [
   "h",
@@ -414,16 +414,16 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
  ],
  [
   "p",
-  "Un’eccezione la scegli tu: «Cerca aggiornamenti» nel menu chiede una volta a GitHub il numero della versione più recente. Non viene inviato nulla, e senza questo clic MASCHERA non chiede mai."
+  "Un’eccezione la sceglie Lei: «Cercare aggiornamenti» nel menu chiede una volta a GitHub il numero della versione più recente. Non viene inviato nulla, e senza questo clic MASCHERA non chiede mai."
  ],
  [
   "p",
-  "A seconda del pacchetto il modello è già incluso, oppure viene scaricato una sola volta al primo avvio: da una fonte indicata, con somma di controllo, e solo dopo il tuo consenso. Puoi anche rifiutare e farlo più tardi. Dopodiché resta qui."
+  "A seconda del pacchetto il modello è già incluso, oppure viene scaricato una sola volta al primo avvio: da una fonte indicata, con somma di controllo, e solo dopo il Suo consenso. Può anche rifiutare e farlo più tardi. Dopodiché resta qui."
  ],
  [
   "p",
   [
-   "In MASCHERA non esiste alcun endpoint che spedisca testo, e non ci sarà. La via verso l’esterno passa sempre dagli appunti: tu copi, tu incolli. Così resta visibile ciò che esce. L’area ",
+   "In MASCHERA non esiste alcun endpoint che spedisca testo, e non ci sarà. La via verso l’esterno passa sempre dagli appunti: Lei copia, Lei incolla. Così resta visibile ciò che esce. L’area ",
    [
     "b",
     "03 Prompt"
@@ -433,7 +433,7 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
  ],
  [
   "p",
-  "Viene scritto solo ciò che salvi espressamente: le tue regole, i modelli, le preferenze e le impostazioni. Nessun contenuto di documento, nessun vocabolario, nessun registro."
+  "Viene scritto solo ciò che salva espressamente: le Sue regole, i modelli, le preferenze e le impostazioni. Nessun contenuto di documento, nessun vocabolario, nessun registro."
  ],
  [
   "h",
@@ -448,7 +448,7 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
      "Incollare il testo, scriverlo o trascinarvi un file (txt, md, csv, json, eml, msg, mbox, pdf, docx). Poi ",
      [
       "b",
-      "Maschera"
+      "Mascherare"
      ],
      ". Al massimo {mb} MB per file; la durata dipende dalla lunghezza del testo e non dalla dimensione del file. Circa 100 pagine (300 000 caratteri) richiedono circa un minuto."
     ]
@@ -459,7 +459,7 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
      "Il risultato. Ogni segnaposto è colorato; un clic destro lo cambia o lo rimuove. Un clic destro su testo normale lo maschera a posteriori. ",
      [
       "b",
-      "Modifica"
+      "Modificare"
      ],
      " apre il testo alla correzione a mano, lasciando i segnaposto al loro posto."
     ]
@@ -467,10 +467,10 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
    [
     "03 Prompt",
     [
-     "La tua domanda allo strumento IA. Sotto si vede ciò che esce davvero. La zona arancione tratteggiata significa: da qui in poi lascia il dispositivo. ",
+     "La Sua domanda allo strumento IA. Sotto si vede ciò che esce davvero. La zona arancione tratteggiata significa: da qui in poi lascia il dispositivo. ",
      [
       "b",
-      "Copia tutto e apri …"
+      "Copiare tutto e aprire …"
      ],
      " mette tutto negli appunti e apre il servizio scelto."
     ]
@@ -479,7 +479,7 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
  ],
  [
   "rot",
-  "Da qui in poi lavori tu stesso online. Porta il prompt al servizio di IA, lavora lì finché il risultato non ti soddisfa, poi torna qui con la risposta."
+  "Da qui in poi lavora Lei stesso online. Porti il prompt al servizio di IA, lavori lì finché il risultato non La soddisfa, poi torni qui con la risposta."
  ],
  [
   "tab",
@@ -493,9 +493,9 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
     [
      [
       "b",
-      "Applica il vocabolario"
+      "Applicare il vocabolario"
      ],
-     " reinserisce i tuoi dati reali, tramite il vocabolario."
+     " reinserisce i Suoi dati reali, tramite il vocabolario."
     ]
    ]
   ]
@@ -510,7 +510,7 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
    "Tiene nota di quale segnaposto sta per quale valore e vive solo nella finestra del browser. Chi lo perde non potrà mai più ripristinare il testo. Per questo il pulsante ",
    [
     "b",
-    "Scarica"
+    "Scaricare"
    ],
    ". Il file contiene i valori reali in chiaro: va tenuto dove sta anche l’originale."
   ]
@@ -521,7 +521,7 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
  ],
  [
   "p",
-  "Nel dubbio MASCHERA maschera troppo. Un nome di località che sembra un cognome viene sostituito. È voluto: una parola sostituita di troppo ti costa un gesto, una parola sfuggita costa i dati di una persona."
+  "Nel dubbio MASCHERA maschera troppo. Un nome di località che sembra un cognome viene sostituito. È voluto: una parola sostituita di troppo Le costa un gesto, una parola sfuggita costa i dati di una persona."
  ],
  [
   "p",
@@ -534,12 +534,12 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
  [
   "p",
   [
-   "Numeri di dossier, numeri di pratica, nomi di progetti interni: ciò che esiste solo da te, nessun modello lo conosce. In ",
+   "Numeri di dossier, numeri di pratica, nomi di progetti interni: ciò che esiste solo da Lei, nessun modello lo conosce. In ",
    [
     "b",
     "Impostazioni → Regole proprie"
    ],
-   " li inserisci come YAML. Le chiavi sono in inglese, così lo stesso file funziona in tutte le lingue dell’interfaccia; i valori restano nella lingua dei tuoi documenti."
+   " li inserisce come YAML. Le chiavi sono in inglese, così lo stesso file funziona in tutte le lingue dell’interfaccia; i valori restano nella lingua dei Suoi documenti."
   ]
  ],
  [
@@ -552,14 +552,14 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
    "Tramite il vocabolario ogni mascheratura è reversibile, ed è proprio questo a rendere utile lo strumento. Per questo il pulsante si chiama ",
    [
     "b",
-    "Maschera"
+    "Mascherare"
    ],
    ". Un testo mascherato non è un testo anonimo: finché il vocabolario esiste, il legame con la persona è ricostruibile."
   ]
  ],
  [
   "h",
-  "⚠ Versione in sviluppo, controlla"
+  "⚠ Versione in sviluppo, controlli"
  ],
  [
   "p",
@@ -569,12 +569,12 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
     "b",
     "non riconoscere"
    ],
-   " dati personali. Rileggi il testo mascherato ",
+   " dati personali. Rilegga il testo mascherato ",
    [
     "b",
     "prima"
    ],
-   " di consegnarlo. È l’unico gesto che nessuno strumento può fare al posto tuo."
+   " di consegnarlo. È l’unico gesto che nessuno strumento può fare al posto Suo."
   ]
  ],
  [
@@ -794,29 +794,29 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
 [
  [
   "Maskieren, KI fragen, zurückholen",
-  "MASCHERA ersetzt Namen, Adressen und Nummern durch Platzhalter, bevor dein Text zu einer KI geht. Die Antwort fügst du wieder ein, und MASCHERA setzt die echten Werte zurück. Die KI sieht nur den maskierten Text, den du geprüft hast."
+  "MASCHERA ersetzt Namen, Adressen und Nummern durch Platzhalter, bevor Ihr Text zu einer KI geht. Die Antwort fügen Sie wieder ein, und MASCHERA setzt die echten Werte zurück. Die KI sieht nur den maskierten Text, den Sie geprüft haben."
  ],
  [
   "100% lokal, funktioniert auch ohne Internet",
-  "Erkennung und Modell laufen auf deinem Gerät, ohne Grafikkarte. Auf dem Server arbeitet MASCHERA nur im Arbeitsspeicher und speichert weder Dokumente noch Wörterbücher noch Protokolle. MASCHERA sendet selbst nichts, der Weg hinaus führt immer über deine Zwischenablage.",
+  "Erkennung und Modell laufen auf Ihrem Gerät, ohne Grafikkarte. Auf dem Server arbeitet MASCHERA nur im Arbeitsspeicher und speichert weder Dokumente noch Wörterbücher noch Protokolle. MASCHERA sendet selbst nichts, der Weg hinaus führt immer über Ihre Zwischenablage.",
   "Speichert nichts, sendet nichts",
-  "Auf diesem Server arbeitet MASCHERA nur im Arbeitsspeicher, ohne Grafikkarte, und speichert weder Dokumente noch Wörterbücher noch Protokolle. MASCHERA sendet selbst nichts, der Weg hinaus führt immer über deine Zwischenablage."
+  "Auf diesem Server arbeitet MASCHERA nur im Arbeitsspeicher, ohne Grafikkarte, und speichert weder Dokumente noch Wörterbücher noch Protokolle. MASCHERA sendet selbst nichts, der Weg hinaus führt immer über Ihre Zwischenablage."
  ],
  [
   "Gebaut für schnelles Arbeiten",
-  "Zieh das Fenster schmal und stell es als Seitenleiste neben dein Mailprogramm oder dein Dokument. Unter Windows und Linux wartet MASCHERA neben der Uhr, mit geladenem Modell. Dateien und E-Mails ziehst du einfach hinein."
+  "Ziehen Sie das Fenster schmal und stellen Sie es als Seitenleiste neben Ihr Mailprogramm oder Ihr Dokument. Unter Windows und Linux wartet MASCHERA neben der Uhr, mit geladenem Modell. Dateien und E-Mails ziehen Sie einfach hinein."
  ],
  [
-  "Du bestimmst, was maskiert wird",
-  "Ein Rechtsklick maskiert ein Wort zusätzlich oder gibt es frei. Im Vokabular prüfst und ergänzt du jeden Platzhalter. Was nie maskiert werden soll, stellst du einmal ein. Jede Liste lässt sich durchsuchen, und jede Kachel lässt sich vergrössern."
+  "Sie bestimmen, was maskiert wird",
+  "Ein Rechtsklick maskiert ein Wort zusätzlich oder gibt es frei. Im Vokabular prüfen und ergänzen Sie jeden Platzhalter. Was nie maskiert werden soll, stellen Sie einmal ein. Jede Liste lässt sich durchsuchen, und jede Kachel lässt sich vergrössern."
  ],
  [
-  "Dein Ablauf, deine Werkzeuge",
-  "Prompts, die du oft brauchst, speicherst du als Vorlage. Deine Chatbots trägst du selbst ein: «Alles kopieren und öffnen» kopiert den Text und öffnet gleich den Dienst, den du gewählt hast."
+  "Ihr Ablauf, Ihre Werkzeuge",
+  "Prompts, die Sie oft brauchen, speichern Sie als Vorlage. Ihre Chatbots tragen Sie selbst ein: «Alles kopieren und öffnen» kopiert den Text und öffnet gleich den Dienst, den Sie gewählt haben."
  ],
  [
   "Bereit?",
-  "Probier es mit dem Beispiel aus, oder lies mehr auf www.maschera.ch."
+  "Probieren Sie es mit dem Beispiel aus, oder lesen Sie mehr auf www.maschera.ch."
  ]
 ]
 ```
@@ -827,29 +827,29 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
 [
  [
   "Masquer, demander à l’IA, récupérer",
-  "MASCHERA remplace les noms, adresses et numéros par des marqueurs avant que ton texte parte vers une IA. Tu recolles la réponse, et MASCHERA y remet les vraies valeurs. L’IA ne voit que le texte masqué que tu as vérifié."
+  "MASCHERA remplace les noms, adresses et numéros par des marqueurs avant que votre texte parte vers une IA. Vous recollez la réponse, et MASCHERA y remet les vraies valeurs. L’IA ne voit que le texte masqué que vous avez vérifié."
  ],
  [
   "100% local, fonctionne aussi sans Internet",
-  "La détection et le modèle tournent sur ton appareil, sans carte graphique. Sur le serveur, MASCHERA travaille uniquement en mémoire vive et n’enregistre ni documents, ni dictionnaires, ni journaux. MASCHERA n’envoie rien lui-même, la sortie passe toujours par ton presse-papiers.",
+  "La détection et le modèle tournent sur votre appareil, sans carte graphique. Sur le serveur, MASCHERA travaille uniquement en mémoire vive et n’enregistre ni documents, ni dictionnaires, ni journaux. MASCHERA n’envoie rien lui-même, la sortie passe toujours par votre presse-papiers.",
   "Ne stocke rien, n’envoie rien",
-  "Sur ce serveur, MASCHERA travaille uniquement en mémoire vive, sans carte graphique, et n’enregistre ni documents, ni dictionnaires, ni journaux. MASCHERA n’envoie rien lui-même, la sortie passe toujours par ton presse-papiers."
+  "Sur ce serveur, MASCHERA travaille uniquement en mémoire vive, sans carte graphique, et n’enregistre ni documents, ni dictionnaires, ni journaux. MASCHERA n’envoie rien lui-même, la sortie passe toujours par votre presse-papiers."
  ],
  [
   "Fait pour travailler vite",
-  "Rends la fenêtre étroite et place-la en barre latérale à côté de ta messagerie ou de ton document. Sous Windows et Linux, MASCHERA attend à côté de l’horloge, modèle chargé. Glisse simplement fichiers et courriels dedans."
+  "Rendez la fenêtre étroite et placez-la en barre latérale à côté de votre messagerie ou de votre document. Sous Windows et Linux, MASCHERA attend à côté de l’horloge, modèle chargé. Glissez simplement fichiers et courriels dedans."
  ],
  [
-  "C’est toi qui décides ce qui est masqué",
-  "Un clic droit masque un mot en plus ou le libère. Dans le vocabulaire, tu vérifies et complètes chaque marqueur. Ce qui ne doit jamais être masqué, tu le règles une fois. Chaque liste se filtre, et chaque tuile s’agrandit."
+  "C’est vous qui décidez ce qui est masqué",
+  "Un clic droit masque un mot en plus ou le libère. Dans le vocabulaire, vous vérifiez et complétez chaque marqueur. Ce qui ne doit jamais être masqué, vous le réglez une fois. Chaque liste se filtre, et chaque tuile s’agrandit."
  ],
  [
-  "Ton déroulement, tes outils",
-  "Les prompts dont tu as souvent besoin, tu les enregistres comme modèles. Tes chatbots, tu les ajoutes toi-même : « Tout copier et ouvrir » copie le texte et ouvre aussitôt le service choisi."
+  "Votre déroulement, vos outils",
+  "Les prompts dont vous avez souvent besoin, vous les enregistrez comme modèles. Vos chatbots, vous les ajoutez vous-même : « Tout copier et ouvrir » copie le texte et ouvre aussitôt le service choisi."
  ],
  [
   "Prêt ?",
-  "Essaie avec l’exemple, ou lis-en plus sur www.maschera.ch."
+  "Essayez avec l’exemple, ou lisez-en plus sur www.maschera.ch."
  ]
 ]
 ```
@@ -860,29 +860,29 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
 [
  [
   "Mascherare, chiedere all’IA, recuperare",
-  "MASCHERA sostituisce nomi, indirizzi e numeri con segnaposto prima che il tuo testo vada a un’IA. Incolli di nuovo la risposta, e MASCHERA rimette i valori reali. L’IA vede solo il testo mascherato che hai controllato."
+  "MASCHERA sostituisce nomi, indirizzi e numeri con segnaposto prima che il Suo testo vada a un’IA. Incolla di nuovo la risposta, e MASCHERA rimette i valori reali. L’IA vede solo il testo mascherato che ha controllato."
  ],
  [
   "100% locale, funziona anche senza Internet",
-  "Il riconoscimento e il modello girano sul tuo dispositivo, senza scheda grafica. Sul server MASCHERA lavora solo nella memoria di lavoro e non salva né documenti, né vocabolari, né registri. MASCHERA non invia nulla da sé, la via d’uscita passa sempre dai tuoi appunti.",
+  "Il riconoscimento e il modello girano sul Suo dispositivo, senza scheda grafica. Sul server MASCHERA lavora solo nella memoria di lavoro e non salva né documenti, né vocabolari, né registri. MASCHERA non invia nulla da sé, la via d’uscita passa sempre dai Suoi appunti.",
   "Non salva nulla, non invia nulla",
-  "Su questo server MASCHERA lavora solo nella memoria di lavoro, senza scheda grafica, e non salva né documenti, né vocabolari, né registri. MASCHERA non invia nulla da sé, la via d’uscita passa sempre dai tuoi appunti."
+  "Su questo server MASCHERA lavora solo nella memoria di lavoro, senza scheda grafica, e non salva né documenti, né vocabolari, né registri. MASCHERA non invia nulla da sé, la via d’uscita passa sempre dai Suoi appunti."
  ],
  [
   "Fatto per lavorare in fretta",
   "Restringi la finestra e mettila come barra laterale accanto alla posta o al documento. Su Windows e Linux MASCHERA aspetta accanto all’orologio, con il modello caricato. File ed e-mail li trascini semplicemente dentro."
  ],
  [
-  "Decidi tu cosa viene mascherato",
-  "Un clic destro maschera una parola in più o la libera. Nel vocabolario controlli e completi ogni segnaposto. Ciò che non va mai mascherato lo imposti una volta. Ogni elenco si può cercare e ogni riquadro si può ingrandire."
+  "Decide Lei cosa viene mascherato",
+  "Un clic destro maschera una parola in più o la libera. Nel vocabolario controlla e completa ogni segnaposto. Ciò che non va mai mascherato lo imposta una volta. Ogni elenco si può cercare e ogni riquadro si può ingrandire."
  ],
  [
-  "Il tuo flusso, i tuoi strumenti",
-  "I prompt che usi spesso li salvi come modelli. I tuoi chatbot li aggiungi tu: «Copia tutto e apri» copia il testo e apre subito il servizio scelto."
+  "Il Suo flusso, i Suoi strumenti",
+  "I prompt che usa spesso li salva come modelli. I Suoi chatbot li aggiunge Lei: «Copiare tutto e aprire» copia il testo e apre subito il servizio scelto."
  ],
  [
   "Pronto?",
-  "Provalo con l’esempio, o leggi di più su www.maschera.ch."
+  "Provi l’esempio, o legga di più su www.maschera.ch."
  ]
 ]
 ```

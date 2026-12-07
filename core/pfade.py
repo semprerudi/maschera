@@ -41,6 +41,40 @@ def konfig(datei: str) -> Path:
     return _basis() / NAME / datei
 
 
+def schreibe_privat(pfad: Path, text: str) -> None:
+    """Eine Einstellungsdatei schreiben, lesbar nur fuer den Anwender.
+
+    Regeln und Vorlagen koennen Namen tragen (ein Prompt mit «Frau Muster»,
+    eine Regel mit einer Dossiernummer). Bis 2.7.0 entstanden Ordner und
+    Dateien mit den Vorgaberechten, auf den meisten Systemen fuer alle
+    lesbar (Gegenpruefung Gemini 5.12.2026, Ge16). Jetzt: der eigene Ordner
+    0700, die Datei 0600, auch wenn sie schon da war. Ein fremder Ordner
+    (`--regeln` auf einen eigenen Pfad) behaelt seine Rechte. Unter Windows
+    regeln Zugriffslisten das, `chmod` wirkt dort nicht.
+    """
+    ordner = pfad.parent
+    ordner.mkdir(parents=True, exist_ok=True)
+    if not WINDOWS and ordner.name == NAME:
+        ordner.chmod(0o700)
+    # Atomar: erst eine Ersatzdatei daneben, dann auswechseln. Bricht der
+    # Vorgang ab (Platte voll, Absturz), bleibt die alte Datei ganz statt
+    # einer halben, die `lade()` danach als kaputt verwirft.
+    import tempfile
+    fd, zwischen = tempfile.mkstemp(dir=ordner, prefix=f".{pfad.name}.",
+                                    suffix=".neu")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            if not WINDOWS:
+                os.fchmod(fh.fileno(), 0o600)
+            fh.write(text)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(zwischen, pfad)
+    except BaseException:
+        Path(zwischen).unlink(missing_ok=True)
+        raise
+
+
 # --- Das Modell --------------------------------------------------------------
 #
 # Das Modell ist keine Einstellung, sondern Material des Programms: einmal

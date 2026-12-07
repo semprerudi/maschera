@@ -6,6 +6,8 @@ Seit 2.7.0 eine eigene Datei, vorher geschachtelt in `serve.baue()`
 from __future__ import annotations
 
 import sys
+import time
+from collections import deque
 
 from flask import jsonify, request
 
@@ -15,6 +17,27 @@ from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from flask.typing import ResponseReturnValue
+
+
+# Die letzten technischen Fehler, fuer «Fehler melden» (seit 2.8.0, Gemini
+# Ge24). Wer MASCHERA per Doppelklick startet, hat kein Terminal, und was
+# auf stderr steht, ist fuer ihn verloren. Hier steht nur, was ein
+# Fehlerbericht braucht: Uhrzeit, der eigene Schluessel, die Art der
+# Ausnahme. NIE ihr Text: der stammt aus einer Bibliothek und kann einen
+# Pfad oder einen Dateinamen tragen. Nur im Speicher, weg mit dem Prozess.
+_EREIGNISSE: deque[dict[str, str]] = deque(maxlen=5)
+
+
+def merke(schluessel: str, e: BaseException) -> None:
+    """Einen technischen Fehler fuer die Systeminfo festhalten."""
+    _EREIGNISSE.append({"zeit": time.strftime("%H:%M:%S"),
+                        "schluessel": schluessel,
+                        "art": type(e).__name__})
+
+
+def ereignisse() -> list[dict[str, str]]:
+    """Die festgehaltenen Fehler, der aelteste zuerst."""
+    return list(_EREIGNISSE)
 
 
 def begruendet(e: BaseException, vorsatz: str, *, schluessel: str) -> ResponseReturnValue:
@@ -35,11 +58,13 @@ def begruendet(e: BaseException, vorsatz: str, *, schluessel: str) -> ResponseRe
     seinen Satz weiter — der ist von uns geschrieben.
     """
     eigener = getattr(e, "schluessel", None)
-    if eigener:
-        return fehler(f"{vorsatz}: {e}", schluessel=eigener,
+    eigener_satz = getattr(e, "text", None)
+    if eigener and isinstance(eigener_satz, str):
+        return fehler(f"{vorsatz}: {eigener_satz}", schluessel=eigener,
                       **getattr(e, "werte", {}))
     print(f"{vorsatz}: {type(e).__name__}: {e}", file=sys.stderr,
           flush=True)
+    merke(schluessel, e)
     return fehler(vorsatz, schluessel=schluessel)
 
 def fehler(nachricht: str, code: int = 400,
@@ -86,7 +111,7 @@ def abgelehnt(e: Abgelehnt, code: int = 400) -> ResponseReturnValue:
     alle schreibenden Endpunkte, damit keiner den Schluessel vergisst.
     """
     # `werte` traegt nie `hinweise`; mypy kennt die Schluessel nicht.
-    return fehler(str(e), code, schluessel=e.schluessel, **e.werte)  # type: ignore[arg-type]
+    return fehler(e.text, code, schluessel=e.schluessel, **e.werte)  # type: ignore[arg-type]
 
 def warnung(*, schluessel: str, text: str, **werte: object) -> dict:
     """Der Warnungsteil einer Antwort, zum Auffalten mit `**`.

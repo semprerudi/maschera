@@ -1,0 +1,10 @@
+# Bau des Mac-Pakets fuer Apple Silicon auf GitHub (pakete.yml, Job `macos`).
+#
+# Die Laufzeit aus `requirements-paket.txt`, dazu das Fenster und der Bau.
+# Auf macOS ist torch von PyPI schon die CPU-Fassung; ein zweiter Index
+# braucht es nicht. Installiert wird nur aus der Sperrliste
+# `sperre/macos.txt` (seit 2.8.0, G8); erzeugt von `tools/paket/sperren.fish`.
+
+-r requirements-paket.txt
+pywebview>=6.2.1,<7       # festgelegt, siehe requirements-appimage.txt
+pyinstaller               # friert das Paket ein

@@ -37,9 +37,10 @@ samt ihren Kopfzeilen auch; HTML nur, wenn es keinen Klartext gibt, entkleidet u
 gemeldet. Anhänge fallen weg, Binäres nach dem Textende wird abgeschnitten und gemeldet.
 Eine Mail ohne Textteil erfindet keinen. Bei `.msg` kommen Datum und Absenderadresse
 dazu. Eine leere Mail nennt ihren Grund, eine `.eml` mit UTF-8-BOM wird als Mail gelesen.
-Ein Generator prüft alle Verschachtelungen bis zur Tiefe zwei mit drei Kodierungen und zwei
+Lässt sich eine weitergeleitete Mail nicht entschlüsseln, läuft ihr Rohtext weiter und der
+Hinweis `mail_innen_unlesbar` sagt es (seit 2.8.0). Ein Generator prüft alle Verschachtelungen bis zur Tiefe zwei mit drei Kodierungen und zwei
 Zeichensätzen. Prüfung: T-MAIL-2, T-MAIL-3, T-MAIL-4, T-MAIL-5,
-T-MAIL-9, T-MAIL-11, T-MAIL-12, T-MAIL-13, T-MAIL-14, T-API-35, T-API-36, T-VARIANTEN-2.
+T-MAIL-9, T-MAIL-11, T-MAIL-12, T-MAIL-13, T-MAIL-14, T-MAIL-15, T-API-35, T-API-36, T-VARIANTEN-2.
 
 ### FA-005 Word
 
@@ -109,7 +110,12 @@ oder `JOBTITLE` sagt; der Rest des Treffers behält seine Art, ein Firmenwort (�
 «Consulting») lässt ihn ganz. Ein `ORG`-Treffer aus ein bis zwei Wörtern direkt nach einem
 Vornamen ist `FULLNAME`, ein Kürzel aus den Anfangsbuchstaben des Namens davor auch dann,
 wenn es ein Rollenkürzel ist («Beatrix Ammann (BA)»). Ein Punkt am Anfang eines Treffers
-fällt weg (seit 2.7.0). Prüfung: T-INFERENCE-Z11.
+fällt weg (seit 2.7.0). Prüfung: T-INFERENCE-Z11. Seit 2.8.0 zählen auch abgekürzte
+Anreden («M.», «MM.», «Fr.», «Hr.», «Hrn.», «RA», «Sigg.», «Messrs.»), genau in dieser
+Schreibweise; nach einer Anrede in der Mehrzahl geht der Name über «und», «et», «e», «and»
+weiter («MM. Dubois et Favre»). Eine Anrede, die das Modell allein als `ORG` oder `JOBTITLE`
+meldet, wird nicht maskiert, auch direkt neben einem Namen. Prüfung: T-INFERENCE-Z12, eine
+Achse aus 41 Formen in vier Sprachen mal zwei Klartext-Arten.
 
 ### FA-012 Prüfsummen entscheiden
 
@@ -167,7 +173,11 @@ Der Anwender nimmt Tags dauerhaft oder je Lauf von der Ersetzung aus. Tags mit
 bestätigen nichts, auch nicht in den anderen Sprachen oder als Liste; was weder wahr noch
 falsch ist, gilt als die sichere Vorgabe. Gespeicherte, beim Speichern bestätigte Tags gelten beim Maskieren ohne
 neue Rückfrage. Prüfung: T-API-6, T-API-11, T-API-33, T-API-34, T-API-37,
-T-VORLIEBEN-2, T-VORLIEBEN-3, T-VORLIEBEN-5.
+T-VORLIEBEN-2, T-VORLIEBEN-3, T-VORLIEBEN-5. Wer `ORG` oder `JOBTITLE` dauerhaft im Klartext lässt,
+bekommt vorher einen Hinweis: Das Modell zieht manche Namen in einen Treffer «Name,
+Funktion, Firma», und diese Namen bleiben dann lesbar. Auf 2000 Übungstexten mit beiden im
+Klartext sind es 375 Namensteile, mit Vorgaben keiner (seit 2.8.0, G13). Ein Nein speichert
+nichts. Prüfung: T-OBERFLAECHE-12.
 
 ## Maskieren
 

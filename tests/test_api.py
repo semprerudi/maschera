@@ -96,7 +96,7 @@ check(all(t["bezeichnung"] for t in d["tags"]),
 # Kette. Eine abgeschriebene Zahl wird rot, sobald sich die Schwelle durch
 # eine Messung aendert, obwohl der Endpunkt richtig antwortet.
 from packs import load_pack as _load_pack
-_schwellen = _load_pack("ch").get_thresholds()
+_schwellen = _load_pack().get_thresholds()
 _ab = {tag: (e["schwelle"], _schwellen[tag]) for tag, e in eintraege.items()
        if tag in _schwellen and e["schwelle"] != _schwellen[tag]}
 check(not _ab, f"Endpunkt und Pack uneins ueber die Schwelle: {_ab}")
@@ -104,6 +104,13 @@ check(eintraege["CANTON"]["aktion"] == "tag_only", "CANTON nicht tag_only")
 check(eintraege["AHVN13"]["pruefsumme"] is True, "AHVN13 ohne Pruefsumme")
 check(eintraege["NATIONALITY"]["bspd"] is True, "NATIONALITY nicht bspd")
 check(d["sprache"] == "de", "Sprache fehlt in der Antwort")
+# Seit 2.8.0: «Haeufig» und eigene Farben vom Pack (Ge4).
+_ob = _load_pack().get_oberflaeche()
+check(d.get("haeufig") == _ob["haeufig"] and len(d["haeufig"]) >= 5,
+      f"`haeufig` nicht wie der Pack: {d.get('haeufig')}")
+check(eintraege["AHVN13"].get("farbe") == _ob["farben"]["AHVN13"]
+      and eintraege["NATIONALITY"].get("farbe") is None,
+      "`farbe` je Tag nicht wie der Pack")
 
 # Vier Sprachen, jede vollstaendig. Eine Oberflaeche mit leeren
 # Menueeintraegen ist der Grund, warum das hier geprueft wird.
@@ -423,7 +430,7 @@ try:
     for _h in ("127.0.0.1:4141", "localhost:4141", "[::1]:4141"):
         check(c.get("/api/zustand", headers={"Host": _h}).status_code == 200,
               f"der eigene Rechner wird abgewiesen: {_h}")
-    for _h in ("boese.example.com", "maschera.example.ch:443"):
+    for _h in ("boese.example.com", "maschera.example.ch:443", "0.0.0.0:4141"):
         _r = c.get("/api/zustand", headers={"Host": _h})
         check(_r.status_code == 403,
               f"fremder Wirt {_h} bekommt {_r.status_code} statt 403")
@@ -574,6 +581,15 @@ d = c.get("/api/einstellungen").get_json()
 check(d["adresse"] == "127.0.0.1", "Vorgabeadresse fehlt")
 check(d["port"] == 4141, f"Vorgabeport {d['port']}")
 check(any(x["id"] == "claude" for x in d["dienste"]), "Claude fehlt")
+# G7 (Gemini 4.12.2026): eine verdorbene Datei liefert die Vorgabe UND sagt es.
+check(d.get("kaputt") is False, f"ohne Datei als kaputt gemeldet: {d.get('kaputt')!r}")
+if not einstellungen.PFAD.exists():
+    for _roh7 in ("{kein json", '{"dienste": "falsch"}'):
+        einstellungen.PFAD.write_text(_roh7, encoding="utf-8")
+        _d7 = c.get("/api/einstellungen").get_json()
+        check(_d7.get("kaputt") is True, f"verdorbene Datei {_roh7!r} nicht gemeldet")
+        check(_d7["port"] == 4141, "verdorbene Datei liefert nicht die Vorgabe")
+    einstellungen.PFAD.unlink()
 # Die Vorgabe der Dienste: alphabetisch nach Name, Mistral dabei, gewaehlt bleibt
 # Claude. Mistral fehlte bis 1.0.2 — die Oberflaeche kannte es, der Server nicht,
 # und die Liste kommt vom Server.
@@ -810,13 +826,15 @@ print("\n18. Jeder Hinweis-Schluessel steht in allen vier Sprachen")
 # deutsche Fassung zurueck, und unter einer italienischen Oberflaeche
 # stehen deutsche Zeilen. Diese Pruefung macht das laut.
 
-QUELLEN = [WURZEL / "app" / "serve.py", *sorted((WURZEL / "app").glob("dienst_*.py")), WURZEL / "core" / "dokumente.py"]
+DOKUMENTLESER = sorted((WURZEL / "core" / "dokumente").glob("*.py"))
+check(len(DOKUMENTLESER) >= 6, f"core/dokumente/ hat nur {len(DOKUMENTLESER)} Teile")
+QUELLEN = [WURZEL / "app" / "serve.py", *sorted((WURZEL / "app").glob("dienst_*.py")), *DOKUMENTLESER]
 benutzt = set()
 for datei in QUELLEN:
     benutzt |= set(re.findall(r'hinweis\(\s*"([a-z_]+)"', datei.read_text()))
 # Die Teilnamen aus `nicht_gelesen` reisen als Werte, nicht als Aufruf.
 benutzt |= set(re.findall(r'"(t_[a-z]+)":',
-                          (WURZEL / "core" / "dokumente.py").read_text()))
+                          "".join(d.read_text() for d in DOKUMENTLESER)))
 check(len(benutzt) >= 15, f"zu wenige Schluessel gefunden: {sorted(benutzt)}")
 
 js = js_text()
@@ -848,7 +866,7 @@ MELDEQUELLEN = [WURZEL / "app" / "serve.py", *sorted((WURZEL / "app").glob("dien
                 WURZEL / "core" / "einstellungen.py",
                 # Seit 0.9.61 mit eigenen Schluesseln statt `{grund}`
                 WURZEL / "core" / "user_rules.py",
-                WURZEL / "core" / "dokumente.py"]
+                *DOKUMENTLESER]
 gesetzt = set()
 for datei in MELDEQUELLEN:
     roh = datei.read_text()
@@ -1113,36 +1131,40 @@ if not failures and _bau:
     _a, _u = next(iter(_werte))
     print(f"   OK   4 Sprachen, je {_a} Abs\u00e4tze und {_u} \u00dcberschriften")
 
-print("21c. Die Anwendertexte duzen — in JEDER Sprache")
-# ⚠️⚠️ DIE OBERFLAECHE DUZT, IN JEDER SPRACHE (Englisch kennt den
-# Unterschied nicht).
+print("21c. Die Anwendertexte siezen — in JEDER Sprache")
+# ⚠️⚠️ DIE OBERFLAECHE SIEZT, IN JEDER SPRACHE: de «Sie», fr «vous»,
+# it «Lei» (Englisch kennt den Unterschied nicht). Entscheid vom
+# 6.12.2026, specs/14_regeln.md; bis 2.7.0 galt das Gegenteil, und diese
+# Wache verlangte die Du-Form.
 #
-# ⚠️ Warum das keine Geschmacksfrage ist: die erste Flaeche, die ein
-# Anwender eines SCHLANKEN Pakets sieht, ist der Modell-Dialog. Siezt der
-# und duzt die Hilfe zwei Klicks spaeter, liest sich das Werkzeug wie aus
-# zwei Haenden. Bei einem, das um Vertrauen im Umgang mit Personendaten
+# ⚠️ Warum das keine Geschmacksfrage ist: das Werkzeug richtet sich an
+# Fachleute in Verwaltung, Kanzlei und Praxis. Siezt der Modell-Dialog
+# und duzt die Hilfe zwei Klicks spaeter, liest es sich wie aus zwei
+# Haenden. Bei einem, das um Vertrauen im Umgang mit Personendaten
 # bittet, ist der Ton kein Beiwerk.
 #
-# ⚠️⚠️ DAS BEISPIELDOKUMENT IST AUSGENOMMEN. `BEISPIEL` in `app/static/js/grund.js`
-# ist ein GESCHAEFTSBRIEF — «Wir bitten um eine Rueckmeldung», «Nous vous
-# prions», «Vi preghiamo». Ein Brief an eine Behoerde siezt, und zwar
-# richtigerweise. Die Wache spricht ueber die Anrede des ANWENDERS durch
-# das Werkzeug, nicht ueber den Inhalt eines Dokuments, das durch das
-# Werkzeug laeuft.
+# ⚠️ Geprueft wird nur INNERHALB von Zeichenketten (und in index.html der
+# ganze Text): in `kontext.js` heisst eine Variable `tu`.
+#
+# Ausgenommen bleibt der Beispielbrief `BEISPIEL` in `grund.js`: er ist
+# ein Dokument, das durch das Werkzeug laeuft, nicht die Anrede des
+# Anwenders. Der Beispiel-Prompt «Beantworte diese E-Mail …» ist ein
+# Befehl des Anwenders an die KI und faellt durch kein Muster.
 import re as _r5
 
-_ANREDE = {
-    "de": _r5.compile(r"\b(Sie|Ihnen|Ihre[nmrs]?|Ihr)\b"),
-    "fr": _r5.compile(r"\b(vous|votre|vos)\b", _r5.I),
-    "it": _r5.compile(r"\b(Lei|Suo|Sua|Vostro)\b"),
-    # Die Mehrzahl-Hoeflichkeit: bis 1.0.0 stand im Impressum der App
-    # durchgehend «i vostri documenti … spetta a voi», unbemerkt.
+_DUFORM = {
+    "de": _r5.compile(r"\b(du|dich|dir|dein|deine[nmrs]?)\b", _r5.I),
+    "fr": _r5.compile(r"\b(tu|toi|ton|tes)\b|\bt’|\bs’il te\b", _r5.I),
+    "it": _r5.compile(r"\b(tuo|tua|tuoi|tue)\b"),
+    # Die Mehrzahl-Hoeflichkeit gilt nicht: bis 1.0.0 stand im Impressum
+    # der App «i vostri documenti … spetta a voi», unbemerkt.
     "it-voi": _r5.compile(r"\b(voi|vostr[aeio])\b", _r5.I),
 }
+_ZEICHENKETTE = _r5.compile(r'"((?:[^"\\\n]|\\.)*)"')
 
 
 def _ohne_beispiel(text: str) -> str:
-    """Den Beispielbrief herausschneiden. Er darf siezen — er ist einer."""
+    """Den Beispielbrief herausschneiden. Er ist ein Dokument."""
     i = text.find("const BEISPIEL = {")
     if i == -1:
         return text
@@ -1151,10 +1173,7 @@ def _ohne_beispiel(text: str) -> str:
 
 
 # ⚠️⚠️ IN `fenster.py` NUR `START_SAETZE`. Dort steht der gesamte deutsche
-# Anwendertext dieser Datei. Ein Docstring beginnt nicht mit `#` und
-# kann «Sie» in einem anderen Sinn tragen («Sie gilt ueber den Start
-# hinaus» — gemeint ist die Sprachwahl); eine Wache ueber die ganze
-# Datei schluege dort an. Die `print()`-Meldungen daneben gehen ins
+# Anwendertext dieser Datei; die `print()`-Meldungen daneben gehen ins
 # Terminal, nicht in die Oberflaeche.
 def _nur_saetze(text: str) -> str:
     i = text.find("START_SAETZE = {")
@@ -1164,46 +1183,74 @@ def _nur_saetze(text: str) -> str:
     return text[i:j if j != -1 else len(text)]
 
 
-_gesiezt = []
+# ⚠️ Die Muster gelten je SPRACHBLOCK: das franzoesische «du» (de + le)
+# ist kein deutsches. Ein Block beginnt mit `de: {` (texte.js),
+# `"de": {` (fenster_start.py) oder `const HILFE_DE` (seiten.js);
+# index.html traegt die deutsche Grundfassung. Ausserhalb eines Blocks
+# gelten alle Muster.
+_BLOCK = _r5.compile(r'^\s*(?:"?(de|fr|it|en)"?\s*:\s*\{|const \w+_(DE|FR|IT|EN)\b)')
+# ⚠️ Bis 2.7.0 stand hier `app/fenster.py` — die Saetze waren aber
+# laengst nach `fenster_start.py` umgezogen. Die Wache pruefte dort
+# einen leeren Ausschnitt und meldete OK; der Willkommensdialog des
+# Startfensters duzte unbemerkt weiter.
+_geduzt = []
+_geprueft = 0
 for _d in (*(str(_p.relative_to(WURZEL)) for _p in js_dateien()),
-           "app/static/seiten.js", "app/static/index.html", "app/fenster.py"):
+           "app/static/seiten.js", "app/static/index.html",
+           "app/fenster_start.py"):
     _roh = (WURZEL / _d).read_text(encoding="utf-8")
     _roh = _nur_saetze(_roh) if _d.endswith(".py") else _ohne_beispiel(_roh)
-    _vorige = ""
+    check(bool(_roh.strip()), f"{_d}: nichts zu pruefen gefunden — ist der "
+          f"Anwendertext umgezogen?")
+    _sprache = "de" if _d.endswith(".html") else None
     for _nr, _z in enumerate(_roh.splitlines(), 1):
-        if _z.strip().startswith(("*", "//", "#", "/*")):
+        _b = _BLOCK.match(_z)
+        if _b:
+            _sprache = (_b.group(1) or _b.group(2)).lower()
+        if _z.strip().startswith(("*", "//", "#", "/*", "<!--")):
             continue
-        # Eine FORTGESETZTE Zeichenkette (`+ "Ihnen. …`) beginnt keinen
-        # Satz — ob dort einer beginnt, sagt das Ende der Zeile davor.
-        # So stand bis 1.0.0 «liegt bei " + "Ihnen.» im Impressum und
-        # wurde als Satzanfang uebersprungen.
-        _fortsetzung = _r5.match(r"\s*\+\s*[\"']", _z) is not None
-        _vorher_satzende = _vorige.rstrip().rstrip("\"' ").endswith(
-            (".", ":", "!", "?"))
-        _vorige = _z
-        for _spr, _muster in _ANREDE.items():
-            for _m in _muster.finditer(_z):
-                _davor = _z[:_m.start()].rstrip()
-                # ⚠️ Am Satzanfang kann «Sie» im Deutschen «sie» sein, und
-                # `vous` steht nie dort ohne Verb. Nur das Wort MITTEN im
-                # Satz ist eindeutig die Anrede.
-                if _fortsetzung and _r5.fullmatch(r"\s*\+\s*[\"']", _davor):
-                    if _vorher_satzende:
-                        continue
-                elif not _davor or _davor.endswith((".", ":", ">", '"',
-                                                    "'", "|", "!", "?")):
+        _teile = ([_z] if _d.endswith(".html")
+                  else [m.group(1) for m in _ZEICHENKETTE.finditer(_z)])
+        for _t in _teile:
+            _geprueft += 1
+            for _spr, _muster in _DUFORM.items():
+                if _sprache and not _spr.startswith(_sprache):
                     continue
-                _gesiezt.append(f"{_d}:{_nr} [{_spr}] {_m.group(0)!r}")
-check(not _gesiezt,
-      f"Anwendertext siezt: {'; '.join(_gesiezt[:6])} — entschieden ist "
-      f"durchgehend duzen, und eine halb geduzte Oberflaeche liest sich "
-      f"wie aus zwei Haenden")
+                for _m in _muster.finditer(_t):
+                    _geduzt.append(f"{_d}:{_nr} [{_spr}] {_m.group(0)!r}")
+# ⚠️ Italienische Knoepfe und Menuepunkte im INFINITIV («Segnalare un
+# problema», «Scaricare»), wie fr «Signaler» und de «Kopieren». Die
+# Befehlsform «Segnala», «Scarica» ist die Du-Form und fiel durch die
+# Pronomen-Muster (Anwender 6.12.2026, Bildschirmfoto des Menues).
+# «Salva con nome» ist der Menuepunkt von Outlook und bleibt, wie er dort heisst.
+_IMPERATIV_IT = _r5.compile(
+    r'^(Aggiungi|Annulla|Applica|Apri|Carica|Cerca|Chiudi|Conferma|Continua|'
+    r'Copia|Elimina|Incolla|Ingrandisci|Modifica|Prova|Riduci|Rimuovi|'
+    r'Riprendi|Ripristina|Salva|Scarica|Segnala|Svuota|Taglia|Togli|'
+    r'Verifica|Maschera|Riprova|Riavvia|Scegli|Usa|Trascina)\b')
+for _d in ("app/static/js/texte.js", "app/fenster_start.py"):
+    _roh = (WURZEL / _d).read_text(encoding="utf-8")
+    _sprache = None
+    for _nr, _z in enumerate(_roh.splitlines(), 1):
+        _b = _BLOCK.match(_z)
+        if _b:
+            _sprache = (_b.group(1) or _b.group(2)).lower()
+        if _sprache != "it":
+            continue
+        for _m in _ZEICHENKETTE.finditer(_z):
+            for _t in [_m.group(1)] + _r5.findall(r"«([^»]+)»", _m.group(1)):
+                if _IMPERATIV_IT.match(_t) and not _t.startswith("Salva con nome"):
+                    _geduzt.append(f"{_d}:{_nr} [it-Befehl] {_t[:30]!r}")
+check(not _geduzt,
+      f"Anwendertext duzt: {'; '.join(_geduzt[:8])} — entschieden ist "
+      f"durchgehend siezen (Sie, vous, Lei), und eine halb geduzte "
+      f"Oberflaeche liest sich wie aus zwei Haenden")
 if not failures:
-    print(f"   OK   4 Dateien, {len(_ANREDE)} Sprachen mit Siezform, "
-          f"keine gefunden (Beispielbrief ausgenommen)")
+    print(f"   OK   {_geprueft} Zeichenketten, keine Du-Form "
+          f"(Beispielbrief ausgenommen)")
 
 print("22. Die Hilfe nennt keine Formate, die der Server ablehnt")
-# ⚠️⚠️ Die Formatliste steht in `core/dokumente.py` (`ALLE`) — und ein
+# ⚠️⚠️ Die Formatliste steht in `core/dokumente/gemeinsam.py` (`ALLE`) — und ein
 # zweites Mal in `app/static/seiten.js`, ausgeschrieben, in VIER Sprachen.
 # Vier weitere Verwalter.
 #
@@ -1382,7 +1429,7 @@ if _alt25 is not None:
 # muss in ihrer Ausgabe stehen (`tests/start_probe.py`). wsgi ebenso, ueber
 # einen Import mit derselben Umgebung.
 from start_probe import starte as _starte25
-for _start in ("app/app.py", "app/serve.py"):
+for _start in ("app/oberflaeche.py", "app/serve.py"):
     _aus25, _ = _starte25(_start, {"MASCHERA_WIRT": "*"})
     check("http://" in _aus25 and "AUS" in _aus25,
           f"{_start} gibt die Warnung nicht aus: {_aus25[-300:]!r}")
@@ -1786,6 +1833,130 @@ r = c.post("/api/lesen", data={"a": (io.BytesIO(b"Eins\n\n\n\n\nZwei"), "a.txt")
 check(r.get_json().get("original") == "Eins\n\nZwei", f"Lesen strafft nicht: {r.get_json()!r}")
 if len(failures) == _n38:
     print("   OK   zwei Dateien 400, eine 200, kein «anonymisiert» ohne Woerterbuch, Quellen im Impressum")
+
+print("39. Einstellungen nur fuer den Anwender lesbar (Ge16)")
+# Regeln und Vorlagen koennen Namen tragen. Bis 2.7.0 entstanden die Dateien
+# mit den Vorgaberechten, meist 0644: jeder Benutzer der Maschine las mit.
+_n39b = len(failures)
+if _os2.name != "nt":
+    import stat as _st39
+    from core import pfade as _pf39
+    for _d in (REGELN, _v.PFAD, vorlagen.PFAD, einstellungen.PFAD):
+        if not _d.exists():
+            check(False, f"{_d.name}: nicht geschrieben, Rechte nicht pruefbar")
+            continue
+        _m = _st39.S_IMODE(_d.stat().st_mode)
+        check(_m == 0o600, f"{_d.name}: Rechte {oct(_m)} statt 0o600")
+    # Der eigene Ordner wird 0700, eine schon offene Datei wird zugezogen.
+    with tempfile.TemporaryDirectory() as _t39:
+        _ord = Path(_t39) / _pf39.NAME
+        _ord.mkdir(mode=0o755)
+        _alt = _ord / "alt.json"
+        _alt.write_text("{}", encoding="utf-8")
+        _alt.chmod(0o644)
+        _pf39.schreibe_privat(_alt, "{}\n")
+        check(_st39.S_IMODE(_ord.stat().st_mode) == 0o700,
+              f"eigener Ordner {oct(_st39.S_IMODE(_ord.stat().st_mode))} statt 0o700")
+        check(_st39.S_IMODE(_alt.stat().st_mode) == 0o600,
+              "eine schon vorhandene offene Datei blieb offen")
+        check(_alt.read_text(encoding="utf-8") == "{}\n"
+              and not [x for x in _ord.iterdir() if x.name.endswith(".neu")],
+              "Inhalt falsch oder Ersatzdatei liegen geblieben")
+        # Scheitert das Schreiben, bleibt die alte Datei ganz.
+        try:
+            _pf39.schreibe_privat(_alt, 42)  # type: ignore[arg-type]
+        except TypeError:
+            pass
+        check(_alt.read_text(encoding="utf-8") == "{}\n",
+              "ein gescheiterter Schreibvorgang hat die alte Datei verdorben")
+        check(not [x for x in _ord.iterdir() if x.name.endswith(".neu")],
+              "nach dem Fehler liegt eine Ersatzdatei herum")
+        # Ein fremder Ordner (eigener Pfad fuer --regeln) bleibt, wie er ist.
+        _fremd = Path(_t39) / "anderswo"
+        _fremd.mkdir(mode=0o755)
+        _pf39.schreibe_privat(_fremd / "r.yaml", "x\n")
+        check(_st39.S_IMODE(_fremd.stat().st_mode) == 0o755,
+              "ein fremder Ordner wurde umgestellt")
+    if len(failures) == _n39b:
+        print("   OK   vier Dateien 0600, eigener Ordner 0700, fremder Ordner unberuehrt")
+else:
+    print("   (Windows: Zugriffslisten statt chmod, nicht geprueft)")
+
+print("40. Im Fenster gehoert die Schnittstelle der eigenen Oberflaeche (Qwen G8)")
+# Seit 2.8.0: mit Schluessel (wie im Fenster) bekommt jede Anfrage an /api/
+# ohne Cookie oder Kopfzeile 403, auch GET (Regeln und Vorlagen tragen Namen).
+# Ohne Schluessel (alle Punkte oben, Server, Browserbetrieb) wie bisher.
+_n40 = len(failures)
+sys.path.insert(0, str(WURZEL / "app"))
+from oberflaeche import baue_mit_oberflaeche as _bmo40
+from dienst_waechter import SITZUNG_COOKIE as _SC40, SITZUNG_KOPF as _SK40
+_s40 = "probe-schluessel-40"
+_app40 = _bmo40(Zustand("ch", regeln_pfad=str(REGELN)), sitzung=_s40)
+_c40 = _app40.test_client()
+for _m40, _u40 in (("get", "/api/zustand"), ("get", "/api/regeln"),
+                   ("post", "/api/anonymisieren")):
+    _r40 = getattr(_c40, _m40)(_u40, json={"text": "Tel. 079 123 45 67"} if _m40 == "post" else None)
+    check(_r40.status_code == 403 and (_r40.get_json() or {}).get("fehler_schluessel") == "sitzung_fehlt",
+          f"{_m40.upper()} {_u40} ohne Schluessel: {_r40.status_code}")
+check(_c40.get("/api/zustand", headers={_SK40: "falsch"}).status_code == 403,
+      "ein falscher Schluessel kam durch")
+check(_c40.get("/api/zustand", headers={_SK40: _s40}).status_code == 200,
+      "der richtige Schluessel in der Kopfzeile wurde abgewiesen")
+check(_c40.get("/").status_code == 200, "die Oberflaeche selbst braucht keinen Schluessel")
+_f40 = _c40.get("/?sitzung=falsch")
+check(_f40.status_code == 303 and _SC40 not in (_f40.headers.get("Set-Cookie") or ""),
+      "ein falscher Schluessel in der Adresse setzte ein Cookie")
+_r40 = _c40.get(f"/?sitzung={_s40}")
+_keks40 = _r40.headers.get("Set-Cookie") or ""
+check(_r40.status_code == 303 and _r40.headers.get("Location", "").endswith("/")
+      and "sitzung=" not in _r40.headers.get("Location", ""),
+      f"nach dem Schluessel keine Umleitung ohne ihn: {_r40.status_code} {_r40.headers.get('Location')}")
+check(f"{_SC40}={_s40}" in _keks40 and "HttpOnly" in _keks40 and "SameSite=Strict" in _keks40,
+      f"Cookie ohne HttpOnly oder SameSite=Strict: {_keks40!r}")
+check(_c40.get("/api/zustand").status_code == 200,
+      "mit dem Cookie wird die Schnittstelle weiter abgewiesen")
+check(_c40.post("/api/anonymisieren", json={"text": "Tel. 079 123 45 67"}).status_code == 200,
+      "mit dem Cookie wird POST abgewiesen")
+# Ohne Schluessel gebaut: kein Cookie noetig, auch fuer ein Skript.
+_ohne40 = _bmo40(Zustand("ch", regeln_pfad=str(REGELN))).test_client()
+check(_ohne40.get("/api/zustand").status_code == 200, "ohne Schluessel gebaut wird trotzdem verlangt")
+if len(failures) == _n40:
+    print("   OK   ohne Schluessel 403 (GET und POST), Cookie HttpOnly/Strict, Umleitung ohne Schluessel")
+
+print("\n41. Die letzten technischen Fehler, ohne Text, nur lokal (Gemini Ge24)")
+# Seit 2.8.0. Wer per Doppelklick startet, sieht stderr nie. `/api/zustand`
+# traegt deshalb die letzten fuenf Fehler: Zeit, Schluessel, Art. Nie den
+# Text der Ausnahme, der einen Pfad oder Dateinamen tragen kann.
+_n41 = len(failures)
+_geheim41 = "geheimer_dateiname_41.pdf"
+for _ in range(7):
+    c.post("/api/lesen", data={"datei": (_io.BytesIO(b"kein pdf"), _geheim41)},
+           content_type="multipart/form-data")
+_z41 = c.get("/api/zustand").get_json()
+_ev41 = _z41.get("ereignisse")
+check(isinstance(_ev41, list) and len(_ev41) == 5,
+      f"nicht genau die letzten fuenf Fehler: {_ev41}")
+check(all(set(e) == {"zeit", "schluessel", "art"} for e in _ev41 or []),
+      f"ein Ereignis traegt mehr als Zeit, Schluessel und Art: {_ev41}")
+check(any(e.get("schluessel") == "datei_unlesbar" for e in _ev41 or []),
+      f"der Lesefehler fehlt in den Ereignissen: {_ev41}")
+_roh41 = str(_ev41)
+check("geheim" not in _roh41 and _tf_api.gettempdir() not in _roh41,
+      f"ein Ereignis nennt Dateiname oder Pfad: {_roh41}")
+# Unter einem fremden Namen (Server hinter Proxy) bleibt die Liste leer.
+import os as _os41
+_alt41 = _os41.environ.get("MASCHERA_WIRT")
+_os41.environ["MASCHERA_WIRT"] = "maschera.example.ch"
+try:
+    _zf41 = c.get("/api/zustand", headers={"Host": "maschera.example.ch"}).get_json() or {}
+finally:
+    if _alt41 is None:
+        _os41.environ.pop("MASCHERA_WIRT", None)
+    else:
+        _os41.environ["MASCHERA_WIRT"] = _alt41
+check(_zf41.get("ereignisse") == [], f"unter fremdem Namen sichtbar: {_zf41.get('ereignisse')}")
+if len(failures) == _n41:
+    print("   OK   fuenf Ereignisse, nur Zeit/Schluessel/Art, kein Name, kein Pfad")
 
 print()
 if failures:

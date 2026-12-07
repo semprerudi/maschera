@@ -77,7 +77,7 @@ def main() -> int:
         from evaluate_model import TorchScorer
         from core.inference import filter_text
         from packs import load_pack
-        pack = load_pack("ch")
+        pack = load_pack()
         scorer = TorchScorer(args.model, 512)
         gut &= zeile("NFA-001", "Modell laden", time.perf_counter() - t0, "s")
         text = beispiel()

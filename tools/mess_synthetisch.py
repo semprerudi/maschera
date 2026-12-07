@@ -45,7 +45,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from core import user_rules, vorlieben
 from core.evaluate import evaluate, format_report
 from core.inference import merge
-from packs.ch.generators.injector import generate
 from packs import load_pack
 
 from eval_documents import _scorer
@@ -59,7 +58,8 @@ def baue_faelle(scorer, pack, n=300, seed=99, rauschen=0.08, lang=None,
     benutzt statt einer dritten daneben. Zwei Zahlen aus zwei Testsets
     sind in diesem Projekt schon zweimal teuer geworden.
     """
-    bsp = generate(n, seed=seed, rauschen=rauschen, zone="halten", lang=lang)
+    bsp = pack.get_injector().generate(n, seed=seed, rauschen=rauschen, zone="halten",
+                                       lang=lang)
     cases, meta = [], []
     for i, e in enumerate(bsp, 1):
         model_spans = scorer.score(e.text) if scorer else []
@@ -88,7 +88,7 @@ def je_gruppe(cases, meta, pack, ohne) -> str:
     z = []
     for titel, stelle in (("NACH SPRACHE", 0), ("NACH VORLAGE", 1)):
         gruppen: dict[str, list] = defaultdict(list)
-        for fall, m in zip(cases, meta):
+        for fall, m in zip(cases, meta, strict=False):
             gruppen[m[stelle]].append(fall)
         if len(gruppen) < 2:
             continue
@@ -128,7 +128,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default=None)
     ap.add_argument("--onnx", default=None)
-    ap.add_argument("--pack", default="ch")
+    from packs import aktiv
+    ap.add_argument("--pack", default=aktiv())
     ap.add_argument("--n", type=int, default=300,
                     help="Zahl der erzeugten Dokumente")
     ap.add_argument("--seed", type=int, default=99,
@@ -159,17 +160,16 @@ def main() -> int:
     # durch und mass 0.10 % statt 0.14 %. Verlangt wird jetzt jede Liste, die
     # `_fingerabdruck.json` nennt; der Fingerabdruck steht in der Ausgabe,
     # damit zwei Messungen nur mit denselben Listen verglichen werden.
-    from packs.ch.generators import injector
+    pack = load_pack(args.pack)
+    injector = pack.get_injector()
     fehlt = nomenklatur_fehlt(injector.DIST)
     if fehlt:
         print(f"ABBRUCH: {fehlt}. Ohne die Namenslisten misst das nur den "
               "Notvorrat.\n"
-              "Zuerst bauen: python3 packs/ch/nomenclatures/build.py "
+              f"Zuerst bauen: python3 packs/{pack.NAME}/nomenclatures/build.py "
               "--fetch --build", file=sys.stderr)
         return 2
     print(f"Namenslisten: {nomenklatur_kennung(injector.DIST)}")
-
-    pack = load_pack(args.pack)
 
     if args.org_nur:
         # Warum es diesen Schalter gibt: `ORG` zieht je zur Haelfte aus der
@@ -177,7 +177,6 @@ def main() -> int:
         # Fuer ein Modell, das mit ALLEN Behoerdennamen trainiert wurde, misst die
         # ORG-Zahl auf der Behoerdenhaelfte Auswendiglernen, nicht Erkennen;
         # sauber ist dann nur die Firmenhaelfte.
-        from packs.ch.generators import injector
         injector.GETEILT = {"ORG": 0.0 if args.org_nur == "firmen" else 1.0}
         print(f"⚠ ORG nur aus: {args.org_nur}. Nicht mit Laeufen "
               "vergleichbar, die beide Quellen mischen.")

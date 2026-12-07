@@ -14,7 +14,8 @@ async function ladeTags() {
       if (e && e.tag) z.tags[e.tag] = e;
     }
     gruppenSetzen(d.gruppen);
-  } catch (e) { z.tags = {}; gruppenSetzen([]); }
+    oberflaecheSetzen(d);
+  } catch (e) { z.tags = {}; gruppenSetzen([]); oberflaecheSetzen(null); }
 }
 
 /* Nebenknoepfe nur so lange mit Wort, wie der Fuss auf eine Zeile passt
@@ -788,7 +789,7 @@ async function start() {
  * dabei mehr die Attrappe prueft als den Code. */
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
-    zustand: z, SRC_STYLE, FREQUENT, PH_RE, TAG_GRUPPEN, GRUPPE_VON,
+    zustand: z, SRC_STYLE, FREQUENT, FARBE_VON, PH_RE, TAG_GRUPPEN, GRUPPE_VON,
     MENUEBILDER, systeminfoText,
     maskeEntfernen, wertMaskieren, tagWechseln, naechsterPlatzhalter,
     auswahlOderWort, wortgrenzen, typOf, schreibfeld,

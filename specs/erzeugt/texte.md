@@ -4,14 +4,14 @@
 
 Quelle: `I18N` in `app/static/js/texte.js`. Hilfe und Impressum stehen in `app/static/seiten.js`.
 
-411 Schlüssel in 4 Sprachen.
+415 Schlüssel in 4 Sprachen.
 
 | Schlüssel | de | fr | it | en |
 |---|---|---|---|---|
-| `uebernahme` | Übernahme in Prompt | Reprise dans le prompt | Riprendi nel prompt | Take into prompt |
-| `einpflegen` | Vokabular einpflegen | Appliquer le vocabulaire | Applica il vocabolario | Apply vocabulary |
+| `uebernahme` | Übernahme in Prompt | Reprise dans le prompt | Riprendere nel prompt | Take into prompt |
+| `einpflegen` | Vokabular einpflegen | Appliquer le vocabulaire | Applicare il vocabolario | Apply vocabulary |
 | `kopiertK` | Kopiert | Copié | Copiato | Copied |
-| `maskeWeg` | Maske entfernen | Retirer le masque | Togli la maschera | Remove mask |
+| `maskeWeg` | Maske entfernen | Retirer le masque | Togliere la maschera | Remove mask |
 | `haeufig` | Häufig | Fréquents | Frequenti | Frequent |
 | `zuletzt` | Zuletzt verwendet | Utilisés récemment | Usati di recente | Recently used |
 | `typHinweis` | Anderes Tag wählen = Typ ändern | Choisir un autre tag = changer le type | Scegliere un altro tag = cambiare il tipo | Choose another tag = change the type |
@@ -25,7 +25,7 @@ Quelle: `I18N` in `app/static/js/texte.js`. Hilfe und Impressum stehen in `app/s
 | `anlSeiten[0][0]` | Maske setzen | Masquer | Mascherare | Mask a word |
 | `anlSeiten[0][1]` | Rechtsklick auf ein Wort im maskierten Text und ein Tag wählen. Das Wort wird im ganzen Dokument maskiert. | Clic droit sur un mot du texte masqué, puis choisir un tag. Le mot est masqué dans tout le document. | Clic destro su una parola del testo mascherato e scegliere un tag. La parola viene mascherata in tutto il documento. | Right-click a word in the masked text and choose a tag. The word is masked throughout the document. |
 | `anlSeiten[1][0]` | Typ ändern oder Maske entfernen | Changer le type ou retirer le masque | Cambiare il tipo o togliere la maschera | Change the type or remove a mask |
-| `anlSeiten[1][1]` | Rechtsklick auf einen Platzhalter: ein anderes Tag wählen ändert den Typ, «Maske entfernen» stellt den Wert wieder her. | Clic droit sur un espace réservé : choisir un autre tag change le type, « Retirer le masque » rétablit la valeur. | Clic destro su un segnaposto: scegliere un altro tag cambia il tipo, «Togli la maschera» ripristina il valore. | Right-click a placeholder: choosing another tag changes the type, “Remove mask” restores the value. |
+| `anlSeiten[1][1]` | Rechtsklick auf einen Platzhalter: ein anderes Tag wählen ändert den Typ, «Maske entfernen» stellt den Wert wieder her. | Clic droit sur un espace réservé : choisir un autre tag change le type, « Retirer le masque » rétablit la valeur. | Clic destro su un segnaposto: scegliere un altro tag cambia il tipo, «Togliere la maschera» ripristina il valore. | Right-click a placeholder: choosing another tag changes the type, “Remove mask” restores the value. |
 | `anlSeiten[2][0]` | Im Vokabular | Dans le vocabulaire | Nel vocabolario | In the vocabulary |
 | `anlSeiten[2][1]` | Dasselbe Menü öffnet ein Rechtsklick auf die ID oder den Typ. Das Kreuz am Zeilenende entfernt die Maske. | Un clic droit sur l’ID ou le type ouvre le même menu. La croix en fin de ligne retire le masque. | Un clic destro sull’ID o sul tipo apre lo stesso menu. La croce a fine riga toglie la maschera. | Right-clicking the ID or the type opens the same menu. The cross at the end of the row removes the mask. |
 | `maskiertDurch.model` | durch das KI-Modell maskiert | masqué par le modèle d’IA | mascherato dal modello di IA | masked by the AI model |
@@ -37,42 +37,42 @@ Quelle: `I18N` in `app/static/js/texte.js`. Hilfe und Impressum stehen in `app/s
 | `maskiertSonst` | maskiert | masqué | mascherato | masked |
 | `spracheW` | Sprache | Langue | Lingua | Language |
 | `sicherheit` | {} % sicher | sûr à {} % | sicuro al {} % | {}% certain |
-| `knopfTipps.knopf-kopieren-orig` | Originaltext kopieren | Copier le texte original | Copia il testo originale | Copy original text |
-| `knopfTipps.knopf-leeren-orig` | Originaltext leeren | Vider le texte original | Svuota il testo originale | Clear original text |
-| `knopfTipps.knopf-bearbeiten` | Maskierten Text bearbeiten | Modifier le texte masqué | Modifica il testo mascherato | Edit masked text |
-| `knopfTipps.knopf-herunter-mask` | Maskierten Text herunterladen | Télécharger le texte masqué | Scarica il testo mascherato | Download masked text |
-| `knopfTipps.knopf-kopieren` | Maskierten Text kopieren | Copier le texte masqué | Copia il testo mascherato | Copy masked text |
-| `knopfTipps.knopf-kopieren-prompt` | Nur Prompt kopieren | Copier seulement le prompt | Copia solo il prompt | Copy prompt only |
-| `knopfTipps.knopf-leeren-prompt` | Prompt leeren | Vider le prompt | Svuota il prompt | Clear prompt |
-| `knopfTipps.knopf-einfuegen-antwort` | Antwort einfügen | Coller la réponse | Incolla la risposta | Paste answer |
-| `knopfTipps.knopf-leeren-antwort` | Antwort leeren | Vider la réponse | Svuota la risposta | Clear answer |
-| `knopfTipps.knopf-herunter-final` | Finalen Text herunterladen | Télécharger le texte final | Scarica il testo finale | Download final text |
-| `knopfTipps.knopf-leeren-final` | Finalen Text leeren | Vider le texte final | Svuota il testo finale | Clear final text |
-| `knopfTipps.knopf-final-kopieren` | Finalen Text kopieren | Copier le texte final | Copia il testo finale | Copy final text |
+| `knopfTipps.knopf-kopieren-orig` | Originaltext kopieren | Copier le texte original | Copiare il testo originale | Copy original text |
+| `knopfTipps.knopf-leeren-orig` | Originaltext leeren | Vider le texte original | Svuotare il testo originale | Clear original text |
+| `knopfTipps.knopf-bearbeiten` | Maskierten Text bearbeiten | Modifier le texte masqué | Modificare il testo mascherato | Edit masked text |
+| `knopfTipps.knopf-herunter-mask` | Maskierten Text herunterladen | Télécharger le texte masqué | Scaricare il testo mascherato | Download masked text |
+| `knopfTipps.knopf-kopieren` | Maskierten Text kopieren | Copier le texte masqué | Copiare il testo mascherato | Copy masked text |
+| `knopfTipps.knopf-kopieren-prompt` | Nur Prompt kopieren | Copier seulement le prompt | Copiare solo il prompt | Copy prompt only |
+| `knopfTipps.knopf-leeren-prompt` | Prompt leeren | Vider le prompt | Svuotare il prompt | Clear prompt |
+| `knopfTipps.knopf-einfuegen-antwort` | Antwort einfügen | Coller la réponse | Incollare la risposta | Paste answer |
+| `knopfTipps.knopf-leeren-antwort` | Antwort leeren | Vider la réponse | Svuotare la risposta | Clear answer |
+| `knopfTipps.knopf-herunter-final` | Finalen Text herunterladen | Télécharger le texte final | Scaricare il testo finale | Download final text |
+| `knopfTipps.knopf-leeren-final` | Finalen Text leeren | Vider le texte final | Svuotare il testo finale | Clear final text |
+| `knopfTipps.knopf-final-kopieren` | Finalen Text kopieren | Copier le texte final | Copiare il testo finale | Copy final text |
 | `anwenden` | wird angewendet | application en cours | in applicazione | applying |
-| `suchLeeren` | Suche leeren | Effacer la recherche | Svuota la ricerca | Clear search |
+| `suchLeeren` | Suche leeren | Effacer la recherche | Svuotare la ricerca | Clear search |
 | `einpflegenZeile` | Vokabular wird eingepflegt | Application du vocabulaire | Applicazione del vocabolario | Applying vocabulary |
 | `eingepflegtZeile` | Vokabular eingepflegt | Vocabulaire appliqué | Vocabolario applicato | Vocabulary applied |
 | `davonMaskiert` | davon {} maskiert | dont {} masqués | di cui {} mascherati | {} of them masked |
 | `inDauer` | in {} | en {} | in {} | in {} |
 | `hinweiseInfo` | Hinweise zum Lauf | Remarques sur le traitement | Note sull’elaborazione | Notes on this run |
-| `dienstWeg` | Dienst entfernen | Retirer le service | Rimuovi il servizio | Remove service |
-| `spalteSichern` | Vorlage speichern | Enregistrer le modèle | Salva il modello | Save template |
-| `spalteKopieren` | Prompt kopieren | Copier le prompt | Copia il prompt | Copy prompt |
-| `spalteLeeren` | Prompt leeren | Vider le prompt | Svuota il prompt | Clear prompt |
-| `vergroessern` | Vergrössern | Agrandir | Ingrandisci | Enlarge |
-| `verkleinern` | Verkleinern | Réduire | Riduci | Shrink |
-| `suchen` | Suchen … | Rechercher … | Cerca … | Search … |
+| `dienstWeg` | Dienst entfernen | Retirer le service | Rimuovere il servizio | Remove service |
+| `spalteSichern` | Vorlage speichern | Enregistrer le modèle | Salvare il modello | Save template |
+| `spalteKopieren` | Prompt kopieren | Copier le prompt | Copiare il prompt | Copy prompt |
+| `spalteLeeren` | Prompt leeren | Vider le prompt | Svuotare il prompt | Clear prompt |
+| `vergroessern` | Vergrössern | Agrandir | Ingrandire | Enlarge |
+| `verkleinern` | Verkleinern | Réduire | Ridurre | Shrink |
+| `suchen` | Suchen … | Rechercher … | Cercare … | Search … |
 | `keinTreffer` | Kein Treffer | Aucun résultat | Nessun risultato | No match |
 | `nichtMaskiert` | nicht maskiert | non masqué | non mascherato | not masked |
 | `bspdWeg` | Maske wirklich entfernen? {} ist ein besonders schützenswertes Personendatum. | Retirer vraiment le masque ? {} est une donnée sensible. | Togliere davvero la maschera? {} è un dato personale degno di particolare protezione. | Really remove the mask? {} is sensitive personal data. |
 | `bspdSetzen` | Als {} maskieren? Das ist ein besonders schützenswertes Personendatum. | Masquer comme {} ? C'est une donnée sensible. | Mascherare come {}? È un dato degno di particolare protezione. | Mask as {}? This is sensitive personal data. |
 | `einstT` | Einstellungen | Réglages | Impostazioni | Settings |
-| `schliessen` | Schliessen | Fermer | Chiudi | Close |
-| `einstZu` | Speichern | Enregistrer | Salva | Save |
+| `schliessen` | Schliessen | Fermer | Chiudere | Close |
+| `einstZu` | Speichern | Enregistrer | Salvare | Save |
 | `einstZuRest` | & schliessen | et fermer | e chiudi | & close |
-| `einstAbbrechen` | Abbrechen | Annuler | Annulla | Cancel |
-| `zoneHinaus` | Verlässt dein Gerät | Quitte ton appareil | Lascia il tuo dispositivo | Leaves your device |
+| `einstAbbrechen` | Abbrechen | Annuler | Annullare | Cancel |
+| `zoneHinaus` | Verlässt Ihr Gerät | Quitte votre appareil | Lascia il Suo dispositivo | Leaves your device |
 | `vokAlle` | Alle | Tous | Tutti | All |
 | `ablauf` | Ablauf | Déroulement | Procedura | Steps |
 | `schritte[0]` | Text einfügen | Insérer le texte | Inserire il testo | Insert text |
@@ -82,21 +82,21 @@ Quelle: `I18N` in `app/static/js/texte.js`. Hilfe und Impressum stehen in `app/s
 | `schritte[4]` | Zurückübersetzen | Retraduire | Ritradurre | Translate back |
 | `allgemeinT` | Allgemein | Général | Generale | General |
 | `serverT` | Server | Serveur | Server | Server |
-| `serverH` | Adresse und Port des lokalen Maskierdienstes. Der Text verlässt dein Gerät nicht. Die Prüfung zeigt, ob der Dienst antwortet. | Adresse et port du service de masquage local. Le texte ne quitte pas ton appareil. La vérification montre si le service répond. | Indirizzo e porta del servizio di mascheratura locale. Il testo non lascia il dispositivo. La verifica mostra se il servizio risponde. | Address and port of the local masking service. The text never leaves your device. The check shows whether the service responds. |
+| `serverH` | Adresse und Port des lokalen Maskierdienstes. Der Text verlässt Ihr Gerät nicht. Die Prüfung zeigt, ob der Dienst antwortet. | Adresse et port du service de masquage local. Le texte ne quitte pas votre appareil. La vérification montre si le service répond. | Indirizzo e porta del servizio di mascheratura locale. Il testo non lascia il dispositivo. La verifica mostra se il servizio risponde. | Address and port of the local masking service. The text never leaves your device. The check shows whether the service responds. |
 | `adresse` | Adresse | Adresse | Indirizzo | Address |
 | `port` | Port | Port | Porta | Port |
-| `pruefen` | Prüfen | Vérifier | Verifica | Check |
-| `neuStarten` | Speichern & neu starten | Enregistrer et redémarrer | Salva e riavvia | Save & restart |
-| `nurSpeichern` | Speichern | Enregistrer | Salva | Save |
+| `pruefen` | Prüfen | Vérifier | Verificare | Check |
+| `neuStarten` | Speichern & neu starten | Enregistrer et redémarrer | Salvare e riavviare | Save & restart |
+| `nurSpeichern` | Speichern | Enregistrer | Salvare | Save |
 | `startetNeu` | MASCHERA startet neu … | MASCHERA redémarre … | MASCHERA si riavvia … | MASCHERA is restarting … |
 | `giltNachNeustart` | Gespeichert. Gilt ab dem nächsten Start des Dienstes. | Enregistré. S'applique au prochain démarrage du service. | Salvato. Vale dal prossimo avvio del servizio. | Saved. Applies from the next start of the service. |
 | `keinDienstDa` | Unter {} antwortet kein MASCHERA. | Aucun MASCHERA ne répond à {}. | MASCHERA non risponde sul IP {} | No MASCHERA answers at {}. |
 | `diensteT` | Dienste | Services | Servizi | Services |
 | `diensteH` | Diese Dienste stehen im Menü neben dem Sendeknopf. Beim Kopieren öffnet MASCHERA die Adresse des gewählten Dienstes. Der zuletzt gewählte bleibt auch für künftige Sitzungen gespeichert. | Ces services figurent dans le menu à côté du bouton d’envoi. Lors de la copie, MASCHERA ouvre l’adresse du service choisi. Le dernier choisi reste enregistré pour les prochaines sessions. | Questi servizi compaiono nel menu accanto al pulsante di invio. Alla copia MASCHERA apre l’indirizzo del servizio scelto. L’ultimo scelto resta salvato anche per le sessioni future. | These services appear in the menu next to the send button. When you copy, MASCHERA opens the address of the chosen service. The last one you chose is kept for future sessions. |
-| `hinzu` | Hinzufügen | Ajouter | Aggiungi | Add |
-| `vorgabenZurueck` | Vorgaben wiederherstellen | Rétablir les services par défaut | Ripristina i servizi predefiniti | Restore defaults |
-| `entfernen` | Entfernen | Supprimer | Rimuovi | Remove |
-| `vokWeg` | {} entfernen: Der Platzhalter verschwindet im ganzen Text, dort steht wieder der Originalwert. Gibst du den Text danach weiter, geht er unmaskiert mit. | Supprimer {} : le substitut disparaît de tout le texte et la valeur originale revient à sa place. Si tu transmets ensuite le texte, elle part sans masque. | Rimuovi {}: il segnaposto scompare da tutto il testo e al suo posto torna il valore originale. Se poi inoltri il testo, esce senza maschera. | Remove {}: the placeholder disappears from the whole text and the original value is back in its place. If you pass the text on afterwards, it goes out unmasked. |
+| `hinzu` | Hinzufügen | Ajouter | Aggiungere | Add |
+| `vorgabenZurueck` | Vorgaben wiederherstellen | Rétablir les services par défaut | Ripristinare i servizi predefiniti | Restore defaults |
+| `entfernen` | Entfernen | Supprimer | Rimuovere | Remove |
+| `vokWeg` | {} entfernen: Der Platzhalter verschwindet im ganzen Text, dort steht wieder der Originalwert. Geben Sie den Text danach weiter, geht er unmaskiert mit. | Supprimer {} : le substitut disparaît de tout le texte et la valeur originale revient à sa place. Si vous transmettez ensuite le texte, elle part sans masque. | Rimuovere {}: il segnaposto scompare da tutto il testo e al suo posto torna il valore originale. Se poi inoltra il testo, esce senza maschera. | Remove {}: the placeholder disappears from the whole text and the original value is back in its place. If you pass the text on afterwards, it goes out unmasked. |
 | `fensterWort` | Dienste in neuem Fenster öffnen statt im Reiter | Ouvrir les services dans une nouvelle fenêtre plutôt qu’un onglet | Aprire i servizi in una nuova finestra invece che in una scheda | Open services in a new window rather than a tab |
 | `trayWort` | Beim Schliessen in den Infobereich (Tray) statt beenden | À la fermeture, réduire dans la zone de notification | Alla chiusura, riduci nell’area di notifica | On close, minimise to the tray instead of quitting |
 | `widgetWort` | Schmales Fenster, immer im Vordergrund | Fenêtre étroite, toujours au premier plan | Finestra stretta, sempre in primo piano | Narrow window, always on top |
@@ -104,33 +104,35 @@ Quelle: `I18N` in `app/static/js/texte.js`. Hilfe und Impressum stehen in `app/s
 | `klartextT` | Klartext-Tags | Types en clair | Tipi in chiaro | Plaintext types |
 | `klartextStelle` | erkannt, bleibt im Klartext | reconnu, reste en clair | riconosciuto, resta in chiaro | detected, stays in plain text |
 | `klartextWort` | Klartext | en clair | in chiaro | in the clear |
-| `klartextH` | Wähle die Typen, die MASCHERA nie maskieren soll. Sie werden weiter erkannt, bleiben im Text aber stehen. Das gilt für jedes Dokument, bis du sie wieder abwählst. | Choisis les types que MASCHERA ne doit jamais masquer. Ils restent reconnus, mais ne sont pas remplacés dans le texte. Cela vaut pour chaque document, jusqu’à ce que tu les désélectionnes. | Scegli i tipi che MASCHERA non deve mai mascherare. Vengono comunque riconosciuti, ma restano invariati nel testo. Vale per ogni documento, finché non li deselezioni. | Choose the types MASCHERA should never mask. They are still detected, but stay as they are in the text. This applies to every document until you deselect them. |
+| `klartextH` | Wählen Sie die Typen, die MASCHERA nie maskieren soll. Sie werden weiter erkannt, bleiben im Text aber stehen. Das gilt für jedes Dokument, bis Sie sie wieder abwählen. | Choisissez les types que MASCHERA ne doit jamais masquer. Ils restent reconnus, mais ne sont pas remplacés dans le texte. Cela vaut pour chaque document, jusqu’à ce que vous les désélectionniez. | Scelga i tipi che MASCHERA non deve mai mascherare. Vengono comunque riconosciuti, ma restano invariati nel testo. Vale per ogni documento, finché non li deseleziona. | Choose the types MASCHERA should never mask. They are still detected, but stay as they are in the text. This applies to every document until you deselect them. |
 | `regelnT` | Eigene Regeln | Règles personnelles | Regole proprie | Own rules |
 | `regelnH` | Eigene Wörter und Muster, die zusätzlich maskiert werden. Als YAML. Wer sie ändert, ändert das Messergebnis. | Mots et motifs supplémentaires à masquer. En YAML. Les modifier modifie le résultat de mesure. | Parole e schemi aggiuntivi da mascherare. In YAML. Modificarle cambia il risultato della misura. | Extra words and patterns to mask. As YAML. Changing them changes the measurement. |
-| `regelnSpeichern` | Regeln speichern | Enregistrer | Salva regole | Save rules |
+| `regelnSpeichern` | Regeln speichern | Enregistrer | Salvare regole | Save rules |
 | `pruefeLaeuft` | wird geprüft … | vérification … | verifica in corso … | checking … |
 | `dienstDa` | MASCHERA {v} antwortet · Modell {m} | MASCHERA {v} répond · modèle {m} | MASCHERA {v} risponde · modello {m} | MASCHERA {v} responds · model {m} |
 | `falscherDienst` | Antwortet, ist aber nicht MASCHERA: {} | Répond, mais ce n’est pas MASCHERA : {} | Risponde, ma non è MASCHERA: {} | Responds, but this is not MASCHERA: {} |
 | `keinDienst` | Keine Antwort: {} | Pas de réponse : {} | Nessuna risposta: {} | No response: {} |
 | `bspdFrage` | {} dauerhaft im Klartext lassen? Das ist ein besonders schützenswertes Personendatum. | Laisser {} en clair durablement ? C'est une donnée sensible. | Lasciare {} in chiaro? È un dato personale degno di particolare protezione. | Keep {} in the clear permanently? This is sensitive personal data. |
+| `namenFrage` | {} dauerhaft im Klartext lassen? Das Modell zieht manche Namen in eine Organisation oder Funktion hinein, etwa «Anna Meier, Leiterin, Muster AG». Solche Namen bleiben dann lesbar. Prüfen Sie den Text vor dem Weitergeben besonders genau. | Laisser {} en clair durablement ? Le modèle inclut parfois un nom dans une organisation ou une fonction, par exemple « Anna Meier, responsable, Muster SA ». Ces noms restent alors lisibles. Vérifiez le texte avec un soin particulier avant de le transmettre. | Lasciare {} in chiaro? Il modello a volte include un nome in un'organizzazione o in una funzione, per esempio «Anna Meier, responsabile, Muster SA». Questi nomi restano allora leggibili. Controlli il testo con particolare attenzione prima di trasmetterlo. | Keep {} in the clear permanently? The model sometimes pulls a name into an organisation or a role, for example “Anna Meier, head of unit, Muster AG”. Such names then stay readable. Check the text especially carefully before passing it on. |
 | `starrHinweis` | Bleibt ohnehin im Klartext. Nicht umlegbar. | Reste en clair de toute façon. | Resta comunque in chiaro. | Stays in the clear anyway. |
 | `unbekannteTags` | Gespeicherte Tags, die es nicht mehr gibt: {} | Types enregistrés qui n’existent plus : {} | Tipi salvati che non esistono più: {} | Saved types that no longer exist: {} |
 | `klartextKaputt` | Die Datei mit den Klartext-Tags lässt sich nicht lesen (klartext.json). Bis zum nächsten Speichern wird alles maskiert. | Le fichier des types en clair est illisible (klartext.json). Jusqu’au prochain enregistrement, tout est masqué. | Il file dei tipi in chiaro non è leggibile (klartext.json). Fino al prossimo salvataggio si maschera tutto. | The file with the plain-text types cannot be read (klartext.json). Until it is saved again, everything is masked. |
-| `einpflegen04` | Vokabular einpflegen | Appliquer le vocabulaire | Applica il vocabolario | Apply vocabulary |
-| `leerenA` | Leeren | Vider | Svuota | Clear |
-| `antwortPlatz` | Antwort deines KI-Werkzeugs hier einfügen (Ctrl+V) … | Colle ici la réponse de ton outil d’IA (Ctrl+V) … | Incolla qui la risposta del tuo strumento IA (Ctrl+V) … | Paste your AI tool’s answer here (Ctrl+V) … |
+| `einstKaputt` | Die Datei mit den Einstellungen lässt sich nicht lesen (einstellungen.json). Bis zum nächsten Speichern gelten die Vorgaben. | Le fichier des réglages est illisible (einstellungen.json). Jusqu’au prochain enregistrement, les valeurs par défaut s’appliquent. | Il file delle impostazioni non è leggibile (einstellungen.json). Fino al prossimo salvataggio valgono i valori predefiniti. | The settings file cannot be read (einstellungen.json). Until it is saved again, the defaults apply. |
+| `einpflegen04` | Vokabular einpflegen | Appliquer le vocabulaire | Applicare il vocabolario | Apply vocabulary |
+| `leerenA` | Leeren | Vider | Svuotare | Clear |
+| `antwortPlatz` | Antwort Ihres KI-Werkzeugs hier einfügen (Ctrl+V) … | Collez ici la réponse de votre outil d’IA (Ctrl+V) … | Incolli qui la risposta del Suo strumento IA (Ctrl+V) … | Paste your AI tool’s answer here (Ctrl+V) … |
 | `offenText` | {} Platzhalter blieben stehen. Im fertigen Text nachsehen: | {} substituts sont restés. À vérifier dans le texte final : | {} segnaposto sono rimasti. Da controllare nel testo finale: | {} placeholders remained. Check them in the final text: |
 | `gutText` | {} Platzhalter zurückgesetzt. | {} substituts rétablis. | {} segnaposto ripristinati. | {} placeholders restored. |
 | `hinausT` | Prompt & maskierter Text | Prompt & texte masqué | Prompt & testo mascherato | Prompt & masked text |
 | `trenner` | den oberen Prompt auf folgenden Text anwenden | appliquer le prompt ci-dessus au texte suivant | applica il prompt qui sopra al testo seguente | apply the prompt above to the following text |
-| `hinausFolgt` | übernommen · folgt deinen Änderungen in 02 | repris · suit tes modifications dans 02 | ripreso · segue le tue modifiche in 02 | taken over · follows your edits in 02 |
+| `hinausFolgt` | übernommen · folgt Ihren Änderungen in 02 | repris · suit vos modifications dans 02 | ripreso · segue le Sue modifiche in 02 | taken over · follows your edits in 02 |
 | `hinausFolgtKurz` | übernommen · folgt 02 | repris · suit 02 | ripreso · segue 02 | taken over · follows 02 |
 | `hinausFolgtKnapp` | folgt 02 | suit 02 | segue 02 | follows 02 |
-| `sendenZu` | Alles kopieren und {} öffnen | Tout copier et ouvrir {} | Copia tutto e apri {} | Copy all and open {} |
-| `onlineWarnung` | In {} arbeitest du online, sei vorsichtig! | Dans {}, tu travailles en ligne, sois prudent ! | In {} lavori online, fai attenzione! | In {} you are working online, be careful! |
-| `origPlatz` | Originaltext hier einfügen … | Coller ici le texte original … | Incolla qui il testo originale … | Paste the original text here … |
-| `promptPlatz` | Dein Prompt, z. B. «Beantworte diese E-Mail freundlich.» | Ton prompt, p. ex. « Réponds à ce courriel poliment. » | Il tuo prompt, p. es. «Rispondi a questa e-mail gentilmente.» | Your prompt, e.g. «Reply to this e-mail politely.» |
-| `hinausLeer` | Erst «Übernahme in Prompt», dann steht hier, was hinausgeht. | D’abord « Reprise dans le prompt », ensuite tu verras ici ce qui sort. | Prima «Riprendi nel prompt», poi qui vedrai cosa esce. | First «Take into prompt», then you see here what goes out. |
+| `sendenZu` | Alles kopieren und {} öffnen | Tout copier et ouvrir {} | Copiare tutto e aprire {} | Copy all and open {} |
+| `onlineWarnung` | In {} arbeiten Sie online, seien Sie vorsichtig! | Dans {}, vous travaillez en ligne, soyez prudent ! | In {} lavora online, faccia attenzione! | In {} you are working online, be careful! |
+| `origPlatz` | Originaltext hier einfügen … | Coller ici le texte original … | Incolli qui il testo originale … | Paste the original text here … |
+| `promptPlatz` | Ihr Prompt, z. B. «Beantworte diese E-Mail freundlich.» | Votre prompt, p. ex. « Réponds à ce courriel poliment. » | Il Suo prompt, p. es. «Rispondi a questa e-mail gentilmente.» | Your prompt, e.g. «Reply to this e-mail politely.» |
+| `hinausLeer` | Erst «Übernahme in Prompt», dann steht hier, was hinausgeht. | D’abord « Reprise dans le prompt », ensuite vous verrez ici ce qui sort. | Prima «Riprendere nel prompt», poi qui vedrà cosa esce. | First «Take into prompt», then you see here what goes out. |
 | `spalteId` | ID | ID | ID | ID |
 | `spalteWert` | Originalwert | Valeur d’origine | Valore originale | Original value |
 | `spalteTyp` | Typ | Type | Tipo | Type |
@@ -147,7 +149,7 @@ Quelle: `I18N` in `app/static/js/texte.js`. Hilfe und Impressum stehen in `app/s
 | `gruppen.nurerkannt` | Nur erkannt, nie ersetzt | Reconnu, jamais remplacé | Riconosciuto, mai sostituito | Detected, never replaced |
 | `darstellungT` | Darstellung | Apparence | Aspetto | Appearance |
 | `themaEtikett` | Farben | Couleurs | Colori | Colours |
-| `themaH` | «Automatisch» folgt der Einstellung deines Systems. | « Automatique » suit le réglage de ton système. | «Automatico» segue l’impostazione del tuo sistema. | “Automatic” follows your system setting. |
+| `themaH` | «Automatisch» folgt der Einstellung Ihres Systems. | « Automatique » suit le réglage de votre système. | «Automatico» segue l’impostazione del Suo sistema. | “Automatic” follows your system setting. |
 | `themaAuto` | Automatisch | Automatique | Automatico | Automatic |
 | `themaHell` | Hell | Clair | Chiaro | Light |
 | `themaDunkel` | Dunkel | Sombre | Scuro | Dark |
@@ -159,69 +161,69 @@ Quelle: `I18N` in `app/static/js/texte.js`. Hilfe und Impressum stehen in `app/s
 | `vorschauE` | Vorschau | Aperçu | Anteprima | Preview |
 | `schriftSerif` | Serifen | Avec empattement | Con grazie | Serif |
 | `schriftMono` | Feste Breite | Largeur fixe | Larghezza fissa | Monospace |
-| `herunterladen` | Herunterladen | Télécharger | Scarica | Download |
-| `hochladen` | Hochladen | Téléverser | Carica | Upload |
-| `einfuegen` | Einfügen | Coller | Incolla | Paste |
-| `einfuegenHinweis` | Zwischenablage gesperrt. Bitte Ctrl+V drücken. | Presse-papiers bloqué. Utilise Ctrl+V. | Appunti bloccati. Usa Ctrl+V. | Clipboard blocked. Press Ctrl+V. |
-| `drop_ohne_datei` | Aus diesem Programm kommt keine Datei an. Ziehe die Nachricht zuerst auf den Schreibtisch und dann hierher. | Ce programme ne fournit aucun fichier. Glisse d’abord le message sur le bureau, puis ici. | Da questo programma non arriva alcun file. Trascina prima il messaggio sulla scrivania, poi qui. | This program does not hand over a file. Drag the message to the desktop first, then here. |
-| `fehlerSchritte` | Beschreibe kurz, was du getan hast, was du erwartet hast und was passiert ist. Die Angaben unten helfen, den Fehler nachzustellen; sie enthalten keinen Text, keinen Pfad und keinen Rechnernamen. | Décris brièvement ce que tu as fait, ce que tu attendais et ce qui s’est passé. Les indications ci-dessous aident à reproduire l’erreur ; elles ne contiennent ni texte, ni chemin, ni nom d’ordinateur. | Descrivi brevemente cosa hai fatto, cosa ti aspettavi e cosa è successo. Le indicazioni qui sotto aiutano a riprodurre l’errore; non contengono testo, percorsi né il nome del computer. | Describe briefly what you did, what you expected and what happened. The details below help to reproduce the bug; they contain no text, no path and no computer name. |
+| `herunterladen` | Herunterladen | Télécharger | Scaricare | Download |
+| `hochladen` | Hochladen | Téléverser | Caricare | Upload |
+| `einfuegen` | Einfügen | Coller | Incollare | Paste |
+| `einfuegenHinweis` | Zwischenablage gesperrt. Bitte Ctrl+V drücken. | Presse-papiers bloqué. Utilisez Ctrl+V. | Appunti bloccati. Usi Ctrl+V. | Clipboard blocked. Press Ctrl+V. |
+| `drop_ohne_datei` | Aus diesem Programm kommt keine Datei an. Ziehen Sie die Nachricht zuerst auf den Schreibtisch und dann hierher. | Ce programme ne fournit aucun fichier. Glissez d’abord le message sur le bureau, puis ici. | Da questo programma non arriva alcun file. Trascini prima il messaggio sulla scrivania, poi qui. | This program does not hand over a file. Drag the message to the desktop first, then here. |
+| `fehlerSchritte` | Beschreiben Sie kurz, was Sie getan haben, was Sie erwartet haben und was passiert ist. Die Angaben unten helfen, den Fehler nachzustellen; sie enthalten keinen Text, keinen Pfad und keinen Rechnernamen. | Décrivez brièvement ce que vous avez fait, ce que vous attendiez et ce qui s’est passé. Les indications ci-dessous aident à reproduire l’erreur ; elles ne contiennent ni texte, ni chemin, ni nom d’ordinateur. | Descriva brevemente cosa ha fatto, cosa si aspettava e cosa è successo. Le indicazioni qui sotto aiutano a riprodurre l’errore; non contengono testo, percorsi né il nome del computer. | Describe briefly what you did, what you expected and what happened. The details below help to reproduce the bug; they contain no text, no path and no computer name. |
 | `fehlerWarnung` | Nie echte Dokumente oder echte Personendaten einfügen, auch nicht teilweise. Zeigt sich ein Leck, ein erfundenes Beispiel bauen, das denselben Fehler zeigt. | Ne jamais coller de vrais documents ni de vraies données personnelles, même en partie. En cas de fuite, construire un exemple inventé qui montre la même erreur. | Mai incollare documenti veri o veri dati personali, nemmeno in parte. Se c’è una fuga di dati, costruire un esempio inventato che mostri lo stesso errore. | Never paste real documents or real personal data, not even partly. If something leaked, build a made-up example that shows the same bug. |
-| `fehlerKopierenOeffnen` | Kopieren und GitHub öffnen | Copier et ouvrir GitHub | Copia e apri GitHub | Copy and open GitHub |
-| `fehlerNurKopieren` | Nur kopieren | Copier seulement | Copia soltanto | Copy only |
+| `fehlerKopierenOeffnen` | Kopieren und GitHub öffnen | Copier et ouvrir GitHub | Copiare e aprire GitHub | Copy and open GitHub |
+| `fehlerNurKopieren` | Nur kopieren | Copier seulement | Copiare soltanto | Copy only |
 | `systeminfoKopiert` | Kopiert. Auf GitHub in das Feld «Systeminfo» einfügen. | Copié. À coller sur GitHub dans le champ « Systeminfo ». | Copiato. Da incollare su GitHub nel campo «Systeminfo». | Copied. Paste it on GitHub into the field «System info». |
 | `fehlerSicherheit` | Eine Sicherheitslücke bitte nicht öffentlich melden, sondern privat: | Une faille de sécurité ne se signale pas publiquement, mais en privé : | Una falla di sicurezza non va segnalata pubblicamente, ma in privato: | Please do not report a security issue publicly, but privately: |
 | `fehlerSicherheitLink` | vertrauliche Meldung | signalement confidentiel | segnalazione confidenziale | confidential report |
 | `fehlerOhneKonto` | Ohne GitHub-Konto: über «Kontakt» im Menü. | Sans compte GitHub : par « Contact » dans le menu. | Senza account GitHub: tramite «Contatto» nel menu. | Without a GitHub account: via «Contact» in the menu. |
 | `mVersionen` | Versionshinweise | Notes de version | Note di rilascio | Release notes |
 | `versionenLeer` | Die Versionshinweise fehlen in diesem Paket. | Les notes de version manquent dans ce paquet. | Le note di rilascio mancano in questo pacchetto. | The release notes are missing from this package. |
-| `mUpdate` | Nach Updates suchen | Rechercher des mises à jour | Cerca aggiornamenti | Check for updates |
+| `mUpdate` | Nach Updates suchen | Rechercher des mises à jour | Cercare aggiornamenti | Check for updates |
 | `neuesteSucht` | Frage GitHub nach der neuesten Fassung … | Je demande à GitHub la version la plus récente … | Chiedo a GitHub la versione più recente … | Asking GitHub for the newest version … |
-| `neuesteAktuell` | Du hast {aktuell}. Das ist die neueste Fassung. | Tu as la {aktuell}. C’est la version la plus récente. | Hai la {aktuell}. È la versione più recente. | You have {aktuell}. That is the newest version. |
-| `neuesteNeu` | Fassung {neueste} ist da. Du hast {aktuell}. | La version {neueste} est disponible. Tu as la {aktuell}. | È disponibile la versione {neueste}. Tu hai la {aktuell}. | Version {neueste} is out. You have {aktuell}. |
+| `neuesteAktuell` | Sie haben {aktuell}. Das ist die neueste Fassung. | Vous avez la {aktuell}. C’est la version la plus récente. | Ha la {aktuell}. È la versione più recente. | You have {aktuell}. That is the newest version. |
+| `neuesteNeu` | Fassung {neueste} ist da. Sie haben {aktuell}. | La version {neueste} est disponible. Vous avez la {aktuell}. | È disponibile la versione {neueste}. Lei ha la {aktuell}. | Version {neueste} is out. You have {aktuell}. |
 | `neuesteSeite` | Zur Download-Seite | Vers la page de téléchargement | Alla pagina di download | To the download page |
-| `kAusschneiden` | Ausschneiden | Couper | Taglia | Cut |
-| `kKopieren` | Kopieren | Copier | Copia | Copy |
-| `kEinfuegen` | Einfügen | Coller | Incolla | Paste |
+| `kAusschneiden` | Ausschneiden | Couper | Tagliare | Cut |
+| `kKopieren` | Kopieren | Copier | Copiare | Copy |
+| `kEinfuegen` | Einfügen | Coller | Incollare | Paste |
 | `menu` | Menü | Menu | Menu | Menu |
-| `mBrowser` | Im Browser öffnen | Ouvrir dans le navigateur | Apri nel browser | Open in browser |
+| `mBrowser` | Im Browser öffnen | Ouvrir dans le navigateur | Aprire nel browser | Open in browser |
 | `mHilfe` | Hilfe | Aide | Aiuto | Help |
 | `mWillkommen` | Willkommen | Bienvenue | Benvenuto | Welcome |
 | `wZurueck` | Zurück | Retour | Indietro | Back |
 | `wWeiter` | Weiter | Suivant | Avanti | Next |
 | `wLos` | Los geht’s | C’est parti | Si parte | Let’s go |
 | `wNie` | Nicht mehr anzeigen | Ne plus afficher | Non mostrare più | Don’t show again |
-| `wBeispiel` | Beispiel ausprobieren | Essayer l’exemple | Prova l’esempio | Try the example |
+| `wBeispiel` | Beispiel ausprobieren | Essayer l’exemple | Provare l’esempio | Try the example |
 | `wSeite` | Seite {} | Page {} | Pagina {} | Page {} |
 | `mHilfeBald` | kommt später | à venir | in arrivo | coming soon |
 | `mWebseite` | maschera.ch | maschera.ch | maschera.ch | maschera.ch |
 | `mGithub` | Quellcode auf GitHub | Code source sur GitHub | Codice sorgente su GitHub | Source code on GitHub |
-| `mDownload` | Herunterladen | Télécharger | Scarica | Download |
-| `mFehler` | Fehler melden | Signaler un problème | Segnala un problema | Report an issue |
+| `mDownload` | Herunterladen | Télécharger | Scaricare | Download |
+| `mFehler` | Fehler melden | Signaler un problème | Segnalare un problema | Report an issue |
 | `mImpressum` | Impressum | Mentions légales | Note legali | Legal notice |
 | `mKontakt` | Kontakt | Contact | Contatto | Contact |
-| `finalKopieren` | Kopieren | Copier | Copia | Copy |
-| `vokHerunter` | Vokabular herunterladen | Télécharger le vocabulaire | Scarica il vocabolario | Download vocabulary |
-| `vokHoch` | Vokabular hochladen | Téléverser le vocabulaire | Carica il vocabolario | Upload vocabulary |
-| `tplSichern` | Speichern | Enregistrer | Salva | Save |
+| `finalKopieren` | Kopieren | Copier | Copiare | Copy |
+| `vokHerunter` | Vokabular herunterladen | Télécharger le vocabulaire | Scaricare il vocabolario | Download vocabulary |
+| `vokHoch` | Vokabular hochladen | Téléverser le vocabulaire | Caricare il vocabolario | Upload vocabulary |
+| `tplSichern` | Speichern | Enregistrer | Salvare | Save |
 | `tplWaehlen` | Vorlagen ({}) | Modèles ({}) | Modelli ({}) | Templates ({}) |
-| `tplSuchen` | Suchen … | Chercher … | Cerca … | Search … |
+| `tplSuchen` | Suchen … | Chercher … | Cercare … | Search … |
 | `tplNichts` | Keine Vorlage passt. | Aucun modèle ne correspond. | Nessun modello corrisponde. | No template matches. |
 | `tplLeer` | Noch keine lokale Vorlage gespeichert | Aucun modèle local enregistré | Nessun modello locale salvato | No local template saved yet |
 | `tplKaputt` | Die Vorlagendatei lässt sich nicht lesen (vorlagen.json). Neu speichern ersetzt sie. | Le fichier des modèles est illisible (vorlagen.json). Un nouvel enregistrement le remplace. | Il file dei modelli non è leggibile (vorlagen.json). Un nuovo salvataggio lo sostituisce. | The template file cannot be read (vorlagen.json). Saving again replaces it. |
 | `tplName` | Name der Vorlage | Nom du modèle | Nome del modello | Template name |
 | `tplWarnung` | Vorlagen liegen dauerhaft im Klartext auf der Platte. Keine Personendaten in eine Vorlage schreiben. | Les modèles restent en clair sur le disque. N'y écrivez pas de données personnelles. | I modelli restano in chiaro sul disco. Non scrivervi dati personali. | Templates stay in plain text on disk. Do not put personal data into a template. |
 | `tplWeg` | Vorlage «{}» löschen? | Supprimer le modèle « {} » ? | Eliminare il modello «{}»? | Delete template “{}”? |
-| `tplWegT` | Vorlage löschen | Supprimer le modèle | Elimina il modello | Delete template |
+| `tplWegT` | Vorlage löschen | Supprimer le modèle | Eliminare il modello | Delete template |
 | `tplGesichert` | Vorlage «{}» gespeichert. | Modèle « {} » enregistré. | Modello «{}» salvato. | Template “{}” saved. |
 | `tplFehler` | Vorlage nicht gespeichert: {} | Modèle non enregistré : {} | Modello non salvato: {} | Template not saved: {} |
 | `sichernWarnung` | Die Datei enthält {} Originalwerte im Klartext, also alles, was hier maskiert wurde. Sie liegt danach ungeschützt im Downloadordner. Sichern? | Le fichier contient {} valeurs originales en clair, soit tout ce qui a été masqué ici. Il restera sans protection dans le dossier de téléchargement. Enregistrer ? | Il file contiene {} valori originali in chiaro, cioè tutto ciò che è stato mascherato. Resterà senza protezione nella cartella dei download. Salvare? | The file holds {} original values in plain text, that is everything masked here. It will then sit unprotected in your downloads folder. Save? |
 | `vokGeladen` | {} Vokabulareinträge eingelesen. | {} entrées de vocabulaire chargées. | {} voci di vocabolario caricate. | {} vocabulary entries loaded. |
 | `vokKaputt` | Die Datei ist kein lesbares JSON. Nichts eingelesen. | Le fichier n'est pas du JSON lisible. Rien de chargé. | Il file non è JSON leggibile. Non caricato nulla. | The file is not readable JSON. Nothing loaded. |
-| `frageJa` | Weiter | Continuer | Continua | Continue |
-| `frageNein` | Abbrechen | Annuler | Annulla | Cancel |
-| `frageOk` | Übernehmen | Valider | Conferma | OK |
+| `frageJa` | Weiter | Continuer | Continuare | Continue |
+| `frageNein` | Abbrechen | Annuler | Annullare | Cancel |
+| `frageOk` | Übernehmen | Valider | Confermare | OK |
 | `neuladenFrage` | Wirklich neu laden? {} Vokabulareinträge gehen verloren. | Recharger vraiment ? {} entrées de vocabulaire seront perdues. | Ricaricare davvero? {} voci di vocabolario andranno perse. | Really reload? {} vocabulary entries will be lost. |
-| `verbindungWeg` | Keine Verbindung zum MASCHERA-Dienst. Die Anfrage kam nicht an. Nochmals versuchen; hilft das nicht, MASCHERA neu starten. | Pas de connexion au service MASCHERA. La requête n'est pas arrivée. Réessaie ; si cela ne suffit pas, redémarre MASCHERA. | Nessuna connessione al servizio MASCHERA. La richiesta non è arrivata. Riprova; se non basta, riavvia MASCHERA. | No connection to the MASCHERA service. The request did not arrive. Try again; if that does not help, restart MASCHERA. |
+| `verbindungWeg` | Keine Verbindung zum MASCHERA-Dienst. Die Anfrage kam nicht an. Nochmals versuchen; hilft das nicht, MASCHERA neu starten. | Pas de connexion au service MASCHERA. La requête n'est pas arrivée. Réessayez ; si cela ne suffit pas, redémarrez MASCHERA. | Nessuna connessione al servizio MASCHERA. La richiesta non è arrivata. Riprovi; se non basta, riavvii MASCHERA. | No connection to the MASCHERA service. The request did not arrive. Try again; if that does not help, restart MASCHERA. |
 | `httpFehler` | Der MASCHERA-Dienst hat die Anfrage abgelehnt (Fehler {status}). | Le service MASCHERA a refusé la requête (erreur {status}). | Il servizio MASCHERA ha rifiutato la richiesta (errore {status}). | The MASCHERA service refused the request (error {status}). |
 | `vokFalsch` | Die Datei enthält kein Objekt. Nichts eingelesen. | Le fichier ne contient pas d'objet. Rien de chargé. | Il file non contiene un oggetto. Non caricato nulla. | The file does not contain an object. Nothing loaded. |
 | `vokFremd` | Keine MASCHERA-Vokabulardatei. Nichts eingelesen. | Ce n'est pas un vocabulaire MASCHERA. Rien de chargé. | Non è un vocabolario MASCHERA. Non caricato nulla. | Not a MASCHERA vocabulary file. Nothing loaded. |
@@ -230,7 +232,7 @@ Quelle: `I18N` in `app/static/js/texte.js`. Hilfe und Impressum stehen in `app/s
 | `vokSchluessel` | Kein gültiger Platzhalter: {}. Nichts eingelesen. | Marqueur non valable : {}. Rien de chargé. | Segnaposto non valido: {}. Non caricato nulla. | Not a valid placeholder: {}. Nothing loaded. |
 | `vokWert` | Der Wert zu {} ist keine Zeichenkette. Nichts eingelesen. | La valeur de {} n'est pas une chaîne. Rien de chargé. | Il valore di {} non è una stringa. Non caricato nulla. | The value for {} is not a string. Nothing loaded. |
 | `vokText` | Der maskierte Text in der Datei ist keine Zeichenkette. | Le texte masqué du fichier n'est pas une chaîne. | Il testo mascherato nel file non è una stringa. | The masked text in the file is not a string. |
-| `bearbeiten` | Bearbeiten | Modifier | Modifica | Edit |
+| `bearbeiten` | Bearbeiten | Modifier | Modificare | Edit |
 | `bearbeitenFertig` | Fertig | Terminé | Fatto | Done |
 | `bearbeitenHilfe` | Text von Hand korrigieren. Platzhalter wie [FULLNAME_1] bitte stehen lassen. Sie werden am Ende zurückgewandelt. | Corriger le texte à la main. Laissez les marqueurs comme [FULLNAME_1] en place. Ils sont rétablis à la fin. | Correggere il testo a mano. Lasciare i segnaposto come [FULLNAME_1]. Vengono ripristinati alla fine. | Correct the text by hand. Leave placeholders such as [FULLNAME_1] in place. They are restored at the end. |
 | `phUnbekannt` | Diese Platzhalter kennt das Wörterbuch nicht: {liste}. Sie bleiben am Ende stehen. | Le dictionnaire ne connaît pas ces marqueurs : {liste}. Ils resteront tels quels. | Il dizionario non conosce questi segnaposto: {liste}. Resteranno invariati. | The dictionary does not know these placeholders: {liste}. They will stay as they are. |
@@ -241,7 +243,7 @@ Quelle: `I18N` in `app/static/js/texte.js`. Hilfe und Impressum stehen in `app/s
 | `bereitS` | Bereit | Prêt | Pronto | Ready |
 | `orig` | Originaltext | Texte original | Testo originale | Original text |
 | `masked` | Maskiert | Masqué | Mascherato | Masked |
-| `run` | Maskieren | Masquer | Maschera | Mask |
+| `run` | Maskieren | Masquer | Mascherare | Mask |
 | `fertig` | Finaler Text | Texte final | Testo finale | Final text |
 | `prompt` | Promptzusammenführung | Assemblage du prompt | Composizione del prompt | Prompt assembly |
 | `promptT` | Prompt | Prompt | Prompt | Prompt |
@@ -251,16 +253,16 @@ Quelle: `I18N` in `app/static/js/texte.js`. Hilfe und Impressum stehen in `app/s
 | `einst` | Einstellungen | Réglages | Impostazioni | Settings |
 | `hundertS` | Speichert nichts | Ne stocke rien | Non salva nulla | Stores nothing |
 | `hundertST` | Läuft nur im Arbeitsspeicher. Kein Dokument, kein Wörterbuch, kein Protokoll bleibt zurück. | Fonctionne uniquement en mémoire vive. Aucun document, dictionnaire ni journal n’est conservé. | Funziona solo in memoria. Nessun documento, dizionario o registro viene conservato. | Runs in memory only. No document, dictionary or log is kept. |
-| `spruch` | Maskiere deine Daten, bevor du sie mit anderen teilst! · Lokales Modell · DSG / GDPR | Masque tes données avant de les partager ! · Modèle local · LPD / RGPD | Maschera i tuoi dati prima di condividerli! · Modello locale · LPD / GDPR | Mask your data before you share it! · Local model · FADP / GDPR |
-| `spruch1` | Maskiere deine Daten, bevor du sie mit anderen teilst! | Masque tes données avant de les partager ! | Maschera i tuoi dati prima di condividerli! | Mask your data before you share it! |
+| `spruch` | Maskieren Sie Ihre Daten, bevor Sie sie mit anderen teilen! · Lokales Modell · DSG / GDPR | Masquez vos données avant de les partager ! · Modèle local · LPD / RGPD | Mascheri i Suoi dati prima di condividerli! · Modello locale · LPD / GDPR | Mask your data before you share it! · Local model · FADP / GDPR |
+| `spruch1` | Maskieren Sie Ihre Daten, bevor Sie sie mit anderen teilen! | Masquez vos données avant de les partager ! | Mascheri i Suoi dati prima di condividerli! | Mask your data before you share it! |
 | `spruch2` | Lokales Modell · DSG / GDPR | Modèle local · LPD / RGPD | Modello locale · LPD / GDPR | Local model · FADP / GDPR |
 | `laden` | Lokales KI-Modell wird geladen | Chargement du modèle local | Caricamento del modello locale | Loading the local model |
 | `keinStart` | Kein Server auf /api/zustand: {} | Aucun serveur sur /api/zustand : {} | Nessun server su /api/zustand: {} | No server on /api/zustand: {} |
 | `zeichenN` | (n) => n + " Zeichen" | (n) => n + " caractères" | (n) => n + " caratteri" | (n) => n + " characters" |
 | `eintraegeN` | (n) => n + " Einträge" | (n) => n + " entrées" | (n) => n + " voci" | (n) => n + " entries" |
-| `leer05` | Hier landet der fertige Text, sobald du das Vokabular einpflegst. | Le texte final apparaîtra ici dès que tu appliques le vocabulaire. | Il testo finale apparirà qui appena applichi il vocabolario. | The final text appears here once you apply the vocabulary. |
-| `leer02` | Noch nichts maskiert. Text in Spalte 1 einfügen und «Maskieren» drücken. | Rien de masqué. Colle un texte dans la colonne 1 puis presse « Masquer ». | Niente mascherato. Incolla un testo nella colonna 1 e premi «Maschera». | Nothing masked yet. Paste text into column 1 and press «Mask». |
-| `dropN` | Klicken oder Textdatei bzw. Mail hierher ziehen | Cliquer ou glisser ici un fichier texte ou un courriel | Clicca o trascina qui un file di testo o un’e-mail | Click or drop a text file or e-mail here |
+| `leer05` | Hier landet der fertige Text, sobald Sie das Vokabular einpflegen. | Le texte final apparaîtra ici dès que vous appliquez le vocabulaire. | Il testo finale apparirà qui appena applichi il vocabolario. | The final text appears here once you apply the vocabulary. |
+| `leer02` | Noch nichts maskiert. Text in Spalte 1 einfügen und «Maskieren» drücken. | Rien de masqué. Collez un texte dans la colonne 1 puis appuyez sur « Masquer ». | Niente mascherato. Incolli un testo nella colonna 1 e prema «Mascherare». | Nothing masked yet. Paste text into column 1 and press «Mask». |
+| `dropN` | Klicken oder Textdatei bzw. Mail hierher ziehen | Cliquer ou glisser ici un fichier texte ou un courriel | Clicchi o trascini qui un file di testo o un’e-mail | Click or drop a text file or e-mail here |
 | `dropGross` | Hier ablegen | Déposer ici | Rilascia qui | Drop here |
 | `dropT` | Unterstützt: PDF, DOCX, TXT, MD, LOG, CSV, JSON und Mails als EML, MSG oder MBOX. Ein Klick öffnet die Dateiauswahl. | Pris en charge : PDF, DOCX, TXT, MD, LOG, CSV, JSON et courriels EML, MSG ou MBOX. Un clic ouvre le choix de fichier. | Supportati: PDF, DOCX, TXT, MD, LOG, CSV, JSON ed e-mail EML, MSG o MBOX. Un clic apre la scelta del file. | Supported: PDF, DOCX, TXT, MD, LOG, CSV, JSON and e-mails as EML, MSG or MBOX. A click opens the file picker. |
 | `laeuft` | läuft … | en cours … | in corso … | running … |
@@ -268,13 +270,13 @@ Quelle: `I18N` in `app/static/js/texte.js`. Hilfe und Impressum stehen in `app/s
 | `lModell` | Fenster {} von {} | Fenêtre {} sur {} | Finestra {} di {} | Window {} of {} |
 | `lMaskieren` | Maskieren, Wörterbuch wird gebaut … | Masquage, création du glossaire … | Mascheratura, creazione del glossario … | Masking, building the glossary … |
 | `lRest` | noch etwa {} | encore environ {} | ancora circa {} | about {} left |
-| `drop` | Datei hierher ziehen oder wählen | Glisser un fichier ou choisir | Trascina un file o scegli | Drop a file or choose one |
+| `drop` | Datei hierher ziehen oder wählen | Glisser un fichier ou choisir | Trascini un file o scelga | Drop a file or choose one |
 | `portFehlt` | Kein Port angegeben. | Aucun port indiqué. | Nessuna porta indicata. | No port given. |
 | `verwerfenVok` | Wirklich fortfahren? {} Vokabulareinträge gehen verloren. | Continuer vraiment ? {} entrées de vocabulaire seront perdues. | Continuare davvero? {} voci di vocabolario andranno perse. | Really continue? {} vocabulary entries will be lost. |
 | `verwerfenText` | Wirklich fortfahren? Der Text in Spalte 1 geht verloren. | Continuer vraiment ? Le texte de la colonne 1 sera perdu. | Continuare davvero? Il testo nella colonna 1 andrà perso. | Really continue? The text in column 1 will be lost. |
-| `neuAlles` | Willst du wirklich neu beginnen? Alle Daten werden zurückgesetzt! | Veux-tu vraiment recommencer ? Toutes les données seront réinitialisées ! | Vuoi davvero ricominciare? Tutti i dati verranno azzerati! | Do you really want to start over? All data will be reset! |
+| `neuAlles` | Wollen Sie wirklich neu beginnen? Alle Daten werden zurückgesetzt! | Voulez-vous vraiment recommencer ? Toutes les données seront réinitialisées ! | Vuole davvero ricominciare? Tutti i dati verranno azzerati! | Do you really want to start over? All data will be reset! |
 | `beispiel` | Beispiel | Exemple | Esempio | Example |
-| `kopieren` | Kopieren | Copier | Copia | Copy |
+| `kopieren` | Kopieren | Copier | Copiare | Copy |
 | `kopiert` | Kopiert | Copié | Copiato | Copied |
 | `vokabular` | Vokabular | Vocabulaire | Vocabolario | Vocabulary |
 | `ohneModell` | OHNE MODELL: nur Prüfsummen und Muster. Namen, Daten und Adressen bleiben im Klartext. | SANS MODÈLE : seulement sommes de contrôle et motifs. Noms, dates et adresses restent en clair. | SENZA MODELLO: solo checksum e pattern. Nomi, date e indirizzi restano in chiaro. | NO MODEL: checksums and patterns only. Names, dates and addresses stay in the clear. |
@@ -283,7 +285,7 @@ Quelle: `I18N` in `app/static/js/texte.js`. Hilfe und Impressum stehen in `app/s
 | `hinweise.wortgrenzen` | {anzahl} Modellspannen lagen mitten in einem Wort und wurden auf Wortgrenzen gezogen. | {anzahl} segments du modèle tombaient au milieu d’un mot et ont été étendus aux limites de mots. | {anzahl} intervalli del modello cadevano dentro una parola e sono stati estesi ai confini di parola. | {anzahl} model spans fell inside a word and were extended to word boundaries. |
 | `hinweise.mehrere_nachrichten` | {anzahl} Nachrichten in der Datei. Nur die erste wird verarbeitet. | {anzahl} messages dans le fichier. Seul le premier est traité. | {anzahl} messaggi nel file. Viene elaborato solo il primo. | {anzahl} messages in the file. Only the first one is processed. |
 | `hinweise.vorlieben` | Aus den gespeicherten Vorlieben im Klartext: {tags} | D’après les préférences enregistrées, en clair : {tags} | Dalle preferenze salvate, in chiaro: {tags} | From the saved preferences, in the clear: {tags} |
-| `hinweise.ohne_woerterbuch` | Ohne Wörterbuch: keine Rückwandlung möglich. Übersehene Angaben bleiben trotzdem im Text, also vor dem Weitergeben prüfen. | Sans dictionnaire : aucun retour possible. Les données manquées restent dans le texte, vérifie avant de partager. | Senza dizionario: nessun ritorno possibile. I dati sfuggiti restano nel testo, controlla prima di condividere. | Without a dictionary: no way back. Anything missed stays in the text, so check before sharing. |
+| `hinweise.ohne_woerterbuch` | Ohne Wörterbuch: keine Rückwandlung möglich. Übersehene Angaben bleiben trotzdem im Text, also vor dem Weitergeben prüfen. | Sans dictionnaire : aucun retour possible. Les données manquées restent dans le texte, vérifiez avant de partager. | Senza dizionario: nessun ritorno possibile. I dati sfuggiti restano nel testo, controlli prima di condividere. | Without a dictionary: no way back. Anything missed stays in the text, so check before sharing. |
 | `hinweise.eigene_regeln` | Eigene Regeln angewendet ({anzahl}): {namen} | Règles personnelles appliquées ({anzahl}) : {namen} | Regole proprie applicate ({anzahl}): {namen} | Own rules applied ({anzahl}): {namen} |
 | `hinweise.schreibweise` | {platzhalter} unterscheidet sich von {treffer} nur in der Schreibweise. Nicht ersetzt. | {platzhalter} ne diffère de {treffer} que par la casse. Non remplacé. | {platzhalter} differisce da {treffer} solo per maiuscole e minuscole. Non sostituito. | {platzhalter} differs from {treffer} only in capitalisation. Not replaced. |
 | `hinweise.anhang_uebersprungen` | Anhang übersprungen: {name} | Pièce jointe ignorée : {name} | Allegato saltato: {name} | Attachment skipped: {name} |
@@ -294,6 +296,7 @@ Quelle: `I18N` in `app/static/js/texte.js`. Hilfe und Impressum stehen in `app/s
 | `hinweise.kein_rumpf` | kein Textrumpf gefunden | aucun corps de texte trouvé | nessun corpo di testo trovato | no text body found |
 | `hinweise.kodierung_gemischt` | Text als UTF-8 erklärt, mit einzelnen Bytes in einer anderen Kodierung; diese als Windows-1252 gelesen | Texte déclaré en UTF-8, avec quelques octets dans un autre codage ; ceux-ci lus en Windows-1252 | Testo dichiarato UTF-8, con alcuni byte in un’altra codifica; questi letti come Windows-1252 | Text declared as UTF-8 with a few bytes in another encoding; those read as Windows-1252 |
 | `hinweise.mail_tief` | Mail tiefer verschachtelt als {tiefe} Ebenen, Rest nicht gelesen | Courriel imbriqué sur plus de {tiefe} niveaux, le reste n’est pas lu | E-mail annidata su più di {tiefe} livelli, il resto non viene letto | E-mail nested deeper than {tiefe} levels, the rest is not read |
+| `hinweise.mail_innen_unlesbar` | Eine weitergeleitete Mail liess sich nicht entschlüsseln; ihr Inhalt ist nicht geprüft | Un courriel transféré n’a pas pu être décodé ; son contenu n’est pas vérifié | Un’e-mail inoltrata non si è potuta decodificare; il suo contenuto non è verificato | A forwarded e-mail could not be decoded; its content is not checked |
 | `hinweise.pdf_ohne_text` | kein Text im PDF. Vermutlich ein Scan. Ohne OCR sieht der Filter nichts, und ein leerer Befund heisst hier NICHT, dass keine Personendaten drin sind. | aucun texte dans le PDF. Probablement un scan. Sans OCR le filtre ne voit rien, et un résultat vide ne signifie PAS qu’il n’y a pas de données personnelles. | nessun testo nel PDF. Probabilmente una scansione. Senza OCR il filtro non vede nulla, e un esito vuoto NON significa che non ci siano dati personali. | no text in the PDF. Probably a scan. Without OCR the filter sees nothing, and an empty finding does NOT mean there is no personal data in it. |
 | `hinweise.pdf_seiten` | {anzahl} Seiten, Layout geht beim Auslesen verloren | {anzahl} pages, la mise en page est perdue à la lecture | {anzahl} pagine, il layout va perso in lettura | {anzahl} pages, layout is lost on reading |
 | `hinweise.pdf_anhaenge` | {anzahl} eingebettete Datei(en) NICHT gelesen | {anzahl} fichier(s) intégré(s) NON lu(s) | {anzahl} file incorporato/i NON letto/i | {anzahl} embedded file(s) NOT read |
@@ -331,7 +334,7 @@ Quelle: `I18N` in `app/static/js/texte.js`. Hilfe und Impressum stehen in `app/s
 | `meldungen.dienst_ohne_namen` | Dienst {nummer} hat keinen Namen. | Le service {nummer} n’a pas de nom. | Il servizio {nummer} non ha nome. | Service {nummer} has no name. |
 | `meldungen.dienst_schema` | Dienst {name}: nur https:// oder http://, nicht {adresse} | Service {name} : uniquement https:// ou http://, pas {adresse} | Servizio {name}: solo https:// o http://, non {adresse} | Service {name}: only https:// or http://, not {adresse} |
 | `meldungen.dienste_keine_liste` | Feld `dienste` ist keine Liste. | Le champ `dienste` n’est pas une liste. | Il campo `dienste` non è un elenco. | Field `dienste` is not a list. |
-| `meldungen.dienste_leer` | Mindestens ein Dienst ist nötig. Sonst weiss «Kopieren und öffnen» nicht, wohin. | Il faut au moins un service. Sinon « Copier et ouvrir » ne sait pas où aller. | Serve almeno un servizio, altrimenti «Copia e apri» non sa dove andare. | At least one service is needed. Otherwise “Copy and open” has nowhere to go. |
+| `meldungen.dienste_leer` | Mindestens ein Dienst ist nötig. Sonst weiss «Kopieren und öffnen» nicht, wohin. | Il faut au moins un service. Sinon « Copier et ouvrir » ne sait pas où aller. | Serve almeno un servizio, altrimenti «Copiare e aprire» non sa dove andare. | At least one service is needed. Otherwise “Copy and open” has nowhere to go. |
 | `meldungen.dienste_zu_viele` | Höchstens {hoechstens} Dienste. | {hoechstens} services au maximum. | Al massimo {hoechstens} servizi. | At most {hoechstens} services. |
 | `meldungen.einst_kein_objekt` | Kein Objekt. | Pas un objet. | Non è un oggetto. | Not an object. |
 | `meldungen.einstellungen_gespeichert` | Gespeichert. | Enregistré. | Salvato. | Saved. |
@@ -342,9 +345,10 @@ Quelle: `I18N` in `app/static/js/texte.js`. Hilfe und Impressum stehen in `app/s
 | `meldungen.feld_yaml` | Feld `yaml` fehlt oder ist kein Text. | Le champ `yaml` est absent ou n’est pas du texte. | Il campo `yaml` manca o non è testo. | Field `yaml` is missing or not text. |
 | `meldungen.fenster_kein_wahrheitswert` | Feld `eigenes_fenster` ist kein Wahrheitswert. | Le champ `eigenes_fenster` n’est pas un booléen. | Il campo `eigenes_fenster` non è un valore booleano. | Field `eigenes_fenster` is not a boolean. |
 | `meldungen.fremde_seite` | Anfrage von einer fremden Webseite abgelehnt. | Requête d’un site web étranger refusée. | Richiesta da un sito web estraneo rifiutata. | Request from a foreign website refused. |
+| `meldungen.sitzung_fehlt` | Anfrage ohne Sitzungsschlüssel abgelehnt. Bitte MASCHERA neu starten. | Requête sans clé de session refusée. Veuillez redémarrer MASCHERA. | Richiesta senza chiave di sessione rifiutata. Riavviare MASCHERA. | Request without session key refused. Please restart MASCHERA. |
 | `meldungen.format_unbekannt` | Format {endung} wird nicht gelesen. Möglich: {moeglich} | Le format {endung} n’est pas lu. Possible : {moeglich} | Il formato {endung} non viene letto. Possibili: {moeglich} | Format {endung} is not read. Possible: {moeglich} |
 | `meldungen.keine_datei` | Keine Datei erhalten. | Aucun fichier reçu. | Nessun file ricevuto. | No file received. |
-| `meldungen.mehrere_dateien` | Bitte nur eine Datei auf einmal. | Un seul fichier à la fois, s’il te plaît. | Un solo file alla volta, per favore. | Please send one file at a time. |
+| `meldungen.mehrere_dateien` | Bitte nur eine Datei auf einmal. | Un seul fichier à la fois, s’il vous plaît. | Un solo file alla volta, per favore. | Please send one file at a time. |
 | `meldungen.klartext_gelesen` | Diese Tags bleiben dauerhaft im Klartext. | Ces types restent durablement en clair. | Questi tipi restano permanentemente in chiaro. | These types stay in plain text permanently. |
 | `meldungen.klartext_gespeichert` | Gespeichert. Diese Tags bleiben dauerhaft im Klartext, auch in künftigen Dokumenten. | Enregistré. Ces types restent durablement en clair, dans les documents à venir également. | Salvato. Questi tipi restano permanentemente in chiaro, anche nei documenti futuri. | Saved. These types stay in plain text permanently, in future documents as well. |
 | `meldungen.nicht_gespeichert` | Nicht gespeichert. Die Datei im Einstellungsordner liess sich nicht schreiben. | Non enregistré. Le fichier du dossier de réglages n'a pas pu être écrit. | Non salvato. Impossibile scrivere il file nella cartella delle impostazioni. | Not saved. The file in the settings folder could not be written. |
@@ -355,7 +359,7 @@ Quelle: `I18N` in `app/static/js/texte.js`. Hilfe und Impressum stehen in `app/s
 | `meldungen.regeln_gelesen` | Wer die Regeln ändert, ändert das Messergebnis. | Modifier les règles, c’est modifier le résultat de mesure. | Chi cambia le regole cambia il risultato della misurazione. | Changing the rules changes the measured result. |
 | `meldungen.regeln_veraltete_schluessel` | Diese Regeldatei benutzt veraltete Schlüssel. Sie werden weiter gelesen oder übergangen: {umbenennungen} | Ce fichier de règles utilise des clés obsolètes. Elles restent lues ou sont ignorées : {umbenennungen} | Questo file di regole usa chiavi obsolete. Vengono ancora lette o ignorate: {umbenennungen} | This rule file uses outdated keys. They are still read or skipped: {umbenennungen} |
 | `meldungen.regeln_gespeichert` | Gespeichert. Das Messergebnis ändert sich damit. | Enregistré. Le résultat de mesure change en conséquence. | Salvato. Il risultato della misurazione cambia di conseguenza. | Saved. The measured result changes with it. |
-| `meldungen.neueste_begrenzt` | GitHub begrenzt gerade die Abfragen. Für dein Netz sind die 60 pro Stunde aufgebraucht. In einer Stunde nochmals versuchen, oder direkt auf die Download-Seite. | GitHub limite les requêtes en ce moment. Les 60 par heure de ton réseau sont épuisées. Réessaie dans une heure, ou va directement sur la page de téléchargement. | GitHub sta limitando le richieste. Le 60 all’ora della tua rete sono esaurite. Riprova tra un’ora, oppure vai direttamente alla pagina di download. | GitHub is limiting requests right now. Your network has used its 60 per hour. Try again in an hour, or go straight to the download page. |
+| `meldungen.neueste_begrenzt` | GitHub begrenzt gerade die Abfragen. Für Ihr Netz sind die 60 pro Stunde aufgebraucht. In einer Stunde nochmals versuchen, oder direkt auf die Download-Seite. | GitHub limite les requêtes en ce moment. Les 60 par heure de votre réseau sont épuisées. Réessayez dans une heure, ou allez directement sur la page de téléchargement. | GitHub sta limitando le richieste. Le 60 all’ora della Sua rete sono esaurite. Riprovi tra un’ora, oppure vada direttamente alla pagina di download. | GitHub is limiting requests right now. Your network has used its 60 per hour. Try again in an hour, or go straight to the download page. |
 | `meldungen.neueste_nicht_erreichbar` | GitHub ist nicht erreichbar: ohne Netz, oder der Server darf nicht hinaus. Die neueste Fassung steht auf der Download-Seite. | GitHub est injoignable : pas de réseau, ou le serveur n’a pas le droit de sortir. La version la plus récente se trouve sur la page de téléchargement. | GitHub non è raggiungibile: niente rete, oppure il server non può uscire. La versione più recente è nella pagina di download. | GitHub cannot be reached: no network, or the server may not go out. The newest version is on the download page. |
 | `meldungen.neueste_unlesbar` | GitHub hat geantwortet, aber ohne lesbare Fassungsnummer. Die neueste Fassung steht auf der Download-Seite. | GitHub a répondu, mais sans numéro de version lisible. La version la plus récente se trouve sur la page de téléchargement. | GitHub ha risposto, ma senza un numero di versione leggibile. La versione più recente è nella pagina di download. | GitHub answered, but without a readable version number. The newest version is on the download page. |
 | `meldungen.regeln_unlesbar` | Regeln nicht lesbar. Ein Feld hat die falsche Form. | Règles illisibles. Un champ n'a pas la bonne forme. | Regole illeggibili. Un campo ha la forma sbagliata. | Rules not readable. A field has the wrong form. |
@@ -398,10 +402,10 @@ Quelle: `I18N` in `app/static/js/texte.js`. Hilfe und Impressum stehen in `app/s
 | `meldungen.regel_muster_leer` | Regel «{id}»: das Muster trifft auch leeren Text (etwa ein \| am Ende oder ein *). Muster enger fassen. | Règle « {id} » : le motif correspond aussi à un texte vide (p. ex. un \| final ou un *). Le préciser. | Regola «{id}»: il modello corrisponde anche a un testo vuoto (p. es. un \| finale o un *). Renderlo più preciso. | Rule “{id}”: the pattern also matches empty text (such as a trailing \| or a *). Make it more specific. |
 | `meldungen.regel_art` | Regel «{id}»: die Art «{art}» gibt es nicht. Möglich: {moeglich} | Règle « {id} » : le type « {art} » n'existe pas. Possible : {moeglich} | Regola «{id}»: il tipo «{art}» non esiste. Possibile: {moeglich} | Rule “{id}”: the type “{art}” does not exist. Possible: {moeglich} |
 | `meldungen.regeln_doppelt` | Diese Regel-Kennungen stehen doppelt: {kennungen} | Ces identifiants de règle figurent deux fois : {kennungen} | Questi identificativi di regola compaiono due volte: {kennungen} | These rule identifiers appear twice: {kennungen} |
-| `meldungen.regel_platzhalter_vergeben` | Platzhalter schon vergeben: {platzhalter}. Wähle einen anderen Namen. | Espace réservé déjà utilisé : {platzhalter}. Choisis un autre nom. | Segnaposto già assegnato: {platzhalter}. Scegli un altro nome. | Placeholder already taken: {platzhalter}. Choose another name. |
+| `meldungen.regel_platzhalter_vergeben` | Platzhalter schon vergeben: {platzhalter}. Wählen Sie einen anderen Namen. | Espace réservé déjà utilisé : {platzhalter}. Choisissez un autre nom. | Segnaposto già assegnato: {platzhalter}. Scelga un altro nome. | Placeholder already taken: {platzhalter}. Choose another name. |
 | `meldungen.msg_ohne_olefile` | Outlook-Nachrichten (.msg) lassen sich hier nicht lesen. In Outlook «Speichern unter» → .eml wählen. | Les messages Outlook (.msg) ne peuvent pas être lus ici. Dans Outlook, « Enregistrer sous » → .eml. | I messaggi Outlook (.msg) non si possono leggere qui. In Outlook «Salva con nome» → .eml. | Outlook messages (.msg) cannot be read here. In Outlook choose “Save as” → .eml. |
 | `meldungen.pdf_ohne_pymupdf` | PDF lassen sich hier nicht lesen. Die PDF-Bibliothek fehlt. | Les PDF ne peuvent pas être lus ici. La bibliothèque PDF manque. | I PDF non si possono leggere qui. Manca la libreria PDF. | PDFs cannot be read here. The PDF library is missing. |
-| `meldungen.pdf_brotli` | Dieses PDF wird aus Sicherheitsgründen nicht geöffnet, weil es Brotli-Kompression nutzt. Speichere es mit einem PDF-Programm neu oder füge den Text direkt ein. | Ce PDF n'est pas ouvert pour des raisons de sécurité, car il utilise la compression Brotli. Enregistre-le à nouveau avec un programme PDF ou colle directement le texte. | Questo PDF non viene aperto per motivi di sicurezza, perché usa la compressione Brotli. Salvalo di nuovo con un programma PDF o incolla direttamente il testo. | This PDF is not opened for security reasons because it uses Brotli compression. Save it again with a PDF program or paste the text directly. |
+| `meldungen.pdf_brotli` | Dieses PDF wird aus Sicherheitsgründen nicht geöffnet, weil es Brotli-Kompression nutzt. Speichern Sie es mit einem PDF-Programm neu oder fügen Sie den Text direkt ein. | Ce PDF n'est pas ouvert pour des raisons de sécurité, car il utilise la compression Brotli. Enregistrez-le à nouveau avec un programme PDF ou collez directement le texte. | Questo PDF non viene aperto per motivi di sicurezza, perché usa la compressione Brotli. Lo salvi di nuovo con un programma PDF o incolli direttamente il testo. | This PDF is not opened for security reasons because it uses Brotli compression. Save it again with a PDF program or paste the text directly. |
 | `meldungen.docx_zu_gross` | Das Word-Dokument wäre ausgepackt {mb} MB gross; höchstens {hoechstens} MB werden gelesen. | Le document Word ferait {mb} Mo une fois décompressé ; au plus {hoechstens} Mo sont lus. | Il documento Word sarebbe di {mb} MB una volta decompresso; se ne leggono al massimo {hoechstens} MB. | The Word document would be {mb} MB unpacked; at most {hoechstens} MB are read. |
 | `meldungen.adresse_ungueltig` | Die Adresse enthält Zeichen, die in keinem Rechnernamen vorkommen. | L’adresse contient des caractères qui n’existent dans aucun nom d’hôte. | L’indirizzo contiene caratteri che non esistono in nessun nome host. | The address contains characters that occur in no host name. |
 | `meldungen.dienst_adresse_ungueltig` | Dienst {name}: Die Adresse hat keinen Rechnernamen. | Service {name} : l’adresse n’a pas de nom d’hôte. | Servizio {name}: l’indirizzo non ha un nome host. | Service {name}: the address has no host name. |
@@ -411,11 +415,11 @@ Quelle: `I18N` in `app/static/js/texte.js`. Hilfe und Impressum stehen in `app/s
 | `meldungen.docx_tief` | Das Word-Dokument ist tiefer als {tiefe} Ebenen verschachtelt und wird nicht gelesen. | Le document Word est imbriqué sur plus de {tiefe} niveaux et n’est pas lu. | Il documento Word è annidato su più di {tiefe} livelli e non viene letto. | The Word document is nested deeper than {tiefe} levels and is not read. |
 | `meldungen.datei_binaer` | Das ist keine Textdatei. Gelesen werden Text, Mail, PDF und Word (.docx). | Ce n’est pas un fichier texte. Sont lus : texte, courriel, PDF et Word (.docx). | Non è un file di testo. Si leggono testo, e-mail, PDF e Word (.docx). | This is not a text file. MASCHERA reads text, e-mail, PDF and Word (.docx). |
 | `meldungen.leser_abgebrochen` | Die Datei liess sich nicht lesen: der Leser brach ab (zu gross oder beschädigt). | Le fichier n’a pas pu être lu : le lecteur s’est arrêté (trop grand ou endommagé). | Il file non si è potuto leggere: il lettore si è interrotto (troppo grande o danneggiato). | The file could not be read: the reader stopped (too large or damaged). |
-| `meldungen.leser_zeit` | Die Datei wurde nach {sekunden} s nicht fertig gelesen. Ein beschädigter oder präparierter Inhalt hält den Leser fest. Speichere es mit einem PDF-Programm neu oder füge den Text direkt ein. | Le fichier n’a pas été lu en {sekunden} s. Un contenu endommagé ou préparé bloque le lecteur. Enregistre-le à nouveau avec un programme PDF ou colle le texte directement. | Il file non è stato letto entro {sekunden} s. Un contenuto danneggiato o preparato blocca il lettore. Salvalo di nuovo con un programma PDF o incolla direttamente il testo. | The file was not read within {sekunden} s. Damaged or crafted content holds the reader. Save it again with a PDF program or paste the text directly. |
+| `meldungen.leser_zeit` | Die Datei wurde nach {sekunden} s nicht fertig gelesen. Ein beschädigter oder präparierter Inhalt hält den Leser fest. Speichern Sie es mit einem PDF-Programm neu oder fügen Sie den Text direkt ein. | Le fichier n’a pas été lu en {sekunden} s. Un contenu endommagé ou préparé bloque le lecteur. Enregistrez-le à nouveau avec un programme PDF ou collez le texte directement. | Il file non è stato letto entro {sekunden} s. Un contenuto danneggiato o preparato blocca il lettore. Lo salvi di nuovo con un programma PDF o incolli direttamente il testo. | The file was not read within {sekunden} s. Damaged or crafted content holds the reader. Save it again with a PDF program or paste the text directly. |
 | `meldungen.pdf_zu_gross` | Das PDF wäre ausgepackt grösser als {hoechstens} MB und wird nicht gelesen. | Le PDF ferait plus de {hoechstens} Mo une fois décompressé et n’est pas lu. | Il PDF supererebbe {hoechstens} MB una volta decompresso e non viene letto. | The PDF would be larger than {hoechstens} MB when unpacked and is not read. |
 | `meldungen.docx_kaputt` | Keine lesbare .docx-Datei. Ältere .doc sind ein anderes Format. | Pas de fichier .docx lisible. Les anciens .doc sont un autre format. | Nessun file .docx leggibile. I vecchi .doc sono un altro formato. | Not a readable .docx file. Older .doc files are a different format. |
 | `meldungen.docx_ohne_dokument` | Kein Word-Dokument. Vermutlich .odt, .pptx oder .xlsx mit falscher Endung. | Pas un document Word. Sans doute un .odt, .pptx ou .xlsx mal nommé. | Non è un documento Word. Probabilmente .odt, .pptx o .xlsx con estensione sbagliata. | Not a Word document. Probably .odt, .pptx or .xlsx with the wrong extension. |
 | `meldungen.docx_xml` | Das Word-Dokument ist beschädigt: sein Inhalt ist kein lesbares XML. In Word oder LibreOffice öffnen und neu speichern. | Le document Word est endommagé : son contenu n’est pas du XML lisible. L’ouvrir dans Word ou LibreOffice et l’enregistrer à nouveau. | Il documento Word è danneggiato: il contenuto non è XML leggibile. Aprilo in Word o LibreOffice e salvalo di nuovo. | The Word document is damaged: its content is not readable XML. Open it in Word or LibreOffice and save it again. |
 | `meldungen.docx_dtd` | Das Word-Dokument enthält eine DTD; das kommt in echten Word-Dateien nicht vor und wird nicht gelesen. | Le document Word contient une DTD ; cela n'existe pas dans un vrai fichier Word et n'est pas lu. | Il documento Word contiene una DTD; nei veri file Word non esiste e non viene letto. | The Word document declares a DTD; real Word files never do, so it is not read. |
-| `meldungen.word_alt` | Das alte Word-Format (.doc) wird nicht gelesen. In Word oder LibreOffice als .docx speichern. | L'ancien format Word (.doc) n'est pas lu. Enregistre-le en .docx dans Word ou LibreOffice. | Il vecchio formato Word (.doc) non viene letto. Salvalo come .docx in Word o LibreOffice. | The old Word format (.doc) is not read. Save it as .docx in Word or LibreOffice. |
+| `meldungen.word_alt` | Das alte Word-Format (.doc) wird nicht gelesen. In Word oder LibreOffice als .docx speichern. | L'ancien format Word (.doc) n'est pas lu. Enregistrez-le en .docx dans Word ou LibreOffice. | Il vecchio formato Word (.doc) non viene letto. Lo salvi come .docx in Word o LibreOffice. | The old Word format (.doc) is not read. Save it as .docx in Word or LibreOffice. |
 | `leer` | Noch nichts maskiert. | Rien de masqué pour l’instant. | Niente mascherato finora. | Nothing masked yet. |

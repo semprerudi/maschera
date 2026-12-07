@@ -15,6 +15,12 @@
 # kennt nur PyPI — Vorschläge für torch sind mit Vorsicht zu lesen; die
 # Untergrenzen in den Listen bleiben Handarbeit, geprüft mit `pip-audit`.
 #
+# Seit 2.8.0 installieren die Bauwege nur aus `tools/paket/sperre/`. Ein
+# Vorschlag von Dependabot aendert die Listen, nicht die Sperrlisten: danach
+# `fish tools/paket/sperren.fish`, sonst bleibt die alte Fassung im Paket.
+# Sicherheitsluecken in einer gesperrten Fassung meldet der Routine-Check
+# (`pip-audit` gegen die Sperrlisten).
+#
 # `docker` für `tools/paket/Dockerfile`. Das Basisabbild bleibt bewusst bei
 # Python 3.13: nur Patch-Fassungen werden vorgeschlagen. Ein Wechsel auf
 # eine neuere Python ist eine Entscheidung des Maintainers, kein Vorschlag
@@ -41,9 +47,14 @@ updates:
     # PyMuPDF steht seit 2.5.1 in `requirements-pdf.txt` und wird mit
     # --no-deps installiert; ab 2.0 kaeme sonst onnxruntime mit (EN-029,
     # EN-033). Ein Sprung auf 3 ist eine Entscheidung, kein Vorschlag.
+    # Unter `tools/paket/` steht PyMuPDF nur in der Intel-Liste
+    # (`requirements-pdf-macos-intel.txt`, genau 1.28.2): ab 2.0 gibt es kein
+    # Rad fuer macOS x86_64, nur das Quellpaket. Der Vorschlag auf 2.2 vom
+    # 5.12.2026 haette den Intel-Bau gebrochen. Die Brotli-Korrektur von 2.2
+    # kommt ueber `requirements-pdf.txt` in der Wurzel.
     ignore:
       - dependency-name: "pymupdf"
-        versions: [">=3"]
+        versions: [">=2"]
       # Das Mac-Paket fuer Intel (`requirements-macos-intel.txt`): ab 1.24
       # liefert onnxruntime keine x86_64-Raeder fuer macOS mehr (23.11.2026).
       - dependency-name: "onnxruntime"

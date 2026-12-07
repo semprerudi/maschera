@@ -48,6 +48,16 @@ const ATTRAPPE_GRUPPEN = (() => {
   }
   return out;
 })();
+// Haeufige Tags und Farben des Packs, wie `/api/tags` sie liefert (seit
+// 2.8.0). Gelesen aus `packs/ch/oberflaeche.yaml`, nicht abgeschrieben.
+const ATTRAPPE_OBERFLAECHE = (() => {
+  const roh = fs.readFileSync(path.join(WURZEL, "packs/ch/oberflaeche.yaml"), "utf8");
+  const h = roh.match(/^haeufig: \[([^\]]*)\]/m);
+  const farben = {};
+  const block = roh.slice(roh.indexOf("\nfarben:\n"));
+  for (const m of block.matchAll(/^  ([A-Z0-9_]+): ([a-z0-9_]+)$/gm)) farben[m[1]] = m[2];
+  return { haeufig: h ? h[1].split(",").map((x) => x.trim()).filter(Boolean) : [], farben };
+})();
 const HTML = fs.readFileSync(
   path.join(WURZEL, "app/static/index.html"), "utf8");
 
@@ -354,7 +364,9 @@ global.fetch = async (url, opt) => {
   if (u.includes("tags")) {
     // Seit 2.7.0 mit `gruppen`: die Oberflaeche ordnet nur noch, was der
     // Pack ihr sagt (Punkt 26).
-    return { ok: true, json: async () => ({ gruppen: ATTRAPPE_GRUPPEN, tags: [
+    // Seit 2.8.0 auch `haeufig` und `farbe` je Tag aus dem Pack.
+    return { ok: true, json: async () => ({ gruppen: ATTRAPPE_GRUPPEN,
+      haeufig: ATTRAPPE_OBERFLAECHE.haeufig, tags: [
       { tag: "DATE", bezeichnung: "Datum", gruppe: "verfahren",
         bspd: false, aktion: "mask" },
       { tag: "FULLNAME", bezeichnung: "Nachname", gruppe: "person",
@@ -365,7 +377,9 @@ global.fetch = async (url, opt) => {
         bspd: true, aktion: "mask" },
       { tag: "CANTON", bezeichnung: "Kanton", gruppe: "nurerkannt",
         bspd: false, aktion: "tag_only" },
-    ] }) };
+      { tag: "ORG", bezeichnung: "Organisation", gruppe: "verfahren",
+        bspd: false, aktion: "mask" },
+    ].map((e) => ({ ...e, farbe: ATTRAPPE_OBERFLAECHE.farben[e.tag] || null })) }) };
   }
   if (u.includes("vorlieben")) {
     if ((opt || {}).method === "PUT") {
@@ -801,7 +815,28 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     .filter((k) => String(k.id || "").endsWith("h4"));
   pruefe(ueberschriften.length >= 2,
          `${ueberschriften.length} Gruppen gezeichnet, mindestens 2 erwartet`);
-  if (!fehler) console.log("   OK   Regeln geladen, CANTON gesperrt");
+  // G13 (Gegenpruefung 5.12.2026): ORG im Klartext laesst Namen offen,
+  // die das Modell in einen ORG-Treffer zieht. Erst fragen; ein Nein
+  // speichert nichts, ein Ja speichert ORG.
+  const org = wolke.find((k) => text(k).includes(" ORG "));
+  pruefe(org && (org._h.click || []).length > 0, "ORG hat keinen Schalter");
+  if (org) {
+    bestaetigt = false; letzteFrage = null; letzteAnfrage = null;
+    for (const f of org._h.click) await f({});
+    await new Promise((r) => setTimeout(r, 30));
+    pruefe(letzteFrage && letzteFrage.includes("ORG")
+           && letzteFrage.includes("lesbar"),
+           `ORG im Klartext ohne Hinweis auf lesbare Namen: ${letzteFrage}`);
+    pruefe(letzteAnfrage === null || !String(letzteAnfrage.url).includes("vorlieben"),
+           "nach Nein trotzdem gespeichert");
+    bestaetigt = true; letzteAnfrage = null;
+    for (const f of org._h.click) await f({});
+    await new Promise((r) => setTimeout(r, 30));
+    pruefe(letzteAnfrage && String(letzteAnfrage.url).includes("vorlieben")
+           && JSON.parse(letzteAnfrage.opt.body).klartext.includes("ORG"),
+           "nach Ja wird ORG nicht gespeichert");
+  }
+  if (!fehler) console.log("   OK   Regeln geladen, CANTON gesperrt, ORG nur nach Hinweis");
 
   console.log("13. Abgelehnte Regeln werden GEMELDET, nicht verschluckt");
   // ⚠️ Der Server laesst die bestehende Datei unberuehrt, wenn er ablehnt.
@@ -1134,7 +1169,22 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     const JS = OQ.text(WURZEL);
     pruefe(!/const TAG_GRUPPEN = \{\s*\w+:/.test(JS),
            "die Oberflaeche fuehrt wieder eine eigene Gruppentabelle");
-    if (fehler === vorher) console.log(`   OK   ${zugeordnet.length} Tags, ${ATTRAPPE_GRUPPEN.length} Gruppen vom Pack, keiner doppelt`);
+    // Seit 2.8.0 (Gemini Ge4): auch «Haeufig» und die eigenen Farben kommen
+    // vom Pack. Im Skript steht kein Tagname mehr als Schluessel.
+    pruefe(JSON.stringify(M.FREQUENT) === JSON.stringify(ATTRAPPE_OBERFLAECHE.haeufig)
+           && M.FREQUENT.length >= 5,
+           `«Haeufig» kommt nicht vom Pack: ${JSON.stringify(M.FREQUENT)}`);
+    pruefe(M.FARBE_VON.AHVN13 === "ahvn13" && M.FARBE_VON.FULLNAME === "fullname",
+           `eigene Farben kommen nicht vom Pack: ${JSON.stringify(M.FARBE_VON)}`);
+    pruefe(!/const FREQUENT = \[\s*"/.test(JS)
+           && !/const TYPE_COLORS = \{[^}]*\b[A-Z][A-Z0-9_]{2,}\s*:/.test(JS),
+           "grund.js fuehrt wieder Tagnamen in FREQUENT oder TYPE_COLORS");
+    const paletten = new Set([...JS.slice(JS.indexOf("const TYPE_COLORS = {"))
+      .slice(0, 2000).matchAll(/^\s+([a-z0-9_]+):\s+\["var/gm)].map((m) => m[1]));
+    const ohne = Object.values(ATTRAPPE_OBERFLAECHE.farben).filter((f) => !paletten.has(f));
+    pruefe(Object.keys(ATTRAPPE_OBERFLAECHE.farben).length >= 5 && ohne.length === 0,
+           `oberflaeche.yaml nennt Paletten, die grund.js nicht kennt: ${ohne}`);
+    if (fehler === vorher) console.log(`   OK   ${zugeordnet.length} Tags, ${ATTRAPPE_GRUPPEN.length} Gruppen, «Haeufig» und Farben vom Pack`);
   }
 
   console.log("27. Der gewaehlte Dienst wird sofort gemerkt");
@@ -2447,6 +2497,28 @@ console.log("1. Alle Knoepfe sind verdrahtet");
            "die Oberflaeche weiss nicht, wo sie laeuft");
     pruefe(/e\.selbst \? imEigenenFenster\(\)/.test(js),
            "der Eintrag `selbst` haengt nicht am eigenen Fenster");
+    // Seit 2.8.0 (Sitzungsschluessel, Qwen G8): im Fenster mit Bruecke ist
+    // «Im Browser oeffnen» ein Knopf, der Python fragt, und KEIN Verweis auf
+    // die eigene Adresse. Der Verweis oeffnete eine Seite ohne Schluessel,
+    // deren jede Aktion mit 403 endet.
+    {
+      const vorherPw = window.pywebview;
+      const vorherAdr = M.zustand.adressen;
+      let gerufen = 0;
+      window.pywebview = { api: { im_browser() { gerufen++; return Promise.resolve(); } } };
+      M.zustand.adressen = [{ schluessel: "mBrowser", bild: "hinaus", selbst: true }];
+      M.zeichneBurger();
+      const eintraege = document.getElementById("burgermenu")._kinder;
+      const knoepfe = eintraege.filter((k) => k.id === "_neu_button");
+      const verweise = eintraege.filter((k) => k.id === "_neu_a");
+      pruefe(knoepfe.length === 1 && verweise.length === 0,
+             "«Im Browser oeffnen» ist im Fenster wieder ein Verweis auf die eigene Adresse");
+      if (knoepfe.length === 1) (knoepfe[0]._h.click || []).forEach((f) => f({}));
+      pruefe(gerufen === 1, "der Knopf ruft die Bruecke nicht");
+      window.pywebview = vorherPw;
+      M.zustand.adressen = vorherAdr;
+      M.zeichneBurger();
+    }
 
     // ⚠️ JEDER EINTRAG TRAEGT EIN ZEICHEN. Ein leerer Kasten im Menue ist
     // die Sorte Fehler, die niemand meldet und die alle sehen. Geprueft wird
@@ -3576,8 +3648,10 @@ console.log("1. Alle Knoepfe sind verdrahtet");
         [...roh.matchAll(/(--[a-z0-9_-]+)\s*:/g)].map((m) => m[1]));
       const gezeigt = [...jsRoh.matchAll(/var\((--ph-[a-z0-9_-]+|--gr-[a-z0-9-]+|--manuell|--muster)\)/g)]
         .map((m) => m[1]);
-      pruefe(gezeigt.length >= 72,
-             `nur ${gezeigt.length} Farbverweise im Skript, 72+ erwartet`);
+      // 66 seit 2.8.0: die Paletten stehen einmal je Name, nicht mehr je
+      // Tag (ZIPCODE und IBAN teilten sich eine; Ge4).
+      pruefe(gezeigt.length >= 66,
+             `nur ${gezeigt.length} Farbverweise im Skript, 66+ erwartet`);
       const fehlend = [...new Set(gezeigt)].filter((n) => !imBlatt.has(n));
       pruefe(fehlend.length === 0,
              "das Skript zeigt auf Marken, die es im Blatt nicht gibt: "
@@ -5328,6 +5402,12 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     pruefe(/MASCHERA 2\.6\.0/.test(info) && /AppImage/.test(info) && /ch-v71f/.test(info),
            "Systeminfo unvollstaendig: " + info);
     pruefe(!/opt|erfunden/.test(info), "Systeminfo traegt einen Pfad: " + info);
+    // Ge24 (seit 2.8.0): die letzten Fehler stehen darin, ohne Liste keine Zeile.
+    const infoE = M.systeminfoText({ version: "2.6.0", ereignisse: [
+      { zeit: "14:02:11", schluessel: "datei_unlesbar", art: "ValueError" }] });
+    pruefe(/Letzte Fehler:\n  14:02:11 datei_unlesbar \(ValueError\)/.test(infoE),
+           "Systeminfo nennt die letzten Fehler nicht: " + infoE);
+    pruefe(!/Letzte Fehler/.test(info), "Systeminfo nennt Fehler, obwohl keine gemeldet sind");
     const adr = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "app", "static", "adressen.json"), "utf8"));
     // Seit 2.7.0 im Dialog «Fehler melden». Die Systeminfo geht NICHT in die
     // Adresse: nichts verlaesst den Rechner, bevor die Meldung abgeschickt ist.
@@ -5350,6 +5430,8 @@ console.log("1. Alle Knoepfe sind verdrahtet");
            "das Vorlagenmenue zeigt eine kaputte Datei nicht an");
     pruefe(/v\.kaputt === true[\s\S]{0,160}klartextKaputt/.test(js99),
            "die Einstellungen zeigen eine kaputte Klartextdatei nicht an");
+    pruefe(/d\.kaputt === true[\s\S]{0,200}einstKaputt/.test(js99),
+           "die Einstellungen zeigen eine kaputte einstellungen.json nicht an");
     // Seit 2.7.0: Kacheln untereinander hoechstens Hochformat 3 zu 5, und 01
     // zeigt nach dem Maskieren den gestrafften Text des Servers.
     const css99 = fs.readFileSync(path.join(__dirname, "..", "app", "static", "maschera.css"), "utf8");
@@ -5391,7 +5473,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     const mu = al === null ? null : /set -l ui_neu \(string match -r '([^']+)'/.exec(al);
     pruefe(al === null || mu, "ausliefern.fish: Muster ui_neu nicht gefunden");
     if (mu) {
-      const re = new RegExp(mu[1].replace(/\(\?:/g, "(?:"));
+      const re = new RegExp(mu[1]);
       for (const p of OQ.dateien(WURZEL)) {
         const rel = path.relative(WURZEL, p).split(path.sep).join("/");
         pruefe(re.test(rel), `ausliefern.fish zaehlt ${rel} nicht als Oberflaeche`);

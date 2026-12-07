@@ -108,7 +108,7 @@ def ersetze(d: dict, paare: list[tuple[str, str]]) -> tuple[dict, list[str]]:
 
     # Gegenprobe: jede Spanne muss noch dasselbe umschliessen wie vorher —
     # ausser sie enthielt einen ersetzten Wert.
-    for s, alt_wert in zip(spans, vorher):
+    for s, alt_wert in zip(spans, vorher, strict=False):
         neu_wert = text[s["start"]:s["end"]]
         if neu_wert == alt_wert:
             continue

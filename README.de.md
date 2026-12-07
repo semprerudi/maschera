@@ -5,9 +5,9 @@
   <img src="docs/bilder/logo-hell.png" alt="MASCHERA" height="80">
 </picture>
 
-### Kostenlose Maskierung von Personendaten in Schweizer Dokumenten, auf deinem eigenen Gerät.
+### Kostenlose Maskierung von Personendaten in Schweizer Dokumenten, auf Ihrem eigenen Gerät.
 
-[English](README.md) · **Deutsch**
+[English](README.md) · **Deutsch** · [Français](https://www.maschera.ch/fr/) · [Italiano](https://www.maschera.ch/it/)
 
 <p>
 <img src="https://img.shields.io/badge/Tags-47-1f5f3d" alt="47 Tags">
@@ -39,7 +39,7 @@ Dokumenten maskiert: auf dem eigenen Gerät, auf der CPU, ohne GPU und
 im Betrieb ohne Netz.** Vier Sprachen: Deutsch, Französisch,
 Italienisch, Englisch.
 
-Du hast ein Schreiben, einen Mailverlauf oder ein PDF und willst ein
+Sie haben ein Schreiben, einen Mailverlauf oder ein PDF und wollen ein
 KI-Werkzeug darüber fragen, aber die Namen, AHV-Nummern und Adressen
 sollen nicht mit. MASCHERA ersetzt sie durch Platzhalter:
 
@@ -47,27 +47,32 @@ sollen nicht mit. MASCHERA ersetzt sie durch Platzhalter:
     AHV 756.1234.5678.97             ->   AHV [AHVN13_1]
     Lindenstrasse 12, 3011 Bern      ->   [STREET_1] [BUILDINGNUM_1], [ZIPCODE_1] [CITY_1]
 
-Den maskierten Text gibst du dem Dienst deiner Wahl. Die Antwort fügst du
+Den maskierten Text geben Sie dem Dienst Ihrer Wahl. Die Antwort fügen Sie
 zurück ein, und MASCHERA setzt die echten Werte wieder ein.
+
+<p align="center">
+  <img src="docs/bilder/demo-de.gif" width="960" alt="Ein erfundener Brief wird maskiert, mit einer Vorlage als Prompt verschickt, und die Antwort kommt mit den echten Werten zurück">
+</p>
 
 Gedacht für alle, die mit Schweizer Dokumenten arbeiten: Verwaltungen von
 Bund, Kantonen und Gemeinden, Unternehmen, Kanzleien, Vereine und
 Privatpersonen. Nützlich überall, wo das Datenschutzgesetz (DSG/revDSG)
-oder die DSGVO gilt: Personendaten bleiben aus dem Text, den du
-weitergibst. Die eigene Kontrolle ersetzt das nicht.
+oder die DSGVO gilt: Was MASCHERA findet, bleibt aus dem Text, den Sie
+weitergeben. Die eigene Kontrolle ersetzt das nicht (siehe die Messungen
+weiter unten).
 
-**Die Erkennung läuft vollständig auf deinem Gerät.** Im Betrieb wird
+**Die Erkennung läuft vollständig auf Ihrem Gerät.** Im Betrieb wird
 nichts nachgeladen und nichts gesendet, auch keine Schriften, keine
 Symbole, keine Statistik. Einen Endpunkt, der Text verschickt, gibt es
 nicht und wird es nicht geben; der Weg nach draussen führt immer über
-deine Zwischenablage.
+Ihre Zwischenablage.
 
 ⚠️ **Das Modell ist 1,2 GB gross, und es gibt zwei Zuschnitte.** Die
 AppImage, der Windows-Installer, beide Mac-Pakete und das Docker-Abbild
 tragen es mit: herunterladen,
 starten, fertig. Das Flatpak holt es **einmal beim ersten
-Start**: aus einer benannten Quelle, mit Prüfsumme, und erst nachdem du
-zugestimmt hast. Wer gerade kein WLAN hat, lehnt ab und holt es ein
+Start**: aus einer benannten Quelle, mit Prüfsumme, und erst nachdem Sie
+zugestimmt haben. Wer gerade kein WLAN hat, lehnt ab und holt es ein
 andermal. **Danach ist beides gleich offline.**
 
 *maschera* ist italienisch für **Maske** und trägt die Landeskennung
@@ -143,17 +148,17 @@ schwieriger. Deshalb gibt es die zweite Messung.
 **Die echten Dokumente** sind neun Schreiben, in denen jede
 Personenangabe von Hand markiert ist. Weil sie echte Personendaten
 enthalten, werden sie nicht veröffentlicht. Diese Zahl kann niemand
-nachprüfen. Sie ist aber die ehrlichste. Wie du eigene Testdokumente
-anlegst: `specs/09_evaluation.md`.
+nachprüfen. Sie ist aber die ehrlichste. Wie Sie eigene Testdokumente
+anlegen: `specs/09_evaluation.md`.
 
 ⚠️ **Neun Dokumente sind wenig.** Unterscheiden sich zwei Modelle in der
 Gesamtnote um weniger als etwa 0,06, ist das bei so wenigen Dokumenten
 Zufall und keine Verbesserung.
 
-**Was das für dich heisst:** In echten Dokumenten bleibt gut ein Prozent
-der Personenangaben sichtbar, nicht null. MASCHERA nimmt dir die Arbeit
-ab, nicht die Verantwortung: **sieh den maskierten Text an, bevor du ihn
-weitergibst.** Dafür zeigt Bereich 02 jede Fundstelle farbig, mit ihrer
+**Was das für Sie heisst:** In echten Dokumenten bleibt gut ein Prozent
+der Personenangaben sichtbar, nicht null. MASCHERA nimmt Ihnen die Arbeit
+ab, nicht die Verantwortung: **sehen Sie den maskierten Text an, bevor Sie ihn
+weitergeben.** Dafür zeigt Bereich 02 jede Fundstelle farbig, mit ihrer
 Herkunft.
 
 ⚠️ **Zu viel verdeckt ist kein Leck.** Ein Wort zu viel verdeckt macht den
@@ -250,16 +255,16 @@ Start geholt?**
 | | Paket | Modell | Für wen |
 |---|---|---|---|
 | **AppImage** | rund 1,7 GB | fährt mit | eine einzige ausführbare Datei; keine Installation, keine Abhängigkeiten |
-| **Flatpak** | rund 0,3 GB, dazu die KDE-Laufzeit von Flathub | wird geholt, 1,2 GB | Debian, Ubuntu, Fedora, openSUSE, Arch, überall, wo Flatpak läuft |
-| **Windows-Installer** | rund 1,4 GB | fährt mit | Windows 11, 64 Bit; installiert ohne Administratorrechte |
-| **macOS-Abbild, Apple-Chip** | rund 1,4 GB | fährt mit | Macs mit Apple-Chip, ab macOS 14 Sonoma; nicht signiert |
+| **Flatpak** | rund 0,4 GB, dazu die KDE-Laufzeit von Flathub | wird geholt, 1,2 GB | Debian, Ubuntu, Fedora, openSUSE, Arch, überall, wo Flatpak läuft |
+| **Windows-Installer** | rund 1,5 GB | fährt mit | Windows 11, 64 Bit; installiert ohne Administratorrechte |
+| **macOS-Abbild, Apple-Chip** | rund 1,5 GB | fährt mit | Macs mit Apple-Chip, ab macOS 14 Sonoma; nicht signiert |
 | **macOS-Abbild, Intel** | rund 1,2 GB | fährt mit, als ONNX | Intel-Macs ab macOS 13.4 Ventura; nicht signiert |
 | **Docker** | rund 4,2 GB | fährt mit | Betrieb als Dienst; Oberfläche im Browser |
 
 Wird das Modell geholt, **fragt der erste Start vorher**: er nennt
 Quelle, Grösse und Ziel, und «Später» schliesst die Anwendung wieder,
 ohne etwas zu laden. Danach läuft alles ohne Netz. Die eine Ausnahme
-wählst du selbst: «Nach Updates suchen» im Menü fragt GitHub einmal nach
+wählen Sie selbst: «Nach Updates suchen» im Menü fragt GitHub einmal nach
 der neuesten Fassungsnummer, sonst nichts, und nie ohne diesen Klick.
 
 AppImage und Flatpak bringen ihre eigenen Bibliotheken mit und sind
@@ -288,7 +293,7 @@ Informationen» → «Trotzdem ausführen».
 
 Unter macOS `MASCHERA-latest-arm64.dmg` (Apple-Chip) oder
 `MASCHERA-latest-x86_64.dmg` (Intel) öffnen und `MASCHERA` in *Programme* ziehen.
-Welches du brauchst: Apple-Menü → *Über diesen Mac*. Steht dort «Chip», ist es
+Welches Sie brauchen: Apple-Menü → *Über diesen Mac*. Steht dort «Chip», ist es
 ein Apple-Chip, steht «Prozessor», ein Intel. Intel-Macs mit Ventura 13.0 bis 13.3
 zuerst über *Softwareupdate* aktualisieren. Die App ist nicht signiert, und neuere macOS-Fassungen
 lassen sie sich nicht per Rechtsklick öffnen. Einmal in *Terminal* die
@@ -305,6 +310,12 @@ Arbeitsspeicher. Stand Dezember 2026 kündigt GitHub
 Baumaschinen für Intel-Macs bis etwa August 2027 an; fallen sie weg, kann dieses
 Paket enden.
 
+Für PDF trägt das Intel-Paket eine ältere PyMuPDF (1.28.2), weil es die neue Fassung
+für Intel-Macs nicht gibt. Darin sind zwei bekannte Lücken nicht geschlossen
+(CVE-2026-111497, CVE-2026-112036). MASCHERA weist PDF mit dem betroffenen Filter vorher
+ab und liest jedes PDF in einem eigenen Prozess mit Zeitgrenze. Öffnen Sie auf einem
+Intel-Mac trotzdem nur PDF, deren Herkunft Sie kennen.
+
 Das Paket für Apple-Chips ist bisher auf einem Mac getestet, auch «Kopieren und …
 öffnen»; das Intel-Paket bisher nur im Bau auf GitHub. Nachrichten aus Apple Mail lassen sich nicht direkt ins Fenster ziehen
 (Mail übergibt keine Datei); zuerst auf den Schreibtisch ziehen, dann hinein.
@@ -315,7 +326,7 @@ Ein fertiges Abbild, rund 4,2 GB, das Modell fährt mit:
 
 ```sh
 docker run -d --name maschera -p 127.0.0.1:4141:4141 \
-    ghcr.io/semprerudi/maschera:2.7.0
+    ghcr.io/semprerudi/maschera:2.8.0
 ```
 
 Danach im Browser `http://127.0.0.1:4141` öffnen. Der Server speichert
@@ -334,8 +345,8 @@ und prüfen:
 sha256sum -c --ignore-missing SHA256SUMS
 ```
 
-Unter macOS gibt `shasum -a 256 MASCHERA-latest-arm64.dmg` (oder `…-x86_64.dmg`) die Summe aus, die du
-mit der passenden Zeile in `SHA256SUMS` vergleichst.
+Unter macOS gibt `shasum -a 256 MASCHERA-latest-arm64.dmg` (oder `…-x86_64.dmg`) die Summe aus, die Sie
+mit der passenden Zeile in `SHA256SUMS` vergleichen.
 
 Ab 2.7.0 ist `SHA256SUMS` selbst vom Release-Ablauf signiert (ohne eigenen Schlüssel,
 mit cosign). Wer die Signatur prüft, prüft damit alle Pakete darin:
@@ -348,32 +359,44 @@ cosign verify-blob --bundle SHA256SUMS.sigstore.json \
 ```
 
 Das Docker-Abbild ist ab 1.0.2 signiert (ohne eigenen Schlüssel, mit
-[cosign](https://github.com/sigstore/cosign)); 1.0.1 ist es nicht. Die Signatur
-gehört zur `noreply`-Adresse des GitHub-Kontos, derselben wie auf den Commits:
+[cosign](https://github.com/sigstore/cosign)); 1.0.1 ist es nicht. Welcher Befehl gilt, hängt von
+der Fassung des Abbilds ab; setzen Sie sie für `X.Y.Z` ein (`:latest` ist immer das
+neueste Release, siehe den letzten Befehl). Die ersten Abbilder sind von Hand
+signiert, gebunden an die `noreply`-Adresse des GitHub-Kontos, dieselbe wie auf den
+Commits:
 
 ```sh
-cosign verify ghcr.io/semprerudi/maschera:latest \
+cosign verify ghcr.io/semprerudi/maschera:X.Y.Z \
     --certificate-identity 30689933+semprerudi@users.noreply.github.com \
     --certificate-oidc-issuer https://github.com/login/oauth
 ```
 
 Neuere Abbilder signiert der Workflow des Repositorys
-(`.github/workflows/abbild-signieren.yml`) statt einer Hand am PC. Sie prüfst du
+(`.github/workflows/abbild-signieren.yml`) statt einer Hand am PC. Diese prüfen Sie
 mit der Identität des Workflows:
 
 ```sh
-cosign verify ghcr.io/semprerudi/maschera:latest \
+cosign verify ghcr.io/semprerudi/maschera:X.Y.Z \
     --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/abbild-signieren.yml@refs/heads/main \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
 Ab 2.1.1 baut und signiert der Release-Workflow (`.github/workflows/release.yml`)
-das Abbild, sobald eine Fassung getaggt wird. Diese prüfst du mit dem Tag in der
-Identität:
+das Abbild, sobald eine Fassung getaggt wird, `:latest` eingeschlossen. Diese prüfen
+Sie mit dem Tag in der Identität:
 
 ```sh
-cosign verify ghcr.io/semprerudi/maschera:2.7.0 \
-    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v2.7.0 \
+cosign verify ghcr.io/semprerudi/maschera:2.8.0 \
+    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v2.8.0 \
+    --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+Ab 2.8.0 trägt das Abbild zusätzlich einen signierten Herkunftsnachweis (SLSA):
+welcher Workflow es aus welchem Commit gebaut hat. So prüfen Sie ihn:
+
+```sh
+cosign verify-attestation --type slsaprovenance1 ghcr.io/semprerudi/maschera:2.8.0 \
+    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v2.8.0 \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
@@ -406,15 +429,15 @@ dahinter, auch wie das Modell für AppImage und Docker geholt wird.
 python3 tools/run_tests.py
 ```
 
-Sechsunddreissig Prüfungen. Sie brauchen die Pakete aus `requirements.txt`
+Achtunddreissig Prüfungen. Sie brauchen die Pakete aus `requirements.txt`
 und `requirements-dev.txt`, aber kein Modell, keine GPU und keine weiteren
-Downloads: **neunundzwanzig laufen in einem frischen Klon sofort durch.**
+Downloads: **dreissig laufen in einem frischen Klon sofort durch.**
 
 Zwei brauchen das Modell und sagen es; drei weitere lassen Punkte aus, solange
 die Nomenklatur nicht gebaut ist
 (`python3 packs/ch/nomenclatures/build.py`); die Fensterprüfung braucht
 pywebview, die Browserprüfung Chromium (`python -m playwright install
-chromium`). Alles steht in der Ausgabe:
+chromium`), und die JavaScript-Prüfung holt ESLint beim ersten Lauf über `npx`. Alles steht in der Ausgabe:
 **eine übersprungene Prüfung hat nichts geprüft**, und der Läufer
 zählt sie nicht als bestanden.
 
@@ -466,7 +489,7 @@ tools/             Werkzeuge
 
 
 train.py           Training (braucht torch + GPU)
-tests/             fünfunddreissig Prüfdateien
+tests/             siebenunddreissig Prüfdateien
 specs/             vollständiger Anforderungskatalog
 ```
 

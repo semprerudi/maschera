@@ -64,8 +64,8 @@ def tray_bauen(sichtbar: Any, umschalten: Callable[[], object],
     wie sein Name in Python.
 
     Nimmt `umschalten` und `beenden` als Rueckrufe, damit diese Funktion
-    ohne pywebview pruefbar ist — `tests/test_fenster.py` Punkt 17 ruft sie
-    mit Attrappen auf.
+    ohne pywebview pruefbar ist: `tests/test_fenster.py` Punkt 17 ruft sie
+    in einem eigenen Prozess mit Qt ohne Bildschirm auf, in jeder Sprache.
     """
     from qtpy.QtGui import QIcon
     from qtpy.QtWidgets import QMenu, QSystemTrayIcon
@@ -267,9 +267,29 @@ class Bruecke:
 
     def __init__(self) -> None:
         self._fenster: Any = None
+        self._browser: str | None = None
 
     def neustart(self) -> None:
         neustart_ausloesen(self._fenster)
+
+    def im_browser(self) -> None:
+        """«Im Browser oeffnen» — siehe `im_browser_oeffnen()`."""
+        im_browser_oeffnen(self._browser)
+
+
+def im_browser_oeffnen(adresse: str | None) -> None:
+    """Die Oberflaeche im Standardbrowser, MIT dem Sitzungsschluessel.
+
+    Seit 2.8.0 braucht die Schnittstelle des Fensters seinen Schluessel
+    (`nur_mit_sitzung()`); ein Verweis auf die blosse Adresse oeffnete im
+    Browser eine Oberflaeche, deren jede Aktion mit 403 endet. Die Adresse
+    mit Schluessel setzt `Start.fenster_bauen()`; der Dienst macht daraus
+    ein Cookie im Browser und nimmt ihn aus der Adresszeile.
+    """
+    if not adresse:
+        return
+    import webbrowser
+    webbrowser.open(adresse)
 
 
 def neu_starten() -> None:

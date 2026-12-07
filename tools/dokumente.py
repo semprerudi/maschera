@@ -1,4 +1,4 @@
-"""Verweis: der Dokumentleser liegt seit 2.7.0 in `core/dokumente.py`.
+"""Verweis: der Dokumentleser liegt seit 2.7.0 in `core/dokumente/` (seit 2.8.0 ein Paket).
 
 Der Dienst braucht ihn und importiert nichts aus `tools/` (Gesamtanalyse
 1.12.2026, G1). Die Werkzeuge und Pruefungen, die `import dokumente` mit

@@ -296,7 +296,8 @@ def main() -> int:
                     help="markierte Fassung -> Golddokument")
     ap.add_argument("--out", default=None)
     ap.add_argument("--model", default=None)
-    ap.add_argument("--pack", default="ch")
+    from packs import aktiv
+    ap.add_argument("--pack", default=aktiv())
     ap.add_argument("--regeln", default=None)
     ap.add_argument("--max-length", type=int, default=512)
     ap.add_argument("--id", default=None)

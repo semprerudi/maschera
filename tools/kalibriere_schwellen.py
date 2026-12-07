@@ -62,7 +62,7 @@ def _scorer(modell: str, pack, max_length: int = 512):
     return s
 
 
-def lade_faelle(pack, modell: str, regeln, packname: str = "ch"):
+def lade_faelle(pack, modell: str, regeln, packname: str | None = None):
     """Einmal durch das Modell, danach nur noch rechnen.
 
     Die Modellspannen samt Vertrauenswerten werden EINMAL erzeugt und dann
@@ -70,7 +70,7 @@ def lade_faelle(pack, modell: str, regeln, packname: str = "ch"):
     sonst 351 Modelllaeufe fuer dasselbe Ergebnis.
     """
     import json
-    eval_dir, hinweis = pfade.gold_lesen(packname, "real")
+    eval_dir, hinweis = pfade.gold_lesen(packname or pack.NAME, "real")
     if hinweis:
         print(f"⚠️  {hinweis}\n")
 
@@ -126,7 +126,7 @@ def lade_faelle_synthetisch(pack, modell, n, seed, rauschen):
     Schwellenstufe ohne neuen Modelllauf gerechnet werden kann. Deshalb nicht
     `baue_faelle` aus `mess_synthetisch.py` — das fuehrt schon zusammen.
     """
-    from packs.ch.generators.injector import generate
+    generate = pack.get_injector().generate
 
     scorer = _scorer(modell, pack)
     faelle = []
@@ -175,7 +175,8 @@ def waehle(kurve: list[tuple[float, float, int, int]]) -> tuple[float, float, in
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--model", required=True)
-    ap.add_argument("--pack", default="ch")
+    from packs import aktiv
+    ap.add_argument("--pack", default=aktiv())
     ap.add_argument("--tag", default=None, help="nur ein Tag")
     ap.add_argument("--regeln", default=None)
     ap.add_argument("--synthetisch", type=int, default=0, metavar="N",

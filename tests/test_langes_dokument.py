@@ -84,12 +84,17 @@ if not failures:
 
 
 print("\n2. Der Tokenizer schneidet den Text nicht mehr ab")
-if not (MODELL / "tokenizer.json").is_file():
-    uebersprungen.append(f"{MODELL}/tokenizer.json fehlt")
-    print(f"   ⚠ NICHT GELAUFEN — {MODELL}/tokenizer.json fehlt.")
+# Der rohe Tokenizer ist in beiden Ordnern derselbe. Bis 2.7.0 stand hier
+# nur `release/`, und in einem Klon mit `runs/ch-v71f` lief der Punkt nie
+# (Gegenpruefung 5.12.2026, G15).
+TOKENIZER = next((d / "tokenizer.json" for d in (MODELL, TRAINING)
+                  if (d / "tokenizer.json").is_file()), None)
+if TOKENIZER is None:
+    uebersprungen.append(f"tokenizer.json fehlt in {MODELL} und {TRAINING}")
+    print("   ⚠ NICHT GELAUFEN — kein tokenizer.json.")
 else:
     from tokenizers import Tokenizer
-    roh = Tokenizer.from_file(str(MODELL / "tokenizer.json"))
+    roh = Tokenizer.from_file(str(TOKENIZER))
     # Ohne Zutun schneidet er ab — das ist die Vorgabe aus dem Training,
     # und genau deshalb muss OnnxScorer sie ausdruecklich abschalten.
     vorher = len(roh.encode(TEXT).ids)

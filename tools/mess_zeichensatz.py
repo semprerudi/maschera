@@ -123,7 +123,7 @@ def proben_schreiben(ziel: Path) -> int:
         })
 
     erwartet.extend(kennzahlproben_schreiben(ziel))
-    # ⚠️ Endung `.mess` und NICHT `.json`. `core/dokumente.py` fuehrt
+    # ⚠️ Endung `.mess` und NICHT `.json`. `core/dokumente/` fuehrt
     # `.json` — und `""` — in `TEXTENDUNGEN`: die Zuordnungsdatei wurde im
     # ersten echten Lauf selbst durch die Kette geschickt. 38 419 Zeichen,
     # 924 Fundstellen, Modellzeit fuer nichts, und die Zeile «Tags

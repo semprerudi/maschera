@@ -5,9 +5,9 @@
 | Paket | Grösse | Modell | Für wen |
 |---|---|---|---|
 | AppImage x86_64 | rund 1,7 GB | fährt mit | Linux, eine Datei ohne Installation, mit zsync-Aktualisierung; die Update-Angabe steht seit 2.6.0 als `gh-releases-zsync`, damit Gear Lever und der CachyOS-Paketinstaller die GitHub-Quelle kennen (T-FENSTER-38) |
-| Flatpak x86_64 | rund 0,3 GB, dazu die KDE-Laufzeit | wird nach Zustimmung geholt, 1,2 GB | Debian, Ubuntu, Fedora, openSUSE und andere |
-| Windows-Installer x64 | rund 1,4 GB | fährt mit | Windows 11, ohne Administratorrechte, nicht signiert |
-| macOS arm64 | rund 1,4 GB | fährt mit | Macs mit Apple-Chip ab macOS 14, nicht signiert |
+| Flatpak x86_64 | rund 0,4 GB, dazu die KDE-Laufzeit | wird nach Zustimmung geholt, 1,2 GB | Debian, Ubuntu, Fedora, openSUSE und andere |
+| Windows-Installer x64 | rund 1,5 GB | fährt mit | Windows 11, ohne Administratorrechte, nicht signiert |
+| macOS arm64 | rund 1,5 GB | fährt mit | Macs mit Apple-Chip ab macOS 14, nicht signiert |
 | macOS Intel | rund 1,2 GB | fährt mit, als ONNX FP32 | Intel-Macs ab macOS 13.4, nicht signiert, onnxruntime statt torch ([EN-037](15_entscheide.md)), PyMuPDF 1.28.2 statt 2.2 ([EN-033](15_entscheide.md)) |
 | Docker | rund 4,2 GB | fährt mit | Betrieb als Dienst, Port nur auf `127.0.0.1` |
 | Arch | Bauanleitung, vorerst nur im Entwicklungsbaum und nicht im veröffentlichten Quellcode | wird nach Zustimmung geholt | `tools/paket/PKGBUILD`, System-Python |
@@ -56,7 +56,8 @@ Das Vorgehen als Diagramm steht in [05 Abläufe](05_ablaeufe.md).
    Docker-Abbild nach GHCR nur unter seinem Digest, trivy hält bei einer Lücke mit
    Korrektur an, SBOM für AppImage, Docker, Windows und beide Mac-Pakete, `SHA256SUMS`
    mit cosign signiert, Release anlegen. Erst danach bekommt das Abbild die Namen `:X.Y.Z` und
-   `:latest` und wird mit cosign signiert; scheitert ein Paket, geht kein Abbild unter
+   `:latest` und wird mit cosign signiert, dazu ein signierter
+   Herkunftsnachweis (seit 2.8.0, NFA-083); scheitert ein Paket, geht kein Abbild unter
    einem Namen hinaus (seit 2.6.0, T-FENSTER-26).
 6. Der Server zieht das signierte Abbild.
    Willkommensbilder und Bildschirmfotos enthalten weder Fassung noch Laufzeit. Ersetzt
@@ -102,8 +103,8 @@ der alles in einer Datei steckt. Zum Vergleich:
 
 | | Paket | Modell | Bibliotheken |
 |---|---|---|---|
-| **AppImage** | 1,55 GB | fährt mit | eigene |
-| **Flatpak** | rund 0,3 GB | wird geholt | eigene, plus Laufzeit von Flathub |
+| **AppImage** | rund 1,7 GB | fährt mit | eigene |
+| **Flatpak** | rund 0,4 GB | wird geholt | eigene, plus Laufzeit von Flathub |
 | **Docker** | rund 4,2 GB | fährt mit | eigene |
 
 ⚠️ **Hier steht bewusst keine Fassungsnummer.** Sie hat genau eine Quelle

@@ -10,13 +10,13 @@ dieselbe Oberfläche und sprechen denselben Dienst an.
 flowchart TB
   subgraph hülle[Hülle]
     F["Eigenes Fenster<br>app/fenster.py, pywebview"]
-    B["Browser<br>app/app.py"]
+    B["Browser<br>app/oberflaeche.py"]
     W["Serverbetrieb<br>app/wsgi.py, Docker"]
   end
   UI["Oberfläche<br>app/static: index.html, maschera.css,<br>app/static/js/, seiten.js"]
   API["Flask-Kern<br>app/serve.py"]
   subgraph kette[Kette in core/]
-    D["Datei lesen<br>core/dokumente.py"]
+    D["Datei lesen<br>core/dokumente/"]
     R["Stufe 1 und 2<br>recognizers.py, detectors.py"]
     M["Stufe 3 Modell<br>inference.py"]
     U["Eigene Regeln<br>user_rules.py"]
@@ -121,7 +121,7 @@ von Platzhaltern. Das ist Dekodieren, nicht Raten. Ein fett gesetzter Platzhalte
 |---|---|
 | `core/recognizers.py`, `core/detectors.py` | Stufe 1 und 2: Muster, Anker, Prüfsummen, Erkenner ohne Regex |
 | `core/inference.py` | Fenster über lange Texte, beide Modellläufer (torch, ONNX), `merge`, `filter_text` |
-| `core/dokumente.py` | Dateien lesen (PDF, DOCX, Mail), im eigenen Prozess mit Zeitgrenze |
+| `core/dokumente/` | Dateien lesen: `gemeinsam`, `mail`, `pdf` (Wache), `leser` (eigener Prozess mit Zeitgrenze), `docx`, Einstieg `lies()` in `__init__` |
 | `core/mitschreiber.py` | behält die Vertrauenswerte des Modells für die Anzeige |
 | `app/serve.py` | Fassung, Zustand des Dienstes, der Durchlauf, `baue()` setzt die Teile zusammen |
 | `app/dienst_waechter.py` | vor und nach jedem Endpunkt: Wirtsname, fremde Seiten, Sicherheitskopfzeilen |
@@ -138,7 +138,7 @@ von Platzhaltern. Das ist Dekodieren, nicht Raten. Ein fett gesetzter Platzhalte
 | `core/einmalig.py`, `core/prozess.py`, `core/ausgabe.py`, `core/symbol.py` | Betrieb des Fensters: nur ein Prozess, Prozessname, Ausgabe, Symbol |
 | `core/alignment.py`, `core/evaluate.py` | Ausrichtung auf BIO, Auswertung |
 | `core/pruefsummen.py` | Prüfsummen, die in jedem Land gelten (IBAN, seit 2.7.0) |
-| `app/app.py` | Liefert die Oberfläche aus und stellt das Thema ein |
+| `app/oberflaeche.py` | Liefert die Oberfläche aus und stellt das Thema ein |
 | `app/wsgi.py` | Einstieg für einen richtigen WSGI-Server |
 | `app/static/` | Oberfläche, Schriften, Willkommensbilder |
 | `packs/ch/` | Alles Länderspezifische als Daten |
@@ -203,6 +203,8 @@ packs/
    ├─ patterns.yaml        Regex + Kontextanker, viersprachig
    ├─ macros.yaml          Expansionen + Kopplungsregeln
    ├─ bezeichnungen.yaml   Tagnamen in vier Sprachen
+   ├─ nachbearbeitung.yaml Wortlisten und Tag-Gruppen der Nachbearbeitung (seit 2.8.0)
+   ├─ oberflaeche.yaml     «Häufig» im Kontextmenü, eigene Platzhalterfarben (seit 2.8.0)
    ├─ modell.json          woher das Modell kommt, Grösse, Prüfsummen
    ├─ validators/          Prüfsummen
    ├─ generators/          Identifikatoren; injector.py erzeugt Trainingsdaten
@@ -232,10 +234,20 @@ def get_placeholders()  -> dict[str, str]
 def validate()          -> list[str]            # Befunde, leer = in Ordnung
 def get_validators()    -> dict[str, Callable]  # Tag -> Prüfsumme (seit 2.7.0)
 def get_generators()    -> dict[str, Callable]  # Tag -> Generator, nur Training
+def get_injector()      -> ModuleType           # Dokumentgenerator, nur Training (seit 2.8.0)
+def get_nachbearbeitung() -> dict[str, frozenset[str]]  # Wortlisten (seit 2.8.0)
+def get_oberflaeche()   -> dict                 # haeufig, farben (seit 2.8.0)
 NAME: str                                       # Kürzel, gleich dem Verzeichnis
 SPRACHEN: tuple[str, ...]                       # Sprachen des Packs
 PACK_DIR: Path                                  # Verzeichnis des Packs
 ```
+
+Ein Pack ist ein Ordner unter `packs/` mit `adapter.py`; `packs.AVAILABLE` findet
+ihn selbst. Der Name des mitgelieferten Packs steht einmal, als `packs.VORGABE`.
+Dienst, Fenster und Werkzeuge nehmen `MASCHERA_PACK`, sonst die Vorgabe
+(`packs.aktiv()`). `tests/test_pack.py` weist ein festes `"ch"` in Kern, Dienst und
+Werkzeugen zurück; ausgenommen sind benannte Werkzeuge, die es nur für die Schweiz
+gibt (Handelsregister, AHV-Nummer, die öffentliche Spezifikation).
 
 ### Drei Fallen
 

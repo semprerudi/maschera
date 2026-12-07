@@ -61,8 +61,19 @@ Keine Verbindung zum Originalprojekt, keine Rechte an Name oder Marke
 ## Dritte
 
 Die mitgelieferten Bibliotheken behalten ihre eigenen Lizenzen. Die
-Schriften liegen unter der SIL Open Font License; sie werden mit
-ausgeliefert und nie nachgeladen.
+wichtigsten: PyTorch (BSD-3-Clause), Flask, Werkzeug und Jinja2
+(BSD-3-Clause), transformers, tokenizers und huggingface_hub
+(Apache-2.0), numpy (BSD-3-Clause), PyMuPDF (AGPL-3.0), PyQt6 (GPL-3.0)
+im Fenster unter Linux, pywebview (BSD-3-Clause) und im Mac-Paket für
+Intel onnxruntime (MIT). Seit 2.8.0 liegt jedem Paket die Datei
+`lizenzen-dritter.txt` bei, mit Name, Fassung, Lizenz und Lizenztext
+jeder mitgelieferten Python-Bibliothek; sie entsteht beim Bau aus den
+Metadaten (`tools/paket/drittlizenzen.py`). Flatpak und Arch tragen die
+Texte in den Metadaten der einzelnen Pakete.
+
+Die Schriften IBM Plex Sans, IBM Plex Mono und Barlow Condensed liegen
+unter der SIL Open Font License 1.1 (`app/static/schriften/OFL.txt`);
+sie werden mit ausgeliefert und nie nachgeladen.
 
 Das Modell baut auf `jhu-clsp/mmBERT-base` auf, ebenfalls unter MIT.
 Die Namenslisten für die Übungstexte stammen aus offenen Daten des

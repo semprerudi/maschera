@@ -11,6 +11,7 @@ import hashlib
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
+from types import ModuleType
 
 import yaml
 
@@ -28,6 +29,14 @@ def get_generators() -> dict:
     """Tag -> Generator fuer Uebungstexte (nur fuer das Training)."""
     from packs.ch.generators.identifiers import GENERATORS
     return GENERATORS
+
+
+def get_injector() -> ModuleType:
+    """Der Generator fuer ganze Uebungsdokumente (nur fuer Training und
+    Messung): `generate()`, `DECOYS`, `check_template()`, `DIST`. Werkzeuge
+    holen ihn hier statt `packs.ch.generators.injector` fest zu importieren."""
+    from packs.ch.generators import injector
+    return injector
 VALID_STAGES = {1, 2, 3}
 VALID_ACTIONS = {"mask", "tag_only"}
 VALID_BUDGETS = {"R", "A", "P"}
@@ -56,6 +65,44 @@ class Tag:
 def _load_taxonomy() -> dict:
     with (PACK_DIR / "taxonomy.yaml").open(encoding="utf-8") as fh:
         return yaml.safe_load(fh)
+
+
+@lru_cache(maxsize=1)
+def get_oberflaeche() -> dict:
+    """`haeufig` (Liste) und `farben` (Tag -> Palette) fuer die Oberflaeche.
+
+    Aus `oberflaeche.yaml` (seit 2.8.0, Ge4). Unbekannte Tags sind ein Fehler.
+    """
+    with (PACK_DIR / "oberflaeche.yaml").open(encoding="utf-8") as fh:
+        roh = yaml.safe_load(fh) or {}
+    haeufig = list(roh.get("haeufig") or [])
+    farben = dict(roh.get("farben") or {})
+    bekannt = {t.tag for t in get_tags()}
+    fremd = (set(haeufig) | set(farben)) - bekannt
+    if fremd:
+        raise ValueError(f"oberflaeche.yaml: unbekannte Tags {sorted(fremd)}")
+    return {"haeufig": haeufig, "farben": farben}
+
+
+@lru_cache(maxsize=1)
+def get_nachbearbeitung() -> dict[str, frozenset[str]]:
+    """Wortlisten und Tag-Gruppen fuer `core/inference.py` (seit 2.8.0, Ge4).
+
+    Aus `nachbearbeitung.yaml`. Die Tag-Gruppen muessen Tags des Packs
+    nennen: ein Tippfehler waere sonst eine Regel, die nie greift.
+    """
+    with (PACK_DIR / "nachbearbeitung.yaml").open(encoding="utf-8") as fh:
+        roh = yaml.safe_load(fh)
+    aus: dict[str, frozenset[str]] = {}
+    bekannt = {t.tag for t in get_tags()}
+    for name, tags in roh.pop("tags").items():
+        fremd = set(tags) - bekannt
+        if fremd:
+            raise ValueError(f"nachbearbeitung.yaml, tags.{name}: unbekannt {sorted(fremd)}")
+        aus[f"tags_{name}"] = frozenset(tags)
+    for name, woerter in roh.items():
+        aus[name] = frozenset(str(woerter).split())
+    return aus
 
 
 @lru_cache(maxsize=1)

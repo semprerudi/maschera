@@ -1,0 +1,11 @@
+# Bau des Mac-Pakets fuer Intel auf GitHub (pakete.yml, Job `macos-intel`).
+#
+# Die Laufzeit aus `requirements-macos-intel.txt` (ohne torch, mit
+# onnxruntime), dazu das Fenster und der Bau. Installiert wird nur aus der
+# Sperrliste `sperre/macos-intel.txt` (seit 2.8.0, G8); erzeugt von
+# `tools/paket/sperren.fish`. numpy holt der Workflow vorab als Rad fuer
+# macOS 13, aus `sperre/macos-intel-numpy.txt`, ebenfalls mit Pruefsumme.
+
+-r requirements-macos-intel.txt
+pywebview>=6.2.1,<7       # festgelegt, siehe requirements-appimage.txt
+pyinstaller               # friert das Paket ein

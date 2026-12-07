@@ -50,7 +50,8 @@ You give the masked text to the service of your choice. Paste the answer
 back, and MASCHERA puts the real values in again.
 
 <p align="center">
-  <img src="docs/bilder/demo-en.gif" width="960" alt="An invented letter is masked, sent with a prompt template, and the answer comes back with the real values restored">
+  <img src="docs/bilder/demo-en.gif" width="960" alt="An invented letter is masked, pasted into an AI service, and the answer comes back with the real values restored">
+  <br><sub>Sharper, in four languages and in dark mode: <a href="https://www.maschera.ch/en/#ablauf">www.maschera.ch</a></sub>
 </p>
 
 Made for everyone who works with Swiss documents: federal, cantonal and

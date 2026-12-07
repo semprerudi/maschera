@@ -51,7 +51,8 @@ Den maskierten Text geben Sie dem Dienst Ihrer Wahl. Die Antwort fügen Sie
 zurück ein, und MASCHERA setzt die echten Werte wieder ein.
 
 <p align="center">
-  <img src="docs/bilder/demo-de.gif" width="960" alt="Ein erfundener Brief wird maskiert, mit einer Vorlage als Prompt verschickt, und die Antwort kommt mit den echten Werten zurück">
+  <img src="docs/bilder/demo-de.gif" width="960" alt="Ein erfundener Brief wird maskiert, in einen KI-Dienst eingefügt, und die Antwort kommt mit den echten Werten zurück">
+  <br><sub>Schärfer, in vier Sprachen und im dunklen Modus: <a href="https://www.maschera.ch/#ablauf">www.maschera.ch</a></sub>
 </p>
 
 Gedacht für alle, die mit Schweizer Dokumenten arbeiten: Verwaltungen von

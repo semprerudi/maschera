@@ -1,7 +1,7 @@
 # MASCHERA: IT security datasheet
 
 For the IT security and data protection staff of an organisation that wants to run
-MASCHERA as a server. As of release 2.9.0. German: [DATENBLATT.md](DATENBLATT.md).
+MASCHERA as a server. As of release 2.9.1. German: [DATENBLATT.md](DATENBLATT.md).
 The setup is described in [SERVER_SETUP.md](SERVER_SETUP.md).
 
 Every statement here has a check in the code or a source; the IDs in brackets

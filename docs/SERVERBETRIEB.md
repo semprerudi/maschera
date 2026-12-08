@@ -2,7 +2,7 @@
 
 Diese Anleitung richtet MASCHERA als Docker-Dienst für mehrere Personen ein: hinter
 der Anmeldung der Organisation, mit eigenen Einstellungen je Person und mit Vorgaben
-der IT. Stand: Fassung 2.9.0. Englisch: [SERVER_SETUP.md](SERVER_SETUP.md).
+der IT. Stand: Fassung 2.9.1. Englisch: [SERVER_SETUP.md](SERVER_SETUP.md).
 Was der Dienst speichert und wohin er sich verbindet, steht im
 [Datenblatt IT-Sicherheit](DATENBLATT.md).
 
@@ -20,14 +20,14 @@ Der Server braucht keine Verbindung ins Internet, ausser um das Abbild zu holen.
 ## 2. Das Abbild holen und prüfen
 
 ```sh
-docker pull ghcr.io/semprerudi/maschera:2.9.0
+docker pull ghcr.io/semprerudi/maschera:2.9.1
 ```
 
 Die Signatur zeigt, dass das Abbild aus dem Release-Ablauf des Repositorys stammt:
 
 ```sh
-cosign verify ghcr.io/semprerudi/maschera:2.9.0 \
-    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v2.9.0 \
+cosign verify ghcr.io/semprerudi/maschera:2.9.1 \
+    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v2.9.1 \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
@@ -55,7 +55,7 @@ Davor steht der TLS-Proxy, den Sie schon betreiben (nginx, Traefik, Caddy), und 
 ```yaml
 services:
   maschera:
-    image: ghcr.io/semprerudi/maschera:2.9.0
+    image: ghcr.io/semprerudi/maschera:2.9.1
     restart: unless-stopped
     environment:
       MASCHERA_WIRT: maschera.firma.ch
@@ -260,7 +260,7 @@ Vorgaben:
 
 ```sh
 docker run -d --name maschera -p 127.0.0.1:4141:4141 \
-    ghcr.io/semprerudi/maschera:2.9.0
+    ghcr.io/semprerudi/maschera:2.9.1
 ```
 
 Danach `http://127.0.0.1:4141` im Browser. So ist der Dienst nur von diesem Rechner aus

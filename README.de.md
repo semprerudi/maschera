@@ -333,7 +333,7 @@ Ein fertiges Abbild, rund 4,2 GB, das Modell fährt mit:
 
 ```sh
 docker run -d --name maschera -p 127.0.0.1:4141:4141 \
-    ghcr.io/semprerudi/maschera:2.9.0
+    ghcr.io/semprerudi/maschera:2.9.1
 ```
 
 Danach im Browser `http://127.0.0.1:4141` öffnen. Der Server speichert
@@ -406,8 +406,8 @@ das Abbild, sobald eine Fassung getaggt wird, `:latest` eingeschlossen. Diese pr
 Sie mit dem Tag in der Identität:
 
 ```sh
-cosign verify ghcr.io/semprerudi/maschera:2.9.0 \
-    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v2.9.0 \
+cosign verify ghcr.io/semprerudi/maschera:2.9.1 \
+    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v2.9.1 \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
@@ -415,8 +415,8 @@ Ab 2.8.0 trägt das Abbild zusätzlich einen signierten Herkunftsnachweis (SLSA)
 welcher Workflow es aus welchem Commit gebaut hat. So prüfen Sie ihn:
 
 ```sh
-cosign verify-attestation --type slsaprovenance1 ghcr.io/semprerudi/maschera:2.9.0 \
-    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v2.9.0 \
+cosign verify-attestation --type slsaprovenance1 ghcr.io/semprerudi/maschera:2.9.1 \
+    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v2.9.1 \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 

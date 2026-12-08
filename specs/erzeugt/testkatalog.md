@@ -7,7 +7,7 @@ Jede Prüfung mit ihren Punkten. Die Kennung `T-<DATEI>-<PUNKT>` ist stabil, sol
 | Prüfung | Punkte | Meldungen |
 |---|---:|---:|
 | `tests/test_alignment.py` | 9 | 21 |
-| `tests/test_api.py` | 51 | 361 |
+| `tests/test_api.py` | 52 | 362 |
 | `tests/test_app.py` | 26 | 120 |
 | `tests/test_befunde.py` | 7 | 8 |
 | `tests/test_browser.py` | 8 | 19 |
@@ -43,7 +43,7 @@ Jede Prüfung mit ihren Punkten. Die Kennung `T-<DATEI>-<PUNKT>` ist stabil, sol
 | `tests/test_varianten.py` | 6 | 24 |
 | `tests/test_vertrauen.py` | 9 | 17 |
 | `tests/test_vorlieben.py` | 7 | 18 |
-| **Summe** | **494** | **2262** |
+| **Summe** | **495** | **2263** |
 
 ## `tests/test_alignment.py`
 
@@ -614,6 +614,10 @@ Die Endpunkte aus `specs/07_api.md`.
 - MASCHERA_VORGABEN ohne Ordner gestartet
 - ohne Ordner: falscher Abbruch
 - ohne Vorgaben gilt etwas als vorgegeben
+
+### T-API-46: Die Referenzbriefe der Pakete stimmen mit diesem Stand (tests/referenz_mac)
+
+- Referenzbrief … weicht ab (tools/paket/referenz_pruefen.py --anlegen): soll … ist …
 
 ## `tests/test_app.py`
 

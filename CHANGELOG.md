@@ -1,6 +1,18 @@
 # Änderungen
 
-## 2.9.0 (8.12.2026)
+## 2.9.1 (8.12.2026)
+
+- Erste ausgelieferte Fassung mit den Änderungen von 2.9.0. Der Tag v2.9.0 steht, das
+  Release hielt aber im Rauchtest der Windows- und macOS-Pakete an: Die Referenzbriefe
+  (`tests/referenz_mac/referenz.json`) zeigten noch die Maskierung von 2.8.0, und der
+  italienische Brief wird seit O8-G11 besser maskiert («[GIVENNAME_2] [FULLNAME_2],
+  [ORG_1]» statt «[ORG_1]»). Referenz neu angelegt; `tests/test_api.py` Punkt 46
+  vergleicht sie jetzt vor jedem Release mit dem Modell, nicht erst auf GitHub.
+- `tools/github_ordner.fish` übergibt die Liste der Baunummern als ein Argument; fish
+  zerlegte sie, und der erste Versuch der Auslieferung brach ab (T-INTERN-24 führt die
+  Zeile echt aus).
+
+## 2.9.0 (getaggt, nicht ausgeliefert)
 
 ### Für Organisationen
 - **Eigene Einstellungen je Benutzer auf einem gemeinsamen Server.** Steht MASCHERA hinter

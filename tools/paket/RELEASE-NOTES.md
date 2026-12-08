@@ -1,4 +1,4 @@
-# MASCHERA 2.9.0
+# MASCHERA 2.9.1
 
 **MASCHERA for organisations: one server, own settings for every user, and rules set by IT.** Behind a login proxy, every user keeps their own templates, rules and settings. IT can switch off the update check, keep chosen tags masked at all times, fix the list of AI services and add central rules, and the interface shows these rules openly. A data sheet and a server guide in German and English describe what flows where and how to check it. Detection is as accurate as in 2.8.0 (36 leaks on 2000 practice texts, 6 on the gold documents), with fewer names mistaken for organisations.
 
@@ -34,6 +34,7 @@ Website: [www.maschera.ch](https://www.maschera.ch)
 
 - The findings of the reviews by **Claude Opus 5.5** (of the 2.8.0 candidate and of the overall strategy) and by **Google Gemini Neon** (in Antigravity) were reproduced and fixed with **Claude Code (Anthropic, Claude Opus 5.5)**, each with its own test.
 - The checks on GitHub run on the exact package versions that are shipped. mypy checks the core strictly, and an OpenSSF Scorecard and a publiccode.yml check run on every change.
+- Version 2.9.0 was tagged but not released: the smoke test of the Windows and macOS packages stopped because its reference letters still showed the masking of 2.8.0. This version has the same content, with the reference updated and the comparison now also run before every release.
 - An English threat model: [THREAT_MODEL.md](https://github.com/semprerudi/maschera/blob/main/docs/THREAT_MODEL.md).
 - The Intel Mac package will end with the last release before GitHub retires its Intel runners (around August 2027); Docker remains for those Macs.
 
@@ -43,7 +44,7 @@ Details: [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
-# MASCHERA 2.9.0
+# MASCHERA 2.9.1
 
 **MASCHERA für Organisationen: ein Server, eigene Einstellungen für jeden Benutzer und Vorgaben der IT.** Hinter einem Anmelde-Proxy behält jeder Benutzer seine eigenen Vorlagen, Regeln und Einstellungen. Die IT kann die Update-Suche abschalten, bestimmte Tags immer maskieren lassen, die Liste der KI-Dienste festlegen und zentrale Regeln hinzufügen, und die Oberfläche zeigt diese Vorgaben offen. Ein Datenblatt und eine Serveranleitung auf Deutsch und Englisch beschreiben, was wohin fliesst und wie man es prüft. Die Erkennung ist so genau wie in 2.8.0 (36 Lecks auf 2000 Übungstexten, 6 auf den Golddokumenten), und weniger Namen werden für Organisationen gehalten.
 
@@ -77,6 +78,7 @@ Details: [CHANGELOG.md](CHANGELOG.md).
 
 - Die Befunde der Prüfungen durch **Claude Opus 5.5** (des Kandidaten 2.8.0 und der Gesamtstrategie) und durch **Google Gemini Neon** (in Antigravity) wurden mit **Claude Code (Anthropic, Claude Opus 5.5)** nachgestellt und behoben, jeder mit einer eigenen Prüfung.
 - Die Prüfungen auf GitHub laufen auf genau den Paketfassungen, die ausgeliefert werden. mypy prüft den Kern streng, und eine OpenSSF Scorecard und eine Prüfung der publiccode.yml laufen bei jeder Änderung.
+- Die Fassung 2.9.0 wurde getaggt, aber nicht ausgeliefert: Der Rauchtest der Windows- und macOS-Pakete hielt an, weil seine Referenzbriefe noch die Maskierung von 2.8.0 zeigten. Diese Fassung hat denselben Inhalt, mit nachgeführter Referenz; der Vergleich läuft jetzt auch vor jedem Release.
 - Ein englisches Bedrohungsmodell: [THREAT_MODEL.md](https://github.com/semprerudi/maschera/blob/main/docs/THREAT_MODEL.md).
 - Das Intel-Mac-Paket endet mit dem letzten Release, bevor GitHub die Intel-Runner abschaltet (etwa August 2027); für diese Macs bleibt Docker.
 

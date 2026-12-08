@@ -108,7 +108,7 @@ if TYPE_CHECKING:
 # hier heraus. `tests/test_fenster.py` Punkt 7 prueft, dass es bei dieser
 # einen Stelle bleibt. In einem Fehlerbericht sagt sie, welcher Stand
 # gemeint ist.
-VERSION = "2.9.0"
+VERSION = "2.9.1"
 
 
 class Zustand:

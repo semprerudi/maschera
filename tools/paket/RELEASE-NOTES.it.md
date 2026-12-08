@@ -1,4 +1,4 @@
-# MASCHERA 2.9.0
+# MASCHERA 2.9.1
 
 **MASCHERA per le organizzazioni: un server, impostazioni proprie per ogni utente e regole stabilite dall'informatica.** Dietro un proxy di autenticazione, ogni utente mantiene i propri modelli, regole e impostazioni. L'informatica può disattivare la ricerca di aggiornamenti, far mascherare sempre determinati tag, fissare l'elenco dei servizi di IA e aggiungere regole centrali, e l'interfaccia mostra apertamente queste regole. Una scheda tecnica e una guida al server in tedesco e in inglese descrivono che cosa passa dove e come verificarlo. Il riconoscimento è preciso come nella 2.8.0 (36 fughe su 2000 testi di esercitazione, 6 sui documenti di riferimento), e meno nomi vengono scambiati per organizzazioni.
 
@@ -32,5 +32,6 @@
 
 - I rilievi dei controlli di **Claude Opus 5.5** (del candidato 2.8.0 e della strategia complessiva) e di **Google Gemini Neon** (in Antigravity) sono stati riprodotti e corretti con **Claude Code (Anthropic, Claude Opus 5.5)**, ciascuno con il proprio test.
 - I test su GitHub girano esattamente sulle versioni dei pacchetti fornite. mypy verifica il nucleo in modo rigoroso, e un OpenSSF Scorecard e un controllo di publiccode.yml girano a ogni modifica.
+- La versione 2.9.0 è stata etichettata ma non distribuita: il test di fumo dei pacchetti Windows e macOS si è fermato perché le sue lettere di riferimento mostravano ancora il mascheramento della 2.8.0. Questa versione ha lo stesso contenuto, con il riferimento aggiornato; il confronto ora gira anche prima di ogni versione.
 - Un modello delle minacce in inglese: [THREAT_MODEL.md](https://github.com/semprerudi/maschera/blob/main/docs/THREAT_MODEL.md).
 - Il pacchetto per Mac Intel terminerà con l'ultima versione prima che GitHub ritiri le sue macchine Intel (verso agosto 2027); per questi Mac resta Docker.

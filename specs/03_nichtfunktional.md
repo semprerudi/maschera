@@ -292,8 +292,10 @@ Im Release-Lauf hält auch ein Windows-Programm, das nicht startet, das Release 
 Entscheid 28.11.2026); im Handlauf bleibt es ein Messwert. Seit 2.8.0 maskiert auch das
 Windows-Paket im Rauchtest die vier Referenzbriefe, und eine Abweichung hält das Release an
 wie ein Fehlstart. Die Fassungen mit torch
-(Windows, Mac arm64) brechen ab, wenn onnxruntime in der Bauumgebung liegt. Prüfung:
-T-FENSTER-33, T-FENSTER-34, T-MODELL-13.
+(Windows, Mac arm64) brechen ab, wenn onnxruntime in der Bauumgebung liegt. Seit 2.9.1
+vergleicht auch die Testsuite die vier Referenzbriefe mit dem Modell der Referenz, damit eine
+veraltete Referenz vor dem Tag auffällt und nicht erst im Release-Lauf. Prüfung:
+T-FENSTER-33, T-FENSTER-34, T-MODELL-13, T-API-46.
 
 ### NFA-062 Browser
 

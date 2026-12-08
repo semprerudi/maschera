@@ -328,7 +328,7 @@ A ready-made image, about 4.2 GB, the model included:
 
 ```sh
 docker run -d --name maschera -p 127.0.0.1:4141:4141 \
-    ghcr.io/semprerudi/maschera:2.9.0
+    ghcr.io/semprerudi/maschera:2.9.1
 ```
 
 Then open `http://127.0.0.1:4141` in the browser. The server keeps
@@ -400,8 +400,8 @@ signs the image when a version is tagged, `:latest` included. Verify those with
 the tag in the identity:
 
 ```sh
-cosign verify ghcr.io/semprerudi/maschera:2.9.0 \
-    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v2.9.0 \
+cosign verify ghcr.io/semprerudi/maschera:2.9.1 \
+    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v2.9.1 \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
@@ -409,8 +409,8 @@ From 2.8.0 on, the image also carries a signed provenance statement (SLSA):
 which workflow built it from which commit. Check it with:
 
 ```sh
-cosign verify-attestation --type slsaprovenance1 ghcr.io/semprerudi/maschera:2.9.0 \
-    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v2.9.0 \
+cosign verify-attestation --type slsaprovenance1 ghcr.io/semprerudi/maschera:2.9.1 \
+    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v2.9.1 \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 

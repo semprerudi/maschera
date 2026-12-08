@@ -2452,6 +2452,51 @@ if len(failures) == _n45:
     print("   OK   Update-Suche aus, Pflicht-Tags, zentrale Regel, feste Dienste, "
           "Hinweis im Zustand, keine Kollision mit Regeln der IT; neun fehlerhafte Vorgaben und ein unlesbarer Ordner brechen den Start ab")
 
+print("46. Die Referenzbriefe der Pakete stimmen mit diesem Stand (tests/referenz_mac)")
+# Der Rauchtest der Windows- und Mac-Pakete vergleicht die Maskierung von vier
+# Briefen mit `tests/referenz_mac/referenz.json`. Er lief nur auf GitHub: beim
+# Release 2.9.0 hatte O8-G11 den italienischen Brief verbessert, die Referenz
+# stand noch auf 2.8.0, und erst der Lauf nach dem Tag hielt an.
+_n46 = len(failures)
+import json as _json46
+_sys46 = sys
+_sys46.path.insert(0, str(WURZEL / "tools"))
+from onnx_vergleich import TEXTE as _TEXTE46  # noqa: E402
+_umg46 = os.environ.get("XDG_CONFIG_HOME")
+_ord46 = tempfile.TemporaryDirectory()
+_alt46 = {m: m.PFAD for m in (vorlagen, _v, _e44)}
+try:
+    for _m46 in _alt46:
+        _m46.PFAD = None
+    os.environ["XDG_CONFIG_HOME"] = _ord46.name
+    _soll46 = _json46.loads((WURZEL / "tests" / "referenz_mac" / "referenz.json")
+                            .read_text(encoding="utf-8"))
+    from core import modell as _mo46
+    _pfad46 = _mo46.suche(_soll46["_modell"])
+    if _pfad46 is None and (WURZEL / "runs" / _soll46["_modell"]).is_dir():
+        _pfad46 = WURZEL / "runs" / _soll46["_modell"]
+    if _pfad46 is None:
+        print(f"   --   uebersprungen: Modell {_soll46['_modell']} nicht da")
+        _TEXTE46 = {}
+    else:
+        _c46 = baue(Zustand("ch", str(_pfad46))).test_client()
+    for _s46, _t46 in _TEXTE46.items():
+        _ist46 = _c46.post("/api/anonymisieren",
+                           json={"text": _t46, "sprache": _s46}).get_json()["maskiert"]
+        check(_ist46 == _soll46.get(_s46),
+              f"Referenzbrief {_s46} weicht ab (tools/paket/referenz_pruefen.py --anlegen):\n"
+              f"      soll {_soll46.get(_s46)!r}\n      ist  {_ist46!r}")
+finally:
+    for _m46, _p46 in _alt46.items():
+        _m46.PFAD = _p46
+    if _umg46 is None:
+        os.environ.pop("XDG_CONFIG_HOME", None)
+    else:
+        os.environ["XDG_CONFIG_HOME"] = _umg46
+    _ord46.cleanup()
+if len(failures) == _n46:
+    print("   OK   vier Briefe wie die Referenz, die der Rauchtest der Pakete erwartet")
+
 print()
 if failures:
     print(f"{len(failures)} Pruefung(en) fehlgeschlagen.")

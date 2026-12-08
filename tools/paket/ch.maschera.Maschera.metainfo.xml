@@ -116,7 +116,7 @@
     <!-- Die erste Angabe muss zur Fassung in app/serve.py passen
          (test_fenster 12). Testbauten tragen `X.Y.Z-test.N` mit
          type="development"; Software-Stores zeigen das nicht als Release. -->
-    <release version="2.9.1" date="2026-12-08">
+    <release version="2.9.2" date="2026-12-08">
       <description>
         <p>MASCHERA for organisations: on a shared server behind a login
         proxy, every user keeps their own settings, and IT can set central

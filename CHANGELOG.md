@@ -1,9 +1,9 @@
 # Änderungen
 
-## 2.9.1 (8.12.2026)
+## 2.9.2 (8.12.2026)
 
-- Erste ausgelieferte Fassung mit den Änderungen von 2.9.0. Der Tag v2.9.0 steht, das
-  Release hielt aber im Rauchtest der Windows- und macOS-Pakete an: Die Referenzbriefe
+- Erste ausgelieferte Fassung mit den Änderungen von 2.9.0. Die Tags v2.9.0 und v2.9.1
+  stehen, beide Releases hielten aber an. 2.9.0 hielt im Rauchtest der Windows- und macOS-Pakete an: Die Referenzbriefe
   (`tests/referenz_mac/referenz.json`) zeigten noch die Maskierung von 2.8.0, und der
   italienische Brief wird seit O8-G11 besser maskiert («[GIVENNAME_2] [FULLNAME_2],
   [ORG_1]» statt «[ORG_1]»). Referenz neu angelegt; `tests/test_api.py` Punkt 46
@@ -11,6 +11,9 @@
 - `tools/github_ordner.fish` übergibt die Liste der Baunummern als ein Argument; fish
   zerlegte sie, und der erste Versuch der Auslieferung brach ab (T-INTERN-24 führt die
   Zeile echt aus).
+- 2.9.1 hielt in `release.yml` an ruff an (ein überflüssiges `noqa` in Punkt 46). ruff lief
+  lokal nirgends; `tools/ausliefern.fish` prüft jetzt in Schritt 2 mit genau der Fassung,
+  die `tests.yml` festschreibt.
 
 ## 2.9.0 (getaggt, nicht ausgeliefert)
 

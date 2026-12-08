@@ -2461,7 +2461,7 @@ _n46 = len(failures)
 import json as _json46
 _sys46 = sys
 _sys46.path.insert(0, str(WURZEL / "tools"))
-from onnx_vergleich import TEXTE as _TEXTE46  # noqa: E402
+from onnx_vergleich import TEXTE as _TEXTE46
 _umg46 = os.environ.get("XDG_CONFIG_HOME")
 _ord46 = tempfile.TemporaryDirectory()
 _alt46 = {m: m.PFAD for m in (vorlagen, _v, _e44)}

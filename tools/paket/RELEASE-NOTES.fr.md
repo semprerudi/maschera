@@ -1,4 +1,4 @@
-# MASCHERA 2.9.1
+# MASCHERA 2.9.2
 
 **MASCHERA pour les organisations : un serveur, des réglages propres à chaque utilisateur et des règles fixées par l'informatique.** Derrière un proxy d'authentification, chaque utilisateur garde ses propres modèles, règles et réglages. L'informatique peut désactiver la recherche de mises à jour, faire masquer certains tags en tout temps, fixer la liste des services d'IA et ajouter des règles centrales, et l'interface affiche ces règles ouvertement. Une fiche technique et un guide du serveur en allemand et en anglais décrivent ce qui circule où et comment le vérifier. La détection est aussi précise qu'en 2.8.0 (36 fuites sur 2000 textes d'exercice, 6 sur les documents de référence), et moins de noms sont pris pour des organisations.
 
@@ -32,6 +32,6 @@
 
 - Les constatations des contrôles par **Claude Opus 5.5** (du candidat 2.8.0 et de la stratégie d'ensemble) et par **Google Gemini Neon** (dans Antigravity) ont été reproduites et corrigées avec **Claude Code (Anthropic, Claude Opus 5.5)**, chacune avec son propre test.
 - Les tests sur GitHub tournent sur exactement les versions de paquets livrées. mypy vérifie strictement le noyau, et un OpenSSF Scorecard et un contrôle de publiccode.yml tournent à chaque modification.
-- La version 2.9.0 a été étiquetée mais pas livrée : le test de fumée des paquets Windows et macOS s'est arrêté, car ses lettres de référence montraient encore le masquage de 2.8.0. Cette version a le même contenu, avec la référence mise à jour ; la comparaison tourne désormais aussi avant chaque version.
+- Les versions 2.9.0 et 2.9.1 ont été étiquetées mais pas livrées. Pour 2.9.0 : le test de fumée des paquets Windows et macOS s'est arrêté, car ses lettres de référence montraient encore le masquage de 2.8.0. Cette version a le même contenu, avec la référence mise à jour ; la comparaison tourne désormais aussi avant chaque version. Pour 2.9.1, la vérification de style ruff a trouvé une directive superflue ; elle tourne désormais aussi avant chaque version.
 - Un modèle de menaces en anglais : [THREAT_MODEL.md](https://github.com/semprerudi/maschera/blob/main/docs/THREAT_MODEL.md).
 - Le paquet pour Mac Intel s'arrêtera avec la dernière version avant que GitHub ne retire ses machines Intel (vers août 2027) ; Docker reste disponible pour ces Mac.

@@ -1,5 +1,90 @@
 # Änderungen
 
+## 2.9.0 (8.12.2026)
+
+### Für Organisationen
+- **Eigene Einstellungen je Benutzer auf einem gemeinsamen Server.** Steht MASCHERA hinter
+  einem Anmelde-Proxy, nennt `MASCHERA_BENUTZER_KOPF` die Kopfzeile mit dem Benutzernamen.
+  Jeder Benutzer hat dann eigene Vorlagen, Regeln, Klartext-Vorlieben und Einstellungen, in
+  einem eigenen Ordner mit Rechten 0700. Fehlt die Kopfzeile oder ist sie ungültig, antwortet
+  der Dienst mit 403 (`benutzer_fehlt`) statt auf einen gemeinsamen Ordner zurückzufallen
+  (Gemini Ge25).
+- **Vorgaben der IT** aus einem schreibgeschützten Ordner (`MASCHERA_VORGABEN`, sonst
+  `/etc/maschera` bzw. der Systemort): Update-Suche aus, Tags, die nie im Klartext bleiben
+  dürfen, ein Hinweis mit Link, eine feste Liste von KI-Diensten und zentrale Regeln, die
+  auch gelten, wenn eigene Regeln ausgeschaltet sind. Eine fehlerhafte Vorgabe bricht den
+  Start ab (`vorgaben_ungueltig`), statt still nicht zu gelten. `/api/zustand` meldet die
+  Vorgaben.
+- Die Oberfläche zeigt die Vorgaben, statt erst beim Speichern abzusagen: «Nach Updates
+  suchen» fällt weg, Pflicht-Tags stehen gesperrt in «Im Klartext lassen», feste Dienste
+  lassen sich nicht bearbeiten, und der Hinweis der IT steht mit Zeichen und Verweis in
+  Bereich 01, in der Sprache der Oberfläche, sonst englisch, deutsch oder die erste vorhandene. Beim Speichern bleiben die
+  eigenen Dienste in der Datei stehen.
+- **Datenblatt IT-Sicherheit und Serveranleitung**, deutsch und englisch
+  (`docs/DATENBLATT.md`, `docs/DATASHEET.md`, `docs/SERVERBETRIEB.md`,
+  `docs/SERVER_SETUP.md`): Datenflüsse, was gespeichert wird, Zugang über den Anmelde-Proxy,
+  Vorgaben, Container, Lieferkette und Grenzen, mit Prüfbefehlen für die Abnahme.
+- Aus der Gegenprüfung der Teststufe (8.12.2026): Die Gesundheitsprüfung des Docker-Abbilds
+  schickt den Benutzerkopf mit; ohne ihn stand der Container mit `MASCHERA_BENUTZER_KOPF`
+  nie auf `healthy` (B1). Eine eigene Regel mit der Kennung oder dem Platzhalter einer
+  Regel der IT wird abgewiesen (`regeln_kennung_zentral`, `regel_platzhalter_zentral`),
+  statt als gespeichert gemeldet und still übergangen zu werden; `GET /api/regeln` nennt
+  die Regeln der IT (B2, B3). Ein Pflicht-Tag, den der Pack nur markiert (CANTON), bricht
+  den Start ab (B5), ebenso ein Vorgabenordner, den der Dienst nicht lesen darf, jetzt mit
+  Grund statt Traceback (B9). «Entfernen» ist für Pflicht-Tags gesperrt, im Tag-Menü und
+  in der Vokabularliste (B10). Datenblatt und Serveranleitung sagen richtig, dass Mails im
+  Dienst gelesen werden, und nennen das Ergebnis der Abnahmeprobe, das das Modell liefert
+  (B7, B8).
+
+### Erkennung
+- Treffer «Name, Funktion, Firma» werden an den Kommas geteilt, und der Name wird eine
+  Person. Eine Organisation, die nur aus bekannten Personenwörtern besteht, wird ein
+  vollständiger Name. Auf 2000 Übungstexten stehen 262 statt 368 Namen unter Organisation
+  (O8-G11).
+- Die Anrede im Briefkopf bleibt lesbar, statt im ganzen Brief zu `[ORG_1]` zu werden;
+  «Hrn.» gilt nicht mehr als Vorname, und eine Person vor «of … AG» wird ein Name
+  (O8-G12, in 2.8.0 angekündigt).
+- Messung: synthetisch 36 Lecks auf 31168 Goldspannen (2.8.0: 35), gewichtete Leckrate
+  0.04 %, F1 0.900;
+  Golddokumente 6 Lecks wie 2.8.0, Übermaskierung 121 → 100.
+
+### Sicherheit
+- Hochgeladene Dokumente berühren die Platte nicht mehr: der Upload bleibt im Speicher,
+  PDF und Word gehen über stdin in den Leseprozess (O8-G5). Eigene Regeln werden aus dem
+  Text geprüft, ohne temporäre Datei.
+- «Im Browser öffnen» gibt dem Browser ein Einmal-Token statt des Sitzungsschlüssels, der
+  sonst in der Prozessliste stand (O8-G3).
+- Die PDF-Wache liest jeden Strom mit Filter so wie MuPDF (LZW, RunLength, Prädiktoren);
+  was sie nicht lesen kann, wird abgewiesen statt durchgelassen (O8-G6).
+- Die Dokumentleser wurden mit atheris gefuzzt; die Funde sind behoben: ein kaputter
+  Mailkopf, ein ungültiger ZIP-Name, eine kaputte `.msg` und ein Wörterbuch als PDF-Filter
+  geben jetzt eine Meldung in vier Sprachen statt eines Absturzes (S16).
+- Modell-Download und Update-Suche laufen nur noch über https; ruff prüft die Regeln von
+  Bandit im ausgelieferten Code (S4).
+- Jede Datei des Release trägt einen signierten Herkunftsnachweis (SLSA), nicht nur das
+  Docker-Abbild (O8-G7).
+
+### Fehler
+- Eigene Regeln in einem fremden Format (`patterns:` statt `rules:`) werden abgewiesen,
+  statt still als null Regeln gespeichert zu werden, auch wenn daneben gültige Regeln
+  stehen. Die Meldung beim Speichern nennt die
+  Zahl der geladenen Regeln (Issue #24).
+- Das Tag-Menü zeigt den Hover in eigener Farbe statt grau wie der Gruppenkopf.
+
+### Aufbau und Prüfungen
+- `app/` ist ein Paket; die Antworten der API haben eine feste Form (TypedDict), und mypy
+  prüft `core/` streng (O8-G8, O8-G10).
+- Die Prüfungen auf GitHub laufen auf den Fassungen, die ausgeliefert werden (aus den
+  Sperrlisten); das Flatpak ist mit denselben Listen aufgelöst (O8-G4).
+- publiccode.yml vollständig nach Standard 0.4 mit eigenem Prüfer; OpenSSF Scorecard als
+  eigener Workflow mit Abzeichen (S3, S6).
+- Englisches Bedrohungsmodell `docs/THREAT_MODEL.md` (S17).
+- Das Intel-Mac-Paket endet mit dem letzten Release vor dem Ende der Intel-Runner auf GitHub
+  (etwa August 2027); danach bleibt Docker (S18).
+- Die Webseite sendet Sicherheits-Header (HSTS, CSP, nosniff, Frame, Referrer,
+  Permissions) und hat eine `security.txt`; die Startseite zeigt den Ablauf als Szene mit
+  der echten Oberfläche.
+
 ## 2.8.0 (7.12.2026)
 
 ### Erkennung

@@ -90,13 +90,16 @@ def _normal(fassung: str) -> str | None:
 
 
 def _holen(adresse: str) -> bytes:
-    anfrage = urllib.request.Request(adresse, headers={
+    # Nur https (S4): `urlopen` naehme auch `file:`.
+    if not adresse.startswith("https://"):
+        raise ValueError(f"nicht https: {adresse[:60]}")
+    anfrage = urllib.request.Request(adresse, headers={  # noqa: S310 (https, oben)
         "Accept": "application/vnd.github+json",
         # GitHub weist Anfragen ohne User-Agent ab. Ohne Fassung: die Frage
         # soll nicht verraten, was hier laeuft.
         "User-Agent": "MASCHERA",
     })
-    with urllib.request.urlopen(anfrage, timeout=WARTEN_S) as antwort:
+    with urllib.request.urlopen(anfrage, timeout=WARTEN_S) as antwort:  # noqa: S310 (https, oben)
         return antwort.read(HOECHSTENS + 1)
 
 

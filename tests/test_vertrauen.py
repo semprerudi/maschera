@@ -9,7 +9,7 @@ Haelt drei Fehlerarten fest:
 
   2. Regex-Treffer erben eine Modellzahl. Finden Regex und Modell dieselbe
      Spanne, trifft der Schluessel zufaellig. `vertrauen` ist laut
-     `docs/API_OBERFLAECHE.md` bei `regex` und `propagation` null.
+     `specs/07_api.md` bei `regex` und `propagation` null.
 
   3. Zwei Wege zu derselben Zahl. Bericht und API muessen dieselbe
      Aufloesung benutzen, sonst laufen sie auseinander.

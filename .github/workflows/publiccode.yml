@@ -1,0 +1,31 @@
+# publiccode.yml gegen den Standard pruefen (Strategiebericht S3).
+#
+# Der Pruefer der italienischen Verwaltung (Herausgeber des Standards). Er
+# laeuft nur, wenn sich die Datei aendert, und prueft auch, ob die Adressen
+# darin erreichbar sind und das Logo im Baum liegt.
+#
+# `contents: read`, keine Geheimnisse, keine Kommentare am Pull Request. Die
+# Action ist auf einen Commit festgenagelt (v1.7.0), nicht auf eine Marke.
+name: publiccode
+on:
+  push:
+    branches: [main]
+    paths: [publiccode.yml, .github/workflows/publiccode.yml]
+  pull_request:
+    branches: [main]
+    paths: [publiccode.yml, .github/workflows/publiccode.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  pruefen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: italia/publiccode-parser-action@f370d239aa3ec57b819909b467ff77679b6dc721  # v1.7.0
+        with:
+          publiccode: publiccode.yml

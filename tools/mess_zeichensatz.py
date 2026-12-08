@@ -8,13 +8,13 @@
     python3 tools/mess_zeichensatz.py --auswerten /tmp/bericht.json
 
 In Schweizer Personenregistern gilt ISO 8859-1 + Latin Extended-A
-(`docs/ZEICHENSATZ.md`). Stufe 2 traegt davon nicht alles: die
+(`specs/06_erkennung.md`). Stufe 2 traegt davon nicht alles: die
 Grossbuchstaben aus Latin Extended-A am Wortanfang erkennen die
 namentragenden Muster nicht. Die Frage, auf die es ankommt: **faengt
 Stufe 3 das auf?** Das Modell erkennt Namen ohne Muster.
 
 **Dieses Werkzeug entscheidet nichts.** Wie `kalibriere_schwellen.py`
-zeigt es eine Kurve und schreibt nichts zurueck. `docs/ZEICHENSATZ.md`
+zeigt es eine Kurve und schreibt nichts zurueck. `specs/06_erkennung.md`
 verbietet ausdruecklich, die Muster auf Verdacht zu weiten: eine breitere
 Zeichenklasse aendert das Messergebnis, und ohne vorherige Messung weiss
 niemand in welche Richtung.
@@ -42,7 +42,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from packs.ch.generators.identifiers import gen_ahvn13
 
-# Der amtliche Satz laut docs/ZEICHENSATZ.md. Latin Extended-B ist NICHT
+# Der amtliche Satz laut specs/06_erkennung.md. Latin Extended-B ist NICHT
 # dabei: das rumaenische `ș` (U+0219) liegt ausserhalb, das aehnlich
 # aussehende `ş` mit Cedille (U+015F) darin. Wer die beiden verwechselt,
 # misst am falschen Zeichen.
@@ -358,7 +358,7 @@ def auswerten(bericht_pfad: Path) -> int:
         print(f"  {kz['tag']:16s} {kz['schreibweise']:14s} {stand}")
     print()
     print("Dieses Werkzeug schlaegt nichts vor. Was mit einer Luecke")
-    print("geschieht, ist ein fachlicher Entscheid — siehe docs/ZEICHENSATZ.md.")
+    print("geschieht, ist ein fachlicher Entscheid — siehe specs/06_erkennung.md.")
     return 0
 
 

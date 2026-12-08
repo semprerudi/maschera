@@ -14,7 +14,7 @@ import re
 from email.header import decode_header, make_header
 from pathlib import Path
 
-from core.hinweise import Abbruch, hinweis
+from core.hinweise import Abbruch, Hinweis, hinweis
 from core.dokumente.gemeinsam import entschluessle, html_zu_text, text_bis_binaer
 
 
@@ -29,7 +29,15 @@ def _kopfzeile(nachricht: Message, feld: str) -> str:
     werte = []
     roh_alle = [w for n, w in getattr(nachricht, "raw_items", lambda: [])()
                 if n.lower() == feld.lower()]
-    for i, wert in enumerate(nachricht.get_all(feld) or []):
+    try:
+        alle = nachricht.get_all(feld) or []
+    except Exception:  # noqa: BLE001
+        # Ein kaputter Kopf (`From: .c',,=`) laesst den Kopfleser der
+        # Standardbibliothek mit `IndexError` abstuerzen, und die ganze Mail
+        # galt als unlesbar (gefunden mit tools/fuzz_leser.py). Die rohe
+        # Zeile geht weiter, nicht verloren: sie traegt die Person.
+        alle = list(roh_alle)
+    for i, wert in enumerate(alle):
         roh = roh_alle[i] if i < len(roh_alle) else str(wert)
         if isinstance(roh, str) and re.search("[\udc80-\udcff]", roh):
             b = roh.encode("utf-8", "surrogateescape")
@@ -77,7 +85,7 @@ def _mail_kopf(nachricht: Message) -> str:
                      if (w := _kopfzeile(nachricht, f)))
 
 
-def _innere_nachrichten(teil: Any, hinweise: list[dict]) -> list:
+def _innere_nachrichten(teil: Any, hinweise: list[Hinweis]) -> list[Message]:
     """Die Nachrichten in einem `message/rfc822`- oder `message/global`-Teil.
 
     Ein solcher Teil darf laut RFC nicht base64 tragen, manche Programme tun es
@@ -121,7 +129,7 @@ def _innere_nachrichten(teil: Any, hinweise: list[dict]) -> list:
     return list(innen) if isinstance(innen, list) else []
 
 
-def _mail_teil(teil: Any, bloecke: list[str], hinweise: list[dict], arten: set,
+def _mail_teil(teil: Any, bloecke: list[str], hinweise: list[Hinweis], arten: set[str],
                tiefe: int = 0) -> None:
     """Einen MIME-Teil lesen, rekursiv, in Dokumentreihenfolge.
 
@@ -246,7 +254,7 @@ def _mail_teil(teil: Any, bloecke: list[str], hinweise: list[dict], arten: set,
         bloecke.append(text)
 
 
-def mail_zu_text(nachricht: Message) -> tuple[str, list[dict]]:
+def mail_zu_text(nachricht: Message) -> tuple[str, list[Hinweis]]:
     """Mail zu Text: die tragenden Kopfzeilen, dann der Rumpf.
 
     `From`, `To` und `Cc` sind bei einem Support-Ticket die dichteste Stelle
@@ -258,7 +266,7 @@ def mail_zu_text(nachricht: Message) -> tuple[str, list[dict]]:
     Fallnummern verwechseln wuerde, und in einem ausgedruckten Mailverlauf
     stehen sie ohnehin nicht.
     """
-    hinweise: list[dict] = []
+    hinweise: list[Hinweis] = []
     kopf = _mail_kopf(nachricht)
     bloecke: list[str] = []
     arten: set[str] = set()
@@ -376,7 +384,7 @@ def _msg_zeit(ole: Any) -> str:
     return ""
 
 
-def msg_zu_text(pfad: Path) -> tuple[str, list[dict]]:
+def msg_zu_text(pfad: Path | bytes) -> tuple[str, list[Hinweis]]:
     """Ein Outlook-`.msg` zu Text: dieselben Kopffelder, dann der Rumpf.
 
     Outlook speichert `.msg` als OLE2-Verbunddokument — dasselbe Behaeltnis
@@ -402,18 +410,27 @@ def msg_zu_text(pfad: Path) -> tuple[str, list[dict]]:
             "  Oder in Outlook «Speichern unter» -> .eml waehlen.",
             schluessel="msg_ohne_olefile")
 
-    hinweise: list[dict] = []
+    hinweise: list[Hinweis] = []
     try:
-        ole = olefile.OleFileIO(str(pfad))
-    except Exception as e:  # noqa: BLE001
+        # Inhalt als Datei-Objekt, nie als blosse Bytes: `olefile` nimmt
+        # Bytes unter 1536 als DATEINAMEN (seit 2.9.0 aus dem Speicher, O8-G5).
+        import io
+        ole = olefile.OleFileIO(io.BytesIO(pfad) if isinstance(pfad, bytes)
+                                else str(pfad))
+    except Exception as e:
         # ⚠️ Nicht nur `OSError`. `olefile` meldet einen kaputten Kopf mit
         # `ValueError` aus `struct` («bytes length not a multiple of item
         # size») — eine Meldung, die dem Anwender nichts sagt. Was er
         # braucht, ist der Ausweg.
-        raise ValueError(
+        #
+        # ⚠️ Ein `Abbruch` mit Schluessel, kein `ValueError`. Bis 2.8 stand
+        # hier `ValueError`, und `begruendet` laesst den Text einer fremden
+        # Ausnahme aus der Antwort: der Ausweg kam nie an, die Oberflaeche
+        # sagte nur «Datei nicht lesbar» (gefunden mit tools/fuzz_leser.py).
+        raise Abbruch(
             f"Kein lesbares Outlook-.msg ({type(e).__name__}). "
             "In Outlook «Speichern unter» -> .eml waehlen, oder den Text "
-            "von Hand einfuegen.")
+            "von Hand einfuegen.", schluessel="msg_unlesbar") from e
     try:
         zeilen = []
         datum = _msg_zeit(ole)
@@ -488,7 +505,7 @@ import codecs as _codecs  # noqa: E402
 _codecs.register_error("maschera_cp1252", _cp1252_fuer_fehler)  # type: ignore[arg-type]
 
 
-def _teil_text(teil: Any, hinweise: list | None = None) -> str:
+def _teil_text(teil: Any, hinweise: list[Hinweis] | None = None) -> str:
     """Ein Textteil als Text.
 
     Zwei Faelle seit 2.5.1 (Gegenpruefung 28.11.2026):

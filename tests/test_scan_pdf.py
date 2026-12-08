@@ -25,7 +25,6 @@ from pathlib import Path
 
 WURZEL = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(WURZEL))
-sys.path.insert(0, str(WURZEL / "app"))
 sys.path.insert(0, str(WURZEL / "tools"))
 
 try:
@@ -40,9 +39,9 @@ except ImportError:
     print("UEBERSPRUNGEN: Flask nicht installiert.")
     raise SystemExit(0)
 
-from oberflaeche import baue_mit_oberflaeche
+from app.oberflaeche import baue_mit_oberflaeche
 from dokumente import lies
-from serve import Zustand
+from app.serve import Zustand
 
 failures: list[str] = []
 TMP = Path(tempfile.mkdtemp(prefix="maschera-scan-"))

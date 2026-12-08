@@ -37,6 +37,7 @@ Alle Elemente mit Kennung aus `app/static/index.html`, in der Reihenfolge der Da
 | `beispiel-text` | `span` |  |
 | `ablage-gross` | `div` | ablage-gross |
 | `ablage-gross-text` | `span` |  |
+| `vorgabe-hinweis` | `div` | vorgabe-hinweis |
 | `warnbereich` | `div` |  |
 | `fehler` | `div` |  |
 | `orig` | `textarea` |  |
@@ -219,6 +220,7 @@ Alle Elemente mit Kennung aus `app/static/index.html`, in der Reihenfolge der Da
 | `einst-befund` | `p` | einst-befund |
 | `einst-dienste-titel` | `h3` |  |
 | `einst-dienste-hilfe` | `p` | einst-hilfe |
+| `einst-dienste-fest` | `p` | einst-hilfe einst-fest |
 | `einst-dienste` | `div` |  |
 | `einst-dienste-befund` | `p` | einst-befund |
 | `knopf-dienst-neu` | `button` | tat |

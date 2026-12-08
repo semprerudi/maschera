@@ -87,7 +87,7 @@ einzelner Schreibweisen in vier Sprachen wird mit Modell geprüft und wächst mi
 Befund. Für die Klassen, die immer wieder in neuer Spielart auftraten (Nummern, Mails,
 PDF-Filter), erzeugen Generatoren alle Kombinationen. Status `verbindlich`. Prüfung:
 T-EVALUATE-2, T-EVALUATE-4, T-INFERENCE-Z6, T-MASKING-12, T-SCHREIBWEISEN-1,
-T-VARIANTEN-1, T-VARIANTEN-2, T-VARIANTEN-3.
+T-VARIANTEN-1, T-VARIANTEN-2, T-VARIANTEN-3, T-VARIANTEN-5.
 
 ### NFA-021 Fehlerbudgets
 
@@ -158,8 +158,9 @@ Unbekannte `Host`-Namen werden abgewiesen. Status `verbindlich`. Prüfung: T-API
 
 Status `verbindlich`. Fehlt der Labelvertrag, bricht auch der torch-Läufer ab. Beim Start
 werden Vertrag, Tokenizer und Konfiguration des Manifest-Modells gegen ihre Prüfsummen
-gehalten; die Gewichte nur bei der Prüfung (seit 2.6.0).
-Prüfung: T-MODELL-12, T-FENSTER-25, T-MODELL-15.
+gehalten; die Gewichte nur bei der Prüfung (seit 2.6.0). Geholt wird nur über https;
+`http:`, `file:` und `ftp:` werden abgewiesen, bevor etwas geschrieben wird (seit 2.9.0).
+Prüfung: T-MODELL-12, T-FENSTER-25, T-MODELL-15, T-MODELL-16.
 
 ### NFA-043 Eine Paketquelle
 
@@ -174,7 +175,18 @@ sie mit `tools/paket/sperren.fish` aus den Listen `requirements-*.txt`, deren
 Grenzen sie einhalten müssen. Die SBOM der Pakete für Windows und macOS kommt aus
 dem, was PyInstaller eingepackt hat (`tools/paket/sbom_liste.py`), nicht aus der
 Bauumgebung. Das Docker-Abbild trägt einen mit cosign signierten Herkunftsnachweis
-(SLSA). Seit 2.8.0. Status `verbindlich`. Prüfung: T-FENSTER-44, T-FENSTER-26.
+(SLSA), seit 2.9.0 auch jede Datei des Release, gleich im Release-Ablauf geprüft (S5). Seit 2.8.0. Die Prüfungen auf GitHub laufen auf genau diesen Fassungen:
+der Job `tests` installiert wie das Dockerfile und hält an, wenn ein Werkzeug für die
+Prüfungen ein Paket der Sperrliste verschiebt. Ein zweiter Job prüft die neuesten
+Fassungen von PyPI, warnt nur und läuft nicht im Release. Das Flatpak löst im
+KDE-SDK selbst auf, mit den Sperrlisten als Vorgabe; jedes Rad trägt deren Fassung,
+`kernels` bleibt draussen (seit 2.9.0, O8-G4). `publiccode.yml` (Standard 0.4, mit
+Kontakt und Zielland Schweiz) prüft bei jeder Änderung der Prüfer des Standards in einem
+eigenen Workflow, nur lesend und ohne Kommentare (seit 2.9.0, S3).
+OpenSSF Scorecard bewertet das Repository wöchentlich und bei jedem Push, das
+Abzeichen steht in beiden README; der Job darf nur Befunde hochladen und das Ergebnis
+mit OIDC veröffentlichen (seit 2.9.0, S6).
+Status `verbindlich`. Prüfung: T-FENSTER-44, T-FENSTER-26, T-FENSTER-45, T-FENSTER-46.
 
 ### NFA-044 Kein Text wird Code
 
@@ -194,6 +206,16 @@ Python 3.13. Status `verbindlich`. Prüfung: T-FENSTER-29.
 
 Gibt es für eine Lücke in einer Bibliothek keine Fassung mit Fix, kommen Eingaben nicht
 an die betroffene Stelle. Status `verbindlich`. Prüfung: T-SCAN-PDF-6, T-SCAN-PDF-8.
+
+### NFA-086 Leser unter Zufallseingaben
+
+Was MASCHERA selbst zerlegt (PDF-Wache, Mail und mbox, `.msg`, Word, HTML,
+Kodierung), lehnt eine kaputte Eingabe mit einer eigenen Begründung ab und nicht mit
+einer fremden Ausnahme; die würde zu «Datei nicht lesbar» ohne Ausweg. Eine Eingabe bis
+64 KB braucht höchstens 5 s. `tools/fuzz_leser.py` beschiesst die Leser mit atheris, in
+einem eigenen Lauf; jeder Fund wird Saatfall, und die Suite schickt alle Saatfälle ohne
+atheris durch jeden Leser (seit 2.9.0). Den Text einer PDF liest MuPDF in einem
+eigenen Prozess; er ist nicht Teil davon. Status `verbindlich`. Prüfung: T-VARIANTEN-6.
 
 ## Bedienbarkeit
 
@@ -300,8 +322,10 @@ Status `verbindlich`. Prüfung: T-LABELVERTRAG-EINGEFROREN-3, T-USER-RULES-3.
 
 ### NFA-073 Katalog bleibt aktuell
 
-Status `verbindlich`. Prüfung: T-SPECS-1, T-SPECS-2, T-SPECS-3, T-SPECS-4, T-SPECS-5,
-T-SPECS-6, T-SPECS-7, T-SPECS-8, T-SPECS-12.
+Kein verfolgter Text verweist auf ein Dokument unter `docs/`, das nur noch Wegweiser
+nach `specs/` ist (seit 2.9.0, O8-G9). Status `verbindlich`. Prüfung: T-SPECS-1,
+T-SPECS-2, T-SPECS-3, T-SPECS-4, T-SPECS-5, T-SPECS-6, T-SPECS-7, T-SPECS-8, T-SPECS-12,
+T-SPECS-13.
 
 ### NFA-075 Katalog bei jedem Release
 
@@ -324,7 +348,12 @@ Fassung im Workflow fest). Weitere Regeln kommen dazu, wenn ihr Bestand abgebaut
 `packs/` trägt Typen; `Any` bleibt erlaubt, wo eine Bibliothek keine liefert. Ob sie
 zueinander passen, prüft mypy (`tests/test_typen.py`, ohne mypy übersprungen). Seit 2.8.0
 dazu `B` (Bugbear) und `PLE` (Fehlerklassen von Pylint), jeder Treffer einzeln entschieden;
-ausgenommen bleibt B904, Begründung in `pyproject.toml`. Status `verbindlich`. Prüfung: T-FENSTER-37.
+ausgenommen bleibt B904, Begründung in `pyproject.toml`. Seit 2.9.0 dazu `S` (Bandit): im
+ausgelieferten Code ist jeder Treffer am Ort entschieden und begründet, für Prüfungen und
+Werkzeuge gelten benannte Ausnahmen. Ebenfalls seit 2.9.0 prüft mypy `core/` mit
+`--disallow-any-generics`: kein blosses `dict`, `list` oder `set`, und ein Hinweis hat
+seine Form an einem Ort (`core.hinweise.Hinweis`), die auch die Antworten der
+Schnittstelle verwenden. Status `verbindlich`. Prüfung: T-FENSTER-37.
 
 ### NFA-084 Linter für die Oberfläche
 
@@ -342,6 +371,14 @@ globalen Raum. Die Reihenfolge steht nur in `index.html`; Prüfungen und Werkzeu
 sie dort (`tools/oberflaeche_quelle.py`, `tests/oberflaeche_quelle.js`). Jeder Teil wird
 geladen, keiner hat mehr als 1600 Zeilen, `start()` steht am Ende des letzten
 (seit 2.7.0). Status `verbindlich`. Prüfung: T-OBERFLAECHE-100.
+
+### NFA-085 Dienst als Paket
+
+`app/` ist ein Python-Paket mit `__init__.py`; seine Module importieren sich als
+`from app import …`. Einen Eingriff in den Suchpfad gibt es nur in den Einstiegen
+(`serve`, `oberflaeche`, `fenster`, `wsgi`), nur beim Start als Datei und nur für den
+Projektstamm; mit `python -m app.<name>` und unter gunicorn entfällt er (seit 2.9.0,
+Gegenprüfung O8-G8). Status `verbindlich`. Prüfung: T-APP-25.
 
 ### NFA-078 Country Pack über den Lader
 
@@ -377,8 +414,11 @@ innert 7 Tagen. Status `verbindlich`, `ohne Prüfung`.
 
 ### NFA-082 Vertrag und Antwort
 
-Jedes Feld einer echten Antwort steht im Vertrag ([07 API](07_api.md)). Status
-`verbindlich`. Prüfung: T-API-30, T-API-24.
+Jedes Feld einer echten Antwort steht im Vertrag ([07 API](07_api.md)). Die Antworten
+von `/api/anonymisieren`, `/api/zurueckwandeln` und `/api/zustand` haben seit 2.9.0
+eine feste Form als Typ (`app/antwortformen.py`, O8-G10); mypy prüft die Stellen, die sie
+bauen, und eine echte Antwort trägt genau ihre Schlüssel. Status `verbindlich`.
+Prüfung: T-API-30, T-API-24, T-API-42.
 
 ### NFA-081 Offline
 

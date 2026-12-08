@@ -21,6 +21,14 @@ selbst und verlangt, dass KEINE stehen bleibt.
    Brotli wird abgewiesen, dieselbe Form mit einem gewoehnlichen Filter
    nicht. In EINEM eigenen Prozess mit Zeitgrenze: haengt MuPDF, wird die
    Pruefung rot und bleibt nicht stehen.
+4. Aktenzeichen: Form x Etikett x Trenner in vier Sprachen.
+5. PDF-Stroeme: Kodierung x Praediktor x Vorspann x Benennung. Ein
+   Objektstrom mit Brotli-Namen wird abgewiesen, wie immer er gepackt ist;
+   ein Strom, den die Wache nicht sicher gleich liest wie MuPDF, ebenso.
+   Gewoehnliche Bilder bleiben lesbar. Dazu ein Abgleich mit MuPDF selbst:
+   zufaellige Filterketten, die Wache muss Byte fuer Byte dasselbe lesen.
+6. Fuzzer: jeder Saatfall aus `tools/fuzz_leser.py` geht ohne fremde
+   Ausnahme durch jeden Leser; jeder Fund von atheris hat sein Ergebnis.
 
 Waechst eine Klasse um eine Spielart, gehoert sie in den Generator, nicht als
 Einzelfall in eine andere Datei. Alle Namen und Nummern sind erfunden.
@@ -374,6 +382,276 @@ _m = filter_text("Aktenzeichen bitte bis 15.12.2026 nennen", PACK, None).masked
 check("[CASE_ID" not in _m, f"Datum als Aktenzeichen: {_m!r}")
 if not failures:
     print(f"   OK   {_n4} Formen, keine Ziffer im Klartext; Datum bleibt Datum")
+
+print("5. PDF-Stroeme: jede Packart wird gelesen wie von MuPDF")
+# ---------------------------------------------------------------------------
+# Gegenpruefung 7.12.2026 (O8-G6): der PNG-Praediktor kannte Paeth nicht, und
+# ein Strom, der sich nicht auspacken liess, galt als harmlos. Beim Beheben
+# gemessen (8.12.2026): ein Objektstrom, der mit einem Kommentar beginnt, lief
+# ebenso durch; MuPDF ueberliest den Kommentar.
+_vor5 = len(failures)
+from core.dokumente.pdf import (
+    _strom_auspacken, _stromwoerterbuch, pdf_verdeckter_filter)
+
+
+def _png(roh: bytes, breite: int, bpp: int, arten: list[int]) -> bytes:
+    """PNG-Praediktor rueckwaerts: Zeile fuer Zeile Rest statt Wert."""
+    aus, vorher = bytearray(), bytes(breite)
+    for k, a in enumerate(range(0, len(roh), breite)):
+        z = roh[a:a + breite].ljust(breite, b" ")
+        art = arten[k % len(arten)]
+        rest = bytearray([art])
+        for x in range(breite):
+            li = z[x - bpp] if x >= bpp else 0
+            ob, lo = vorher[x], (vorher[x - bpp] if x >= bpp else 0)
+            if art == 4:
+                p = li + ob - lo
+                pa, pb, pc = abs(p - li), abs(p - ob), abs(p - lo)
+                vor = li if pa <= pb and pa <= pc else ob if pb <= pc else lo
+            else:
+                vor = (0, li, ob, (li + ob) // 2)[art]
+            rest.append((z[x] - vor) & 255)
+        aus += rest
+        vorher = z
+    return bytes(aus)
+
+
+def _lzw_packen(roh: bytes) -> bytes:
+    tab, naechst, w, codes, s_ = {bytes([i]): i for i in range(256)}, 258, 9, [(256, 9)], b""
+    for c in roh:
+        sc = s_ + bytes([c])
+        if sc in tab:
+            s_ = sc
+            continue
+        codes.append((tab[s_], w))
+        tab[sc], naechst = naechst, naechst + 1
+        if naechst + 1 > (1 << w) and w < 12:
+            w += 1
+        s_ = bytes([c])
+    codes += [(tab[s_], w)] if s_ else []
+    codes.append((257, w))
+    bits = n = 0
+    aus = bytearray()
+    for code, b in codes:
+        bits, n = (bits << b) | code, n + b
+        while n >= 8:
+            n -= 8
+            aus.append((bits >> n) & 255)
+    return bytes(aus + (bytes([(bits << (8 - n)) & 255]) if n else b""))
+
+
+def _lauf_packen(roh: bytes) -> bytes:
+    aus = bytearray()
+    for i in range(0, len(roh), 100):
+        aus += bytes([len(roh[i:i + 100]) - 1]) + roh[i:i + 100]
+    return bytes(aus + b"\x80")
+
+
+def _packarten(inhalt: bytes) -> list[tuple[str, bytes, bytes]]:
+    """(Name, Woerterbuchteil, Daten): jede Art, wie MuPDF sie liest."""
+    p15 = b"/DecodeParms<</Predictor 15/Columns 8>>"
+    p15c = b"/DecodeParms<</Predictor 15/Colors 3/Columns 4>>"
+    arten = [("Flate", b"/Filter/FlateDecode", zlib.compress(inhalt)),
+             ("LZW", b"/Filter/LZWDecode", _lzw_packen(inhalt)),
+             ("RunLength", b"/Filter/RL", _lauf_packen(inhalt)),
+             ("ASCIIHex", b"/Filter/AHx", inhalt.hex().encode() + b">"),
+             ("ASCII85+Flate", b"/Filter[/A85/Fl]",
+              base64.a85encode(zlib.compress(inhalt), adobe=True)[2:]),
+             ("Flate TIFF", b"/Filter/Fl/DecodeParms<</Predictor 2/Colors 3/Columns 5>>",
+              zlib.compress(bytes((inhalt[i] - (inhalt[i - 3] if i % 15 >= 3 else 0)) & 255
+                                  for i in range(len(inhalt))) if len(inhalt) % 15 == 0
+                            else b""))]
+    for art in range(5):
+        arten.append((f"Flate PNG {art}", b"/Filter/FlateDecode" + p15,
+                      zlib.compress(_png(inhalt, 8, 1, [art]))))
+    arten.append(("Flate PNG gemischt 3 Farben", b"/Filter/Fl" + p15c,
+                  zlib.compress(_png(inhalt, 12, 3, [4, 3, 1, 2, 0]))))
+    arten.append(("LZW PNG Paeth", b"/Filter/LZW" + p15,
+                  _lzw_packen(_png(inhalt, 8, 1, [4]))))
+    return [a for a in arten if a[2]]
+
+
+def _einzelstrom(woerterbuch: bytes, daten: bytes) -> bytes:
+    return (b"%PDF-1.7\n5 0 obj\n<<" + woerterbuch + b"/Length %d>>\nstream\n" % len(daten)
+            + daten + b"\nendstream\nendobj\n")
+
+
+_n5 = 0
+for vorspann in (b"", b"%c\n", b"  \r\n%kommentar\r\n\x00"):
+    for typ in (b"/Type/ObjStm/N 1/First %d", b"/N 1/First %d"):
+        for marke, brotli in ((b"/Br", True), (b"/BrotliDecode", True), (b"/Xy", False)):
+            obj = b"<</Filter" + marke + b">>"
+            inhalt = vorspann + b"10 0 " + obj
+            inhalt += b" " * (-len(inhalt) % 120)
+            for name, wb, daten in _packarten(inhalt):
+                _n5 += 1
+                roh = _einzelstrom(typ % (len(vorspann) + 5) + wb, daten)
+                aus = pdf_verdeckter_filter(roh)
+                form = f"{name}, Vorspann {vorspann!r}, {typ[:12].decode()}, {marke.decode()}"
+                # Ein Strom, der sich `/Type/ObjStm` nennt, muss blosses Flate
+                # sein, sonst wird er immer abgewiesen (strengere Regel seit
+                # 31.10.2026: echte Objektstroeme brauchen nichts anderes).
+                if brotli or (typ.startswith(b"/Type") and name != "Flate"):
+                    check(aus, f"PDF-Strom nicht abgewiesen: {form}")
+                else:
+                    check(not aus, f"PDF-Strom faelschlich abgewiesen: {form}")
+
+# Unlesbar heisst abweisen: wo die Wache nicht sicher gleich liest wie MuPDF.
+_z = zlib.compress(b"\x07" + b"10 0 /Br")
+for wb, daten, warum in (
+        (b"/Filter/Fl/DecodeParms<</Predictor 12/Columns 8>>", _z, "PNG-Zeilenart 7"),
+        (b"/Filter/Fl/DecodeParms<</Predictor 2/BitsPerComponent 4/Columns 16>>",
+         zlib.compress(b"10 0 /Br"), "TIFF mit 4 Bit"),
+        (b"/Filter/Fl/DecodeParms 9 0 R", zlib.compress(b"10 0 /Br"), "Parameter als Verweis"),
+        (b"/Filter/Fl/DecodeParms<</Predictor 9 0 R/Columns 8>>", _z, "Praediktor als Verweis"),
+        (b"/Filter[/Fl 9 0 R]", zlib.compress(b"10 0 /Br"), "Filter als Verweis im Array")):
+    _n5 += 1
+    check(pdf_verdeckter_filter(_einzelstrom(wb, daten)), f"Unlesbarer Strom durchgelassen: {warum}")
+
+# Gegenprobe: gewoehnliche Bilder. DCT und CCITT tragen Parameter, die die
+# Wache nicht auswertet; ein farbiges PNG-Bild mit Paeth, auch eines, das mit
+# einer Ziffer oder lauter Nullbytes beginnt, wird gelesen und durchgelassen.
+_bild = bytes(random.Random(5).randrange(256) for _ in range(60 * 3 * 20))
+for wb, daten, warum in (
+        (b"/Subtype/Image/Filter/DCTDecode/DecodeParms<</ColorTransform 0>>",
+         b"\xff\xd8\xff\xe0" + _bild[:200], "DCT mit Parametern"),
+        (b"/Subtype/Image/Filter/CCITTFaxDecode/DecodeParms<</K -1/Columns 60>>",
+         _bild[:300], "CCITT mit Parametern"),
+        (b"/Subtype/Image/Filter/Fl/DecodeParms<</Predictor 15/Colors 3/Columns 60>>",
+         zlib.compress(_png(_bild, 180, 3, [4, 1, 2, 3, 0])), "PNG-Bild, Paeth gemischt"),
+        (b"/Subtype/Image/Filter/Fl/DecodeParms<</Predictor 15/Colors 3/Columns 60>>",
+         zlib.compress(_png(b"5" * 1800 + _bild, 180, 3, [4])), "PNG-Bild, beginnt mit 5555"),
+        (b"/Subtype/Image/Filter/Fl/DecodeParms<</Predictor 15/Colors 3/Columns 60>>",
+         zlib.compress(_png(bytes(1800) + _bild, 180, 3, [4])), "PNG-Bild, schwarzer Kopf")):
+    check(not pdf_verdeckter_filter(_einzelstrom(wb, daten)), f"Gewoehnliches Bild abgewiesen: {warum}")
+
+# Abgleich mit MuPDF: zufaellige Ketten, die Wache liest Byte fuer Byte gleich.
+_ABGLEICH = r"""
+import json, sys
+import pymupdf
+pymupdf.TOOLS.mupdf_display_errors(False)
+aus = []
+for pfad in sys.argv[1:]:
+    aus.append(pymupdf.open(pfad).xref_stream(1).hex())
+print(json.dumps(aus))
+"""
+_zufall5 = random.Random(20261208)
+_ketten = []
+for _ in range(120):
+    farben = _zufall5.choice([1, 2, 3, 4])
+    tiefe = _zufall5.choice([8, 8, 1, 2, 4, 16])
+    spalten = _zufall5.randint(1, 30)
+    pred = _zufall5.choice([None, 2, 10, 11, 12, 13, 14, 15])
+    if pred == 2:
+        tiefe = 8
+    breite = (farben * tiefe * spalten + 7) // 8
+    zeilen = _zufall5.randint(1, 12)
+    if pred and pred >= 10:
+        roh = b"".join(bytes([_zufall5.randint(0, 4)])
+                       + bytes(_zufall5.randrange(256) for _ in range(breite))
+                       for _ in range(zeilen))
+    else:
+        roh = bytes(_zufall5.randrange(256) for _ in range(breite * zeilen))
+    haupt = _zufall5.choice([b"Fl", b"LZW"])
+    daten = zlib.compress(roh) if haupt == b"Fl" else _lzw_packen(roh)
+    par = (b"<</Predictor %d/Colors %d/BitsPerComponent %d/Columns %d>>"
+           % (pred, farben, tiefe, spalten)) if pred else b"null"
+    filter_, params = [haupt], [par]
+    for vor in _zufall5.choice([[], [b"AHx"], [b"A85"], [b"RL"], [b"A85", b"RL"]]):
+        daten = {b"AHx": lambda x: x.hex().encode() + b">",
+                 b"A85": lambda x: base64.a85encode(x, adobe=True)[2:],
+                 b"RL": _lauf_packen}[vor](daten)
+        filter_.insert(0, vor)
+        params.insert(0, b"null")
+    form = _zufall5.random()
+    if len(filter_) == 1 and form < 0.4:
+        wb = b"/Filter/" + haupt + b"/DecodeParms " + par
+    elif len(filter_) == 1 and form < 0.6:
+        # Gemessen: ein Woerterbuch zu einem Filter-Array gilt bei MuPDF nicht.
+        wb = b"/Filter[/" + haupt + b"]/DecodeParms " + par
+    else:
+        wb = (b"/Filter[" + b" ".join(b"/" + f for f in filter_) + b"]/DecodeParms["
+              + b" ".join(params) + b"]")
+    roh_pdf = (b"%PDF-1.7\n1 0 obj\n<<" + wb + b"/Length %d>>stream\n" % len(daten)
+               + daten + b"\nendstream\nendobj\n")
+    _ketten.append((wb, roh_pdf))
+with tempfile.TemporaryDirectory() as _ordner5:
+    pfade = []
+    for i, (_, r) in enumerate(_ketten):
+        (Path(_ordner5) / f"k{i}.pdf").write_bytes(r)
+        pfade.append(str(Path(_ordner5) / f"k{i}.pdf"))
+    try:
+        lauf = subprocess.run([sys.executable, "-c", _ABGLEICH, *pfade], cwd=WURZEL,
+                              capture_output=True, text=True, timeout=120)
+        mupdf = [bytes.fromhex(h) for h in json.loads(lauf.stdout.strip().splitlines()[-1])]
+    except (subprocess.TimeoutExpired, ValueError, IndexError):
+        check(False, "Abgleich mit MuPDF: kein Ergebnis")
+        mupdf = []
+    for (wb, r), mu in zip(_ketten, mupdf, strict=False):
+        s_ = r.index(b"stream\n")
+        kopf = _stromwoerterbuch(r, s_)
+        wir = None if kopf is None else _strom_auspacken(
+            kopf, r[s_ + 7:r.index(b"\nendstream")])
+        # MuPDF liest ein LZW-Ende ohne vollen Code als ein Byte 0xff mehr;
+        # ein Byte kann keinen Namen verstecken.
+        gleich = wir is not None and (wir == mu or (mu[:-1] == wir and mu[-1:] == b"\xff"))
+        check(gleich, f"Liest anders als MuPDF: {wb.decode()} "
+                      f"({None if wir is None else len(wir)} statt {len(mu)} Bytes)")
+    check(len(mupdf) == len(_ketten), f"Abgleich: {len(mupdf)} von {len(_ketten)} gelesen")
+if len(failures) == _vor5:
+    print(f"   OK   {_n5} Packarten geprueft, 5 gewoehnliche Bilder gelesen, "
+          f"{len(_ketten)} Ketten lesen gleich wie MuPDF")
+
+# ---------------------------------------------------------------------------
+print("6. Fuzzer: Saatfaelle und Funde aus tools/fuzz_leser.py")
+# ---------------------------------------------------------------------------
+# S16 (8.12.2026): atheris fand in einer Minute je Leser vier Eingaben, die
+# eine fremde Ausnahme warfen. Der Dienst lehnte sie ab, aber aus Zufall:
+# `begruendet` macht aus jeder fremden Ausnahme «Datei nicht lesbar». Hier
+# steht je Fund, was stattdessen geschehen muss, und dass das Werkzeug
+# selbst ohne atheris laeuft.
+_vor6 = len(failures)
+import fuzz_leser
+from core.dokumente import lies_daten
+from core.dokumente.docx import docx_zu_text
+from core.dokumente.mail import msg_zu_text
+from core.hinweise import Abbruch
+
+for _f in fuzz_leser.saat_durchlaufen():
+    check(False, f"Fuzzer-Saat: {_f}")
+check(pdf_verdeckter_filter(fuzz_leser.FUNDE["pdf"]),
+      "PDF mit Woerterbuch als Filtername wird nicht abgewiesen")
+# Der kaputte Absender bleibt im Text, damit die Maskierung ihn sieht.
+_t6 = lies_daten(fuzz_leser.FUNDE["mail"], "a.eml")[0].text
+check("Fmra" in _t6, f"kaputter Absender fehlt im Text: {_t6[:60]!r}")
+
+
+def _schluessel(aufruf, roh: bytes) -> str | None:
+    try:
+        aufruf(roh)
+    except Abbruch as e:
+        return e.schluessel
+    except Exception as e:  # noqa: BLE001
+        return type(e).__name__
+    return None
+
+
+# Ein Kopf, an dem schon der Parser scheitert: Absage, nicht der Rohtext als
+# Text (Base64-Teile blieben kodiert und ungeprueft).
+for _endung, _vorne in ((".eml", b""),
+                        (".mbox", b"From a@b Mon Jan  1 00:00:00 2026\n")):
+    check(_schluessel(lambda r, e=_endung: lies_daten(r, "a" + e),
+                      _vorne + fuzz_leser.FUNDE["mail-kopf"]) == "mail_kaputt",
+          f"kaputter Content-Type ({_endung}): keine Absage mail_kaputt")
+check(_schluessel(docx_zu_text, fuzz_leser.FUNDE["docx"]) == "docx_kaputt",
+      "ZIP mit ungueltigem Eintragsnamen: keine Absage docx_kaputt")
+# Der Ausweg «als .eml speichern» braucht einen eigenen Schluessel, sonst
+# zeigt die Oberflaeche nur «Datei nicht lesbar».
+check(_schluessel(msg_zu_text, b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1kaputt")
+      == "msg_unlesbar", "kaputte .msg: keine Absage msg_unlesbar")
+if len(failures) == _vor6:
+    print(f"   OK   {len(fuzz_leser.ZIELE)} Ziele x {len(fuzz_leser.SAAT)} "
+          f"Saatfaelle ohne Fund, {len(fuzz_leser.FUNDE)} Funde mit Ergebnis")
 
 print()
 if failures:

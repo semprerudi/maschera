@@ -92,14 +92,17 @@ deterministischen Erkenner. Beim Vorrang zählt die Stufe des Tags.
 
 **Die angehängten Tags kommen zuletzt** (seit 2.5). `JOBTITLE` und `FAMILYROLE`
 entscheidet das Modell in einem eigenen Durchgang über dieselben Token: ein Softmax über
-die 91 alten Labels (`kopf_alt` in `pack.json`), ein zweiter über `O` und die neuen. Bei
+die 91 alten Labels (`kopf_alt` in `pack.json`), ein zweiter über `O` und die neuen; der
+erste gleicht dem Ausgangsmodell (`T-INFERENCE-Z`). Bei
 einer Überschneidung verliert eine neue Spanne gegen jedes alte Tag, auch wenn sie länger
 ist; die neuen maskieren nur, wo sonst nichts steht (`T-INFERENCE-Z4`). Was eine verlorene
 neue Spanne neben einem Namen oder einer Organisation ungedeckt lässt, bleibt unter ihrem
-Tag maskiert, höchstens drei Wörter (seit 2.7.0, `T-INFERENCE-Z10`); gegen Strasse oder Ort
-nicht. Teile eines Titels,
+Tag maskiert, höchstens drei Wörter (seit 2.7.0, `T-INFERENCE-Z10`), auch eine Familienrolle
+vor einem Namen («ma fille Léa», `T-INFERENCE-Z7`); gegen Strasse oder Ort nicht.
+Satzzeichen am Rand einer neuen Spanne fallen weg (`T-INFERENCE-Z3`). Teile eines Titels,
 die nur Leerraum trennt, werden eine Spanne («consigliere federale»), nie über eine Zeile
-hinweg.
+hinweg (`T-INFERENCE-Z2`). Eine IBAN, die nur das Modell findet (etwa mit `/` getrennt),
+bleibt maskiert, wenn ihre Prüfziffer stimmt, auch eine ausländische (`T-INFERENCE-Z5`).
 
 ### Warum keine medizinischen Inhaltstags
 

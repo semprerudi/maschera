@@ -48,7 +48,10 @@ Das Vorgehen als Diagramm steht in [05 Abläufe](05_ablaeufe.md).
    Eine frische Sitzung liest vor dem Release den Diff gegen die betroffenen Kapitel und
    sucht Widersprüche. `tools/mess_nfa.py` misst die Sollwerte erneut.
 3. Prüfen: Fassung ist keine Testfassung, Baum sauber, Tag frei, alle Prüfungen grün.
-4. Öffentlichen Stand als normalen Commit nach GitHub schieben, dann den Tag.
+4. Öffentlichen Stand als normalen Commit nach GitHub schieben, dann den Tag. Seit 2.9.0
+   listet der Commit jede Baunummer seit dem letzten Release mit ihrem Titel
+   (`tools/commitliste.py`), geprüft mit denselben Sperrmustern wie die Dateien
+   (`tools/verboten.py`); ein Titel mit Interna steht nur als Nummer da.
 5. Der Tag löst `.github/workflows/release.yml` aus: Tag gegen `VERSION` prüfen,
    Pakete bauen (`pakete.yml` für macOS arm64 und Intel und für Windows; für Intel
    exportiert ein Linux-Job das Modell als ONNX FP32 und prüft es gegen torch),
@@ -57,13 +60,15 @@ Das Vorgehen als Diagramm steht in [05 Abläufe](05_ablaeufe.md).
    Korrektur an, SBOM für AppImage, Docker, Windows und beide Mac-Pakete, `SHA256SUMS`
    mit cosign signiert, Release anlegen. Erst danach bekommt das Abbild die Namen `:X.Y.Z` und
    `:latest` und wird mit cosign signiert, dazu ein signierter
-   Herkunftsnachweis (seit 2.8.0, NFA-083); scheitert ein Paket, geht kein Abbild unter
+   Herkunftsnachweis (seit 2.8.0, NFA-083), seit 2.9.0 auch für jede Datei des Release;
+   scheitert ein Paket, geht kein Abbild unter
    einem Namen hinaus (seit 2.6.0, T-FENSTER-26).
 6. Der Server zieht das signierte Abbild.
    Willkommensbilder und Bildschirmfotos enthalten weder Fassung noch Laufzeit. Ersetzt
    wird nur, was anders aussieht; hochgeladen nur, was sich an der Seite geändert hat.
 7. Bildschirmfotos der Webseite nur, wenn sich die Oberfläche änderte. Hochladen nur,
-   wenn sich `site/` änderte, IndexNow nur bei geändertem Seitentext.
+   wenn sich `site/` änderte, IndexNow nur bei geändertem Seitentext;
+   gemeldet wird jede Adresse aus `sitemap.xml` (seit 2.9.0).
 8. Zum Abschluss zeigt der Lauf, was auf GitHub offen ist: Issues, Pull Requests, Alarme und
    gescheiterte Läufe auf `main`. Pull Requests werden nie auf GitHub gemergt, die Änderung
    kommt in den internen Stand, sonst weicht `main` vom öffentlichen Stand ab.

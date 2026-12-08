@@ -136,7 +136,7 @@ nenne die ausgelassenen.
   Modulvariablen, die beim Import arbeiten.
 - Erweiterbarkeit: Wie aufwendig wäre ein zweites Sprachpaket (etwa für
   Österreich)? Was ist fest auf `ch` verdrahtet?
-- Stimmt `specs/04_architektur.md` und `docs/ARCHITEKTUR.md` mit dem Code
+- Stimmt `specs/04_architektur.md` mit dem Code
   überein?
 
 ### B. Code-Qualität und Codierrichtlinien
@@ -286,6 +286,13 @@ Seiteneffekte, Barrierefreiheit).
   Randfälle, während grössere Fragen (Architektur, Lieferkette, Produkt)
   liegen bleiben? Ist der Auftrag (`tools/gegenpruefung/auftrag.md`)
   selbst gut gestellt? Schlage konkrete Änderungen am Prüfprozess vor.
+- **Erledigtes nachstellen:** In `berichte/offen.md` stehen Befunde
+  früherer Runden als `erledigt`; das heisst zunächst nur «umgesetzt».
+  Nimm alle erledigten der Klasse `erkennung` und mindestens zehn weitere,
+  quer über die Klassen, stelle sie mit dem Nachweis aus ihrem Bericht gegen
+  diesen Stand nach und schreibe je Kennung eine Zeile «hält» oder «hält
+  nicht». Was nicht hält, wird ein eigener Befund mit Verweis auf die alte
+  Kennung.
 - **Reifegrad:** Ordne das Projekt je Säule (Biz, Dev, Sec, Ops) auf einer
   Skala von 1 (Ad hoc) bis 5 (optimiert) ein, mit je zwei Sätzen
   Begründung. Vergleiche mit dem, was ein kleines professionelles Team

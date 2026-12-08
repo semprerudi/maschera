@@ -15,9 +15,24 @@ beides — den Satz hier und die vier Fassungen in `app/static/js/`.
 `tests/test_api.py` Punkt 18 prueft, dass kein Schluessel in der
 Oberflaeche fehlt.
 """
+from __future__ import annotations
+
+from typing import Any, TypedDict
 
 
-def hinweis(schluessel: str, text: str, **werte: object) -> dict:
+class Hinweis(TypedDict):
+    """Die Form eines Hinweises, wie er in jeder Antwort steht (seit 2.9.0,
+    O8-G10). Vorher ein freies `dict`: ein umbenanntes Feld fiel erst in der
+    Oberflaeche auf."""
+
+    schluessel: str
+    # `Any` und nicht `object`: die Werte gehen als `**werte` weiter, in
+    # Aufrufe mit eigenen Typen (`dienst_antworten.fehler`).
+    werte: dict[str, Any]
+    text: str
+
+
+def hinweis(schluessel: str, text: str, **werte: object) -> Hinweis:
     """Ein Hinweis. `text` ist die deutsche Fassung, `werte` das Einsetzbare."""
     return {"schluessel": schluessel, "werte": werte, "text": text}
 

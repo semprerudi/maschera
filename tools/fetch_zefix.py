@@ -141,7 +141,7 @@ def ask(query: str, timeout: int, verbose: bool = True) -> list[list[str]]:
                 detail = ""
                 try:
                     detail = exc.read().decode("utf-8", errors="replace")[:600]
-                except Exception:  # noqa: BLE001, der Fehlertext ist Beigabe
+                except Exception:  # noqa: BLE001, S110 (der Fehlertext ist Beigabe)
                     pass
                 problems.append(f"{endpoint} [{method}] {exc.code}: {detail.strip()}")
             except Exception as exc:  # noqa: BLE001, jeder Fehler eines Endpunkts wird gesammelt

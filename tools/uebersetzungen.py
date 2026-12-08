@@ -101,8 +101,8 @@ def zeilen() -> list[list[str]]:
         flach(daten["i18n"][s], "", je[s])
     tabellen.append(("oberflaeche", je))
     # 2. Startbildschirm
-    sys.path[:0] = [str(WURZEL), str(WURZEL / "app"), str(WURZEL / "tools")]
-    import fenster
+    sys.path[:0] = [str(WURZEL), str(WURZEL / "tools")]
+    from app import fenster
     je = {}
     for s in SPRACHEN:
         je[s] = {}

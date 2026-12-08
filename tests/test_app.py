@@ -22,7 +22,6 @@ from pathlib import Path
 
 WURZEL = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(WURZEL))
-sys.path.insert(0, str(WURZEL / "app"))
 sys.path.insert(0, str(WURZEL / "tools"))
 
 failures: list[str] = []
@@ -40,8 +39,8 @@ except ImportError:
     print("UEBERSPRUNGEN: Flask nicht installiert.")
     raise SystemExit(0)
 
-from oberflaeche import baue_mit_oberflaeche
-from serve import Zustand
+from app.oberflaeche import baue_mit_oberflaeche
+from app.serve import Zustand
 
 ORDNER = tempfile.TemporaryDirectory()
 z = Zustand("ch", regeln_pfad=str(Path(ORDNER.name) / "regeln.yaml"))
@@ -175,7 +174,7 @@ print("   OK   keine Erkennung im Browser")
 print("8. `serve.py` laeuft weiter ohne Oberflaeche")
 # Der Serverbetrieb braucht keine Oberflaeche, und `tests/test_api.py` prueft
 # weiterhin den nackten Kern. Beide Wege muessen getrennt lauffaehig bleiben.
-from serve import baue
+from app.serve import baue
 nackt = baue(z).test_client()
 check(nackt.get("/api/zustand").status_code == 200, "Kern antwortet nicht")
 check(nackt.get("/").status_code == 404,
@@ -238,7 +237,7 @@ check("IBAN" in tags, f"IBAN fehlt, gefunden: {sorted(tags)}")
 print(f"   OK   {len(d['spans'])} Fundstellen: {', '.join(sorted(tags))}")
 
 print("12. Jeder Platzhalter passt auf das Muster der Oberflaeche")
-# ⚠️ Dasselbe Muster steht in `app/static/js/` und in `docs/API_OBERFLAECHE.md`.
+# ⚠️ Dasselbe Muster steht in `app/static/js/` und in `specs/07_api.md`.
 # Faellt eines auseinander, faerbt die Oberflaeche einen Platzhalter nicht
 # ein — und ein nicht eingefaerbter Platzhalter sieht aus wie gewoehnlicher
 # Text, also wie etwas, das man stehen lassen kann.
@@ -442,7 +441,7 @@ check("grep '^X-AppImage-Version=' $BAU/maschera.desktop" in _bau,
 # `START_SAETZE`; im Quelltext steht nur die Vorlage `__SATZ__`. Geprueft
 # wird deshalb die GERENDERTE Seite, je Sprache. Das faengt zwei Dinge auf
 # einmal: das Wort, und dass die Vorlage ueberhaupt gefuellt wird.
-import fenster as _fenster
+from app import fenster as _fenster
 
 check(set(_fenster.START_SAETZE) == {"de", "fr", "it", "en"},
       "der Startbildschirm kennt nicht genau die vier Bediensprachen")
@@ -829,6 +828,38 @@ check(_gut24.returncode == 0 and _zeilen24.get("ZUSTAND", "").startswith("ch Tru
       f"{_gut24.stdout[-200:]!r} {_gut24.stderr[-300:]!r}")
 if not any("wsgi" in f for f in failures):
     print("   OK   Abbruch ohne Modellangabe, unbekannter Pack scheitert, ohne Modell antwortet er")
+
+# `app/` ist seit 2.9.0 ein Paket (Gegenpruefung O8-G8). Die Module
+# importieren sich mit Paketnamen; ein Eingriff in `sys.path` steht nur
+# noch in den Einstiegen, nur fuer den Start als Datei und nur fuer den
+# Stamm. Ein `import serve` ohne Paketnamen faende das Modul nur noch,
+# wenn jemand `app/` wieder in den Suchpfad legt; genau das faengt diese
+# Pruefung, bevor es zur Gewohnheit wird.
+print("25. app/ ist ein Paket, ohne Suchpfad-Eingriffe")
+import ast as _ast25
+_app25 = _W24 / "app"
+check((_app25 / "__init__.py").is_file(), "app/__init__.py fehlt")
+_eigen25 = {p.stem for p in _app25.glob("*.py")} - {"__init__"}
+for _p25 in sorted(_app25.glob("*.py")):
+    _q25 = _p25.read_text(encoding="utf-8")
+    for _k25 in _ast25.walk(_ast25.parse(_q25)):
+        _n25 = ([a.name for a in _k25.names] if isinstance(_k25, _ast25.Import)
+                else [_k25.module or ""] if isinstance(_k25, _ast25.ImportFrom)
+                and _k25.level == 0 else [])
+        for _m25 in _n25:
+            check(_m25.split(".")[0] not in _eigen25,
+                  f"app/{_p25.name}:{_k25.lineno}: «{_m25}» ohne Paketnamen, "
+                  f"richtig: from app import …")
+    for _z25 in _q25.splitlines():
+        if re.search(r"\bsys\.path\s*(\.|\[|=)", _z25) and not _z25.lstrip().startswith("#"):
+            check(_z25.strip() == "sys.path.insert(0, str(WURZEL))"
+                  and _z25.startswith("    "),
+                  f"app/{_p25.name}: Suchpfad-Eingriff «{_z25.strip()}», "
+                  "erlaubt ist nur der Stamm unter `if not __package__:`")
+    check(_q25.count("if not __package__:") <= 1,
+          f"app/{_p25.name}: mehr als ein Startzweig")
+if not any("Paket" in f or "Suchpfad" in f or "__init__" in f for f in failures):
+    print("   OK   Paketimporte, nur der Stamm im Suchpfad beim Start als Datei")
 
 print()
 if failures:

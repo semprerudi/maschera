@@ -414,6 +414,8 @@ START_SAETZE = {
             "Nicht berechtigt (HTTP {code}). Das heisst bei Hugging Face auch: es gibt das Repositorium noch nicht, oder es ist privat.",
         "m_f_nicht_gefunden":
             "Nicht gefunden (HTTP {code}). Die Adresse im Manifest stimmt nicht.",
+        "m_f_nur_https":
+            "Die Adresse im Manifest ist nicht https. Es wird nichts geholt.",
         "m_f_gegenstelle":
             "Die Gegenstelle hat ein Problem (HTTP {code}), nicht bei Ihnen. Bitte später nochmals versuchen.",
         "m_f_http":
@@ -464,6 +466,8 @@ START_SAETZE = {
             "Non autorisé (HTTP {code}). Chez Hugging Face cela signifie aussi : le dépôt n’existe pas encore, ou il est privé.",
         "m_f_nicht_gefunden":
             "Introuvable (HTTP {code}). L’adresse du manifeste est fausse.",
+        "m_f_nur_https":
+            "L’adresse du manifeste n’est pas en https. Rien n’est téléchargé.",
         "m_f_gegenstelle":
             "Le serveur distant a un problème (HTTP {code}), pas vous. Réessayez plus tard.",
         "m_f_http":
@@ -515,6 +519,8 @@ START_SAETZE = {
             "Non autorizzato (HTTP {code}). Su Hugging Face significa anche: il repository non esiste ancora, oppure è privato.",
         "m_f_nicht_gefunden":
             "Non trovato (HTTP {code}). L’indirizzo nel manifesto non è corretto.",
+        "m_f_nur_https":
+            "L’indirizzo nel manifesto non è https. Non viene scaricato nulla.",
         "m_f_gegenstelle":
             "Il server remoto ha un problema (HTTP {code}), non Lei. Riprovi più tardi.",
         "m_f_http":
@@ -564,6 +570,8 @@ START_SAETZE = {
             "Not authorised (HTTP {code}). On Hugging Face this also means: the repository does not exist yet, or it is private.",
         "m_f_nicht_gefunden":
             "Not found (HTTP {code}). The address in the manifest is wrong.",
+        "m_f_nur_https":
+            "The address in the manifest is not https. Nothing is downloaded.",
         "m_f_gegenstelle":
             "The remote side has a problem (HTTP {code}), not you. Try again later.",
         "m_f_http":
@@ -731,7 +739,7 @@ def downloads_richten() -> str:
         name = ""
         try:
             name = anfrage.downloadFileName() or ""
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001, S110 (kein Name vorgeschlagen, der Dialog fragt ohnehin)
             pass
         if not name:
             name = "maschera"

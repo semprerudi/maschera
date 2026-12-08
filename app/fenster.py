@@ -41,25 +41,29 @@ from pathlib import Path
 
 
 WURZEL = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(WURZEL))
+# Als Datei gestartet (`python app/fenster.py`, die Starter der Pakete) fehlt
+# der Projektstamm im Suchpfad; mit `python -m app.fenster` oder unter
+# gunicorn ist er schon da. `app/` ist seit 2.9.0 ein Paket (O8-G8),
+# seine Module importieren sich als `from app import …`.
+if not __package__:
+    sys.path.insert(0, str(WURZEL))
 # ⚠️ ZUERST, vor jedem fremden Import: Telemetrie und Netz der Bibliotheken
 # aus. Begruendung und Liste in `core/umgebung.py`.
 from core import umgebung  # noqa: E402
 umgebung.abschotten()
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 # Seit 2.7.0 in eigenen Dateien neben dieser (Gesamtanalyse G3). Die Namen
 # werden hier weitergereicht: Pruefungen und Starter finden sie in `fenster`
 # wie bisher.
-import fenster_bruecke  # noqa: E402
-import fenster_tray  # noqa: E402
-from fenster_modell import Onboarding  # noqa: E402
-from fenster_port import belegt, naechster_freier, port_uebersteuerung  # noqa: E402
-from fenster_start import (ERLAUBT, SPEICHERN_UNTER, START_SAETZE,  # noqa: E402,F401
+from app import fenster_bruecke  # noqa: E402
+from app import fenster_tray  # noqa: E402
+from app.fenster_modell import Onboarding  # noqa: E402
+from app.fenster_port import belegt, naechster_freier, port_uebersteuerung  # noqa: E402
+from app.fenster_start import (ERLAUBT, SPEICHERN_UNTER, START_SAETZE,  # noqa: E402,F401
                            STARTSEITE, berechtigungen_richten,
                            downloads_richten, fassung_lesen, start_sprache,
                            startfehler_html, startseite)
-from fenster_tray import (BEENDEN, NEUSTART, TITEL, TRAY_WORTE,  # noqa: E402,F401
+from app.fenster_tray import (BEENDEN, NEUSTART, TITEL, TRAY_WORTE,  # noqa: E402,F401
                           ZEIGEN, Bruecke, fenster_umschalten, neu_starten,
                           neustart_ausloesen, neustart_befehl, symbol_richten,
                           tray_bauen, tray_moeglich, tray_richten,
@@ -92,13 +96,13 @@ def warte_auf(adresse: str, sitzung: str | None = None) -> bool:
     eine Fehlerseite: der Faden braucht einen Augenblick, bis er horcht.
     """
     import urllib.request
-    anfrage = urllib.request.Request(adresse + "api/zustand")
+    anfrage = urllib.request.Request(adresse + "api/zustand")  # noqa: S310 (eigener Dienst, http://127.0.0.1)
     if sitzung:
-        from dienst_waechter import SITZUNG_KOPF
+        from app.dienst_waechter import SITZUNG_KOPF
         anfrage.add_header(SITZUNG_KOPF, sitzung)
     for _ in range(200):                          # hoechstens 20 s
         try:
-            urllib.request.urlopen(anfrage, timeout=1)
+            urllib.request.urlopen(anfrage, timeout=1)  # noqa: S310 (eigener Dienst)
             return True
         except Exception:  # noqa: BLE001
             time.sleep(0.1)
@@ -185,6 +189,18 @@ class Start:
         # `dienst_waechter.py`. Im Browserbetrieb gibt es keinen.
         import secrets
         self.sitzung = secrets.token_urlsafe(32)
+        self._dienst: Any = None    # setzt `dienst_starten()`
+
+    def browser_adresse(self) -> str | None:
+        """Die Adresse fuer «Im Browser oeffnen», mit einem Einmal-Token.
+
+        Nie der Schluessel (O8-G3): die Adresse wird Argument eines Prozesses.
+        Laeuft der Dienst noch nicht, gibt es nichts zu oeffnen.
+        """
+        if self._dienst is None or not self.adresse:
+            return None
+        from app.oberflaeche import einmal_ausstellen
+        return f"{self.adresse}?einmal={einmal_ausstellen(self._dienst)}"
 
     # -- 1. Modell ----------------------------------------------------------
 
@@ -360,12 +376,13 @@ class Start:
         das Modell kostet nochmals Sekunden. Beides passiert in einem eigenen
         Faden, DAMIT DAS FENSTER VORHER DASTEHT.
         """
-        from oberflaeche import baue_mit_oberflaeche
-        from serve import VERSION, Zustand
+        from app.oberflaeche import baue_mit_oberflaeche
+        from app.serve import VERSION, Zustand
         args = self.args
         z = Zustand(args.pack, args.model, args.onnx, args.max_length,
                     args.regeln)
         dienst = baue_mit_oberflaeche(z, sitzung=sitzung)
+        self._dienst = dienst
 
         print(f"MASCHERA {VERSION} · Pack {args.pack} · "
               f"Labelvertrag {z.pack.get_label_hash()[:8]}")
@@ -415,9 +432,12 @@ class Start:
             # Einmal mit dem Schluessel; der Dienst macht ein Cookie daraus
             # und leitet auf die Adresse ohne ihn um.
             fenster.load_url(f"{self.adresse}?sitzung={self.sitzung}")
-        except Exception as e:  # noqa: BLE001
+        except (Exception, SystemExit) as e:  # noqa: BLE001
             # Der Fehler gehoert INS FENSTER: wer die AppImage anklickt, hat
-            # kein Terminal davor.
+            # kein Terminal davor. Mit `SystemExit`: `Abbruch` erbt davon
+            # (fehlerhafte Vorgabe der IT, fehlendes Modell), und in diesem
+            # Faden beendete er ihn wortlos; das Fenster blieb auf der
+            # Startseite stehen (Durchsicht 8.12.2026, D2).
             print(f"  ✖ Start fehlgeschlagen: {type(e).__name__}: {e}")
             # Maskiert und mit eigener CSP: `load_html` laeuft am
             # Flask-Server vorbei, dessen Kopfzeilen hier nicht gelten. Ein
@@ -478,12 +498,13 @@ class Start:
                 TITEL, html=startseite(self.schritt, self.orte),
                 js_api=_bruecke, text_select=True,
                 width=1400, height=900, min_size=(900, 600))
-        assert fenster is not None  # create_window liefert hier immer ein Fenster
+        if fenster is None:  # create_window liefert hier immer ein Fenster
+            raise RuntimeError("pywebview hat kein Fenster angelegt")
         # Die Bruecke braucht das Fenster, um in die Seite zu melden — und es
         # gibt es erst jetzt. Ohne diese Zeile stuende der Balken still.
         _bruecke._fenster = fenster
-        # «Im Browser oeffnen» braucht den Schluessel, das Skript nicht.
-        _bruecke._browser = f"{self.adresse}?sitzung={self.sitzung}"
+        # «Im Browser oeffnen» braucht ein Einmal-Token, das Skript nicht.
+        _bruecke._browser = self.browser_adresse
         self.ablagefach(fenster)
         return fenster
 

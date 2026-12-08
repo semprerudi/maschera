@@ -36,7 +36,7 @@ aussieht. Das ist die Arbeitsliste beim Durchsehen.
 
 Der empfohlene Weg: ein echtes Dokument nehmen, die Personendaten durch Werte
 aus den eigenen Nomenklaturen ersetzen, DANN anlegen. Der Satzbau bleibt echt,
-im Testset liegt kein Personendatum. Siehe `docs/GOLDDOKUMENTE.md`.
+im Testset liegt kein Personendatum. Siehe `specs/09_evaluation.md`.
 
 ## Diese Dateien sind fuers Training gesperrt
 

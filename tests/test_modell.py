@@ -15,6 +15,7 @@ Modell aussieht.
 """
 import hashlib
 import http.server
+import json
 import os
 import sys
 import tempfile
@@ -244,8 +245,7 @@ print("\n9c. Jeder geworfene Schluessel steht in allen vier Sprachen")
 # ⚠️ Gelesen wird der QUELLTEXT und nicht eine Liste. Wer eine neue
 # Absage einbaut, faellt hier auf, ohne dass jemand daran denkt.
 import re as _re9c
-sys.path.insert(0, str(WURZEL / "app"))
-import fenster as _fen
+from app import fenster as _fen
 
 _quelle = (WURZEL / "core" / "modell.py").read_text(encoding="utf-8")
 _geworfen = set(_re9c.findall(r'"(m_f_[a-z_]+)"', _quelle))
@@ -506,6 +506,22 @@ with tempfile.TemporaryDirectory() as _t15:
     check(modell.pruefe_beim_start(_anders, _m15) == [], "fremder Modellname geprueft")
 if len(failures) == _n15:
     print("   OK   ohne Vertrag Abbruch, geaenderte Datei erkannt, eigener Lauf frei")
+
+print("16. Strategiebericht S4: das Modell kommt nur ueber https (Probeserver: 127.0.0.1)")
+_n16 = len(failures)
+_m16 = json.loads((WURZEL / "packs" / "ch" / "modell.json").read_text(encoding="utf-8"))
+check(_m16["quelle"].startswith("https://"), f"Manifest-Quelle nicht https: {_m16['quelle'][:40]}")
+with tempfile.TemporaryDirectory() as _o16:
+    for _url in ("http://example.invalid/x", "file:///etc/hostname", "ftp://example.invalid/x",
+                 "http://127.0.0.1.example.invalid/x", "http://localhost/x"):
+        try:
+            modell._hole_datei(_url, Path(_o16) / "x.bin", "0" * 64, 2048)
+            check(False, f"{_url}: geholt statt abgewiesen")
+        except modell.Abgelehnt as e:
+            check(getattr(e, "schluessel", "") == "m_f_nur_https", f"{_url}: falscher Grund {e!r}")
+    check(not any(Path(_o16).iterdir()), "trotz Abweisung etwas geschrieben")
+if len(failures) == _n16:
+    print("   OK   Manifest https; http, file und ftp abgewiesen, nichts geschrieben")
 
 print()
 if failures:

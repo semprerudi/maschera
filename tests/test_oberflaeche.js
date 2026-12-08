@@ -5470,7 +5470,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     // (Gegenpruefung 4.12.2026, G17). Intern ist es immer da.
     const alPfad = path.join(WURZEL, "tools", "ausliefern.fish");
     const al = fs.existsSync(alPfad) ? fs.readFileSync(alPfad, "utf8") : null;
-    const mu = al === null ? null : /set -l ui_neu \(string match -r '([^']+)'/.exec(al);
+    const mu = al === null ? null : /set -l UI_MUSTER '([^']+)'/.exec(al);
     pruefe(al === null || mu, "ausliefern.fish: Muster ui_neu nicht gefunden");
     if (mu) {
       const re = new RegExp(mu[1]);
@@ -5483,6 +5483,94 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     const letzter = fs.readFileSync(OQ.dateien(WURZEL).slice(-1)[0], "utf8");
     pruefe(/\nstart\(\);\s*$/.test(letzter), "start() steht nicht am Ende des letzten Teils");
     if (fehler === vorher) console.log(`   OK   ${geladen.length} Teile, alle geladen, start() zuletzt`);
+  }
+
+  {
+    const vorher = fehler;
+    console.log("101. Seit 2.9.0: Vorgaben der IT sperren und zeigen");
+    const Z = M.zustand;
+    const war = { zustand: Z.zustand, adressen: Z.adressen, sprache: Z.sprache,
+                  fest: Z.diensteFest, klartext: Z.klartext };
+    const eintrag = { schluessel: "mUpdate", bild: "kreispfeil", aktion: "neueste",
+                      url: "https://github.example/" };
+    Z.adressen = [eintrag];
+    const menu = document.getElementById("burgermenu");
+    Z.zustand = { vorgaben: { update_suche: true } };
+    M.zeichneBurger();
+    pruefe(menu._kinder.length === 1, "ohne Vorgabe fehlt «Nach Updates suchen»");
+    Z.zustand = { vorgaben: { update_suche: false } };
+    M.zeichneBurger();
+    pruefe(menu._kinder.length === 0,
+           "«Nach Updates suchen» steht da, obwohl die IT es abgeschaltet hat");
+
+    Z.klartext = [];
+    Z.zustand = { vorgaben: { pflicht_tags: ["IBAN"] } };
+    const pf = globalThis.tagKnopf("IBAN");
+    pruefe(pf.disabled === true && !(pf._h.click || []).length,
+           "ein Pflicht-Tag laesst sich in den Klartext umlegen");
+    const frei = globalThis.tagKnopf("DATE");
+    pruefe(frei.disabled !== true && (frei._h.click || []).length === 1,
+           "ein freies Tag ist gesperrt");
+
+    const neuKnopf = document.getElementById("knopf-dienst-neu");
+    const festZeile = document.getElementById("einst-dienste-fest");
+    Z.diensteFest = true;
+    M.zeichneDienstliste();
+    const zeilen = document.getElementById("einst-dienste")._kinder;
+    pruefe(zeilen.length > 0 && zeilen.every((zl) => zl._kinder.every((k) => k.disabled === true)),
+           "feste Dienste lassen sich bearbeiten oder entfernen");
+    pruefe(neuKnopf.disabled === true && festZeile.hidden === false,
+           "feste Dienste: «Hinzufuegen» offen oder kein Hinweis");
+    Z.diensteFest = false;
+    M.zeichneDienstliste();
+    pruefe(neuKnopf.disabled === false && festZeile.hidden === true
+           && document.getElementById("einst-dienste")._kinder
+             .every((zl) => zl._kinder.every((k) => k.disabled !== true)),
+           "ohne Vorgabe bleiben die Dienste gesperrt");
+
+    const hin = document.getElementById("vorgabe-hinweis");
+    Z.zustand = { vorgaben: { hinweis: { de: "Satz DE", en: "Sentence EN" },
+                              hinweis_link: "https://intranet.example/ki" } };
+    Z.sprache = "fr";
+    globalThis.zeichneVorgabeHinweis();
+    const alles = JSON.stringify(hin._kinder);
+    pruefe(hin.hidden === false && alles.includes("Sentence EN") && !alles.includes("Satz DE"),
+           "der Hinweis faellt ohne eigene Sprache nicht auf Englisch zurueck");
+    const absatz = hin._kinder.find((k) => k.id === "_neu_p");
+    const verweis = absatz && absatz._kinder.find((k) => k.id === "_neu_a");
+    pruefe(verweis && verweis.href === "https://intranet.example/ki"
+           && verweis.rel === "noopener noreferrer",
+           "der Hinweis traegt keinen sicheren Verweis");
+    globalThis.zeichneVorgabeHinweis();
+    pruefe(hin._kinder.length === 2, "der Hinweis steht nach dem Neuzeichnen doppelt da");
+    Z.zustand = { vorgaben: {} };
+    globalThis.zeichneVorgabeHinweis();
+    pruefe(hin.hidden === true && hin._kinder.length === 0, "ohne Vorgabe bleibt ein Hinweis stehen");
+
+    // «Entfernen» hebt die Maske eines Pflicht-Tags nicht auf (B10): weder
+    // aus dem Menue noch aus der Vokabularliste, beide gehen hier durch.
+    const warAntwort = Z.antwort;
+    Z.antwort = { maskiert: "Herr [FULLNAME_1] und [CITY_1].",
+                  woerterbuch: { "[FULLNAME_1]": "Imholz", "[CITY_1]": "Altdorf" },
+                  spans: [] };
+    Z.zustand = { vorgaben: { pflicht_tags: ["FULLNAME"] } };
+    await globalThis.handlungEntfernen({ ph: "[FULLNAME_1]" });
+    pruefe(Z.antwort.maskiert.includes("[FULLNAME_1]")
+           && Z.antwort.woerterbuch["[FULLNAME_1]"] === "Imholz",
+           "«Entfernen» hebt die Maske eines Pflicht-Tags auf");
+    // Auch nicht ueber «Typ ändern» in einen freien Tag und dann Entfernen (D3).
+    pruefe(globalThis.tagWechseln("[FULLNAME_1]", "ORG") === false
+           && Z.antwort.maskiert.includes("[FULLNAME_1]"),
+           "ein Pflicht-Platzhalter laesst sich in einen freien Tag umwandeln");
+    await globalThis.handlungEntfernen({ ph: "[CITY_1]" });
+    pruefe(Z.antwort.maskiert.includes("Altdorf"),
+           "«Entfernen» wirkt bei einem freien Tag nicht mehr");
+    Z.antwort = warAntwort;
+
+    Z.zustand = war.zustand; Z.adressen = war.adressen; Z.sprache = war.sprache;
+    Z.diensteFest = war.fest; Z.klartext = war.klartext;
+    M.zeichneBurger(); M.zeichneDienstliste(); globalThis.zeichneVorgabeHinweis();
+    if (fehler === vorher) console.log("   OK   Update-Suche weg, Pflicht-Tag gesperrt, auch fuer «Entfernen», feste Dienste gesperrt, Hinweis mit Verweis");
   }
 
   console.log("");

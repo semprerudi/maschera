@@ -16,6 +16,7 @@
 <img src="https://img.shields.io/badge/offline-no%20account-1f5f3d" alt="Offline, no account">
 <img src="https://img.shields.io/github/v/release/semprerudi/maschera?label=release&amp;color=555" alt="Latest release">
 <a href="LIZENZ.md"><img src="https://img.shields.io/badge/licence-MIT%20%2F%20AGPL--3.0-555" alt="Licence"></a>
+<a href="https://scorecard.dev/viewer/?uri=github.com/semprerudi/maschera"><img src="https://api.scorecard.dev/projects/github.com/semprerudi/maschera/badge" alt="OpenSSF Scorecard"></a>
 </p>
 
 <picture>
@@ -302,9 +303,14 @@ xattr -dr com.apple.quarantine /Applications/MASCHERA.app
 
 The Intel build computes the same model with onnxruntime instead of PyTorch,
 because PyTorch no longer ships for Intel Macs. On the gold test set and on 200
-synthetic cases it masks exactly the same; it needs less memory. As of December
-2026, GitHub announces Intel Mac build machines until about August 2027; when
-they end, this package may end too.
+synthetic cases it masks exactly the same; it needs less memory.
+
+**Announcement: the Intel Mac package will end.** GitHub provides Intel Mac build
+machines until about August 2027, and the Intel build already carries an older
+PDF library with two open vulnerabilities (below). The last release built before
+then will be the last one for Intel Macs. It stays available for download, but
+gets no further fixes. After that, Intel Macs can keep using MASCHERA through
+the Docker image, which is updated with every release.
 
 For PDF the Intel build carries an older PyMuPDF (1.28.2), because the current one
 is not available for Intel Macs. Two known vulnerabilities are not fixed in it
@@ -322,14 +328,20 @@ A ready-made image, about 4.2 GB, the model included:
 
 ```sh
 docker run -d --name maschera -p 127.0.0.1:4141:4141 \
-    ghcr.io/semprerudi/maschera:2.8.0
+    ghcr.io/semprerudi/maschera:2.9.0
 ```
 
 Then open `http://127.0.0.1:4141` in the browser. The server keeps
 nothing: no document, no dictionary, no log. To keep your own rules and
 settings across restarts, add `-v maschera-config:/home/maschera/.config/maschera`.
 Behind a reverse proxy or under another name than `127.0.0.1`, set
-`MASCHERA_WIRT`; see `tools/paket/LIESMICH.md` (German).
+`MASCHERA_WIRT`; see `tools/paket/LIESMICH.md` (German). For several users
+behind a sign-in proxy (in a company, say), `MASCHERA_BENUTZER_KOPF` names the
+header that carries the user name; each person then has their own templates,
+rules and preferences (since 2.9.0). For running it in an organisation, with
+login, policies set by IT and acceptance checks, see
+[`docs/SERVER_SETUP.md`](docs/SERVER_SETUP.md); for the IT security staff,
+[`docs/DATASHEET.md`](docs/DATASHEET.md).
 
 ### Verify the downloads
 
@@ -353,6 +365,14 @@ cosign verify-blob --bundle SHA256SUMS.sigstore.json \
     SHA256SUMS
 ```
 
+From 2.9.0 on, every file of a release also carries a build provenance
+attestation (SLSA): which workflow built it from which commit. With the GitHub
+CLI:
+
+```sh
+gh attestation verify MASCHERA-latest-x64-setup.exe --repo semprerudi/maschera
+```
+
 The Docker image is signed (keyless, with [cosign](https://github.com/sigstore/cosign))
 from 1.0.2 on; 1.0.1 is not. Which command applies depends on the image's
 version; put it in place of `X.Y.Z` (`:latest` is always the newest release, see
@@ -365,9 +385,9 @@ cosign verify ghcr.io/semprerudi/maschera:X.Y.Z \
     --certificate-oidc-issuer https://github.com/login/oauth
 ```
 
-Newer images are signed by the repository's own workflow
-(`.github/workflows/abbild-signieren.yml`) instead of by hand. Verify those with
-the workflow's identity:
+Later images up to 2.1.0 were signed by a separate repository workflow
+(`abbild-signieren.yml`, removed in 2.9.0; its signatures stay valid). Verify those
+with that workflow's identity:
 
 ```sh
 cosign verify ghcr.io/semprerudi/maschera:X.Y.Z \
@@ -380,8 +400,8 @@ signs the image when a version is tagged, `:latest` included. Verify those with
 the tag in the identity:
 
 ```sh
-cosign verify ghcr.io/semprerudi/maschera:2.8.0 \
-    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v2.8.0 \
+cosign verify ghcr.io/semprerudi/maschera:2.9.0 \
+    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v2.9.0 \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
@@ -389,8 +409,8 @@ From 2.8.0 on, the image also carries a signed provenance statement (SLSA):
 which workflow built it from which commit. Check it with:
 
 ```sh
-cosign verify-attestation --type slsaprovenance1 ghcr.io/semprerudi/maschera:2.8.0 \
-    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v2.8.0 \
+cosign verify-attestation --type slsaprovenance1 ghcr.io/semprerudi/maschera:2.9.0 \
+    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v2.9.0 \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
@@ -425,7 +445,7 @@ python3 tools/run_tests.py
 
 38 checks. They need the packages from `requirements.txt` and
 `requirements-dev.txt`, but no model, no GPU and no other downloads:
-**30 pass straight away in a fresh clone.**
+**33 pass straight away in a fresh clone.**
 
 Two need the model and say so; three more skip points as long as the
 nomenclature has not been built

@@ -127,10 +127,9 @@ COPY --chown=maschera:maschera app/ app/
 COPY --chown=maschera:maschera LICENSE LICENSE-AGPL-3.0.txt LIZENZ.md \
      lizenzen/
 COPY --from=bau --chown=maschera:maschera /bau/lizenzen-dritter.txt lizenzen/
-# ⚠️ KEIN `__init__.py`. `gunicorn app.wsgi:anwendung` findet `app`
-# als NAMENSRAUMPAKET (seit Python 3.3 ohne `__init__.py`). Ein leeres
-# `__init__.py` hier hat beim ersten Anlauf genau den Import gebrochen,
-# den es ermoeglichen sollte.
+# `app/` ist seit 2.9.0 ein Paket mit `__init__.py` (O8-G8); seine Module
+# importieren sich als `from app import …`. Bis 2.8 hing der Import an
+# `sys.path`-Eingriffen, und ein leeres `__init__.py` brach ihn deshalb.
 
 # ⚠️ HOME setzen, weil `core/pfade.py` die Einstellungen unter
 # `~/.config/maschera/` sucht. Ohne die Zeile schreibt der Dienst in ein
@@ -161,9 +160,14 @@ EXPOSE 4141
 # Wer daraus schliesst, MASCHERA sei fuer den offenen Betrieb gedacht,
 # liest es falsch. `app/oberflaeche.py` warnt beim Start ausdruecklich, und die
 # Warnung bleibt im Protokoll stehen.
+# Mit MASCHERA_BENUTZER_KOPF weist der Dienst jede Anfrage ohne Benutzer ab,
+# auch diese; die Pruefung schickt deshalb einen eigenen Namen mit. Ohne ihn
+# stand der Container nie auf healthy (Gegenpruefung 8.12.2026, B1).
 HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --retries=3 \
-  CMD python -c "import urllib.request as u; \
-u.urlopen('http://127.0.0.1:4141/api/zustand', timeout=4)" || exit 1
+  CMD python -c "import os, urllib.request as u; \
+k = os.environ.get('MASCHERA_BENUTZER_KOPF', '').strip(); \
+u.urlopen(u.Request('http://127.0.0.1:4141/api/zustand', \
+headers={k: 'healthcheck'} if k else {}), timeout=4)" || exit 1
 
 # gunicorn, nicht `app/oberflaeche.py`: der Flask-Entwicklungsserver ist fuer den
 # Betrieb nicht gedacht.

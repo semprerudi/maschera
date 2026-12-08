@@ -54,7 +54,7 @@ class Mitschreiber:
 
         2. Finden Regex und Modell dieselbe Spanne, traefe der Schluessel
            zufaellig, und an einem deterministischen Treffer stuende eine
-           Modellzahl. Laut `docs/API_OBERFLAECHE.md` ist `vertrauen` bei
+           Modellzahl. Laut `specs/07_api.md` ist `vertrauen` bei
            `regex` und `propagation` null.
 
         Deshalb: Quelle zuerst, dann der exakte Schluessel, dann die

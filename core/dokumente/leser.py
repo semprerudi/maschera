@@ -22,7 +22,7 @@ if __name__ == "__main__":
         del sys.path[0]
     sys.path[:0] = [str(_hier.parent.parent)]
 
-from core.hinweise import Abbruch, hinweis
+from core.hinweise import Abbruch, Hinweis, hinweis
 from core.dokumente.docx import docx_zu_text
 from core.dokumente.pdf import (_pdf_abweisen, pdf_entschaerfen, pdf_pruefen,
                                 pdf_verdeckter_filter)
@@ -57,7 +57,11 @@ LESER_ARTEN = ("pdf", "docx")
 
 
 def lese_kind(art: str, pfad: str) -> int:
-    """Der Leser im eigenen Prozess. Druckt Marke und JSON, gibt 0 zurueck."""
+    """Der Leser im eigenen Prozess. Druckt Marke und JSON, gibt 0 zurueck.
+
+    `pfad` gleich `-`: der Inhalt kommt ueber stdin (seit 2.9.0, O8-G5), und
+    in den Meldungen heisst die Datei `eingabe.<art>`, wie vorher im Dienst.
+    """
     try:
         import resource
         resource.setrlimit(resource.RLIMIT_AS, (PDF_SPEICHER, PDF_SPEICHER))
@@ -65,7 +69,9 @@ def lese_kind(art: str, pfad: str) -> int:
         pass        # Windows kennt es nicht, macOS setzt es nicht durch
     try:
         lesen = {"pdf": _pdf_lesen, "docx": docx_zu_text}[art]
-        text, hinweise = lesen(Path(pfad))
+        quelle: Path | bytes = (sys.stdin.buffer.read() if pfad == "-"
+                                else Path(pfad))
+        text, hinweise = lesen(quelle)
         aus = {"text": text, "hinweise": hinweise}
     except Abbruch as e:
         aus = {"abbruch": [str(e), e.schluessel, e.werte]}
@@ -79,7 +85,7 @@ def lese_kind(art: str, pfad: str) -> int:
     return 0
 
 
-def _leser_befehl(art: str, pfad: Path) -> list[str]:
+def _leser_befehl(art: str, pfad: Path | str) -> list[str]:
     if getattr(sys, "frozen", False):
         return [sys.executable, LESER_SCHALTER, art, str(pfad)]
     # NICHT `-I`: das ignoriert PYTHONPATH, und ueber den bindet die AppImage
@@ -90,23 +96,32 @@ def _leser_befehl(art: str, pfad: Path) -> list[str]:
             LESER_SCHALTER, art, str(pfad)]
 
 
-def pdf_zu_text(pfad: Path) -> tuple[str, list[dict]]:
+def pdf_zu_text(pfad: Path | bytes) -> tuple[str, list[Hinweis]]:
     """Ein PDF zu Text, gelesen in einem eigenen Prozess."""
     return _im_prozess("pdf", pfad)
 
 
-def _im_prozess(art: str, pfad: Path) -> tuple[str, list[dict]]:
-    """Eine Datei in einem eigenen Prozess lesen, mit Zeit- und Speichergrenze."""
+def _im_prozess(art: str, pfad: Path | bytes) -> tuple[str, list[Hinweis]]:
+    """Eine Datei in einem eigenen Prozess lesen, mit Zeit- und Speichergrenze.
+
+    Bytes gehen ueber stdin (seit 2.9.0, O8-G5): ein hochgeladenes Dokument
+    muss dafuer nicht mehr auf die Platte.
+    """
+    roh = pfad if isinstance(pfad, bytes) else None
     try:
-        lauf = subprocess.run(
-            _leser_befehl(art, Path(pfad)), capture_output=True, text=True,
-            encoding="utf-8", errors="replace", timeout=PDF_ZEITLIMIT,
-            stdin=subprocess.DEVNULL)
+        fertig = subprocess.run(  # noqa: S603 (eigener Interpreter, feste Argumente)
+            _leser_befehl(art, "-" if isinstance(pfad, bytes) else pfad),
+            capture_output=True, timeout=PDF_ZEITLIMIT,
+            input=roh if roh is not None else b"")
     except subprocess.TimeoutExpired:
         raise Abbruch(
             f"Datei nach {PDF_ZEITLIMIT} s nicht gelesen. Ein beschaedigter oder "
             f"praeparierter Inhalt haelt den Leser fest.",
             schluessel="leser_zeit", sekunden=PDF_ZEITLIMIT)
+    lauf = subprocess.CompletedProcess(
+        fertig.args, fertig.returncode,
+        fertig.stdout.decode("utf-8", errors="replace"),
+        fertig.stderr.decode("utf-8", errors="replace"))
     zeile = next((z for z in reversed(lauf.stdout.splitlines())
                   if z.startswith(LESER_MARKE)), None)
     if zeile is None:
@@ -125,7 +140,7 @@ def _im_prozess(art: str, pfad: Path) -> tuple[str, list[dict]]:
     return aus["text"], aus["hinweise"]
 
 
-def _pdf_lesen(pfad: Path) -> tuple[str, list[dict]]:
+def _pdf_lesen(pfad: Path | bytes) -> tuple[str, list[Hinweis]]:
     # Kein Rueckgriff auf den alten Namen `fitz` (23.11.2026): nur `fitz` hatten
     # Fassungen vor 1.24, und unter 1.28 steht CVE-2026-3308 offen.
     try:
@@ -136,12 +151,12 @@ def _pdf_lesen(pfad: Path) -> tuple[str, list[dict]]:
             "  pip install --no-deps -r requirements-pdf.txt",
             schluessel="pdf_ohne_pymupdf")
 
-    roh = Path(pfad).read_bytes()
+    roh = pfad if isinstance(pfad, bytes) else Path(pfad).read_bytes()
     if pdf_verdeckter_filter(roh):
         raise _pdf_abweisen()
 
     sauber = pdf_entschaerfen(roh)
-    hinweise: list[dict] = []
+    hinweise: list[Hinweis] = []
     seiten = []
     bildseiten: list[int] = []
     notizen = 0

@@ -26,7 +26,6 @@ from pathlib import Path
 
 WURZEL = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(WURZEL))
-sys.path.insert(0, str(WURZEL / "app"))
 # Fuer die Pruefungen, die Werkzeuge mit der App vergleichen (Punkt 14).
 # Die App selbst legt `tools/` seit 2.7.0 nicht mehr auf den Suchpfad.
 sys.path.insert(0, str(WURZEL / "tools"))
@@ -47,7 +46,7 @@ except ImportError:
     print("UEBERSPRUNGEN: Flask nicht installiert.")
     raise SystemExit(0)
 
-from serve import Zustand, baue
+from app.serve import Zustand, baue
 
 # Eigene Regeldatei, damit der Test die des Anwenders nicht anfasst.
 ORDNER = tempfile.TemporaryDirectory()
@@ -79,7 +78,7 @@ check(d["hinweise"], "ohne Modell ohne Hinweis — das ist eine Leckquelle")
 # Gegen `MAX_UPLOAD` gerechnet und nicht gegen eine abgeschriebene Zahl —
 # sonst waere die Wache selbst der zweite Verwalter, den sie verhindern
 # soll. Dieselbe Lehre wie bei der ORG-Schwelle sechs Zeilen tiefer.
-from serve import MAX_UPLOAD as _max
+from app.serve import MAX_UPLOAD as _max
 check(d["max_mb"] == _max // (1024 * 1024),
       f"max_mb {d.get('max_mb')} passt nicht zu MAX_UPLOAD")
 check(d["max_mb"] > 0, "die Hilfe bekaeme eine Null als Obergrenze")
@@ -172,7 +171,7 @@ class Probelaeufer:
 TEXT2 = "Die Mitarbeiterin Bruelhart schrieb an a@b.ch."
 i = TEXT2.index("Bruelhart")
 j = TEXT2.index("a@b.ch")
-from serve import Mitschreiber
+from app.serve import Mitschreiber
 
 z2 = Zustand("ch", regeln_pfad=str(Path(ORDNER.name) / "leer.yaml"))
 z2.scorer = Mitschreiber(Probelaeufer([
@@ -293,7 +292,7 @@ print("8a. Ein boesartiger Dateiname bricht nichts auf und stuerzt nicht ab")
 #              (bzw. `..`) uebrig, `pfad` zeigte auf das VERZEICHNIS, und
 #              `datei.save()` wuerfe `IsADirectoryError` am Behandler
 #              vorbei: HTTP 500 mit HTML-Rueckverfolgung, wo
-#              `docs/API_OBERFLAECHE.md` eine JSON-Absage zusagt.
+#              `specs/07_api.md` eine JSON-Absage zusagt.
 #
 # Geprueft wird die EIGENSCHAFT: kein 5xx, egal was im Namen steht. Die
 # Liste unten ist die Stichprobe, die Bedingung ist allgemein.
@@ -370,6 +369,9 @@ regeln:
 """
 r = c.put("/api/regeln", json={"yaml": GUT})
 check(r.status_code == 200, f"gute Regeln abgelehnt: {r.get_json()}")
+# Issue #24: die Meldung nennt, wie viele Regeln geladen wurden.
+check((r.get_json().get("warnung_werte") or {}).get("anzahl") == 1,
+      f"Speichern nennt die Zahl der Regeln nicht: {r.get_json().get('warnung_werte')}")
 check(REGELN.is_file(), "Regeldatei nicht geschrieben")
 r = c.get("/api/regeln")
 d6 = r.get_json()
@@ -396,6 +398,8 @@ for schlecht, warum in [
     ("version: 1\nregeln:\n  - id: kollision\n    platzhalter: FULLNAME\n"
      "    art: wortliste\n    woerter: [Seerose]\n", "Platzhalter des Packs"),
     ("dies: ist: kein: yaml\n", "kaputtes YAML"),
+    ("schema_version: 1\npatterns:\n  EIGENE_TEST:\n    tag: ORG\n"
+     "    pattern: 'Appenzeller'\n", "fremdes Format (Issue #24)"),
 ]:
     r = c.put("/api/regeln", json={"yaml": schlecht})
     check(r.status_code == 400, f"angenommen trotz {warum}")
@@ -422,7 +426,7 @@ print("10b. Ein fremder Wirtsname kommt nicht durch")
 # `before_request` und nicht an einer Liste von Endpunkten, die beim
 # naechsten wieder unvollstaendig waere.
 import os as _os2
-from serve import erlaubte_wirte as _ew, wirt_von as _wv
+from app.serve import erlaubte_wirte as _ew, wirt_von as _wv
 
 _wirt_vorher = _os2.environ.get("MASCHERA_WIRT")
 try:
@@ -691,9 +695,9 @@ check(d["aktiv"] is False, "es laeuft nichts, und trotzdem meldet er `aktiv`")
 # nichts mehr zu melden gibt — eine Anzeige, die nach dem Ende erscheint.
 import inspect as _insp
 
-import serve as _serve
+from app import serve as _serve
 
-import dienst_maskieren as _dmask
+from app import dienst_maskieren as _dmask
 _quelle = _insp.getsource(_dmask.registriere)   # seit 2.7.0 dort (G3)
 _fort = _quelle.split("/api/fortschritt")[1].split("@app.")[0]
 # ⚠️ `with z.sperre`, nicht bloss `z.sperre`: der Text der Begruendung
@@ -772,7 +776,7 @@ check(_im_vertrag == tuple(_QUELLE),
 # Oberflaeche einen Knopf an, den der Server ablehnt — und keine andere
 # Pruefung merkt es.
 from core.einstellungen import SPRACHEN as _SPR
-import fenster as _fenster_spr
+from app import fenster as _fenster_spr
 
 # Seit 25.10.2026 zwei Gruppen (Kopf und Willkommensschirm); JEDE bietet
 # genau die Sprachen des Servers.
@@ -866,6 +870,8 @@ MELDEQUELLEN = [WURZEL / "app" / "serve.py", *sorted((WURZEL / "app").glob("dien
                 WURZEL / "core" / "einstellungen.py",
                 # Seit 0.9.61 mit eigenen Schluesseln statt `{grund}`
                 WURZEL / "core" / "user_rules.py",
+                # Seit 2.9.0: die zentralen Vorgaben der IT
+                WURZEL / "core" / "vorgaben.py",
                 *DOKUMENTLESER]
 gesetzt = set()
 for datei in MELDEQUELLEN:
@@ -1349,7 +1355,7 @@ check(_r.status_code == 200 and _d.get("neueste") == "999.0.0"
       f"neuere Fassung nicht erkannt: {_r.status_code} {_d}")
 check("boese" not in _r.get_data(as_text=True),
       "die Antwort reicht eine Adresse von GitHub weiter")
-from serve import VERSION as _V21
+from app.serve import VERSION as _V21
 _r = _frage21(_json21.dumps({"tag_name": "v" + _V21}).encode())
 _d = _r.get_json() or {}
 check(_r.status_code == 200 and _d.get("neuer") is False
@@ -1415,7 +1421,7 @@ print("\n25. MASCHERA_WIRT=* meldet sich laut, auf allen drei Startwegen")
 # Sicherheitspruefung 16.10.2026 (E6). Fehlt die Variable, gab es schon eine
 # Warnung — schaltete `*` die Pruefung ganz ab, sagte niemand etwas.
 import os
-from serve import wirt_warnung as _ww
+from app.serve import wirt_warnung as _ww
 _alt25 = os.environ.get("MASCHERA_WIRT")
 os.environ["MASCHERA_WIRT"] = "*"
 check(bool(_ww()) and "AUS" in _ww(), "MASCHERA_WIRT=* warnt nicht")
@@ -1449,9 +1455,12 @@ print("\n26. Der Name einer hochgeladenen Datei wird nie zum Pfad")
 # heisst deshalb immer `eingabe.<endung>`.
 import io as _io26
 _q26 = "\n".join(_p.read_text(encoding="utf-8") for _p in [WURZEL / "app" / "serve.py", *sorted((WURZEL / "app").glob("dienst_*.py"))])
-check('Path(ordner) / ("eingabe" + endung)' in _q26
-      and "Path(ordner) / name" not in _q26,
-      "die temporaere Datei traegt wieder den Namen des Anwenders")
+# Seit 2.9.0 (O8-G5) gibt es keine temporaere Kopie mehr; der Name in
+# Meldungen ist weiter fest.
+_qm26 = (WURZEL / "app" / "dienst_maskieren.py").read_text(encoding="utf-8")
+check('lies_daten(datei.read(), "eingabe" + endung)' in _qm26
+      and "datei.save(" not in _qm26 and "tempfile" not in _qm26,
+      "der Dienst legt das Dokument wieder auf die Platte oder nennt es beim Namen des Anwenders")
 for _n26 in ("con.txt", "AUX.txt", "nul.eml"):
     _r26 = c.post("/api/lesen", data={"datei": (_io26.BytesIO(
         "Sehr geehrte Frau Muster".encode()), _n26)},
@@ -1887,9 +1896,8 @@ print("40. Im Fenster gehoert die Schnittstelle der eigenen Oberflaeche (Qwen G8
 # ohne Cookie oder Kopfzeile 403, auch GET (Regeln und Vorlagen tragen Namen).
 # Ohne Schluessel (alle Punkte oben, Server, Browserbetrieb) wie bisher.
 _n40 = len(failures)
-sys.path.insert(0, str(WURZEL / "app"))
-from oberflaeche import baue_mit_oberflaeche as _bmo40
-from dienst_waechter import SITZUNG_COOKIE as _SC40, SITZUNG_KOPF as _SK40
+from app.oberflaeche import baue_mit_oberflaeche as _bmo40
+from app.dienst_waechter import SITZUNG_COOKIE as _SC40, SITZUNG_KOPF as _SK40
 _s40 = "probe-schluessel-40"
 _app40 = _bmo40(Zustand("ch", regeln_pfad=str(REGELN)), sitzung=_s40)
 _c40 = _app40.test_client()
@@ -1920,8 +1928,35 @@ check(_c40.post("/api/anonymisieren", json={"text": "Tel. 079 123 45 67"}).statu
 # Ohne Schluessel gebaut: kein Cookie noetig, auch fuer ein Skript.
 _ohne40 = _bmo40(Zustand("ch", regeln_pfad=str(REGELN))).test_client()
 check(_ohne40.get("/api/zustand").status_code == 200, "ohne Schluessel gebaut wird trotzdem verlangt")
+# Seit 2.9.0 (O8-G3): «Im Browser oeffnen» bringt ein Einmal-Token, nie den
+# Schluessel; die Adresse wird Argument eines Prozesses und steht in `ps`.
+from app.oberflaeche import einmal_ausstellen as _ea40
+_e40 = _app40.test_client()
+_t40 = _ea40(_app40)
+check(_s40 not in _t40, "das Einmal-Token enthaelt den Schluessel")
+_r40 = _e40.get(f"/?einmal={_t40}")
+check(_r40.status_code == 303 and f"{_SC40}={_s40}" in (_r40.headers.get("Set-Cookie") or "")
+      and "einmal=" not in _r40.headers.get("Location", ""),
+      f"Einmal-Token setzte kein Cookie: {_r40.status_code} {_r40.headers.get('Set-Cookie')!r}")
+_z40 = _app40.test_client().get(f"/?einmal={_t40}")
+check(_SC40 not in (_z40.headers.get("Set-Cookie") or ""),
+      "ein Einmal-Token galt zweimal")
+check(_SC40 not in (_app40.test_client().get("/?einmal=erfunden").headers.get("Set-Cookie") or ""),
+      "ein erfundenes Einmal-Token setzte ein Cookie")
+_alt40 = _ea40(_app40)
+_app40.config["EINMAL"][_alt40] = 0.0       # abgelaufen
+check(_SC40 not in (_app40.test_client().get(f"/?einmal={_alt40}").headers.get("Set-Cookie") or ""),
+      "ein abgelaufenes Einmal-Token setzte ein Cookie")
+# Und das Fenster gibt dem Browser nur noch ein Token: kein `?sitzung=` in
+# dem, was `im_browser_oeffnen` bekommt.
+_fq40 = (WURZEL / "app" / "fenster.py").read_text(encoding="utf-8")
+check("_browser = self.browser_adresse" in _fq40
+      and not re.search(r"_browser\s*=\s*f?[\"'].*sitzung=", _fq40)
+      and "?einmal={einmal_ausstellen(" in _fq40,
+      "fenster.py gibt dem Browser wieder den Schluessel statt eines Einmal-Tokens")
 if len(failures) == _n40:
-    print("   OK   ohne Schluessel 403 (GET und POST), Cookie HttpOnly/Strict, Umleitung ohne Schluessel")
+    print("   OK   ohne Schluessel 403 (GET und POST), Cookie HttpOnly/Strict, Umleitung ohne Schluessel; "
+          "Einmal-Token einmal, nicht erfunden, nicht abgelaufen, Fenster ohne Schluessel im Browser")
 
 print("\n41. Die letzten technischen Fehler, ohne Text, nur lokal (Gemini Ge24)")
 # Seit 2.8.0. Wer per Doppelklick startet, sieht stderr nie. `/api/zustand`
@@ -1957,6 +1992,465 @@ finally:
 check(_zf41.get("ereignisse") == [], f"unter fremdem Namen sichtbar: {_zf41.get('ereignisse')}")
 if len(failures) == _n41:
     print("   OK   fuenf Ereignisse, nur Zeit/Schluessel/Art, kein Name, kein Pfad")
+
+# Die Antwortformen als Typen (seit 2.9.0, O8-G10): mypy prueft die Stellen,
+# die eine Antwort bauen; hier wird geprueft, dass eine echte Antwort genau
+# die Schluessel der Form traegt. Sonst koennte die Form im Code und die
+# Antwort auf dem Draht still auseinanderlaufen.
+print("42. Antworten haben die Schluessel ihrer Form (app/antwortformen.py)")
+from app import antwortformen as _af42
+_n42 = len(failures)
+_m42 = c.post("/api/anonymisieren", json={"text": TEXT}).get_json()
+_z42 = c.post("/api/zurueckwandeln", json={"text": _m42["maskiert"],
+              "woerterbuch": _m42["woerterbuch"]}).get_json()
+_s42 = c.get("/api/zustand").get_json()
+for _name42, _form42, _ant42 in (
+        ("anonymisieren", _af42.MaskierAntwort, _m42),
+        ("anonymisieren/kennzahlen", _af42.Kennzahlen, _m42["kennzahlen"]),
+        ("anonymisieren/spans", _af42.Spanne, _m42["spans"][0] if _m42["spans"] else None),
+        ("zurueckwandeln", _af42.ZurueckAntwort, _z42),
+        ("zustand", _af42.ZustandAntwort, _s42)):
+    check(_ant42 is not None, f"{_name42}: keine Antwort zum Vergleichen")
+    if _ant42 is not None:
+        _soll42 = set(_form42.__annotations__)
+        check(set(_ant42) == _soll42,
+              f"{_name42}: Schluessel weichen ab, zu viel {sorted(set(_ant42) - _soll42)}, "
+              f"fehlt {sorted(_soll42 - set(_ant42))}")
+if len(failures) == _n42:
+    print("   OK   anonymisieren, Spannen, Kennzahlen, zurueckwandeln, zustand")
+
+print("\n43. Ein hochgeladenes Dokument beruehrt die Platte nicht (O8-G5)")
+# Bis 2.8 lag jede Datei als `eingabe.<endung>` im temporaeren Ordner, eine
+# ueber 500 KB vorher schon in Werkzeugs eigener Datei, und eine `.mbox` mit
+# UTF-8-Kennung in einer dritten. Ein Absturz liess sie liegen. Geprueft am
+# Verhalten: jeder Weg zu einer temporaeren Datei zaehlt waehrend der Anfrage.
+_n43 = len(failures)
+import tempfile as _tf43
+import werkzeug.formparser as _wf43
+import zipfile as _zf43
+_aufrufe43: list[str] = []
+_echt43 = {}
+for _ort43, _name43 in ((_tf43, "mkstemp"), (_tf43, "mkdtemp"), (_tf43, "TemporaryFile"),
+                        (_tf43, "NamedTemporaryFile"), (_tf43, "SpooledTemporaryFile"),
+                        (_tf43, "TemporaryDirectory"), (_wf43, "SpooledTemporaryFile")):
+    if hasattr(_ort43, _name43):
+        _echt43[(_ort43, _name43)] = getattr(_ort43, _name43)
+        def _zaehle43(*a, _n=_name43, _o=_echt43[(_ort43, _name43)], **k):
+            _aufrufe43.append(_n)
+            return _o(*a, **k)
+        setattr(_ort43, _name43, _zaehle43)
+_docx43 = _io26.BytesIO()
+with _zf43.ZipFile(_docx43, "w") as _z43:
+    _z43.writestr("[Content_Types].xml", '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>')
+    _z43.writestr("word/document.xml",
+                  '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/'
+                  'wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Frau Muster</w:t>'
+                  '</w:r></w:p></w:body></w:document>')
+_proben43 = [
+    ("gross.txt", ("Sehr geehrte Frau Muster\n" * 30000).encode(), "Muster"),
+    ("brief.docx", _docx43.getvalue(), "Muster"),
+    ("post.mbox", b"\xef\xbb\xbfFrom a@b Mon\nSubject: Hallo\n\nFrau Muster\n", "Muster"),
+]
+try:
+    import pymupdf as _pm43
+    _d43 = _pm43.open()
+    _d43.new_page().insert_text((72, 72), "Frau Muster wohnt in Bern.")
+    _proben43.append(("akte.pdf", _d43.tobytes(), "Muster"))
+    _d43.close()
+except ImportError:
+    print("   (ohne pymupdf: PDF nicht geprueft)")
+try:
+    for _dn43, _roh43, _soll43 in _proben43:
+        _aufrufe43.clear()
+        _r43 = c.post("/api/lesen", data={"datei": (_io26.BytesIO(_roh43), _dn43)},
+                      content_type="multipart/form-data")
+        check(_r43.status_code == 200 and _soll43 in (_r43.get_json() or {}).get("original", ""),
+              f"{_dn43}: {_r43.status_code} {str(_r43.get_json())[:120]}")
+        check(not _aufrufe43, f"{_dn43} ({len(_roh43)} Bytes): temporaere Datei angelegt: {_aufrufe43}")
+finally:
+    for (_ort43, _name43), _o43 in _echt43.items():
+        setattr(_ort43, _name43, _o43)
+if len(failures) == _n43:
+    print(f"   OK   750 KB Text, Word, mbox mit Kennung{', PDF' if len(_proben43) > 3 else ''}: gelesen, keine temporaere Datei")
+# Dieselbe Frage an die Regeln: `PUT /api/regeln` prueft vor dem Speichern,
+# und das ging bis 2.8 ueber eine temporaere Datei. Regeln tragen Namen.
+_n43b = len(failures)
+_qe43 = (WURZEL / "app" / "dienst_einstellungen.py").read_text(encoding="utf-8")
+check("tempfile" not in _qe43 and "user_rules.lade_text(roh" in _qe43,
+      "PUT /api/regeln prueft die Regeln wieder ueber eine temporaere Datei")
+if len(failures) == _n43b:
+    print("   OK   Regeln werden aus dem Text geprueft, nicht ueber die Platte")
+
+print("44. Jeder Benutzer hat eigene Einstellungen (MASCHERA_BENUTZER_KOPF, seit 2.9.0)")
+# Firmenfassung: bis 2.8 teilten sich alle Anwender eines Servers einen
+# Ordner, jeder sah die Vorlagen der anderen. Hier ueber den echten Weg
+# (`pfade.konfig`), nicht ueber die umgelenkten `PFAD` der Punkte oben.
+_n44 = len(failures)
+from core import einstellungen as _e44
+_alt44 = {m: m.PFAD for m in (vorlagen, _v, _e44)}
+_umg44 = {k: os.environ.get(k) for k in
+          ("XDG_CONFIG_HOME", "MASCHERA_BENUTZER_KOPF", "MASCHERA_REGELN")}
+_ord44 = tempfile.TemporaryDirectory()
+try:
+    for _m44 in _alt44:
+        _m44.PFAD = None
+    os.environ["XDG_CONFIG_HOME"] = _ord44.name
+    os.environ.pop("MASCHERA_REGELN", None)
+    os.environ["MASCHERA_BENUTZER_KOPF"] = "X-Forwarded-User"
+    _c44 = baue(Zustand("ch")).test_client()
+    _basis44 = Path(_ord44.name) / "maschera"
+
+    def _als44(wer: str | None) -> dict[str, str]:
+        return {} if wer is None else {"X-Forwarded-User": wer}
+
+    # Ohne Kopfzeile: abgelehnt, nie der gemeinsame Ordner.
+    for _weg44 in ("/api/vorlagen", "/api/zustand", "/"):
+        _r44 = _c44.get(_weg44)
+        check(_r44.status_code == 403
+              and (_r44.get_json() or {}).get("fehler_schluessel") == "benutzer_fehlt",
+              f"{_weg44} ohne Benutzer: {_r44.status_code}, nicht abgelehnt")
+    for _schlecht44 in ("", "   ", "a\x01b", "x" * 201):
+        _r44 = _c44.get("/api/vorlagen", headers=_als44(_schlecht44))
+        check(_r44.status_code == 403,
+              f"ungueltiger Benutzer {_schlecht44[:10]!r}: {_r44.status_code}")
+
+    # Vorlagen, Vorlieben und Regeln von Anna sieht Bert nicht.
+    _anna44, _bert44 = _als44("Anna.Muster@firma.ch"), _als44("bert")
+    _r44 = _c44.put("/api/vorlagen", headers=_anna44,
+                    json={"vorlagen": [{"name": "Fall Muster", "text": "x"}]})
+    check(_r44.status_code == 200, f"Anna speichert Vorlage: {_r44.status_code}")
+    _c44.put("/api/vorlieben", headers=_anna44, json={"klartext": ["DATE"]})
+    _c44.put("/api/regeln", headers=_anna44, json={"yaml": GUT})
+    check(_c44.get("/api/vorlagen", headers=_bert44).get_json()["vorlagen"] == [],
+          "Bert sieht Annas Vorlage")
+    check(_c44.get("/api/vorlieben", headers=_bert44).get_json()["klartext"] == [],
+          "Annas Klartext-Vorliebe gilt auch fuer Bert")
+    check(_c44.get("/api/regeln", headers=_bert44).get_json()["regeln"] == [],
+          "Annas Regel gilt auch fuer Bert")
+    check([v["name"] for v in
+           _c44.get("/api/vorlagen", headers=_anna44).get_json()["vorlagen"]]
+          == ["Fall Muster"], "Anna sieht ihre eigene Vorlage nicht")
+    # Dieselbe Person, anders geschrieben, ist derselbe Ordner.
+    check(len(_c44.get("/api/vorlagen", headers=_als44("anna.muster@FIRMA.ch"))
+              .get_json()["vorlagen"]) == 1,
+          "Gross- und Kleinschreibung trennt dieselbe Person")
+    # Die Maskierung liest die Vorlieben des Benutzers: bei Anna bleibt ein
+    # Datum stehen, bei Bert nicht.
+    _txt44 = "Termin am 12. März 2026 bei Frau Brülhart."
+    _ma44 = _c44.post("/api/anonymisieren", headers=_anna44, json={"text": _txt44})
+    _mb44 = _c44.post("/api/anonymisieren", headers=_bert44, json={"text": _txt44})
+    check(_ma44.status_code == 200 and "12. März 2026" in _ma44.get_json()["maskiert"],
+          "Annas Klartext-Vorliebe wirkt beim Maskieren nicht")
+    check(_mb44.status_code == 200 and "12. März 2026" not in _mb44.get_json()["maskiert"],
+          "Annas Klartext-Vorliebe wirkt bei Bert")
+
+    # Ablage: je Benutzer ein Ordner, nichts im gemeinsamen.
+    check((_basis44 / "benutzer" / "anna.muster@firma.ch" / "vorlagen.json").is_file(),
+          "Annas Vorlagen nicht in ihrem Ordner")
+    check(not (_basis44 / "vorlagen.json").exists(),
+          "eine Vorlage liegt im gemeinsamen Ordner")
+    if os.name != "nt":
+        check(((_basis44 / "benutzer").stat().st_mode & 0o777) == 0o700,
+              "Sammelordner der Benutzer fuer andere Konten lesbar")
+    # Ein Name, der aus dem Ordner hinausfuehren wuerde, bleibt darin.
+    _c44.put("/api/vorlagen", headers=_als44("../../ausbruch"),
+             json={"vorlagen": [{"name": "y", "text": "y"}]})
+    _alle44 = [p.relative_to(_ord44.name).as_posix()
+               for p in Path(_ord44.name).rglob("vorlagen.json")]
+    check(all(p.startswith("maschera/benutzer/") and ".." not in p
+              for p in _alle44) and len(_alle44) == 2,
+          f"Pfadtrick im Benutzernamen: {_alle44}")
+
+    # Die Gesundheitspruefung des Abbilds, genau so, wie sie im Dockerfile
+    # steht, als eigener Prozess gegen einen echten Server: ohne Kopfzeile
+    # stand der Container nie auf healthy (B1).
+    import re as _re44
+    import subprocess as _sp44
+    import threading as _th44
+    from werkzeug.serving import make_server as _ms44
+    _df44 = (WURZEL / "tools" / "paket" / "Dockerfile").read_text(encoding="utf-8")
+    _hc44 = _re44.search(r'HEALTHCHECK[^\n]*\\\n\s*CMD python -c "(.*?)" \|\| exit 1',
+                         _df44, _re44.S)
+    check(_hc44 is not None, "HEALTHCHECK im Dockerfile nicht gefunden")
+    if _hc44:
+        _srv44 = _ms44("127.0.0.1", 0, _c44.application, threaded=True)
+        _th44.Thread(target=_srv44.serve_forever, daemon=True).start()
+        try:
+            _code44 = (_hc44.group(1).replace("\\\n", "")
+                       .replace("127.0.0.1:4141", f"127.0.0.1:{_srv44.server_port}"))
+            _p44 = _sp44.run([sys.executable, "-c", _code44], capture_output=True,
+                             text=True, timeout=60, env=dict(os.environ))
+            check(_p44.returncode == 0,
+                  f"Gesundheitspruefung mit Benutzerkopf scheitert: {(_p44.stderr.strip().splitlines() or [""])[-1][:120]}")
+        finally:
+            _srv44.shutdown()
+
+    # Ein fester Regelpfad hebt die Trennung auf: Start wird abgebrochen.
+    for _fest44 in ({"regeln_pfad": str(REGELN)}, {}):
+        if not _fest44:
+            os.environ["MASCHERA_REGELN"] = str(REGELN)
+        try:
+            Zustand("ch", **_fest44)
+            check(False, f"fester Regelpfad mit Benutzern gestartet: {_fest44 or 'MASCHERA_REGELN'}")
+        except SystemExit as _e:
+            check("MASCHERA_BENUTZER_KOPF" in str(_e), f"Abbruch ohne Grund: {_e}")
+        os.environ.pop("MASCHERA_REGELN", None)
+
+    # Ohne die Variable: wie bis 2.8, ein Ordner, keine Kopfzeile noetig.
+    os.environ.pop("MASCHERA_BENUTZER_KOPF")
+    _r44 = _c44.put("/api/vorlagen", json={"vorlagen": [{"name": "z", "text": "z"}]})
+    check(_r44.status_code == 200 and (_basis44 / "vorlagen.json").is_file(),
+          f"ohne MASCHERA_BENUTZER_KOPF nicht wie vorher: {_r44.status_code}")
+finally:
+    for _m44, _p44 in _alt44.items():
+        _m44.PFAD = _p44
+    for _k44, _w44 in _umg44.items():
+        if _w44 is None:
+            os.environ.pop(_k44, None)
+        else:
+            os.environ[_k44] = _w44
+    _ord44.cleanup()
+if len(failures) == _n44:
+    print("   OK   ohne Kopfzeile abgelehnt, Vorlagen, Vorlieben und Regeln je "
+          "Benutzer, Maskierung mit den eigenen Vorlieben, kein Pfadtrick")
+
+print("45. Zentrale Vorgaben der IT (MASCHERA_VORGABEN, seit 2.9.0)")
+# Was die IT festlegt, kann ein Benutzer nicht aendern: Update-Suche,
+# Pflicht-Tags, Dienste, zentrale Regeln. Eine fehlerhafte Vorgabe bricht
+# den Start ab, statt still nicht zu gelten.
+_n45 = len(failures)
+import json as _json45
+from core.hinweise import Abbruch as _Abbruch45
+_alt45 = {m: m.PFAD for m in (vorlagen, _v, _e44)}
+_umg45 = {k: os.environ.get(k) for k in
+          ("XDG_CONFIG_HOME", "MASCHERA_VORGABEN", "MASCHERA_BENUTZER_KOPF",
+           "MASCHERA_REGELN")}
+_ord45 = tempfile.TemporaryDirectory()
+_vg45 = Path(_ord45.name) / "vorgaben"
+_vg45.mkdir()
+_REGEL45 = """
+version: 1
+regeln:
+  - id: kunde
+    bezeichnung: Kundennummer
+    platzhalter: Kunde
+    art: etikett
+    etiketten: ["Kunde Nr."]
+    wertform: ziffern_gruppiert
+    min: 5
+    max: 8
+"""
+
+
+def _vorgaben45(daten: object, regeln: str | None = None) -> None:
+    (_vg45 / "vorgaben.json").write_text(
+        daten if isinstance(daten, str) else _json45.dumps(daten),
+        encoding="utf-8")
+    (_vg45 / "regeln.yaml").unlink(missing_ok=True)
+    if regeln is not None:
+        (_vg45 / "regeln.yaml").write_text(regeln, encoding="utf-8")
+
+
+try:
+    for _m45 in _alt45:
+        _m45.PFAD = None
+    os.environ["XDG_CONFIG_HOME"] = str(Path(_ord45.name) / "konfig")
+    for _k45 in ("MASCHERA_BENUTZER_KOPF", "MASCHERA_REGELN"):
+        os.environ.pop(_k45, None)
+    os.environ["MASCHERA_VORGABEN"] = str(_vg45)
+    _vorgaben45({
+        "update_suche": False,
+        "pflicht_tags": ["FULLNAME", "DATE"],
+        "hinweis": {"de": "Bitte die KI-Weisung beachten.",
+                    "en": "Please follow the AI policy."},
+        "hinweis_link": "https://intranet.example.ch/ki",
+        "dienste": [{"id": "copilot", "name": "Copilot",
+                     "url": "https://copilot.example.ch"}],
+    }, _REGEL45)
+    _c45 = baue(Zustand("ch")).test_client()
+
+    _zv45 = _c45.get("/api/zustand").get_json()["vorgaben"]
+    check(_zv45 == {"aktiv": True, "update_suche": False,
+                    "pflicht_tags": ["DATE", "FULLNAME"],
+                    "hinweis": {"de": "Bitte die KI-Weisung beachten.",
+                                "en": "Please follow the AI policy."},
+                    "hinweis_link": "https://intranet.example.ch/ki",
+                    "dienste_fest": True, "regeln": 1},
+          f"/api/zustand nennt die Vorgaben nicht: {_zv45}")
+
+    # Update-Suche aus: 403, und es wird nicht gefragt.
+    _gefragt45: list[int] = []
+    _c45.application.config["NEUESTE_HOLEN"] = lambda *_a, **_k: _gefragt45.append(1)
+    _r45 = _c45.post("/api/neueste")
+    check(_r45.status_code == 403 and not _gefragt45
+          and _r45.get_json().get("fehler_schluessel") == "vorgabe_update_aus",
+          f"Update-Suche trotz Vorgabe: {_r45.status_code}, gefragt {len(_gefragt45)}")
+
+    # Pflicht-Tags: nicht speicherbar, nicht als `ohne`, alte Vorliebe wirkungslos.
+    _r45 = _c45.put("/api/vorlieben", json={"klartext": ["DATE", "ORG"]})
+    check(_r45.status_code == 400
+          and _r45.get_json().get("fehler_schluessel") == "vorgabe_pflicht_tag",
+          f"Pflicht-Tag als Vorliebe gespeichert: {_r45.status_code}")
+    _txt45 = "Termin am 12. März 2026 bei der Kunde Nr. 445566."
+    _r45 = _c45.post("/api/anonymisieren", json={"text": _txt45, "ohne": ["DATE"]})
+    check(_r45.status_code == 400
+          and _r45.get_json().get("fehler_schluessel") == "vorgabe_pflicht_tag",
+          f"Pflicht-Tag als `ohne` angenommen: {_r45.status_code}")
+    # Eine Vorliebe aus der Zeit vor der Vorgabe: liegt in der Datei, gilt nicht.
+    _v.speichere({"DATE"}, z.pack)
+    check(_c45.get("/api/vorlieben").get_json()["klartext"] == [],
+          "alte Vorliebe fuer einen Pflicht-Tag wird als gesetzt gemeldet")
+    _r45 = _c45.post("/api/anonymisieren", json={"text": _txt45})
+    _m45 = _r45.get_json().get("maskiert", "")
+    check(_r45.status_code == 200 and "12. März 2026" not in _m45,
+          f"Pflicht-Tag blieb aus alter Vorliebe Klartext: {_m45!r}")
+    _hv45 = [h for h in _r45.get_json().get("hinweise", [])
+             if h.get("schluessel") == "vorlieben"]
+    check(not any("DATE" in str(h) for h in _hv45),
+          f"Hinweis nennt einen Pflicht-Tag als Klartext: {_hv45}")
+
+    # Zentrale Regel: greift, auch wenn der Benutzer seine Regeln abschaltet.
+    for _an45 in (True, False):
+        _r45 = _c45.post("/api/anonymisieren",
+                         json={"text": _txt45, "regeln": _an45})
+        check("445566" not in _r45.get_json().get("maskiert", "445566"),
+              f"zentrale Regel greift nicht (regeln={_an45})")
+    # Eine eigene Regel mit derselben Kennung ersetzt die zentrale nicht,
+    # und sie wird abgewiesen statt als gespeichert gemeldet und still
+    # uebergangen (B2). Ebenso ein Platzhalter der IT (B3).
+    _r45 = _c45.put("/api/regeln", json={"yaml": _REGEL45.replace("min: 5", "min: 7")})
+    check(_r45.status_code == 400
+          and _r45.get_json().get("fehler_schluessel") == "regeln_kennung_zentral",
+          f"eigene Regel mit Kennung der IT angenommen: {_r45.status_code}")
+    _r45 = _c45.put("/api/regeln", json={"yaml": _REGEL45.replace("id: kunde", "id: projekt")})
+    check(_r45.status_code == 400
+          and _r45.get_json().get("fehler_schluessel") == "regel_platzhalter_zentral",
+          f"eigene Regel mit Platzhalter der IT angenommen: {_r45.status_code}")
+    _r45 = _c45.post("/api/anonymisieren", json={"text": _txt45})
+    check("445566" not in _r45.get_json().get("maskiert", "445566"),
+          "eigene Regel mit gleicher Kennung hebt die zentrale auf")
+    _z45 = _c45.get("/api/regeln").get_json().get("zentral")
+    check(_z45 == [{"id": "kunde", "bezeichnung": "Kundennummer", "platzhalter": "Kunde"}],
+          f"GET /api/regeln nennt die Regeln der IT nicht: {_z45}")
+    # Eine Datei von vorher, die mit einer spaeter zentralen Regel
+    # kollidiert: das Maskieren sagt es, statt die eigene Regel zu verlieren.
+    from core import user_rules as _ur45
+    _pfad45 = _ur45.vorgabe()
+    _pfad45.parent.mkdir(parents=True, exist_ok=True)
+    _pfad45.write_text(_REGEL45, encoding="utf-8")
+    _r45 = _c45.post("/api/anonymisieren", json={"text": _txt45})
+    check(_r45.status_code == 400
+          and _r45.get_json().get("fehler_schluessel") == "regeln_kennung_zentral",
+          f"gespeicherte Kollision still uebergangen: {_r45.status_code}")
+    _r45 = _c45.get("/api/regeln").get_json()
+    check(_r45.get("fehler_schluessel") == "regeln_kennung_zentral",
+          f"Editor zeigt die Kollision nicht: {_r45.get('fehler_schluessel')}")
+    _pfad45.unlink()
+
+    # Dienste: fest, auch wenn der Benutzer andere schickt; der Rest speichert.
+    _vorher45 = einstellungen.lade()["dienste"]
+    _e45 = _c45.get("/api/einstellungen").get_json()
+    check(_e45["dienste_fest"] and [d["id"] for d in _e45["dienste"]] == ["copilot"],
+          f"Dienste der IT nicht gemeldet: {_e45.get('dienste')}")
+    _r45 = _c45.put("/api/einstellungen", json={
+        **{k: w for k, w in _e45.items() if k not in ("kaputt", "pfad", "dienste_fest")},
+        "sprache": "fr",
+        "dienste": [{"id": "eigen", "name": "Eigen", "url": "https://x.example"}]})
+    _e45 = _c45.get("/api/einstellungen").get_json()
+    check(_r45.status_code == 200 and _e45["sprache"] == "fr"
+          and [d["id"] for d in _e45["dienste"]] == ["copilot"],
+          f"eigene Dienste trotz Vorgabe: {_r45.status_code}, {_e45.get('dienste')}")
+    # Gespeichert bleiben die eigenen von vorher, nicht die Liste der IT, die
+    # die Oberflaeche zurueckschickt, und nicht die geschickten.
+    _datei45 = einstellungen.lade()["dienste"]
+    check(_datei45 == _vorher45 and _datei45 != _e45["dienste"],
+          f"feste Dienste in die eigenen Einstellungen geschrieben: {_datei45}")
+
+    # Fehlerhaft: der Start bricht ab, mit Grund.
+    for _schlecht45, _was45 in [
+            ("{kaputt", "unlesbar"),
+            ({"pflicht_tag": ["DATE"]}, "Tippfehler im Feldnamen"),
+            ({"pflicht_tags": ["NAME"]}, "unbekannter Tag"),
+            ({"pflicht_tags": ["CANTON"]}, "Tag, den der Pack nie ersetzt"),
+            ({"update_suche": "nein"}, "kein Wahrheitswert"),
+            ({"hinweis_link": "javascript:alert(1)"}, "Link ohne https"),
+            ({"hinweis": {"rm": "Allegra"}}, "unbekannte Sprache"),
+            ({"dienste": [{"name": "X", "url": "javascript:x"}]}, "Dienst ohne https"),
+            ({}, "ungueltige zentrale Regel")]:
+        _vorgaben45(_schlecht45, "version: 1\nregeln: [{id: x}]\n"
+                    if _was45 == "ungueltige zentrale Regel" else None)
+        try:
+            Zustand("ch")
+            check(False, f"fehlerhafte Vorgabe gestartet: {_was45}")
+        except _Abbruch45 as _e:
+            check(_e.schluessel == "vorgaben_ungueltig",
+                  f"{_was45}: Abbruch mit {_e.schluessel}")
+    # Ein Ordner, den der Dienst nicht lesen darf: Grund statt Traceback (B9).
+    # Python 3.13 (im Abbild) wirft dort PermissionError aus `is_file()`,
+    # 3.14 meldet «nein»; deshalb erzwungen statt ueber chmod.
+    _vorgaben45({})
+    _echt45 = Path.is_file
+
+    def _gesperrt45(self: Path) -> bool:
+        if self.parent == _vg45:
+            raise PermissionError(13, "Permission denied", str(self))
+        return _echt45(self)
+
+    Path.is_file = _gesperrt45  # type: ignore[method-assign]
+    try:
+        Zustand("ch")
+        check(False, "unlesbarer Vorgabenordner gestartet")
+    except _Abbruch45 as _e:
+        check(_e.schluessel == "vorgaben_ungueltig",
+              f"unlesbarer Ordner: Abbruch mit {_e.schluessel}")
+    except PermissionError as _e:
+        check(False, f"unlesbarer Ordner: roher {type(_e).__name__}")
+    finally:
+        Path.is_file = _echt45  # type: ignore[method-assign]
+    # Am Systemort liegt eine Vorgabe: ein eigener Ordner ueber
+    # MASCHERA_VORGABEN hebt sie nicht auf (D4).
+    from core import vorgaben as _vgs45
+    _sys45 = Path(_ord45.name) / "system"
+    _sys45.mkdir()
+    (_sys45 / "vorgaben.json").write_text('{"update_suche": false}', encoding="utf-8")
+    _leer45 = Path(_ord45.name) / "leer"
+    _leer45.mkdir()
+    (_leer45 / "vorgaben.json").write_text("{}", encoding="utf-8")
+    _echtort45 = _vgs45.systemort
+    _vgs45.systemort = lambda: _sys45
+    os.environ["MASCHERA_VORGABEN"] = str(_leer45)
+    try:
+        _zs45 = baue(Zustand("ch")).test_client().get("/api/zustand").get_json()["vorgaben"]
+        check(_zs45["aktiv"] and _zs45["update_suche"] is False,
+              f"eigener Ordner hebt die Vorgabe am Systemort auf: {_zs45}")
+    finally:
+        _vgs45.systemort = _echtort45
+    os.environ["MASCHERA_VORGABEN"] = str(Path(_ord45.name) / "gibt-es-nicht")
+    try:
+        Zustand("ch")
+        check(False, "MASCHERA_VORGABEN ohne Ordner gestartet")
+    except _Abbruch45 as _e:
+        check(_e.schluessel == "vorgaben_ungueltig", "ohne Ordner: falscher Abbruch")
+
+    # Ohne Variable und ohne Systemort: alles offen wie bis 2.8.
+    os.environ.pop("MASCHERA_VORGABEN")
+    from core import vorgaben as _vgm45
+    if not _vgm45.systemort().exists():
+        _c45b = baue(Zustand("ch")).test_client()
+        check(_c45b.get("/api/zustand").get_json()["vorgaben"]["aktiv"] is False,
+              "ohne Vorgaben gilt etwas als vorgegeben")
+finally:
+    for _m45, _p45 in _alt45.items():
+        _m45.PFAD = _p45
+    for _k45, _w45 in _umg45.items():
+        if _w45 is None:
+            os.environ.pop(_k45, None)
+        else:
+            os.environ[_k45] = _w45
+    _ord45.cleanup()
+if len(failures) == _n45:
+    print("   OK   Update-Suche aus, Pflicht-Tags, zentrale Regel, feste Dienste, "
+          "Hinweis im Zustand, keine Kollision mit Regeln der IT; neun fehlerhafte Vorgaben und ein unlesbarer Ordner brechen den Start ab")
 
 print()
 if failures:

@@ -261,7 +261,13 @@ Deshalb werden jetzt drei Stufen genutzt:
    steht nicht im Klartext der Datei, und liegt der Katalog in einem Strom, der darauf
    zeigt, dekodiert schon `open()`. Ein Objektstrom, der nicht Flate ist, wird abgewiesen,
    ebenso ein indirekter `/Filter` und ein indirektes `/F`, dessen Ziel nicht in der Datei
-   steht.
+   steht. Seit 2.9.0 wird zudem jeder Strom mit Filter so ausgepackt, wie MuPDF ihn liest
+   (Flate, LZW, RunLength, ASCIIHex, ASCII85, Prädiktor TIFF und PNG mit allen fünf
+   Zeilenarten, Parameter je Filter), und nach Brotli-Namen durchsucht, sobald er ein
+   Objektstrom sein könnte, auch wenn er mit Leerraum oder einem Kommentar beginnt. Was
+   die Wache nicht sicher gleich lesen kann (ein Verweis als Filter oder Parameter, eine
+   unbekannte PNG-Zeilenart, TIFF mit anderer Bittiefe als 8), wird abgewiesen statt
+   durchgelassen. Ein Abgleich mit MuPDF selbst hält fest, dass beide dasselbe lesen.
 3. Nach dem Öffnen werden alle Objekte und danach alle Ströme geprüft, vor dem Textauszug.
    So fallen auch Inline-Bilder und PDF auf, die wirklich Brotli nutzen. Die Ströme einer
    Seite werden zusätzlich zusammen geprüft, denn für MuPDF sind sie ein Strom: Ein
@@ -344,6 +350,11 @@ Label bekamen. Der Export entsteht im Workflow und wird dort streng gegen torch 
 (`tools/onnx_vergleich.py`). Gebaut wird auf `macos-15-intel`, dem letzten x86_64-Runner von
 GitHub, bis etwa August 2027. Danach endet der Intel-Bau, sofern sich kein anderer Weg
 findet. Apple-Chips bleiben bei torch.
+
+Seit 2.9.0 angekündigt (Strategiebericht S18), in beiden README: Das letzte Release vor
+dem Ende der Intel-Runner ist das letzte für Intel-Macs, bleibt herunterladbar und bekommt
+keine Korrekturen mehr. Der Weg danach ist das Docker-Abbild. Mitentscheidend ist
+PyMuPDF 1.28.2 mit zwei offenen Lücken, das sich für x86_64 nicht ersetzen lässt.
 
 ### EN-038 `ch-v71f` wird das Arbeitsmodell (seit 2.5)
 

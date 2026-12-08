@@ -13,15 +13,23 @@
 function zeichneDienstliste() {
   const ziel = $("einst-dienste");
   ziel.replaceChildren();
+  // Dienste der IT (seit 2.9.0): sichtbar, aber nicht zu aendern. Der Server
+  // uebernaehme Aenderungen ohnehin nicht; Felder, die sich bedienen lassen
+  // und nichts bewirken, waeren schlimmer als gesperrte.
+  const fest = z.diensteFest === true;
+  $("einst-dienste-fest").hidden = !fest;
+  $("knopf-dienst-neu").disabled = fest;
   dienstAlphabetisch(z.dienste).forEach((d) => {
     const zeile = el("div", "dienstzeile");
     const name = document.createElement("input");
+    name.disabled = fest;
     name.value = d.name; name.placeholder = "Name";
     name.addEventListener("change", (e) => {
       d.name = e.target.value; zeichne();
     });
     const url = document.createElement("input");
     url.value = d.url; url.placeholder = "https://…"; url.spellcheck = false;
+    url.disabled = fest;
     if (d.falsch === "name") name.classList.add("falsch");
     if (d.falsch === "url") url.classList.add("falsch");
     url.addEventListener("change", (e) => { d.url = e.target.value; });
@@ -38,6 +46,7 @@ function zeichneDienstliste() {
       }
       zeichneDienstliste(); zeichneDienstmenu(); zeichne();
     });
+    weg.disabled = fest;
     zeile.append(name, url, weg);
     ziel.append(zeile);
   });
@@ -45,7 +54,7 @@ function zeichneDienstliste() {
   const vorgabe = $("knopf-dienste-vorgabe");
   if (vorgabe) {
     const da = new Set(z.dienste.map((d) => d.id));
-    vorgabe.disabled = DIENSTE.every((d) => da.has(d.id));
+    vorgabe.disabled = fest || DIENSTE.every((d) => da.has(d.id));
   }
 }
 
@@ -97,7 +106,15 @@ function tagKnopf(tag) {
   if (!an) name.style.color = c[2];
   b.append(name);
   if (meta.bezeichnung) b.append(el("span", "tagwort", meta.bezeichnung));
-  if (meta.aktion && meta.aktion !== "mask") {
+  // Von der IT vorgeschrieben (seit 2.9.0): bleibt maskiert, wie ein starrer
+  // Tag nicht umlegbar. Der Server weist es ohnehin ab; der Schalter soll es
+  // vorher sagen, nicht hinterher.
+  if ((vorgaben().pflicht_tags || []).includes(tag)) {
+    b.classList.add("starr", "pflicht");
+    b.disabled = true;
+    b.title = t().pflichtHinweis;
+    b.setAttribute("aria-label", tag + ": " + t().pflichtHinweis);
+  } else if (meta.aktion && meta.aktion !== "mask") {
     b.classList.add("starr");
     b.disabled = true;
     b.title = t().starrHinweis;
@@ -508,6 +525,7 @@ async function ladeEinstellungen() {
       b.className = "einst-befund schlecht";
       b.textContent = t().einstKaputt;
     }
+    z.diensteFest = d.dienste_fest === true;
     if (Array.isArray(d.dienste) && d.dienste.length) {
       z.dienste = d.dienste.map((x) => ({ ...x }));
       if (!z.dienste.some((x) => x.id === z.dienst)) z.dienst = z.dienste[0].id;

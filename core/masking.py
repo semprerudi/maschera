@@ -252,7 +252,7 @@ def mask(
     do_propagate: bool = True,
     excluded: set[str] | None = None,
     mapping_enabled: bool = True,
-    extra: dict | None = None,
+    extra: dict[str, Any] | None = None,
 ) -> MaskResult:
     """Spannen durch Platzhalter ersetzen und das Woerterbuch aufbauen.
 
@@ -347,7 +347,7 @@ def restore(text: str, dictionary: dict[str, str], strict: bool = False) -> str:
     """
     unknown: list[str] = []
 
-    def sub(m: re.Match) -> str:
+    def sub(m: re.Match[str]) -> str:
         ph = m.group(0)
         if ph in dictionary:
             return dictionary[ph]

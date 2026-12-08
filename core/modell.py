@@ -32,6 +32,7 @@ Start wie ein fertiges Modell aussieht.
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import Any
 
 import hashlib
 import json
@@ -132,7 +133,7 @@ def modell_ziel(name: str) -> Path:
     return pfade.modell(name)
 
 
-def manifest(pack: str | None = None) -> dict:
+def manifest(pack: str | None = None) -> dict[str, Any]:
     """Woher das Modell kommt, wie gross es ist, welche Pruefsummen gelten.
 
     Das steht im Pack und nicht hier: das Modell gehoert zum Pack, und ein
@@ -157,7 +158,7 @@ def manifest(pack: str | None = None) -> dict:
     return m
 
 
-def groesse(m: dict) -> int:
+def groesse(m: dict[str, Any]) -> int:
     """Wieviele Bytes zu holen sind. Fuer die Frage VOR dem Holen."""
     return sum(int(d["bytes"]) for d in m["dateien"].values())
 
@@ -205,7 +206,7 @@ def _grund(fehler: Exception) -> str:
     return f"keine Verbindung ({grund})"
 
 
-def _grund_schluessel(fehler: Exception) -> tuple[str, dict]:
+def _grund_schluessel(fehler: Exception) -> tuple[str, dict[str, Any]]:
     """Derselbe Befund wie `_grund()`, aber als Schluessel und Werte.
 
     Zwei Funktionen, eine Einteilung: `_grund()` schreibt den deutschen Satz
@@ -235,12 +236,19 @@ def _hole_datei(url: str, ziel: Path, erwartet: str, bytes_soll: int,
     Die Pruefsumme wird WAEHREND des Ladens gebildet, nicht danach aus der
     Datei gelesen — sonst gingen 1,2 GB zweimal durch den Speicher.
     """
+    # Nur https (ruff S310, S4): `urlopen` nimmt auch `file:` und `ftp:`. Das
+    # Manifest wird mitgeliefert, aber eine falsche Quelle soll laut scheitern
+    # und nicht still von der Platte oder unverschluesselt lesen. Dazu http
+    # auf 127.0.0.1, fuer den Probeserver in `tests/test_modell.py`.
+    if not url.startswith(("https://", "http://127.0.0.1:")):
+        raise Abgelehnt(f"{ziel.name}: Quelle nicht https: {url[:60]}",
+                        "m_f_nur_https", datei=ziel.name)
     arbeit = ziel.with_name(ziel.name + ".teil")
     h = hashlib.sha256()
     geholt = 0
     try:
-        with urllib.request.urlopen(url, timeout=60) as antwort, \
-                arbeit.open("wb") as fh:
+        with (urllib.request.urlopen(url, timeout=60) as antwort,  # noqa: S310 (https, oben)
+              arbeit.open("wb") as fh):
             while brocken := antwort.read(BROCKEN):
                 if abbruch is not None and abbruch():
                     raise Abgelehnt("abgebrochen", "m_f_abgebrochen")
@@ -290,7 +298,7 @@ def _hole_datei(url: str, ziel: Path, erwartet: str, bytes_soll: int,
     arbeit.replace(ziel)
 
 
-def hole(m: dict, ziel: Path, melde: Callable[[str, int, int], None] | None = None, abbruch: Callable[[], bool] | None = None) -> Path:
+def hole(m: dict[str, Any], ziel: Path, melde: Callable[[str, int, int], None] | None = None, abbruch: Callable[[], bool] | None = None) -> Path:
     """Das ganze Modell holen. Wirft `Abgelehnt`, wenn etwas nicht stimmt.
 
     `melde(name, geholt, soll)` treibt die Anzeige, `abbruch()` bricht ab.
@@ -317,7 +325,7 @@ def hole(m: dict, ziel: Path, melde: Callable[[str, int, int], None] | None = No
     return ziel
 
 
-def pruefe_beim_start(ort: Path, m: dict, gewichte: bool = True) -> list[str]:
+def pruefe_beim_start(ort: Path, m: dict[str, Any], gewichte: bool = True) -> list[str]:
     """Die Dateien eines Modells gegen das Manifest, beim Start.
 
     Nur wenn der Ordner das Modell des Manifests ist (gleicher Name); eigene
@@ -344,7 +352,7 @@ def pruefe_beim_start(ort: Path, m: dict, gewichte: bool = True) -> list[str]:
     return schaeden
 
 
-def pruefe(ort: Path, m: dict) -> list[str]:
+def pruefe(ort: Path, m: dict[str, Any]) -> list[str]:
     """Was an einem vorhandenen Modell nicht stimmt. Leere Liste = alles gut.
 
     Nicht beim Start aufgerufen: 1,2 GB zu hashen dauert Sekunden. Gedacht

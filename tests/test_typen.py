@@ -5,10 +5,12 @@ Ob sie stimmen, prueft erst mypy. Beim ersten Lauf fand es 115 Stellen,
 darunter falsche Angaben, die nie aufgefallen waren (Hinweise als Text
 erklaert, waren Woerterbuecher).
 
-Drei Aufrufe statt einem: die Module in `app/` importieren sich ohne
-Paketnamen (`serve`, `dienst_*`, `oberflaeche`). Deshalb laeuft `app/` aus
-dem Ordner selbst, samt `wsgi.py` (seit 2.8.0: das Modul heisst nicht mehr
-wie der Ordner, Gemini Ge2).
+Drei Aufrufe, je Bereich einer, damit ein Befund seinen Bereich nennt.
+
+`core` laeuft seit 2.9.0 mit `--disallow-any-generics` (O8-G10): kein
+blosses `dict`, `list` oder `set` mehr. Ein Hinweis ist `core.hinweise.Hinweis`
+und kein freies Woerterbuch; vorher fiel ein umbenanntes Feld erst in der
+Oberflaeche auf. `app` folgt, wenn die Antworten typisiert sind.
 
 Ohne mypy meldet sich die Pruefung als uebersprungen.
 """
@@ -28,10 +30,11 @@ if importlib.util.find_spec("mypy") is None:
 
 GEMEINSAM = ["--ignore-missing-imports", "--no-error-summary",
              "--cache-dir", os.devnull]
-APP = sorted(p.name for p in (WURZEL / "app").glob("*.py"))
 LAEUFE = [
-    ("core", WURZEL, ["core"], {}),
-    ("app", WURZEL / "app", APP, {"MYPYPATH": str(WURZEL)}),
+    ("core", WURZEL, ["core", "--disallow-any-generics"], {}),
+    # `app` als Paket seit 2.9.0 (O8-G8); vorher lief mypy im Ordner
+    # selbst, mit dem Stamm als MYPYPATH.
+    ("app", WURZEL, ["app"], {}),
     ("packs", WURZEL, ["packs", "--explicit-package-bases"], {}),
 ]
 

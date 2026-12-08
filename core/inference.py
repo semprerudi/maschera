@@ -27,6 +27,7 @@ from typing import Any
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from core.user_rules import Regel
     from packs import Pack
 
 from packs import load_pack
@@ -111,7 +112,7 @@ def kopf_paesse(logits: Any, kopf_alt: int | None) -> list[tuple[Any, Any]]:
     return [(b_alt, alt[zeilen, b_alt]), (idx[b_neu], neu[zeilen, b_neu])]
 
 
-def spannen_aus_paessen(paesse: list[dict], text: str) -> list["Scored"]:
+def spannen_aus_paessen(paesse: list[dict[tuple[int, int], tuple[str, float]]], text: str) -> list["Scored"]:
     """Je Pass die Tokenlabels zu Spannen machen und alles zusammenlegen.
 
     `paesse` ist je Pass ein dict (Offset -> (Label, Vertrauen)). Das
@@ -382,6 +383,15 @@ _TITEL_KLEIN = _LISTEN["titel_klein"]
 # fuer Firmennamen mit Bindeglied in packs/ch/patterns.yaml, dazu einige
 # haeufige Firmenwoerter.
 FIRMENWOERTER = _LISTEN["firmenwoerter"]
+# Fuer die ORG-Kette (seit 2.9.0, M1): nie ein Personenname dort.
+_ORGWOERTER = _LISTEN["orgwoerter"]
+_ORTE = _LISTEN["orte"]
+
+
+def _orgwort(wort: str) -> bool:
+    w = wort.lower().strip(_SCHLUSS + "(«\"„“")
+    return (w in _ORGWOERTER or w in _ORTE
+            or (len(w) >= 7 and w.endswith(("ung", "schaft", "heit", "keit"))))
 # Verbindungen zwischen zwei Namen im selben Treffer.
 _UND = _LISTEN["und"]
 _WORT = re.compile(r"\S+")
@@ -406,6 +416,16 @@ def _titelwort(wort: str) -> bool:
 # Nur die Anreden aus `TITEL`: «Professorin» oder «avvocato» koennen eine
 # Funktion sein (JOBTITLE) und duerfen nicht wegfallen.
 _ANREDEN = _LISTEN["anreden"]
+
+
+# Verbindungswoerter zwischen Person und Firma in einem Treffer («Mr John
+# Smith of Example Holding AG», «Herr Meier von der Muster AG»).
+_VERBINDER = frozenset({"of", "at", "von", "bei", "de", "du", "des", "chez",
+                        "di", "del", "della", "presso"})
+
+# Anreden, die auch ohne Punkt abgekuerzt sind und nie ein Vorname.
+_ANREDE_KURZ = frozenset({"hr", "hrn", "fr", "mme", "mlle", "mr", "mrs", "ms",
+                          "mx", "sig", "sigg", "sig.ra"})
 
 
 def _anredewort(wort: str) -> bool:
@@ -542,6 +562,150 @@ def _rest_behalten(text: str, a: int, b: int) -> tuple[int, int] | None:
     return x, y
 
 
+# Wie die ORG-Kette geteilt wird (seit 2.9.0, M1/O8-G11): "beleg" nur mit
+# Beleg aus dem Dokument, "kette" zusaetzlich bei einer Kette mit Komma,
+# "aus" gar nicht (nur fuer Vergleichsmessungen).
+ORG_KETTE = "kette"
+
+
+# Endungen, an denen eine gross geschriebene Funktion vor einem Namen zu
+# erkennen ist, in vier Sprachen. Nur als Ausnahme oben: ein Treffer laesst
+# einen Namen zu, er macht keinen.
+_BERUFSENDUNG = re.compile(
+    r"(?:eur|euse|rice|ier|ière|iste|ant|ante|ent|ente|ore|ora|ice|ario|aria"
+    r"|er|erin|or|orin|ist|istin|ent|entin|ant|antin|eur|eurin|ent)$")
+
+
+def _namenslauf(text: str, a: int, b: int) -> tuple[int, int] | None:
+    """Der Name am Ende von text[a:b]: zwei Namenswoerter, davor
+    hoechstens Funktion, Titel oder «z. H.». Ohne Firmenwort, ohne Titel und
+    ohne Leerwort im Namen."""
+    woerter = list(_WORT.finditer(text, a, b))
+    lauf: list[re.Match[str]] = []
+    for m in reversed(woerter):
+        w = m.group().strip(_SCHLUSS + "(«\"„“")
+        # Zwei Woerter, nicht drei: davor steht oft eine gross geschriebene
+        # Funktion («Ingénieur Fahi Forini»), und die waere sonst der Vorname.
+        # Ein zweiter Vorname bleibt dafuer unter ORG, maskiert.
+        # Ein Wort mit Punkt ist eine Abkuerzung («Inh.», «S.R.L.»), kein
+        # Name; es beendet den Lauf.
+        if (len(lauf) < 2 and _namenswort(w) and not _leerwort(w)
+                and "." not in m.group().rstrip(",;:)»\"”")
+                and not _titelwort(m.group()) and not _firma([w])
+                and not _orgwort(w)
+                and not any(ch.isdigit() for ch in w)):
+            lauf.insert(0, m)
+            continue
+        break
+    if len(lauf) < 2:
+        return None
+    # Nur Grossbuchstaben ist eher eine Marke («ABSOLUT COSMETICS») als ein
+    # Name; «Murat KAPTAN» bleibt, ein Wort ist normal geschrieben.
+    if all(m.group().strip(_SCHLUSS + "(«\"„“").isupper() for m in lauf):
+        return None
+    # Ein gross geschriebenes Wort direkt davor macht den Lauf zum Ende eines
+    # laengeren Eigennamens («Val Ferret Location», «Everest Nepali
+    # Kitchen»). Ausnahmen: Titel, Anrede, Fuellwort und eine Funktion auf
+    # eine der haeufigen Berufsendungen («Ingénieur Fahi Forini»).
+    davor = [m for m in woerter if m.end() <= lauf[0].start()]
+    if davor:
+        v = davor[-1].group()
+        vk = v.strip(_SCHLUSS + "(«\"„“")
+        if (_grosswort(v) and not v.endswith(".") and not _titelwort(v)
+                and not _leerwort(vk) and not _orgwort(vk)
+                and not _BERUFSENDUNG.search(vk)):
+            return None
+    x, y = lauf[0].start(), lauf[-1].end()
+    while x < y and text[x] in "(«\"„“":
+        x += 1
+    while y > x and text[y - 1] in _SCHLUSS:
+        y -= 1
+    return (x, y) if x < y else None
+
+
+def _org_kette_teilen(text: str, s: Span, personen: set[str]) -> list[Span]:
+    """Personennamen aus einer ORG-Spanne loesen (seit 2.9.0, M1, O8-G11).
+
+    Das Modell zieht Ketten wie «Ingénieur Fahi Forini, MLC Immobilien AG»
+    oder «Bernard Clareboets, Tabakprüferin» ganz als ORG (2000 Uebungstexte:
+    368 von 11 113 Personennamen). Maskiert sind sie, aber unter der falschen
+    Art; wer ORG ausschaltet, liest den Namen im Klartext.
+
+    Ein Teil zwischen Kommas, der mit einem Namen endet, wird geteilt, wenn
+    (a) der Nachname im Dokument schon als Person erkannt ist, oder
+    (b) die Spanne eine Kette mit Komma ist, der Teil kein Firmenwort hat
+        und nicht allein vorn steht ohne Firma oder Amt dahinter.
+    Der Rest behaelt ORG; nichts faellt aus der Maskierung. Im Zweifel bleibt
+    ein Organisationsteil als FULLNAME maskiert: Uebermaskierung, kein Leck.
+    """
+    if ORG_KETTE == "aus":
+        return [s]
+    # Ganz belegt (O8-G11): «Gentile Signora Bernasconi-Tognola» kam als ORG,
+    # weiter unten derselbe Name als FULLNAME. Besteht die Spanne nur aus
+    # Woertern, die das Dokument als Person kennt, ist sie eine Person.
+    ganz = [w.strip(_SCHLUSS + "(«\"„“") for w in text[s.start:s.end].split()]
+    if (ganz and all(w in personen for w in ganz) and not _firma(ganz)
+            and not any(_orgwort(w) for w in ganz)):
+        return [Span("FULLNAME", s.start, s.end, source=s.source)]
+    stuecke: list[tuple[int, int]] = []
+    a = s.start
+    for i in range(s.start, s.end):
+        if text[i] == ",":
+            stuecke.append((a, i))
+            a = i + 1
+    stuecke.append((a, s.end))
+    kette = ORG_KETTE == "kette" and len(stuecke) > 1
+    namen: list[tuple[int, int]] = []
+    for x, y in stuecke:
+        woerter = text[x:y].split()
+        if not woerter or _firma(woerter):
+            continue
+        lauf = _namenslauf(text, x, y)
+        if lauf is None:
+            continue
+        teile = text[lauf[0]:lauf[1]].split()
+        # Belegt: der Nachname steht anderswo im Dokument als Person.
+        belegt = teile[-1].strip(_SCHLUSS) in personen
+        # Steht der Name allein am Anfang der Kette und folgt keine Firma
+        # und kein Amt, ist «Nordmat Outillage, Le Noëne» so wahrscheinlich
+        # wie «Bernard Clareboets, Tabakprüferin»: nur belegt teilen.
+        allein_vorn = ((x, y) == stuecke[0]
+                       and not text[x:lauf[0]].strip()
+                       and not any(_firma(text[p:q].split())
+                                   or any(_orgwort(w.strip(_SCHLUSS))
+                                          for w in text[p:q].split())
+                                   for p, q in stuecke[1:]))
+        if belegt or (kette and not allein_vorn):
+            namen.append(lauf)
+    if not namen:
+        return [s]
+    aus: list[Span] = []
+    stellen = [s.start, *[g for n in namen for g in n], s.end]
+    for i in range(0, len(stellen), 2):
+        x, y = stellen[i], stellen[i + 1]
+        while x < y and (text[x] in _RAND or text[x] == "."):
+            x += 1
+        while y > x and text[y - 1] in _RAND:
+            y -= 1
+        # Anders als `_rest_behalten` bleibt auch ein klein geschriebener
+        # Rest maskiert: «fishmonger» in der Kette ist eine Funktion, kein
+        # Fuellwort, und stuende sonst im Klartext.
+        if x < y and any(c.isalnum() for c in text[x:y]):
+            aus.append(Span(s.tag, x, y, source=s.source))
+    # Wie in den Uebungstexten: der erste Teil ist der Vorname, der Rest der
+    # Nachname («Henri-Philippe» GIVENNAME, «Taha» FULLNAME).
+    for x, y in namen:
+        erstes = _WORT.match(text, x)
+        trenn = erstes.end() if erstes else y
+        while trenn > x and text[trenn - 1] in _SCHLUSS:
+            trenn -= 1
+        aus.append(Span("GIVENNAME", x, trenn, source=s.source))
+        rest = re.search(r"\S", text[trenn:y])
+        if rest:
+            aus.append(Span("FULLNAME", trenn + rest.start(), y, source=s.source))
+    return aus
+
+
 def _initialen_davor(text: str, start: int, kuerzel: str) -> bool:
     """Stehen vor dem Kuerzel Woerter, deren Anfaenge es ergeben?
 
@@ -629,7 +793,28 @@ def formen_pruefen(text: str, spans: list[Span]) -> list[Span]:
             continue
         woerter = text[s.start:s.end].split()
         if _firma(woerter):
-            getrennt.append(s)
+            # «Mr John Smith of Example Holding AG» (seit 2.9.0, O8-G12): das
+            # Firmenwort steht hinter einem Verbindungswort. Ist der Teil
+            # davor eine Person nach Anrede oder Titel ohne Firmenwort, wird
+            # er geteilt; das Verbindungswort bleibt lesbar.
+            verb = next((m for m in _WORT.finditer(text, s.start, s.end)
+                         if m.group().lower() in _VERBINDER), None)
+            links = text[s.start:verb.start()].split() if verb else []
+            namen_v = (_namen_nach_titel(text, s.start, verb.start())
+                       if verb and links and not _firma(links) else [])
+            if not namen_v or not verb:
+                getrennt.append(s)
+                continue
+            stellen = [s.start, *[g for n in namen_v for g in n], verb.start()]
+            for i in range(0, len(stellen), 2):
+                rest = _rest_behalten(text, stellen[i], stellen[i + 1])
+                if rest:
+                    getrennt.append(Span(s.tag, *rest, source=s.source))
+            getrennt.extend(Span("FULLNAME", x, y, source=s.source)
+                            for x, y in namen_v)
+            rest = _rest_behalten(text, verb.end(), s.end)
+            if rest:
+                getrennt.append(Span(s.tag, *rest, source=s.source))
             continue
         if (s.tag == "ORG" and 1 <= len(woerter) <= 2
                 and all(_grosswort(w) and not _leerwort(w) for w in woerter)
@@ -649,6 +834,31 @@ def formen_pruefen(text: str, spans: list[Span]) -> list[Span]:
         getrennt.extend(Span("FULLNAME", x, y, source=s.source)
                         for x, y in namen_t)
     gesaeubert = sorted(getrennt, key=lambda s: (s.start, s.end))
+
+    # 7. Personennamen in einer ORG-Kette (seit 2.9.0, M1, O8-G11). Was im
+    #    Dokument schon als Person erkannt ist, zaehlt als Beleg.
+    personen = {w.strip(_SCHLUSS) for p in gesaeubert if p.tag in _NAMENSTEILE
+                for w in text[p.start:p.end].split()}
+    gesaeubert = sorted(
+        (t for p in gesaeubert
+         for t in (_org_kette_teilen(text, p, personen) if p.tag == "ORG" else [p])),
+        key=lambda s: (s.start, s.end))
+    # Schritt 6 und 7 lassen vom Briefkopf «Madame Sandrine Pittet-Rochat»
+    # (eine ORG-Spanne) den Rest «Madame» als ORG stehen, und die
+    # Propagation trug ihn als `[ORG_1]` an jede Anrede im Brief. Deshalb
+    # die Anrede-Regel aus Schritt 5 hier noch einmal (O8-G12).
+    # Ebenso eine abgekuerzte Anrede, die das Modell als Vornamen liefert
+    # («Hrn.» vor «Peter Zbinden», Pruefung vor 2.8.0): sie ist nie ein
+    # Vorname. Ein einzelner Buchstabe («M.») bleibt, er kann eine Initiale
+    # sein; ausgeschriebene Anreden auch, «Herr» ist ein Nachname.
+    def anrede_als_vorname(s: Span) -> bool:
+        w = text[s.start:s.end].strip()
+        kern = w.rstrip(".")
+        return (s.tag == "GIVENNAME" and " " not in w and len(kern) > 1
+                and _anredewort(w)
+                and (w.endswith(".") or kern.lower() in _ANREDE_KURZ))
+    gesaeubert = [s for s in gesaeubert
+                  if not (nur_anrede(s) or anrede_als_vorname(s))]
 
     namen = sorted((s.end for s in gesaeubert if s.tag == "FULLNAME"))
     out: list[Span] = []
@@ -675,7 +885,7 @@ def merge(
     text: str,
     model_spans: list[Scored],
     pack: Pack,
-    stats: dict | None = None,
+    stats: dict[str, Any] | None = None,
     thresholds: dict[str, float] | None = None,
     user_spans: list[Span] | None = None,
 ) -> tuple[list[Span], list[tuple[str, str, str]]]:
@@ -835,15 +1045,15 @@ def filter_text(
     thresholds: dict[str, float] | None = None,
     excluded: set[str] | None = None,
     mapping_enabled: bool = True,
-    rules: list | None = None,
+    rules: list[Regel] | None = None,
 ) -> FilterResult:
     """Der vollständige Durchlauf: erkennen, zusammenführen, maskieren.
 
     Ohne `scorer` läuft nur Stufe 1 und 2 — brauchbar als Grundlinie und für
     Selbstprüfungen, aber Namen, Daten und Adressen bleiben dann im Klartext.
     """
-    stats: dict = {}
-    extra: dict = {}
+    stats: dict[str, Any] = {}
+    extra: dict[str, Any] = {}
     user_spans: list[Span] = []
     if rules:
         from core import user_rules

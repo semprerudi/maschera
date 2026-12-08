@@ -51,7 +51,7 @@ def starten(beschreibung: str, baue_app: Callable, pfad: str,
         if grund:
             ap.error(grund)
 
-    from serve import VERSION, Zustand, wirt_warnung
+    from app.serve import VERSION, Zustand, wirt_warnung
     z = Zustand(args.pack, args.model, args.onnx, args.max_length, args.regeln)
     app = baue_app(z)
 

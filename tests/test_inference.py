@@ -186,6 +186,7 @@ ACTIONS = PACK.get_actions()
 echt = collections.Counter()
 umetikettiert = collections.Counter()
 ausgeweitet = collections.Counter()
+geteilt = collections.Counter()
 gesamt = 0
 for e in ([] if _ueberspringen_6 else generate(400, seed=999)):
     gesamt += len(e.spans)
@@ -221,10 +222,21 @@ for e in ([] if _ueberspringen_6 else generate(400, seed=999)):
             _gb -= 1
         ueberdeckt = any(x.start <= _ga and _gb <= x.end
                          and ACTIONS.get(x.tag) == "mask" for x in final)
+        # Seit 2.9.0 (M1): eine ORG-Kette «Firma, Vorname Name» wird geteilt,
+        # der Name als Person. Jedes Zeichen bleibt maskiert, nur nicht von
+        # einer Spanne. Eigene Zahl, kein Fehler: das ist die Absicht der
+        # Regel, und ein Zeichen ohne Maske faellt weiter unter `echt`.
+        stueckweise = len(ueber) > 1 and all(
+            any(x.start <= i < x.end and ACTIONS.get(x.tag) == "mask"
+                for x in final)
+            for i in range(_ga, _gb)
+            if not e.text[i].isspace() and e.text[i] not in ",;:")
         if gleiche_spanne:
             # Identische Spanne, anderes maskiertes Tag: kein Leck. "KL-2023-4471"
             # sieht aus wie eine Dossiernummer, und beide Tags maskieren.
             umetikettiert[(s.tag, ueber[0].tag)] += 1
+        elif not ueberdeckt and stueckweise and s.tag == "ORG":
+            geteilt[s.tag] += 1
         elif ueberdeckt:
             # Vollstaendig ueberdeckt, aber nicht deckungsgleich: der Wert
             # ist maskiert, die Grenze ist gewandert.
@@ -247,6 +259,8 @@ if not _ueberspringen_6:
           f"{sum(ausgeweitet.values())} ausgeweitet")
     print(f"        {sum(umetikettiert.values())} nur umetikettiert bei "
           f"gleicher Spanne (kein Leck): {dict(umetikettiert) or 'keine'}")
+    print(f"        {sum(geteilt.values())} ORG-Ketten in Firma und Person "
+          f"geteilt, jedes Zeichen maskiert (kein Leck, seit 2.9.0)")
 
 # --- Fensterzahl: angesagt == wirklich gelaufen -----------------------------
 # ⚠️ Die Ansage darf nicht `ceil(token / step)` sein: die Schleife bricht
@@ -613,6 +627,108 @@ check(any(_t[x.start:x.end] == "Hans Herr" for x in _w12),
 if len(failures) == _n12:
     print("   OK   41 Anredeformen und 4 in der Mehrzahl x 2 Klartext-Arten: kein Name lesbar; Anrede allein "
           "faellt weg, Professorin und Nachname Herr bleiben")
+
+print("\nZ13. Eine ORG-Kette «Name, Funktion, Firma» gibt den Namen frei (seit 2.9.0, M1)")
+# Das Modell zieht in Briefkoepfen und Empfaengerzeilen gern alles bis zur
+# Firma in eine ORG-Spanne. Maskiert war der Name; mit ORG im Klartext stand
+# er da. Gemessen an 2000 synthetischen Dokumenten: Namen unter ORG von 368
+# auf 179, Lecks und F1 unveraendert, Gold in allen vier Arten gleich.
+# Teilt nur an Kommas, nur ohne Firmen- oder Amtswort im Stueck.
+_n13 = len(failures)
+_faelle13 = [
+    ("Ingénieur Fahi Forini, MLC Immobilien AG, Lausanne",
+     [("ORG", "Ingénieur Fahi Forini, MLC Immobilien AG", 0.6)], ("Fahi", "Forini")),
+    ("z. H. Alex Afdal, Propagandaleiter, Muster Werke GmbH",
+     [("ORG", "Alex Afdal, Propagandaleiter, Muster Werke GmbH", 0.6)],
+     ("Alex", "Afdal")),
+]
+for _t13, _roh13, _namen13 in _faelle13:
+    _r13 = filter_text(_t13, PACK, _Fest(_orte(_t13, *_roh13)),
+                       excluded={"ORG", "JOBTITLE"})
+    for _n in _namen13:
+        check(_n not in _r13.masked,
+              f"«{_n}» steht mit ORG im Klartext da: {_r13.masked!r}")
+# Belegt: derselbe Name steht anderswo im Dokument als Person.
+_t13 = "Bernard Clareboets, Tabakprüferin. Clareboets unterschreibt."
+_w13, _ = merge(_t13, [Scored("ORG", 0, len("Bernard Clareboets, Tabakprüferin"), 0.6),
+                       Scored("FULLNAME", _t13.rindex("Clareboets"),
+                              _t13.rindex("Clareboets") + 10, 0.9)], PACK)
+check(any(_t13[x.start:x.end] == "Clareboets" and x.tag == "FULLNAME"
+          and x.start == 8 for x in _w13),
+      f"belegter Name blieb ORG: {[(x.tag, _t13[x.start:x.end]) for x in _w13]}")
+# Ganz belegt (O8-G11): ein Doppelname als ORG, derselbe weiter unten als
+# Person. Mit ORG im Klartext stand er vorne da. Mit Vorname oder Anrede
+# davor fing das schon Z11/Z12; ohne beides nicht.
+_t13 = "Rapporto su Ferrari-Bodmer,\nla signora Ferrari-Bodmer conferma."
+_a13 = _t13.index("Ferrari-Bodmer")
+_b13 = _t13.rindex("Ferrari-Bodmer")
+_r13 = filter_text(_t13, PACK, _Fest([
+    Scored("ORG", _a13, _a13 + 14, 0.52),
+    Scored("FULLNAME", _b13, _b13 + 14, 0.9)]), excluded={"ORG"})
+check("Ferrari-Bodmer" not in _r13.masked,
+      f"belegter Doppelname steht mit ORG im Klartext da: {_r13.masked!r}")
+# Aemter und Abteilungen bleiben ganz ORG, auch an Kommas.
+for _t13 in ("Kantonspolizei Bern, Abteilung Verkehr",
+             "Tribunal cantonal, Cour civile",
+             "Ufficio della migrazione, Sezione permessi"):
+    _w13, _ = merge(_t13, [Scored("ORG", 0, len(_t13), 0.9)], PACK)
+    check(all(x.tag == "ORG" for x in _w13),
+          f"Amt geteilt: {[(x.tag, _t13[x.start:x.end]) for x in _w13]}")
+if len(failures) == _n13:
+    print("   OK   Namen aus ORG-Ketten herausgeloest, belegter Name wird Person, "
+          "Aemter bleiben ORG")
+
+print("\nZ14. Anrede im Briefkopf, abgekuerzte Anrede als Vorname, Person vor «of … AG» (seit 2.9.0, O8-G12)")
+# Die Form, die das Modell wirklich liefert: EINE ORG-Spanne «Anrede Name» im
+# Adressblock, dazu die Anrede weiter unten im Brief. Mit Propagation, also
+# durch `filter_text`. Bis 2.8 stand die Anrede danach im ganzen Brief als
+# `[ORG_1]` (Gegenpruefung 7.12.2026, G12).
+_n14 = len(failures)
+for _a14, _n14name, _gruss in (("Madame", "Sandrine Pittet-Rochat", "Veuillez agréer, Madame,"),
+                               ("Frau", "Annelies Zbinden-Wyss", "Sehr geehrte Frau Zbinden-Wyss,"),
+                               ("Signora", "Lucia Bernasconi", "Gentile Signora,"),
+                               ("Mrs", "Helen Carter", "Dear Mrs Carter,")):
+    _kopf14 = f"{_a14} {_n14name}"
+    _t14 = f"{_kopf14}\nChemin des Vignes 8\n\n{_gruss}\nmerci."
+    _r14 = filter_text(_t14, PACK, _Fest([Scored("ORG", 0, len(_kopf14), 0.94)]))
+    check(_r14.masked.count(_a14) == _t14.count(_a14),
+          f"Anrede «{_a14}» maskiert: {_r14.masked!r}")
+    check(_n14name.split()[-1] not in _r14.masked,
+          f"Name lesbar: {_r14.masked!r}")
+# Eine abgekuerzte Anrede als Vorname bleibt lesbar, eine Initiale nicht.
+_t14 = "Hrn. Peter Zbinden\nBern"
+_r14 = filter_text(_t14, PACK, _Fest(_orte(_t14, ("GIVENNAME", "Hrn.", 0.9),
+                                           ("GIVENNAME", "Peter", 0.9),
+                                           ("FULLNAME", "Zbinden", 0.9))))
+check(_r14.masked.startswith("Hrn. ") and "Zbinden" not in _r14.masked,
+      f"«Hrn.» als Vorname: {_r14.masked!r}")
+_t14 = "M. Lenoir est venu."
+_r14 = filter_text(_t14, PACK, _Fest(_orte(_t14, ("GIVENNAME", "M.", 0.9),
+                                           ("FULLNAME", "Lenoir", 0.9))))
+check(not _r14.masked.startswith("M. "), f"Initiale «M.» lesbar: {_r14.masked!r}")
+# Person vor einem Verbindungswort und einer Firma: mit ORG im Klartext ist
+# der Name maskiert, die Firma bleibt ORG. Eine Firma mit Personennamen
+# («Étude de Maître Favre SA») bleibt ganz.
+for _t14, _w14, _name14 in (
+        ("Please contact Mr John Smith of Example Holding AG at 12 Lake Road.",
+         "Mr John Smith of Example Holding AG", ("John", "Smith")),
+        ("Rückruf an Herrn Kurt Meier von der Muster Treuhand AG bis Montag.",
+         "Herrn Kurt Meier von der Muster Treuhand AG", ("Kurt", "Meier"))):
+    _a = _t14.index(_w14)
+    _r14 = filter_text(_t14, PACK, _Fest([Scored("ORG", _a, _a + len(_w14), 0.9)]),
+                       excluded={"ORG"})
+    for _n in _name14:
+        check(_n not in _r14.masked, f"«{_n}» mit ORG im Klartext lesbar: {_r14.masked!r}")
+    _w = merge(_t14, [Scored("ORG", _a, _a + len(_w14), 0.9)], PACK)[0]
+    check(any(x.tag == "ORG" and "AG" in _t14[x.start:x.end] for x in _w),
+          f"Firma nicht mehr ORG: {[(x.tag, _t14[x.start:x.end]) for x in _w]}")
+_t14 = "Étude de Maître Favre SA, Lausanne"
+_w = merge(_t14, [Scored("ORG", 0, len("Étude de Maître Favre SA"), 0.9)], PACK)[0]
+check([(x.tag, _t14[x.start:x.end]) for x in _w] == [("ORG", "Étude de Maître Favre SA")],
+      f"Firma mit Personennamen geteilt: {[(x.tag, _t14[x.start:x.end]) for x in _w]}")
+if len(failures) == _n14:
+    print("   OK   Anrede im Briefkopf in vier Sprachen lesbar, Hrn. lesbar, M. maskiert, "
+          "Person vor of/von getrennt, Étude bleibt Firma")
 
 if failures:
     print(f"FEHLGESCHLAGEN — {len(failures)}:")

@@ -172,7 +172,7 @@ WERTFORMEN_DEUTSCH = {
 }
 
 
-def _feld(spec: dict, name: str, vorgabe: Any = None, altlasten: set | None = None) -> Any:
+def _feld(spec: dict[str, Any], name: str, vorgabe: Any = None, altlasten: set[str] | None = None) -> Any:
     """Ein Feld der Regel — englisch, sonst deutsch, sonst die Vorgabe.
 
     ⚠️ `in` und nicht `get(...) or`: ein ausdrueckliches `false` oder eine
@@ -252,7 +252,7 @@ def _pruefe_regex(muster: Any, id: str) -> None:
             schluessel="regel_zu_langsam", id=id, dauer="∞")
 
 
-def _pruefe_regex_zeit(muster: Any, id: str, zeit: dict) -> None:
+def _pruefe_regex_zeit(muster: Any, id: str, zeit: dict[str, Any]) -> None:
     if _GESCHACHTELT.search(muster.pattern):
         raise Abbruch(
             f"Regel {id!r}: geschachtelte Quantoren wie (a+)+ koennen bei "
@@ -296,8 +296,8 @@ def _pruefe_regex_zeit(muster: Any, id: str, zeit: dict) -> None:
             schluessel="regel_zu_langsam", id=id, dauer=f"{dauer:.2f}")
 
 
-def _nicht_negativ(spec: dict, name: str, vorgabe: int, id: str,
-                   altlasten: set | None) -> int:
+def _nicht_negativ(spec: dict[str, Any], name: str, vorgabe: int, id: str,
+                   altlasten: set[str] | None) -> int:
     """Ein Abstand: ganze Zahl ab 0. `window: -10` machte die Regel still
     wirkungslos (Gegenpruefung 28.11.2026)."""
     wert = int(_feld(spec, name, vorgabe, altlasten))
@@ -307,7 +307,7 @@ def _nicht_negativ(spec: dict, name: str, vorgabe: int, id: str,
     return wert
 
 
-def _baue(spec: dict, altlasten: set | None = None) -> Regel:
+def _baue(spec: dict[str, Any], altlasten: set[str] | None = None) -> Regel:
     if not isinstance(spec, dict) or "id" not in spec:
         raise Abbruch("Eine Regel hat keine Kennung (`id`).",
                       schluessel="regel_ohne_kennung")
@@ -499,7 +499,7 @@ def _baue(spec: dict, altlasten: set | None = None) -> Regel:
 
 
 def lade(pfad: str | Path | None = None, pack: Pack | None = None,
-         altlasten: set | None = None) -> list[Regel]:
+         altlasten: set[str] | None = None) -> list[Regel]:
     """Regeln aus der YAML-Datei. Fehlt sie, ist das kein Fehler.
 
     `altlasten` ist eine Menge, in die veraltete Schluessel eingetragen
@@ -517,6 +517,16 @@ def lade(pfad: str | Path | None = None, pack: Pack | None = None,
     except UnicodeDecodeError:
         raise Abbruch("Regeldatei ist nicht in UTF-8 gespeichert.",
                       schluessel="regeln_kein_utf8")
+    return lade_text(text, pack, altlasten)
+
+
+def lade_text(text: str, pack: Pack | None = None,
+              altlasten: set[str] | None = None) -> list[Regel]:
+    """Wie `lade`, aber aus einem Text (seit 2.9.0).
+
+    `PUT /api/regeln` prueft damit vor dem Speichern, ohne die Regeln
+    vorher in eine temporaere Datei zu legen; sie koennen Namen tragen.
+    """
     # Keine Anker und Verweise (`&a` / `*a`): eine Kette davon blaeht sich beim
     # Lesen auf, und eine Regeldatei braucht sie nicht (Gegenpruefung 28.11.2026).
     try:
@@ -542,6 +552,18 @@ def lade(pfad: str | Path | None = None, pack: Pack | None = None,
         raise Abbruch("Regeldatei: oben muss `rules:` stehen, mit den Regeln "
                       "darunter.", schluessel="regeln_form")
     liste = _feld(daten, "rules", [], altlasten)
+    # Eine Datei in einem anderen Format (`patterns:` statt `rules:`) ergab
+    # still null Regeln, und die Oberflaeche meldete «Gespeichert» (Issue #24,
+    # 8.12.2026). Was oben steht und weder `version` noch `rules` ist, wird
+    # abgewiesen, statt uebergangen.
+    erlaubt = {"version", "rules", DEUTSCH.get("rules", "rules")}
+    fremd = sorted(str(k) for k in daten if str(k) not in erlaubt
+                   and not (altlasten is not None and str(k) in altlasten))
+    # Auch neben einer gueltigen Liste: ein angehaengter `patterns:`-Block
+    # fiel sonst still weg (Gegenpruefung 8.12.2026, B4).
+    if fremd:
+        raise Abbruch("Regeldatei: oben muss `rules:` stehen, mit den Regeln "
+                      "darunter.", schluessel="regeln_form")
     if not isinstance(liste, list):
         raise Abbruch("Regeldatei: unter `rules:` steht keine Liste.",
                       schluessel="regeln_form")
@@ -591,6 +613,37 @@ def lade(pfad: str | Path | None = None, pack: Pack | None = None,
                 schluessel="regel_platzhalter_vergeben",
                 platzhalter=", ".join(sorted(kollision)))
     return regeln
+
+
+def gegen_zentral(regeln: list[Regel], zentral: list[Regel]) -> None:
+    """Eigene Regeln gegen die zentralen der IT pruefen (seit 2.9.0).
+
+    Eine eigene Regel mit der Kennung einer zentralen fiel beim Maskieren
+    still weg, war aber als gespeichert und aktiv gemeldet; ihr Wert blieb
+    im Klartext (Gegenpruefung 8.12.2026, B2). Ein gemeinsamer Platzhalter
+    gab zwei Werten dieselbe Nummer, und die Rueckwandlung setzte still den
+    falschen ein (B3). Beides wird abgewiesen, beim Speichern wie beim
+    Maskieren, denn die IT kann eine zentrale Regel spaeter hinzufuegen.
+    """
+    if not zentral:
+        return
+    kennungen = {r.id for r in zentral}
+    gleich = sorted({r.id for r in regeln if r.id in kennungen})
+    if gleich:
+        raise Abbruch(
+            f"Regel-Kennungen {gleich} sind von der IT schon vergeben. "
+            f"Anderen Namen waehlen.",
+            schluessel="regeln_kennung_zentral",
+            kennungen=", ".join(gleich))
+    plaetze = {r.platzhalter.lower() for r in zentral}
+    gleich = sorted({r.platzhalter for r in regeln
+                     if r.platzhalter.lower() in plaetze})
+    if gleich:
+        raise Abbruch(
+            f"Platzhalter {gleich} sind von einer Regel der IT schon "
+            f"vergeben. Anderen Namen waehlen.",
+            schluessel="regel_platzhalter_zentral",
+            platzhalter=", ".join(gleich))
 
 
 def erkenne(text: str, regeln: list[Regel]) -> list[Span]:

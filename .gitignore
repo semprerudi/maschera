@@ -7,7 +7,7 @@ packs/*/nomenclatures/dist/*
 !packs/*/nomenclatures/raw/.gitkeep
 !packs/*/nomenclatures/dist/.gitkeep
 
-# Eigene Testsets gehoeren unter den Goldpfad (`docs/GOLDDOKUMENTE.md`),
+# Eigene Testsets gehoeren unter den Goldpfad (`specs/09_evaluation.md`),
 # ausserhalb dieses Baums. Legt sie trotzdem jemand hier ab, nimmt git sie
 # nicht mit. `README.md` und `.gitkeep` erklaeren die leeren Ordner und
 # sind verfolgt — ohne die Negationen waeren sie verfolgt UND ignoriert.

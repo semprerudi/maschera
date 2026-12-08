@@ -23,7 +23,8 @@
 #
 # Rechte: oben nur `contents: read`. Mehr bekommen nur die Jobs, die es
 # brauchen: `docker` (packages), `abbild` (packages, id-token fuer die
-# Signatur) und `release` (contents: write). Jede Action ist auf einen Commit
+# Signatur) und `release` (contents: write, id-token und attestations fuer
+# Signatur und Herkunftsnachweise). Jede Action ist auf einen Commit
 # festgenagelt.
 name: Release
 on:
@@ -270,6 +271,7 @@ jobs:
     permissions:
       contents: write
       id-token: write   # Signatur von SHA256SUMS (seit 2.6.0)
+      attestations: write   # Herkunftsnachweise der Dateien (seit 2.9.0, S5)
     env:
       FASSUNG: ${{ needs.pruefen.outputs.fassung }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -334,6 +336,19 @@ jobs:
             --certificate-identity "https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v$FASSUNG" \
             --certificate-oidc-issuer https://token.actions.githubusercontent.com \
             aus/SHA256SUMS
+      # Herkunftsnachweis (SLSA) fuer jede Datei des Release, nicht nur fuer
+      # das Abbild (seit 2.9.0, S5/O8-G7): welcher Workflow sie aus welchem
+      # Commit gemacht hat, pruefbar mit `gh attestation verify`. Gleich hier
+      # geprueft; ein Nachweis, der nicht haelt, haelt das Release an.
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4.2.2
+        with:
+          subject-path: "aus/*"
+      - name: Herkunftsnachweise pruefen
+        run: |
+          for datei in aus/*; do
+            gh attestation verify "$datei" --repo semprerudi/maschera \
+              --signer-workflow semprerudi/maschera/.github/workflows/release.yml
+          done
       - name: Releasetext
         run: |
           sed "s/{FASSUNG}/$FASSUNG/g" tools/paket/release-unten.md > unten.md

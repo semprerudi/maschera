@@ -58,7 +58,7 @@ def benenne(name: str = NAME) -> str:
         import setproctitle
         setproctitle.setproctitle(name)
         gelungen.append("setproctitle")
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001, S110 (nur der Prozessname; prctl versucht es danach)
         pass
 
     if sys.platform.startswith("linux"):
@@ -68,7 +68,7 @@ def benenne(name: str = NAME) -> str:
             libc = ctypes.CDLL(None, use_errno=True)
             if libc.prctl(PR_SET_NAME, ctypes.c_char_p(kurz), 0, 0, 0) == 0:
                 gelungen.append("prctl")
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001, S110 (nur der Prozessname, `gelungen` meldet, was ging)
             pass
 
     if len(gelungen) == 2:

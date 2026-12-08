@@ -10,13 +10,14 @@ import sys
 from flask import Flask, jsonify, request
 
 from core import neueste
-from dienst_antworten import ereignisse, fehler, merke
-from dienst_hilfen import (MAX_UPLOAD, WIRTE_LOKAL, _hinweise_ohne_modell, kurzpfad, paketart, wirt_von)
+from app.dienst_antworten import ereignisse, fehler, merke
+from app.antwortformen import ZustandAntwort
+from app.dienst_hilfen import (MAX_UPLOAD, WIRTE_LOKAL, _hinweise_ohne_modell, kurzpfad, paketart, wirt_von)
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from flask.typing import ResponseReturnValue
-    from serve import Zustand
+    from app.serve import Zustand
 
 
 def registriere(app: Flask, z: Zustand, VERSION: str) -> None:
@@ -29,7 +30,7 @@ def registriere(app: Flask, z: Zustand, VERSION: str) -> None:
         Auch die Portpruefung der Oberflaeche haengt hier: Wer auf 4141
         antwortet, ist noch lange nicht MASCHERA.
         """
-        return jsonify({
+        antwort: ZustandAntwort = {
             "dienst": "maschera",   # maschinenlesbar, klein
             "version": VERSION,
             "pack": z.pack_name,
@@ -56,7 +57,11 @@ def registriere(app: Flask, z: Zustand, VERSION: str) -> None:
             # Nur unter einem lokalen Namen: auf einem geteilten Server
             # gehoeren die Fehler anderer nicht in die eigene Systeminfo.
             "ereignisse": ereignisse() if wirt_von(request.host) in WIRTE_LOKAL else [],
-        })
+            # Was die IT zentral festlegt (seit 2.9.0): die Oberflaeche sperrt
+            # danach Klartext-Tags, die Update-Suche und die Dienste.
+            "vorgaben": z.vorgaben.fuer_zustand(),
+        }
+        return jsonify(antwort)
 
     # -- Neueste Fassung ----------------------------------------------------
 
@@ -74,6 +79,9 @@ def registriere(app: Flask, z: Zustand, VERSION: str) -> None:
         Begruendung, und die Oberflaeche zeigt trotzdem den Weg zur
         Download-Seite.
         """
+        if not z.vorgaben.update_suche:
+            return fehler("Die Suche nach Updates ist von der IT abgeschaltet.",
+                          403, schluessel="vorgabe_update_aus")
         holen = app.config.get("NEUESTE_HOLEN") or neueste._holen
         try:
             fassung = neueste.nachsehen(holen)

@@ -44,7 +44,7 @@ class Abgelehnt(hinweise.Abgelehnt):
     """Eine Vorlage, die so nicht gespeichert werden darf."""
 
 
-def pruefe(roh: Any) -> list[dict]:
+def pruefe(roh: Any) -> list[dict[str, Any]]:
     """WACHEN — was eine Vorlage nicht sein darf.
 
     1. **Ein leerer Name wird abgelehnt.** Eine namenlose Vorlage steht im
@@ -66,7 +66,7 @@ def pruefe(roh: Any) -> list[dict]:
         raise Abgelehnt(f"Hoechstens {MAX_VORLAGEN} Vorlagen.",
                         schluessel="vorlagen_zu_viele", hoechstens=MAX_VORLAGEN)
 
-    sauber: list[dict] = []
+    sauber: list[dict[str, Any]] = []
     gesehen: set[str] = set()
     for i, v in enumerate(roh, 1):
         if not isinstance(v, dict):
@@ -99,7 +99,7 @@ def pruefe(roh: Any) -> list[dict]:
     return sauber
 
 
-def lade() -> list[dict]:
+def lade() -> list[dict[str, Any]]:
     """Gespeicherte Vorlagen. Fehlt oder kaputt -> leere Liste.
 
     Gelesen wird von `pfad()`, demselben Ort, an den `speichere` schreibt.

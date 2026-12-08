@@ -32,7 +32,6 @@ os.environ["XDG_CONFIG_HOME"] = _temp.name
 
 sys.path.insert(0, str(WURZEL))
 sys.path.insert(0, str(WURZEL / "tools"))
-sys.path.insert(0, str(WURZEL / "app"))
 
 failures: list[str] = []
 
@@ -297,6 +296,12 @@ print("\n7. Die Fassungsnummer hat GENAU EINEN Verwalter")
 # `tools/paket/fassung.fish`. Jede zweite Stelle faellt erst auf, wenn
 # jemand die Nummer erhoeht.
 QUELLE_V = WURZEL / "app" / "serve.py"
+# Datenblatt und Serveranleitung nennen den Docker-Tag der Fassung, damit eine
+# IT ihn kopieren kann. Das ist gewollt eine zweite Stelle, und sie hat ihren
+# eigenen Verwalter: T-SPECS-15 schlaegt an, sobald sie hinter VERSION
+# zurueckfaellt (Release 2.9.0, beide Pruefungen widersprachen sich sonst).
+SERVERDOKU_V = {WURZEL / "docs" / n for n in
+                ("DATENBLATT.md", "DATASHEET.md", "SERVERBETRIEB.md", "SERVER_SETUP.md")}
 
 _t = QUELLE_V.read_text(encoding="utf-8")
 _m = _re.search(r'^VERSION = "([^"]+)"', _t, _re.M)
@@ -306,7 +311,7 @@ FASSUNG = _m.group(1) if _m else ""
 fund = []
 for ort in ("app", "core", "tools", "tests", "docs", "specs"):
     for pfad in sorted((WURZEL / ort).rglob("*")):
-        if (not pfad.is_file() or pfad == QUELLE_V
+        if (not pfad.is_file() or pfad == QUELLE_V or pfad in SERVERDOKU_V
                 or "__pycache__" in str(pfad)
                 or pfad.suffix not in {".py", ".js", ".html", ".yaml",
                                        ".yml", ".fish", ".md"}
@@ -319,7 +324,7 @@ for ort in ("app", "core", "tools", "tests", "docs", "specs"):
         # Ausgenommen ist nur genau diese Form; jede andere Nennung zaehlt.
         # Auf dem ganzen Text, nicht je Zeile: «seit» am Zeilenende und die
         # Nummer auf der naechsten war beim Release 2.8.0 fuenfmal ein Halt.
-        _ganz = _re.sub(rf"(?i)\b(?:seit|nachtrag|bis|ab)(\s+){_re.escape(FASSUNG)}\b",
+        _ganz = _re.sub(rf"(?i)\b(?:seit|since|from|nachtrag|bis|ab)(\s+){_re.escape(FASSUNG)}\b",
                         lambda m: "\n" * m.group(1).count("\n"),
                         pfad.read_text(encoding="utf-8"))
         for nr, z in enumerate(_ganz.splitlines(), 1):
@@ -987,10 +992,10 @@ import json as _js17
 import subprocess as _sp17
 _probe17 = r"""
 import json, sys
-sys.path.insert(0, sys.argv[1]); sys.path.insert(0, sys.argv[1] + "/app")
+sys.path.insert(0, sys.argv[1])
 from qtpy.QtWidgets import QApplication
 from qtpy.QtCore import QObject
-import fenster_tray as ft
+from app import fenster_tray as ft
 app = QApplication([])
 aus = {}
 for spr in ft.TRAY_WORTE:
@@ -1787,6 +1792,15 @@ if not _wfs:
     print("   HINWEIS kein .github/workflows/ — Punkt 26 prueft nur den Bau")
 else:
     import yaml as _yaml26
+    # Genau diese Workflows. `abbild-signieren.yml` (Signatur von Hand nach
+    # Digest) ist seit 2.9.0 weg: release.yml signiert jedes Abbild selbst,
+    # ein zweiter Weg mit `packages: write` war nur noch Angriffsflaeche
+    # (O8-G18). Ein neuer Workflow braucht hier einen Eintrag und Pruefungen.
+    # `publiccode.yml` seit 2.9.0 (S3): nur der Pruefer des Standards.
+    # `scorecard.yml` seit 2.9.0 (S6): OpenSSF Scorecard.
+    check({_wf.name for _wf in _wfs} == {"pakete.yml", "publiccode.yml", "release.yml",
+                                         "scorecard.yml", "tests.yml"},
+          f"unerwartete Workflows: {sorted(_wf.name for _wf in _wfs)}")
     for _wf in _wfs:
         _w = _yaml26.safe_load(_wf.read_text(encoding="utf-8"))
         _aus = _w.get(True, _w.get("on"))   # YAML liest `on` als True
@@ -1808,6 +1822,41 @@ else:
             check(re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", _u) is not None,
                   f"{_wf.name}: Action nicht auf einen Commit festgenagelt: "
                   f"{_u}")
+        if _wf.name == "scorecard.yml":
+            # Ein Job, genau diese Rechte: Befunde nach Security, Ergebnis mit
+            # OIDC veroeffentlichen. Nichts am Code, kein Paket, kein Geheimnis.
+            _sc26 = _w.get("jobs", {})
+            check(list(_sc26) == ["analyse"]
+                  and _sc26["analyse"].get("permissions") == {
+                      "contents": "read", "actions": "read",
+                      "security-events": "write", "id-token": "write"},
+                  f"scorecard.yml: Jobs oder Rechte anders: {_sc26}")
+            check(_ausl == {"branch_protection_rule", "schedule", "push"},
+                  f"scorecard.yml: andere Ausloeser: {_aus}")
+            check("secrets." not in _text26, "scorecard.yml greift auf Geheimnisse zu")
+        if _wf.name == "publiccode.yml":
+            # Nur wenn sich die Datei aendert, ohne Kommentar am Pull Request
+            # und ohne mitgegebene Anmeldung.
+            _pc26 = _w.get("jobs", {}).get("pruefen", {}).get("steps", [])
+            check(_ausl == {"push", "pull_request"}
+                  and all("publiccode.yml" in _aus[k].get("paths", []) for k in _ausl),
+                  f"publiccode.yml laeuft nicht nur bei Aenderung der Datei: {_aus}")
+            check(any(str(st.get("uses", "")).startswith("italia/publiccode-parser-action@")
+                      and st.get("with", {}).get("comment-on-pr") in (None, False, "false")
+                      for st in _pc26),
+                  "publiccode.yml: Pruefer fehlt oder kommentiert Pull Requests")
+            check(all(st.get("with", {}).get("persist-credentials") is False
+                      for st in _pc26 if str(st.get("uses", "")).startswith("actions/checkout@")),
+                  "publiccode.yml: checkout behaelt die Anmeldung")
+            # Was der Pruefer verlangt und hier schon fehlte: Kontakte bei
+            # `community`, Zielland Schweiz (S3, 8.12.2026).
+            _pcd = _yaml26.safe_load((WURZEL / "publiccode.yml").read_text(encoding="utf-8"))
+            _wart = _pcd.get("maintenance", {})
+            check(_wart.get("type") not in ("community", "internal")
+                  or all(k.get("name") for k in _wart.get("contacts") or [{}]),
+                  "publiccode.yml: maintenance.contacts fehlt")
+            check("ch" in (_pcd.get("intendedAudience", {}).get("countries") or []),
+                  "publiccode.yml: intendedAudience.countries ohne ch")
         if _wf.name == "pakete.yml":
             # Von Hand, oder als Teil von `release.yml` (`workflow_call`).
             check(_ausl == {"workflow_dispatch", "workflow_call"},
@@ -1863,6 +1912,14 @@ else:
             check("cosign sign-blob" in _rel26 and "cosign verify-blob" in _rel26
                   and _jobs26.get("release", {}).get("permissions", {}).get("id-token") == "write",
                   "release.yml: SHA256SUMS wird nicht signiert")
+            # S5/O8-G7 (seit 2.9.0): Herkunftsnachweis fuer jede Datei des
+            # Release, gleich danach geprueft.
+            _attest26 = [_st for _st in _jobs26.get("release", {}).get("steps", [])
+                         if str(_st.get("uses", "")).startswith("actions/attest-build-provenance@")]
+            check(len(_attest26) == 1 and _attest26[0].get("with", {}).get("subject-path") == "aus/*"
+                  and "gh attestation verify" in _rel26
+                  and _jobs26.get("release", {}).get("permissions", {}).get("attestations") == "write",
+                  "release.yml: keine geprueften Herkunftsnachweise fuer alle Dateien")
             for _art26 in ("windows", "macos-arm64", "macos-x86_64"):
                 check(f"-{_art26}.spdx.json" in _rel26, f"release.yml: keine SBOM fuer {_art26}")
             # G21 (Gegenpruefung 4.12.2026): kein Paket ohne gruene
@@ -1886,22 +1943,6 @@ else:
                   "release.yml: trivy fehlt, ohne feste Fassung, Pruefsumme oder Abbruch")
             check("pull: true" in _text26,
                   "release.yml baut das Abbild ohne `pull: true`")
-        if _wf.name == "abbild-signieren.yml":
-            # Nur von Hand, und das Eingabefeld nie direkt im Skript: ein
-            # `${{ inputs.… }}` in `run:` liesse Shell-Befehle einschleusen.
-            check(_ausl == {"workflow_dispatch"},
-                  f"der Signatur-Workflow startet nicht nur von Hand: {_aus}")
-            # Aus dem geparsten YAML, nicht per Muster aus dem Text: das
-            # erste Muster hier war selbst ein ReDoS (CodeQL #12).
-            _laeufe = [_st["run"] for _j in _w.get("jobs", {}).values()
-                       for _st in _j.get("steps", []) if "run" in _st]
-            check(not any("${{" in _l for _l in _laeufe),
-                  "abbild-signieren.yml setzt ${{ … }} direkt in ein Skript")
-            _job = next(iter(_w.get("jobs", {}).values()), {})
-            check(_job.get("permissions", {}).get("id-token") == "write"
-                  and set(_job.get("permissions", {})) <= {"contents",
-                                                           "packages", "id-token"},
-                  f"abbild-signieren.yml: Rechte des Jobs {_job.get('permissions')}")
         if _wf.name == "tests.yml":
             # `workflow_call`: der Job `tests` in release.yml ruft ihn auf
             # (G21, Gegenpruefung 4.12.2026).
@@ -2048,7 +2089,7 @@ check(len(re.findall(r"pip install --require-hashes --no-deps --only-binary=:all
       and "pdf-macos-intel" not in _pk31.split("  macos-intel:", 1)[0]
       and "pdf-macos-intel" not in _pk31.split("  macos-intel-rosetta:", 1)[1],
       "die Intel-Liste fuer PyMuPDF steht nicht genau einmal, nur im Intel-Job, mit --no-deps --only-binary")
-for _f31, _soll31 in ((".github/workflows/pakete.yml", 3), (".github/workflows/tests.yml", 1),
+for _f31, _soll31 in ((".github/workflows/pakete.yml", 3), (".github/workflows/tests.yml", 2),
                       ("tools/paket/Dockerfile", 1), ("tools/paket/appimage_bauen.fish", 1)):
     # Fortgesetzte Zeilen zusammengezogen; seit 2.8.0 lesen Docker und
     # AppImage die Sperrliste `sperre/pdf.txt` (Punkt 44).
@@ -2263,6 +2304,37 @@ check("Content-Security-Policy" in _seite36 and "default-src 'none'" in _seite36
       "Fehlerseite ohne eigene CSP")
 import inspect as _insp
 _haupt36 = _insp.getsource(fenster.Start.laden_und_starten)
+# Ein `Abbruch` (fehlerhafte Vorgabe der IT) ist ein SystemExit und lief an
+# `except Exception` vorbei: der Faden endete wortlos (D2). Echt aufgerufen.
+from core.hinweise import Abbruch as _Abbruch36
+
+
+class _Fenster36:
+    def __init__(self) -> None:
+        self.html: str | None = None
+
+    def load_html(self, h: str) -> None:
+        self.html = h
+
+    def load_url(self, _u: str) -> None:
+        pass
+
+
+_s36 = fenster.Start(_ap5.Namespace(model="x", onnx=None, ohne_modell=False, pack="ch"))
+
+
+def _wirft36(_sitzung: str) -> None:
+    raise _Abbruch36("Zentrale Vorgaben ungueltig: Probe", schluessel="vorgaben_ungueltig")
+
+
+_s36.dienst_starten = _wirft36  # type: ignore[method-assign]
+_f36 = _Fenster36()
+try:
+    _s36.laden_und_starten(_f36)
+except SystemExit:
+    pass
+check(_f36.html is not None and "Zentrale Vorgaben ungueltig" in _f36.html,
+      "ein Abbruch beim Start erscheint nicht im Fenster")
 check("load_html(startfehler_html(e))" in _haupt36 and "f\"pre-wrap'>{e}" not in _haupt36,
       "main setzt den Fehlertext wieder selbst ins HTML")
 if len(failures) == _vor36:
@@ -2304,7 +2376,7 @@ print("\n39. Bruecke im eigenen Fenster ohne new Function (CSP script-src 'self'
 # Befund 3.12.2026: `_createApi` brach an der eigenen CSP mit einem
 # EvalError ab; `pywebview.api.neustart` fehlte, `pywebviewready` kam nie.
 _vor39 = len(failures)
-import fenster_bruecke as _fb39
+from app import fenster_bruecke as _fb39
 try:
     import webview as _wv39
     _api39 = Path(_wv39.__file__).parent / "js" / "api.js"
@@ -2489,7 +2561,10 @@ for _t44 in ("linux-torch.txt", "windows-torch.txt"):
           f"sperre/{_t44} traegt nicht genau torch in der CPU-Fassung: {_s44}")
 _np44 = _alle44.get("macos-intel-numpy.txt", {})
 check(list(_np44) == ["numpy"] and _np44.get("numpy") == _alle44.get("macos-intel.txt", {}).get("numpy"),
-      f"sperre/macos-intel-numpy.txt traegt nicht das numpy der Intel-Liste: {_np44}")
+      # Ohne den Inhalt in der Meldung: CodeQL #19 las ihn als privates
+      # Datum (py/clear-text-logging-sensitive-data, Fehlalarm im Test).
+      f"sperre/macos-intel-numpy.txt traegt nicht das numpy der Intel-Liste "
+      f"({len(_np44)} Eintraege)")
 for _n44 in ("pdf.txt", "pdf-macos-intel.txt"):
     check(list(_alle44.get(_n44, {})) == ["pymupdf"], f"sperre/{_n44} traegt mehr als PyMuPDF")
 for _n44, _q44, _tq44, _fremde44 in _plan44:
@@ -2529,6 +2604,75 @@ for _f44, _soll44 in (("tools/paket/Dockerfile", ("linux-paket.txt", "linux-torc
 if len(failures) == _vor44:
     print(f"   OK   {len(_alle44)} Sperrlisten, {sum(map(len, _alle44.values()))} Pakete mit sha256, "
           f"Docker, AppImage und pakete.yml ohne offene Liste")
+
+print("\n45. Die Pruefungen laufen auf den Fassungen, die ausgeliefert werden")
+# Bis 2.8 installierte der Testjob die Untergrenzen, also das Neueste von PyPI:
+# gruene Pruefungen sagten nichts ueber das Paket, und transformers 5.26 kam
+# mit `kernels` erst am Release 2.7.0 an (Gegenpruefung, O8-G4). Seit 2.9.0
+# installiert der Job `tests` wie `tools/paket/Dockerfile`; ein zweiter Job
+# `neueste` prueft das Neueste, warnt nur und laeuft nicht im Release.
+_vor45 = len(failures)
+_ty45 = re.sub(r"\\\n\s*", " ", (WURZEL / ".github/workflows/tests.yml").read_text(encoding="utf-8"))
+_jobs45 = re.split(r"(?m)^  (?=[a-z][a-z0-9_-]*:\s*$)", _ty45.split("\njobs:\n", 1)[1])
+_job45 = {j.split(":", 1)[0]: j for j in _jobs45 if j.strip()}
+check(set(_job45) == {"tests", "ruff", "neueste"},
+      f"tests.yml: Jobs {sorted(_job45)} statt tests, ruff, neueste")
+_t45 = _job45.get("tests", "")
+for _liste45 in ("linux-torch", "linux-paket", "pdf"):
+    check(re.search(r"--require-hashes[^\n]*sperre/" + _liste45 + r"\.txt", _t45) is not None,
+          f"tests.yml, Job tests: sperre/{_liste45}.txt nicht mit --require-hashes")
+check(re.search(r"pip install --no-deps --no-index /tmp/torch/torch-\*\.whl", _t45) is not None,
+      "tests.yml, Job tests: torch nicht ohne Index aus dem geprueften Download")
+check(not re.search(r"requirements(-paket|-pdf)?\.txt", _t45),
+      "tests.yml, Job tests: installiert noch aus einer offenen Liste")
+_schritte45 = re.findall(r"- name: ([^\n]+)", _t45)
+check("Fassungen wie im Paket" in _schritte45 and _schritte45[-1] == "Pruefungen"
+      and _schritte45.index("Fassungen wie im Paket") == len(_schritte45) - 2,
+      f"tests.yml, Job tests: Fassungsabgleich nicht direkt vor den Pruefungen ({_schritte45})")
+check(all(f"sperre/{_l}" in _t45 for _l in ("linux-paket.txt", "linux-torch.txt", "pdf.txt"))
+      and "sys.exit(1 if falsch else 0)" in _t45,
+      "tests.yml: der Fassungsabgleich liest nicht alle drei Sperrlisten oder haelt nicht an")
+_n45 = _job45.get("neueste", "")
+check("continue-on-error: true" in _n45, "tests.yml, Job neueste: haelt den Lauf an (continue-on-error fehlt)")
+check("if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'" in _n45,
+      "tests.yml, Job neueste: laeuft auch im Release")
+check("--require-hashes" not in _n45 and "requirements-paket.txt" in _n45,
+      "tests.yml, Job neueste: installiert nicht die neuesten Fassungen")
+if len(failures) == _vor45:
+    print("   OK   Job tests aus drei Sperrlisten mit Abgleich, Job neueste warnt nur, nicht im Release")
+
+print("\n46. Das Flatpak traegt dieselben Fassungen wie die Sperrlisten")
+# Das Flatpak loest im KDE-SDK selbst auf (`flatpak_deps.py`). Bis 2.8 frei:
+# es blieb bei transformers 5.21 und zwanzig anderen alten Fassungen stehen,
+# als die anderen Pakete laengst 5.26 trugen (O8-G4). Seither mit den
+# Sperrlisten als Vorgabe; hier steht, dass das Ergebnis dazu passt.
+import json
+import urllib.parse
+_vor46 = len(failures)
+_norm46 = lambda n: re.sub(r"[-_.]+", "-", n).lower()
+_soll46: dict[str, str] = {}
+for _l46 in ("linux-appimage", "linux-torch", "pdf"):
+    for _n46, _v46 in re.findall(r"(?m)^([A-Za-z0-9_.\-]+)==(\S+)",
+                                 (WURZEL / f"tools/paket/sperre/{_l46}.txt").read_text(encoding="utf-8")):
+        _soll46[_norm46(_n46)] = _v46
+_fpj46 = json.loads((WURZEL / "tools/paket/flatpak-python-deps.json").read_text(encoding="utf-8"))
+_raeder46 = [q.get("dest-filename") or urllib.parse.unquote(q["url"].rsplit("/", 1)[-1])
+             for q in _fpj46["sources"]]
+check(len(_raeder46) >= 40, f"flatpak-python-deps.json: nur {len(_raeder46)} Raeder")
+for _r46 in _raeder46:
+    _m46 = re.match(r"([A-Za-z0-9_.]+?)-(\d[^-]*?)(?:-|\.tar\.gz$)", _r46)
+    if not _m46:
+        check(False, f"Flatpak: Rad ohne lesbare Fassung: {_r46}")
+        continue
+    _n46, _v46 = _norm46(_m46.group(1)), _m46.group(2)
+    check(_n46 in _soll46, f"Flatpak: {_n46} steht in keiner Sperrliste")
+    check(_soll46.get(_n46, _v46) == _v46,
+          f"Flatpak: {_n46} {_v46} statt {_soll46.get(_n46)} wie in den Sperrlisten")
+_fpd46 = (WURZEL / "tools/paket/flatpak_deps.py").read_text(encoding="utf-8")
+check('WEGLASSEN = frozenset({"kernels"})' in _fpd46 and "-c /tmp/vorgabe.txt" in _fpd46,
+      "flatpak_deps.py: ohne Vorgabe aus den Sperrlisten oder ohne WEGLASSEN")
+if len(failures) == _vor46:
+    print(f"   OK   {len(_raeder46)} Raeder im Flatpak, jedes in der Fassung der Sperrlisten")
 
 print()
 if failures:

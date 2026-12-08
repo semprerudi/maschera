@@ -74,9 +74,10 @@ PDF bleiben lesbar. Seit 2.5.1 liest ein eigener Prozess mit Zeitgrenze (Speiche
 PyMuPDF ab 2.2 bringt Brotli 1.2.1 mit. Seiten nur mit Bild, Notizen, Anhänge und
 Metadaten (auch XMP), Mail-Links und Autoren von Markierungen werden gemeldet, eine gescannte
 Seite auch neben einer Seitenzahl. Ein Generator prüft die Schreibweisen des Filters
-(Name, Schlüssel, Trenner, Wertform, Ort) und dieselben Formen mit gewöhnlichem Filter.
+(Name, Schlüssel, Trenner, Wertform, Ort) und dieselben Formen mit gewöhnlichem Filter,
+ein zweiter jede Packart eines Objektstroms (seit 2.9.0, [EN-033](15_entscheide.md)).
 Prüfung: T-SCAN-PDF-6, T-SCAN-PDF-7, T-SCAN-PDF-8,
-T-SCAN-PDF-9, T-SCAN-PDF-10, T-SCAN-PDF-11, T-VARIANTEN-3.
+T-SCAN-PDF-9, T-SCAN-PDF-10, T-SCAN-PDF-11, T-VARIANTEN-3, T-VARIANTEN-5.
 
 ## Erkennen
 
@@ -116,6 +117,28 @@ Schreibweise; nach einer Anrede in der Mehrzahl geht der Name über «und», «e
 weiter («MM. Dubois et Favre»). Eine Anrede, die das Modell allein als `ORG` oder `JOBTITLE`
 meldet, wird nicht maskiert, auch direkt neben einem Namen. Prüfung: T-INFERENCE-Z12, eine
 Achse aus 41 Formen in vier Sprachen mal zwei Klartext-Arten.
+Seit 2.9.0 wird eine `ORG`-Kette mit Komma («Ingénieur Fahi Forini, MLC Immobilien AG»,
+«XLMed, Germain Esnault») an den Kommas geteilt: ein Teil ohne Firmen- oder Amtswort, der
+mit zwei Namenswörtern endet, wird `GIVENNAME` und `FULLNAME`, der Rest bleibt `ORG`. Nicht
+als Name gelten Wörter mit Punkt, ein Lauf nur aus Grossbuchstaben und zwei Wörter hinter
+einem weiteren gross geschriebenen Wort, das weder Titel noch Funktion ist. Steht der Name
+allein vorn und folgt keine Firma und kein Amt, wird nur geteilt, wenn der Nachname im
+Dokument anderswo als Person erkannt ist. Ämter und Abteilungen («Kantonspolizei Bern,
+Abteilung Verkehr») bleiben ganz. Besteht ein `ORG`-Treffer nur aus Wörtern, die das
+Dokument anderswo als Person kennt («Rapporto su Ferrari-Bodmer», weiter unten «la signora
+Ferrari-Bodmer»), ist er `FULLNAME`. Gemessen an 2000 Übungstexten: Namen unter `ORG` von 368
+auf 262, Lecks gleich, F1 0.900 auf 0.899, Gold in vier Arten ohne neues Leck. Prüfung:
+T-INFERENCE-Z13.
+Seit 2.9.0 bleibt eine Anrede auch dann lesbar, wenn das Modell sie mit dem Namen als eine
+`ORG`-Spanne liefert («Madame Sandrine Pittet-Rochat» im Adressblock); vorher stand sie im
+ganzen Brief als `[ORG_1]`. Eine abgekürzte Anrede, die das Modell als Vornamen meldet
+(«Hrn.», «Mme», «Sig.»), bleibt lesbar; ein einzelner Buchstabe («M.») bleibt maskiert, er
+kann eine Initiale sein. In «Mr John Smith of Example Holding AG» wird die Person vor dem
+Verbindungswort (of, at, von, bei, de, du, des, chez, di, del, della, presso) zu `FULLNAME`,
+die Firma bleibt `ORG`; eine Firma mit Personennamen («Étude de Maître Favre SA») bleibt
+ganz. Gemessen an 2000 Übungstexten: ein Leck mehr, und es ist die Anrede «Monsieur» in
+einer Goldspanne, die Anrede und Namen zusammen als `ORG` führt; Gold ohne neues Leck.
+Prüfung: T-INFERENCE-Z14.
 
 ### FA-012 Prüfsummen entscheiden
 
@@ -176,7 +199,8 @@ neue Rückfrage. Prüfung: T-API-6, T-API-11, T-API-33, T-API-34, T-API-37,
 T-VORLIEBEN-2, T-VORLIEBEN-3, T-VORLIEBEN-5. Wer `ORG` oder `JOBTITLE` dauerhaft im Klartext lässt,
 bekommt vorher einen Hinweis: Das Modell zieht manche Namen in einen Treffer «Name,
 Funktion, Firma», und diese Namen bleiben dann lesbar. Auf 2000 Übungstexten mit beiden im
-Klartext sind es 375 Namensteile, mit Vorgaben keiner (seit 2.8.0, G13). Ein Nein speichert
+Klartext waren es 375 Namensteile, mit Vorgaben keiner (seit 2.8.0, G13). Seit 2.9.0 teilt eine
+Regel solche Ketten (T-INFERENCE-Z13); es bleiben weniger, aber nicht keine. Ein Nein speichert
 nichts. Prüfung: T-OBERFLAECHE-12.
 
 ## Maskieren
@@ -289,8 +313,23 @@ sich vergrössern. Prüfung: T-OBERFLAECHE-89.
 
 Abbrechen nimmt zurück, ein Fehler steht beim Abschnitt. Einstellungen, Vorlagen,
 Klartext-Vorlieben und Regeln liegen am Ort nach XDG, bestimmt beim Zugriff und nicht beim
-Laden des Programms (seit 2.7.0). Prüfung: T-API-13, T-API-20, T-OBERFLAECHE-12,
+Laden des Programms (seit 2.7.0). Auf einem Server hinter einem Anmelde-Proxy hat seit
+2.9.0 jeder Benutzer seine eigenen: `MASCHERA_BENUTZER_KOPF` nennt die Kopfzeile mit dem
+Benutzernamen, die Dateien liegen dann in `benutzer/<name>/` (siehe [07 API](07_api.md)).
+Prüfung: T-API-13, T-API-20, T-API-44, T-OBERFLAECHE-12,
 T-OBERFLAECHE-25, T-OBERFLAECHE-87, T-VORLIEBEN-7.
+
+### FA-076 Zentrale Vorgaben der IT
+
+Seit 2.9.0 legt die IT in einem Ordner, den Benutzer nicht ändern können, fest: Update-Suche
+aus, Tags, die nie im Klartext bleiben, einen Hinweis mit Verweis, die erlaubten KI-Dienste und
+Regeln, die für alle gelten. Eine fehlerhafte Vorgabe bricht den Start ab. Die Oberfläche zeigt
+Update-Suche, Pflicht-Tags, Dienste und Hinweis als Sperre, nicht erst als Absage; die zentralen
+Regeln nennt `GET /api/regeln` (`zentral`), die Oberfläche zeigt sie noch nicht (2.10.0) (siehe [07 API](07_api.md) und
+[10 Oberfläche](10_oberflaeche.md)). Für die IT der Organisation gibt es ein Datenblatt
+IT-Sicherheit und eine Serveranleitung, beide deutsch und englisch (`docs/DATENBLATT.md`,
+`docs/DATASHEET.md`, `docs/SERVERBETRIEB.md`, `docs/SERVER_SETUP.md`). Prüfung: T-API-45,
+T-OBERFLAECHE-101, T-SPECS-15.
 
 ### FA-057 Eigene Dialoge
 

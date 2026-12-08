@@ -16,6 +16,7 @@
 <img src="https://img.shields.io/badge/offline-ohne%20Konto-1f5f3d" alt="Offline, ohne Konto">
 <img src="https://img.shields.io/github/v/release/semprerudi/maschera?label=Fassung&amp;color=555" alt="Aktuelle Fassung">
 <a href="LIZENZ.md"><img src="https://img.shields.io/badge/Lizenz-MIT%20%2F%20AGPL--3.0-555" alt="Lizenz"></a>
+<a href="https://scorecard.dev/viewer/?uri=github.com/semprerudi/maschera"><img src="https://api.scorecard.dev/projects/github.com/semprerudi/maschera/badge" alt="OpenSSF Scorecard"></a>
 </p>
 
 <picture>
@@ -307,9 +308,14 @@ xattr -dr com.apple.quarantine /Applications/MASCHERA.app
 Das Intel-Paket rechnet dasselbe Modell mit onnxruntime statt PyTorch, weil
 es PyTorch für Intel-Macs nicht mehr gibt. Auf dem Golddokument-Testset und auf
 200 synthetischen Fällen maskiert es genau gleich und braucht weniger
-Arbeitsspeicher. Stand Dezember 2026 kündigt GitHub
-Baumaschinen für Intel-Macs bis etwa August 2027 an; fallen sie weg, kann dieses
-Paket enden.
+Arbeitsspeicher.
+
+**Ankündigung: Das Paket für Intel-Macs läuft aus.** GitHub stellt Baumaschinen für
+Intel-Macs bis etwa August 2027 bereit, und schon heute trägt das Intel-Paket eine
+ältere PDF-Bibliothek mit zwei offenen Lücken (unten). Das letzte Release, das bis
+dahin entsteht, ist das letzte für Intel-Macs. Es bleibt herunterladbar, bekommt
+aber keine Korrekturen mehr. Danach läuft MASCHERA auf Intel-Macs weiter über das
+Docker-Abbild, das mit jedem Release nachgeführt wird.
 
 Für PDF trägt das Intel-Paket eine ältere PyMuPDF (1.28.2), weil es die neue Fassung
 für Intel-Macs nicht gibt. Darin sind zwei bekannte Lücken nicht geschlossen
@@ -327,7 +333,7 @@ Ein fertiges Abbild, rund 4,2 GB, das Modell fährt mit:
 
 ```sh
 docker run -d --name maschera -p 127.0.0.1:4141:4141 \
-    ghcr.io/semprerudi/maschera:2.8.0
+    ghcr.io/semprerudi/maschera:2.9.0
 ```
 
 Danach im Browser `http://127.0.0.1:4141` öffnen. Der Server speichert
@@ -335,7 +341,13 @@ nichts: kein Dokument, kein Wörterbuch, kein Protokoll. Wer eigene Regeln
 und Einstellungen über einen Neustart behalten will, ergänzt
 `-v maschera-config:/home/maschera/.config/maschera`. Hinter einem Proxy
 oder unter einem anderen Namen als `127.0.0.1` gehört `MASCHERA_WIRT`
-gesetzt, siehe `tools/paket/LIESMICH.md`.
+gesetzt, siehe `tools/paket/LIESMICH.md`. Für mehrere Benutzer hinter einem
+Anmelde-Proxy (etwa in einer Firma) nennt `MASCHERA_BENUTZER_KOPF` die
+Kopfzeile mit dem Benutzernamen; dann hat jede Person eigene Vorlagen,
+Regeln und Vorlieben (seit 2.9.0). Für den Betrieb in einer Organisation, mit
+Anmeldung, Vorgaben der IT und Abnahme, steht alles in
+[`docs/SERVERBETRIEB.md`](docs/SERVERBETRIEB.md); für die IT-Sicherheit das
+[`docs/DATENBLATT.md`](docs/DATENBLATT.md).
 
 ### Downloads prüfen
 
@@ -359,6 +371,13 @@ cosign verify-blob --bundle SHA256SUMS.sigstore.json \
     SHA256SUMS
 ```
 
+Ab 2.9.0 trägt zudem jede Datei eines Release einen Herkunftsnachweis (SLSA):
+welcher Ablauf sie aus welchem Commit gebaut hat. Mit der GitHub-Kommandozeile:
+
+```sh
+gh attestation verify MASCHERA-latest-x64-setup.exe --repo semprerudi/maschera
+```
+
 Das Docker-Abbild ist ab 1.0.2 signiert (ohne eigenen Schlüssel, mit
 [cosign](https://github.com/sigstore/cosign)); 1.0.1 ist es nicht. Welcher Befehl gilt, hängt von
 der Fassung des Abbilds ab; setzen Sie sie für `X.Y.Z` ein (`:latest` ist immer das
@@ -372,9 +391,9 @@ cosign verify ghcr.io/semprerudi/maschera:X.Y.Z \
     --certificate-oidc-issuer https://github.com/login/oauth
 ```
 
-Neuere Abbilder signiert der Workflow des Repositorys
-(`.github/workflows/abbild-signieren.yml`) statt einer Hand am PC. Diese prüfen Sie
-mit der Identität des Workflows:
+Spätere Abbilder bis 2.1.0 signierte ein eigener Workflow des Repositorys
+(`abbild-signieren.yml`, seit 2.9.0 entfernt; die Signaturen bleiben gültig). Diese
+prüfen Sie mit der Identität dieses Workflows:
 
 ```sh
 cosign verify ghcr.io/semprerudi/maschera:X.Y.Z \
@@ -387,8 +406,8 @@ das Abbild, sobald eine Fassung getaggt wird, `:latest` eingeschlossen. Diese pr
 Sie mit dem Tag in der Identität:
 
 ```sh
-cosign verify ghcr.io/semprerudi/maschera:2.8.0 \
-    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v2.8.0 \
+cosign verify ghcr.io/semprerudi/maschera:2.9.0 \
+    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v2.9.0 \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
@@ -396,8 +415,8 @@ Ab 2.8.0 trägt das Abbild zusätzlich einen signierten Herkunftsnachweis (SLSA)
 welcher Workflow es aus welchem Commit gebaut hat. So prüfen Sie ihn:
 
 ```sh
-cosign verify-attestation --type slsaprovenance1 ghcr.io/semprerudi/maschera:2.8.0 \
-    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v2.8.0 \
+cosign verify-attestation --type slsaprovenance1 ghcr.io/semprerudi/maschera:2.9.0 \
+    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v2.9.0 \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
@@ -432,7 +451,7 @@ python3 tools/run_tests.py
 
 Achtunddreissig Prüfungen. Sie brauchen die Pakete aus `requirements.txt`
 und `requirements-dev.txt`, aber kein Modell, keine GPU und keine weiteren
-Downloads: **dreissig laufen in einem frischen Klon sofort durch.**
+Downloads: **dreiunddreissig laufen in einem frischen Klon sofort durch.**
 
 Zwei brauchen das Modell und sagen es; drei weitere lassen Punkte aus, solange
 die Nomenklatur nicht gebaut ist

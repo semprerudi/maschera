@@ -327,7 +327,7 @@ def build_heimatorte() -> tuple[str, list[dict], dict] | None:
     import xml.etree.ElementTree as ET
 
     NS = "{http://www.ech.ch/xmlns/eCH-0135/1}"
-    root = ET.parse(path).getroot()
+    root = ET.parse(path).getroot()  # noqa: S314 (Bauschritt, amtliche eCH-Datei, nicht ausgeliefert gelesen)
 
     def text(el: Any, tag: str) -> str | None:
         found = el.find(f"{NS}{tag}")

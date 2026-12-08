@@ -39,14 +39,22 @@ jobs:
         with:
           python-version: "3.13"
 
-      # torch einzeln vom CPU-Index, alles andere nur von PyPI (Kopf von
-      # tools/paket/requirements-paket.txt: kein Zusatzindex).
-      - name: Abhaengigkeiten (CPU-torch, wie im Paket)
+      # Genau die Fassungen, die ausgeliefert werden (seit 2.9.0, O8-G4):
+      # dieselben drei Sperrlisten und Befehle wie `tools/paket/Dockerfile`.
+      # Bis 2.8 installierte dieser Job die Untergrenzen, also das Neueste
+      # von PyPI; gruene Tests sagten nichts ueber das Paket. torch einzeln
+      # vom CPU-Index, alles andere nur von PyPI. `fonttools` und `brotli`
+      # braucht nur die PDF-Pruefung zum Bauen ihrer Proben; beide ohne
+      # Abhaengigkeiten, sie verschieben nichts.
+      - name: Abhaengigkeiten (die Sperrlisten des Pakets)
         run: |
-          python -m pip install --upgrade pip
-          pip download --no-deps --index-url https://download.pytorch.org/whl/cpu "torch>=2.13" -d /tmp/torch
-          pip install -r tools/paket/requirements-paket.txt -r requirements.txt fonttools brotli /tmp/torch/torch-*.whl
-          pip install --no-deps -r requirements-pdf.txt
+          pip download --no-deps --require-hashes \
+            --index-url https://download.pytorch.org/whl/cpu \
+            -r tools/paket/sperre/linux-torch.txt -d /tmp/torch
+          pip install --no-deps --no-index /tmp/torch/torch-*.whl
+          pip install --require-hashes --no-deps -r tools/paket/sperre/linux-paket.txt
+          pip install --require-hashes --no-deps -r tools/paket/sperre/pdf.txt
+          pip install --no-deps fonttools brotli
 
       # Fuer `tests/test_browser.py` (seit 2.7.0): die Oberflaeche in Chromium.
       # Fassung fest wie bei ruff; `--with-deps` holt die Systembibliotheken.
@@ -55,6 +63,55 @@ jobs:
           pip install playwright==1.63.0 mypy==2.4.1 types-PyYAML
           python -m playwright install --with-deps chromium
 
+      # Playwright und mypy bringen Abhaengigkeiten mit. Hebt eine davon ein
+      # Paket der Sperrliste an, prueft der Lauf nicht mehr, was ausgeliefert
+      # wird; dann haelt er hier an.
+      - name: Fassungen wie im Paket
+        run: |
+          python - <<'PY'
+          import re, sys
+          from importlib.metadata import PackageNotFoundError, version
+          falsch = []
+          for liste in ("linux-paket.txt", "linux-torch.txt", "pdf.txt"):
+              text = open(f"tools/paket/sperre/{liste}", encoding="utf-8").read()
+              for name, soll in re.findall(r"(?m)^([A-Za-z0-9_.\-]+)==(\S+)", text):
+                  try:
+                      ist = version(name)
+                  except PackageNotFoundError:
+                      ist = "fehlt"
+                  if ist != soll:
+                      falsch.append(f"{name}: {ist} statt {soll}")
+          print("\n".join(falsch) or "alle Fassungen wie in den Sperrlisten")
+          sys.exit(1 if falsch else 0)
+          PY
+
+      - name: Pruefungen
+        run: python tools/run_tests.py
+
+  # Dieselben Pruefungen mit den NEUESTEN Fassungen von PyPI (die
+  # Untergrenzen der Listen). Haelt nichts an, warnt frueh: genau so kam
+  # transformers 5.26 mit `kernels` am Release 2.7.0 an (O8-G4). Wird es
+  # hier rot, ist `fish tools/paket/sperren.fish` mit Messung faellig, bevor
+  # Dependabot oder ein neues Release die Fassung hineintraegt.
+  neueste:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    # Nicht im Release (`workflow_call` aus `release.yml`, Ereignis dort ein
+    # Tag): das Release prueft, was es ausliefert, nicht was spaeter kommt.
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Abhaengigkeiten (neueste Fassungen)
+        run: |
+          pip download --no-deps --index-url https://download.pytorch.org/whl/cpu "torch>=2.13" -d /tmp/torch
+          pip install -r tools/paket/requirements-paket.txt fonttools brotli /tmp/torch/torch-*.whl
+          pip install --no-deps -r requirements-pdf.txt
+      - name: Typpruefer fuer die Pruefungen
+        run: pip install mypy==2.4.1 types-PyYAML
       - name: Pruefungen
         run: python tools/run_tests.py
 

@@ -2,7 +2,7 @@
  *
  * ⚠️ **Hier wird nichts erkannt.** Jede Maskierung kommt aus
  * `POST /api/anonymisieren`. Browserseitige Regexe als Notloesung waeren
- * genau der Fall, vor dem `docs/API_OBERFLAECHE.md` bei `ohne_modell`
+ * genau der Fall, vor dem `specs/07_api.md` bei `ohne_modell`
  * warnt: eine Maskierung mit gruener Anzeige, die keine ist.
  * `tests/test_app.py` prueft das.
  *
@@ -315,6 +315,7 @@ const z = {
   adressen: [],
   burgerOffen: false,
   zustand: null,          // /api/zustand
+  diensteFest: false,     // Dienste von der IT vorgegeben (seit 2.9.0)
   tags: {},               // tag -> {bezeichnung, gruppe, bspd, …}
   orig: "",
   antwort: null,          // /api/anonymisieren
@@ -573,6 +574,12 @@ function frageErsetzen(fn) { frageWeg = fn || frageZeigen; }
 function frage(text) { return frageWeg(text, {}); }
 function eingabe(text, vorschlag) {
   return frageWeg(text, { vorschlag: String(vorschlag == null ? "" : vorschlag) });
+}
+
+/* Die Vorgaben der IT aus `/api/zustand` (seit 2.9.0). Ohne Vorgaben ein
+ * leeres Objekt: dann gilt jede Abfrage darauf als «nicht vorgegeben». */
+function vorgaben() {
+  return (z.zustand && z.zustand.vorgaben) || {};
 }
 
 function el(tag, klasse, text) {

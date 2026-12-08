@@ -59,6 +59,12 @@ updates:
       # liefert onnxruntime keine x86_64-Raeder fuer macOS mehr (23.11.2026).
       - dependency-name: "onnxruntime"
         versions: [">=1.24"]
+      # mpmath kommt ueber sympy (torch), und sympy 1.14 verlangt
+      # `mpmath<1.4`. Die Bauwege installieren mit `--no-deps`; der
+      # Vorschlag auf 1.4.1 (PR #23, 8.12.2026) haette den Bruch still
+      # ausgeliefert. Erst mit einem sympy, das 1.4 erlaubt.
+      - dependency-name: "mpmath"
+        versions: [">=1.4"]
 
   - package-ecosystem: "docker"
     directory: "/tools/paket"

@@ -28,15 +28,31 @@ include = ["app/**/*.py", "core/**/*.py", "packs/**/*.py", "tools/**/*.py",
 # (`raise` in `except` ohne `from`): die Verkettung aendert nur den
 # Ruecklauf auf stderr, nie die Meldung an den Anwender, und 35 Stellen
 # nachzuziehen bringt nichts. Neuer Code verkettet trotzdem.
-select = ["F", "E9", "E402", "BLE001", "RUF100", "ANN", "B", "PLE"]
+#
+# S (Bandit) seit 2.9.0 (Strategiebericht S4). Im ausgelieferten Code ist
+# jeder Treffer an der Stelle entschieden: `urlopen` nur nach Pruefung auf
+# https (Modell, Update-Suche) oder an den eigenen Dienst; `assert` durch
+# eine Pruefung ersetzt, die auch mit `-O` bleibt; XML erst nach dem
+# Abweisen von DTD und Entities; `subprocess` nur mit eigenem Programm;
+# `except: pass` nur, wo es um Kosmetik geht, mit Grund am `noqa`.
+# In tests/ und tools/ gelten die Ausnahmen unten.
+select = ["F", "E9", "E402", "BLE001", "RUF100", "ANN", "B", "PLE", "S"]
 ignore = ["ANN401", "B904"]
 
 [tool.ruff.lint.per-file-ignores]
 # Die Pruefdateien holen ihre Importe abschnittsweise, dort, wo ein Punkt
 # sie braucht; ein Punkt soll fuer sich lesbar sein.
-"tests/**" = ["E402", "ANN"]
+"tests/**" = ["E402", "ANN",
+    # Pruefungen starten Programme mit festen Befehlen (S603, S607), lesen
+    # ihren eigenen Dienst ueber http (S310), wuerfeln reproduzierbare
+    # Proben (S311) und legen Probedateien unter /tmp (S108).
+    "S101", "S108", "S310", "S311", "S603", "S607"]
 # Werkzeuge und Training sind keine Auslieferung; dort keine Typpflicht.
-"tools/**" = ["ANN"]
+"tools/**" = ["ANN",
+    # Werkzeuge des Entwicklers: feste Befehle (git, fish, docker; S603,
+    # S607), feste Quellen ueber https (S310), Zufall fuer Trainingsdaten
+    # (S311). Nichts davon wird ausgeliefert.
+    "S310", "S311", "S603", "S607"]
 "train.py" = ["ANN"]
 
 # Abdeckung: `python3 tools/run_tests.py --abdeckung` (seit 2.7.0, G17).

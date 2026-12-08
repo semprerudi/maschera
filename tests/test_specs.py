@@ -72,7 +72,7 @@ for pfad in handdateien():
     text = pfad.read_text(encoding="utf-8")
     for k in set(re.findall(rf"\b{KENNUNG}\b", text)):
         check(k in vergeben, f"{pfad.name} nennt {k}, das es nicht gibt")
-    for k in set(re.findall(r"\bT-[A-Z][A-Z-]*-\d+[A-Z]?\b", text)):
+    for k in set(re.findall(specs_bauen.TESTKENNUNG, text)):
         check(k in pruefpunkte, f"{pfad.name} nennt {k}, das es nicht gibt")
 
 print("\n5. Jede Anforderung hat eine Pruefung oder sagt, dass sie keine hat")
@@ -117,7 +117,7 @@ _alt = {z.strip() for z in ALTLISTE.read_text(encoding="utf-8").splitlines()
         if z.strip() and not z.startswith("#")}
 _genannt = set()
 for pfad in handdateien():
-    _genannt |= set(re.findall(r"\bT-[A-Z][A-Z-]*-\d+[A-Z]?\b",
+    _genannt |= set(re.findall(specs_bauen.TESTKENNUNG,
                                pfad.read_text(encoding="utf-8")))
 for k in sorted(pruefpunkte - _genannt - _alt):
     check(False, f"{k} steht in keiner Anforderung: in specs/ eintragen")
@@ -256,6 +256,74 @@ for name, zeile in (("--epochs", "| Epochen | 3 |"),
 for wert in ("{\"warmup_ratio\": 0.1}", "{\"warmup_steps\": 0.1}", "weight_decay=0.01",
              "remove_unused_columns=False", "kommt im Training nicht an"):
     check(wert in _train, f"train.py: {wert} nicht mehr gefunden")
+
+print("\n13. Niemand verweist auf ein Dokument, das nur noch Wegweiser ist")
+# Seit 30.10.2026 steht die Spezifikation in specs/; sechs Dateien unter docs/
+# sagen nur noch «umgezogen». Kommentare im Code zeigten bis 8.12.2026 an
+# 16 Stellen weiter dorthin (Gegenpruefung, O8-G9): ein Werkzeug, das dem
+# Verweis folgt, findet einen Satz statt des Vertrags.
+import subprocess
+_weg13 = sorted(d.relative_to(WURZEL).as_posix() for d in (WURZEL / "docs").glob("*.md")
+                if "umgezogen" in d.read_text(encoding="utf-8"))
+check(len(_weg13) >= 6, f"nur {len(_weg13)} Wegweiser unter docs/ erkannt")
+_verfolgt13 = subprocess.run(["git", "ls-files"], cwd=WURZEL, capture_output=True,
+                             text=True).stdout.split()
+for _f13 in _verfolgt13:
+    # docs/ selbst; die README unter packs/*/eval/real|markup liegen in einem
+    # Ordner auf der Sperrliste und werden nicht gelesen (CLAUDE.md, Personendaten).
+    if _f13.startswith("docs/") or re.match(r"packs/[^/]+/eval/(real|markup)/", _f13):
+        continue
+    _pf13 = WURZEL / _f13
+    if _pf13.suffix not in {".py", ".js", ".fish", ".css", ".html", ".yml", ".yaml",
+                            ".md", ".toml", ".txt"} and _pf13.name != ".gitignore":
+        continue
+    if not _pf13.is_file():
+        continue
+    _t13 = _pf13.read_text(encoding="utf-8", errors="ignore")
+    for _w13 in _weg13:
+        check(_w13 not in _t13, f"{_f13} verweist auf {_w13}, das nur noch Wegweiser ist")
+print(f"   {len(_weg13)} Wegweiser, {len(_verfolgt13)} verfolgte Dateien durchsucht")
+
+print("\n14. Das englische Bedrohungsmodell haelt Schritt mit Kapitel 13")
+# Strategiebericht S17 (seit 2.9.0): docs/THREAT_MODEL.md fasst Kapitel 13
+# englisch zusammen. Jede Pruefung, die Kapitel 13 nennt, muss dort auch
+# stehen; sonst ist eine neue Massnahme nur auf Deutsch dokumentiert.
+_tm14 = (WURZEL / "docs" / "THREAT_MODEL.md").read_text(encoding="utf-8")
+_k14 = set(re.findall(specs_bauen.TESTKENNUNG, (WURZEL / "specs" / "13_sicherheit.md").read_text(encoding="utf-8")))
+check(len(_k14) >= 5, f"Kapitel 13 nennt nur {len(_k14)} Pruefungen, die Suche greift nicht")
+for _t14 in sorted(_k14 - set(re.findall(specs_bauen.TESTKENNUNG, _tm14))):
+    check(False, f"docs/THREAT_MODEL.md nennt {_t14} aus Kapitel 13 nicht")
+check("umgezogen" not in _tm14, "docs/THREAT_MODEL.md ist ein Wegweiser geworden")
+print(f"   {len(_k14)} Pruefungen aus Kapitel 13 auch im Bedrohungsmodell")
+
+print("\n15. Datenblatt und Serveranleitung: beide Sprachen, bestehende Pruefungen, aktuelle Fassung")
+# Seit 2.9.0 (Firmenfassung, Ge25): vier Dokumente fuer die IT einer Organisation.
+# Sie nennen Pruefungen und eine Fassung; beides veraltet still, wenn niemand
+# hinsieht. Die deutsche und die englische Fassung muessen dieselben Pruefungen
+# nennen, jede muss im Testkatalog stehen, und die Fassung im Text darf nicht
+# hinter VERSION zurueckfallen.
+_kat15 = (WURZEL / "specs" / "erzeugt" / "testkatalog.md").read_text(encoding="utf-8")
+_ver15 = re.search(r'^VERSION = "(\d+)\.(\d+)\.', (WURZEL / "app" / "serve.py").read_text(encoding="utf-8"), re.M)
+check(_ver15 is not None, "VERSION in app/serve.py nicht gefunden")
+_fass15: set[str] = set()
+for _de15, _en15 in (("DATENBLATT.md", "DATASHEET.md"), ("SERVERBETRIEB.md", "SERVER_SETUP.md")):
+    _t15 = {n: (WURZEL / "docs" / n).read_text(encoding="utf-8") for n in (_de15, _en15)}
+    _ids15 = {n: set(re.findall(specs_bauen.TESTKENNUNG, t)) for n, t in _t15.items()}
+    check(_ids15[_de15] == _ids15[_en15],
+          f"docs/{_de15} und docs/{_en15} nennen verschiedene Pruefungen: "
+          f"{sorted(_ids15[_de15] ^ _ids15[_en15])}")
+    for _n15, _menge15 in _ids15.items():
+        for _id15 in sorted(_menge15):
+            check(f"### {_id15}:" in _kat15, f"docs/{_n15} nennt {_id15}, das es nicht gibt")
+    for _n15, _text15 in _t15.items():
+        _fass15 |= set(re.findall(r"(?:Fassung|release|maschera:|refs/tags/v)\s?(\d+\.\d+\.\d+)", _text15))
+check(len(_fass15) == 1, f"die vier Dokumente nennen verschiedene Fassungen: {sorted(_fass15)}")
+if _ver15 and _fass15:
+    _doc15 = max(tuple(int(x) for x in f.split(".")[:2]) for f in _fass15)
+    _min15 = min(tuple(int(x) for x in f.split(".")[:2]) for f in _fass15)
+    check(_min15 >= (int(_ver15.group(1)), int(_ver15.group(2))),
+          f"Datenblatt und Serveranleitung nennen {sorted(_fass15)}, VERSION ist weiter")
+print(f"   vier Dokumente, Fassung {sorted(_fass15)}")
 
 print()
 if failures:

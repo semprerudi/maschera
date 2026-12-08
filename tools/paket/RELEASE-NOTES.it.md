@@ -1,34 +1,36 @@
-# MASCHERA 2.8.0
+# MASCHERA 2.9.0
 
-**Pacchetti tracciabili, la finestra dell'applicazione riservata a sé stessa, e i nomi dopo un appellativo abbreviato riconosciuti.** I pacchetti per Windows, macOS, AppImage e Docker installano ormai solo pacchetti Python fissati con somma di controllo e contengono le licenze di tutto ciò che includono; Windows e macOS ricavano la distinta dei componenti dal pacchetto stesso. Il riconoscimento è preciso come in 2.7.0 (35 fughe su 2000 testi di esercizio, 6 sui documenti di riferimento).
+**MASCHERA per le organizzazioni: un server, impostazioni proprie per ogni utente e regole stabilite dall'informatica.** Dietro un proxy di autenticazione, ogni utente mantiene i propri modelli, regole e impostazioni. L'informatica può disattivare la ricerca di aggiornamenti, far mascherare sempre determinati tag, fissare l'elenco dei servizi di IA e aggiungere regole centrali, e l'interfaccia mostra apertamente queste regole. Una scheda tecnica e una guida al server in tedesco e in inglese descrivono che cosa passa dove e come verificarlo. Il riconoscimento è preciso come nella 2.8.0 (36 fughe su 2000 testi di esercitazione, 6 sui documenti di riferimento), e meno nomi vengono scambiati per organizzazioni.
+
+## Per le organizzazioni
+
+- **Impostazioni proprie per ogni utente su un server condiviso.** Se MASCHERA funziona dietro un proxy di autenticazione, `MASCHERA_BENUTZER_KOPF` indica l'intestazione che porta il nome utente. Ogni utente ha allora i propri modelli, regole, preferenze di testo in chiaro e impostazioni, in una cartella che solo il servizio può leggere. Senza un'intestazione valida, il servizio respinge la richiesta invece di ripiegare su una cartella comune.
+- **Regole stabilite dall'informatica** da una cartella in sola lettura (`MASCHERA_VORGABEN`, altrimenti `/etc/maschera`): nessuna ricerca di aggiornamenti, tag che non devono mai restare in chiaro, un avviso con un link, un elenco fisso di servizi di IA e regole centrali che valgono anche se un utente disattiva le proprie. Una regola errata dell'informatica ferma l'avvio invece di essere ignorata.
+- **L'interfaccia mostra queste regole** invece di rifiutare solo al salvataggio: la ricerca di aggiornamenti sparisce dal menu, i tag obbligatori sono bloccati (anche per «Rimuovere»), i servizi fissi non si possono modificare e l'avviso dell'informatica compare sopra il campo di immissione, nella lingua dell'interfaccia.
+- Una regola personale che riprende l'identificativo o il segnaposto di una regola dell'informatica viene respinta al salvataggio, invece di essere annunciata come salvata e poi ignorata.
+- **Scheda tecnica e guida al server** in tedesco e in inglese ([DATASHEET.md](https://github.com/semprerudi/maschera/blob/main/docs/DATASHEET.md), [SERVER_SETUP.md](https://github.com/semprerudi/maschera/blob/main/docs/SERVER_SETUP.md)): flussi di dati, che cosa viene salvato, accesso tramite il proxy di autenticazione, container, catena di fornitura e limiti, con comandi per verificare ogni punto.
 
 ## Riconoscimento
 
-- **I nomi dopo un appellativo abbreviato** («M. Lenoir», «Fr. Meier», «Hrn. Zbinden», «RA Kurt Bühler») sono una persona, anche quando il modello li considera un'organizzazione. Finora restavano leggibili non appena le organizzazioni dovevano restare in chiaro. Dopo un appellativo al plurale questo vale anche per il secondo nome («MM. Dubois et Favre», «Herren Meier und Graf»).
-- Un appellativo che il modello considera da solo un'organizzazione («Frau», «Monsieur») resta leggibile. Nell'intestazione di una lettera, dove il modello prende appellativo e nome insieme per un'organizzazione, l'appellativo può ancora diventare un segnaposto di organizzazione; nessun nome resta in chiaro.
-- Se un'e-mail inoltrata non si può decodificare, un avviso lo segnala. Finora il suo testo grezzo passava senza una parola, e i nomi che conteneva non erano verificati.
+- I risultati della forma «nome, funzione, ditta» vengono divisi alle virgole, e il nome diventa una persona. Su 2000 testi di esercitazione, 262 nomi invece di 368 sono classificati come organizzazione.
+- L'appellativo nell'intestazione di una lettera resta leggibile invece di diventare un segnaposto di organizzazione in tutta la lettera, come annunciato con la 2.8.0.
 
-## Interfaccia
+## Sicurezza
 
-- Prima di lasciare in chiaro organizzazioni o funzioni, un avviso spiega che il modello a volte include un nome in un risultato «nome, funzione, azienda», e che questi nomi restano allora leggibili.
-- Se il file delle impostazioni non si può leggere, le impostazioni lo dicono invece di usare in silenzio i valori predefiniti.
-- Formulazioni più professionali in menu, messaggi, guida, note legali, benvenuto e finestra di avvio, in tutte e quattro le lingue.
-- «Segnalare un problema» riporta nelle informazioni di sistema gli ultimi cinque errori tecnici: ora, chiave e tipo, mai il loro testo. Restano in memoria e compaiono solo sul Suo computer.
+- I documenti caricati non toccano più il disco: restano in memoria e arrivano al processo di lettura tramite una pipe.
+- «Aprire nel browser» consegna al browser un token monouso invece della chiave di sessione, che altrimenti poteva comparire nell'elenco dei processi.
+- Il controllo dei PDF legge ogni flusso compresso come la libreria PDF. Ciò che non riesce a leggere viene respinto, non lasciato passare.
+- I lettori di documenti sono stati sottoposti a fuzzing. Un'intestazione e-mail guasta o un file Word o Outlook danneggiato danno ora un messaggio chiaro in quattro lingue invece di un errore.
+- Il download del modello e la ricerca di aggiornamenti passano solo tramite https.
+- Ogni file della versione porta un'attestazione di provenienza firmata (SLSA), non solo l'immagine Docker.
 
-## Sicurezza e pacchetti
+## Correzioni
 
-- **Nella finestra dell'applicazione l'interfaccia appartiene solo a lei:** ogni avvio crea una chiave di sessione, e gli altri programmi sullo stesso computer vengono respinti. Le modalità server e browser restano invariate.
-- **Pacchetti fissati con somma di controllo:** Windows, macOS, AppImage e Docker installano le loro dipendenze Python solo da liste bloccate (`tools/paket/sperre/`); il Flatpak era già fissato con somme di controllo. La stessa costruzione non prende più pacchetti diversi a seconda del giorno, e un file sostituito ferma la costruzione.
-- Lo SBOM di Windows e macOS elenca ciò che si trova nel pacchetto, non l'intero ambiente di costruzione. L'immagine Docker porta una provenienza firmata (SLSA); il README mostra come verificarla.
-- Windows, macOS, AppImage e Docker contengono i testi di licenza di tutte le librerie incluse in `lizenzen-dritter.txt`; nel Flatpak si trovano nei metadati di ogni libreria.
-- Regole, modelli, preferenze e impostazioni sono leggibili solo da Lei e vengono scritti in un unico passo: se la scrittura si interrompe, il vecchio file resta intatto.
-- Il servizio locale non risponde più all'indirizzo `0.0.0.0`; su Linux e macOS una pagina web estranea poteva raggiungerlo così.
-- L'avvio verifica anche i pesi del modello rispetto al manifesto, non solo i file piccoli. Il pacchetto per Mac Intel, con il suo modello ONNX, è coperto da `SHA256SUMS`.
-- Per il pacchetto Mac Intel, il codice sorgente elenca tutte le falle note del suo PyMuPDF 1.28.2 e se MASCHERA può raggiungerle.
+- Regole personali in un altro formato (`patterns:` invece di `rules:`) vengono ora respinte invece di essere salvate come zero regole. Il messaggio al salvataggio indica il numero di regole caricate (segnalazione n. 24).
 
-## Sotto il cofano
+## Dietro le quinte
 
-- I rilievi dei controlli completi di **Google Gemini Neon** (in Antigravity), **Qwen3.8-27B** (in locale, in Unsloth Studio) e **Claude Opus 5.5** sono stati riprodotti e corretti con **Claude Code (Anthropic, Claude Opus 5.5)**, ciascuno con il proprio test.
-- Il lettore di documenti, l'avvio della finestra e il pacchetto svizzero sono suddivisi in parti più piccole e con un nome. ESLint ora verifica l'interfaccia, ruff più classi di regole, e diversi test richiamano il codice invece di cercare nel suo testo.
-- Il README mostra il flusso di lavoro come breve animazione.
-- Il sito ha una nuova pagina in quattro lingue su come proteggere i documenti da ChatGPT & Co.: [www.maschera.ch/it/proteggere-documenti-chatgpt/](https://www.maschera.ch/it/proteggere-documenti-chatgpt/).
+- I rilievi dei controlli di **Claude Opus 5.5** (del candidato 2.8.0 e della strategia complessiva) e di **Google Gemini Neon** (in Antigravity) sono stati riprodotti e corretti con **Claude Code (Anthropic, Claude Opus 5.5)**, ciascuno con il proprio test.
+- I test su GitHub girano esattamente sulle versioni dei pacchetti fornite. mypy verifica il nucleo in modo rigoroso, e un OpenSSF Scorecard e un controllo di publiccode.yml girano a ogni modifica.
+- Un modello delle minacce in inglese: [THREAT_MODEL.md](https://github.com/semprerudi/maschera/blob/main/docs/THREAT_MODEL.md).
+- Il pacchetto per Mac Intel terminerà con l'ultima versione prima che GitHub ritiri le sue macchine Intel (verso agosto 2027); per questi Mac resta Docker.

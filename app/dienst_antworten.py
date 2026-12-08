@@ -11,8 +11,8 @@ from collections import deque
 
 from flask import jsonify, request
 
-from core.hinweise import Abgelehnt
-from dienst_hilfen import LEERER_BEFUND
+from core.hinweise import Abgelehnt, Hinweis
+from app.dienst_hilfen import LEERER_BEFUND
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -68,7 +68,7 @@ def begruendet(e: BaseException, vorsatz: str, *, schluessel: str) -> ResponseRe
     return fehler(vorsatz, schluessel=schluessel)
 
 def fehler(nachricht: str, code: int = 400,
-           hinweise: list[dict] | None = None,
+           hinweise: list[Hinweis] | None = None,
            schluessel: str | None = None, **werte: Any) -> ResponseReturnValue:
     """Fehlerantwort. `hinweise` traegt mit, was der Leser gemeldet hat.
 
@@ -88,7 +88,7 @@ def fehler(nachricht: str, code: int = 400,
         koerper["hinweise"] = hinweise
     return jsonify(koerper), code
 
-def leer(hinweise: list[dict]) -> ResponseReturnValue:
+def leer(hinweise: list[Hinweis]) -> ResponseReturnValue:
     """Antwort auf einen leeren Text — mit dem Grund des Lesers.
 
     Die Meldung des Lesers wird weitergereicht, nicht ueberschrieben. Sie

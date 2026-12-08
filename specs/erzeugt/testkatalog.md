@@ -7,28 +7,28 @@ Jede Prüfung mit ihren Punkten. Die Kennung `T-<DATEI>-<PUNKT>` ist stabil, sol
 | Prüfung | Punkte | Meldungen |
 |---|---:|---:|
 | `tests/test_alignment.py` | 9 | 21 |
-| `tests/test_api.py` | 47 | 304 |
-| `tests/test_app.py` | 25 | 116 |
+| `tests/test_api.py` | 51 | 361 |
+| `tests/test_app.py` | 26 | 120 |
 | `tests/test_befunde.py` | 7 | 8 |
 | `tests/test_browser.py` | 8 | 19 |
 | `tests/test_ch_checksums.py` | 4 | 10 |
 | `tests/test_dist_frisch.py` | 4 | 4 |
 | `tests/test_dokumente_docx.py` | 19 | 77 |
 | `tests/test_evaluate.py` | 9 | 27 |
-| `tests/test_fenster.py` | 45 | 311 |
+| `tests/test_fenster.py` | 47 | 333 |
 | `tests/test_gold_berufe.py` | 3 | 14 |
 | `tests/test_gold_ersetzen.py` | 7 | 17 |
 | `tests/test_gold_markup.py` | 7 | 15 |
 | `tests/test_goldpfad.py` | 7 | 10 |
-| `tests/test_inference.py` | 6 | 63 |
+| `tests/test_inference.py` | 20 | 74 |
 | `tests/test_injector.py` | 10 | 18 |
 | `tests/test_jslint.py` | 2 | 3 |
 | `tests/test_labelvertrag_eingefroren.py` | 5 | 8 |
 | `tests/test_langes_dokument.py` | 4 | 8 |
-| `tests/test_mail.py` | 15 | 84 |
+| `tests/test_mail.py` | 15 | 85 |
 | `tests/test_masking.py` | 12 | 18 |
-| `tests/test_modell.py` | 17 | 63 |
-| `tests/test_oberflaeche.js` | 102 | 636 |
+| `tests/test_modell.py` | 18 | 67 |
+| `tests/test_oberflaeche.js` | 103 | 650 |
 | `tests/test_pack.py` | 4 | 12 |
 | `tests/test_patterns.py` | 13 | 26 |
 | `tests/test_rauschen.py` | 7 | 15 |
@@ -36,14 +36,14 @@ Jede Prüfung mit ihren Punkten. Die Kennung `T-<DATEI>-<PUNKT>` ist stabil, sol
 | `tests/test_scan_pdf.py` | 11 | 41 |
 | `tests/test_schreibweisen.py` | 1 | 0 |
 | `tests/test_schriften.py` | 6 | 15 |
-| `tests/test_specs.py` | 12 | 34 |
+| `tests/test_specs.py` | 15 | 44 |
 | `tests/test_streuung.py` | 4 | 12 |
 | `tests/test_typen.py` | 0 | 0 |
-| `tests/test_user_rules.py` | 13 | 54 |
-| `tests/test_varianten.py` | 4 | 11 |
+| `tests/test_user_rules.py` | 13 | 57 |
+| `tests/test_varianten.py` | 6 | 24 |
 | `tests/test_vertrauen.py` | 9 | 17 |
 | `tests/test_vorlieben.py` | 7 | 18 |
-| **Summe** | **466** | **2123** |
+| **Summe** | **494** | **2262** |
 
 ## `tests/test_alignment.py`
 
@@ -209,6 +209,7 @@ Die Endpunkte aus `specs/07_api.md`.
 ### T-API-9: Eigene Regeln
 
 - gute Regeln abgelehnt: …
+- Speichern nennt die Zahl der Regeln nicht: …
 - Regeldatei nicht geschrieben
 - eine Regel erwartet, …
 - Regeltag falsch
@@ -409,7 +410,7 @@ Die Endpunkte aus `specs/07_api.md`.
 
 ### T-API-26: Der Name einer hochgeladenen Datei wird nie zum Pfad
 
-- die temporaere Datei traegt wieder den Namen des Anwenders
+- der Dienst legt das Dokument wieder auf die Platte oder nennt es beim Namen des Anwenders
 - …: …
 
 ### T-API-27: Ohne Dienst wird nicht gespeichert, aber eine alte Datei laedt
@@ -537,6 +538,12 @@ Die Endpunkte aus `specs/07_api.md`.
 - mit dem Cookie wird die Schnittstelle weiter abgewiesen
 - mit dem Cookie wird POST abgewiesen
 - ohne Schluessel gebaut wird trotzdem verlangt
+- das Einmal-Token enthaelt den Schluessel
+- Einmal-Token setzte kein Cookie: … …
+- ein Einmal-Token galt zweimal
+- ein erfundenes Einmal-Token setzte ein Cookie
+- ein abgelaufenes Einmal-Token setzte ein Cookie
+- fenster.py gibt dem Browser wieder den Schluessel statt eines Einmal-Tokens
 
 ### T-API-41: Die letzten technischen Fehler, ohne Text, nur lokal (Gemini Ge24)
 
@@ -545,6 +552,68 @@ Die Endpunkte aus `specs/07_api.md`.
 - der Lesefehler fehlt in den Ereignissen: …
 - ein Ereignis nennt Dateiname oder Pfad: …
 - unter fremdem Namen sichtbar: …
+
+### T-API-42: Antworten haben die Schluessel ihrer Form (app/antwortformen.py)
+
+- …: keine Antwort zum Vergleichen
+- …: Schluessel weichen ab, zu viel …, fehlt …
+
+### T-API-43: Ein hochgeladenes Dokument beruehrt die Platte nicht (O8-G5)
+
+- …: … …
+- … (… Bytes): temporaere Datei angelegt: …
+- PUT /api/regeln prueft die Regeln wieder ueber eine temporaere Datei
+
+### T-API-44: Jeder Benutzer hat eigene Einstellungen (MASCHERA_BENUTZER_KOPF, seit 2.9.0)
+
+- … ohne Benutzer: …, nicht abgelehnt
+- ungueltiger Benutzer …: …
+- Anna speichert Vorlage: …
+- Bert sieht Annas Vorlage
+- Annas Klartext-Vorliebe gilt auch fuer Bert
+- Annas Regel gilt auch fuer Bert
+- Anna sieht ihre eigene Vorlage nicht
+- Gross- und Kleinschreibung trennt dieselbe Person
+- Annas Klartext-Vorliebe wirkt beim Maskieren nicht
+- Annas Klartext-Vorliebe wirkt bei Bert
+- Annas Vorlagen nicht in ihrem Ordner
+- eine Vorlage liegt im gemeinsamen Ordner
+- Sammelordner der Benutzer fuer andere Konten lesbar
+- Pfadtrick im Benutzernamen: …
+- HEALTHCHECK im Dockerfile nicht gefunden
+- Gesundheitspruefung mit Benutzerkopf scheitert: …
+- fester Regelpfad mit Benutzern gestartet: …
+- Abbruch ohne Grund: …
+- ohne MASCHERA_BENUTZER_KOPF nicht wie vorher: …
+
+### T-API-45: Zentrale Vorgaben der IT (MASCHERA_VORGABEN, seit 2.9.0)
+
+- /api/zustand nennt die Vorgaben nicht: …
+- Update-Suche trotz Vorgabe: …, gefragt …
+- Pflicht-Tag als Vorliebe gespeichert: …
+- Pflicht-Tag als `ohne` angenommen: …
+- alte Vorliebe fuer einen Pflicht-Tag wird als gesetzt gemeldet
+- Pflicht-Tag blieb aus alter Vorliebe Klartext: …
+- Hinweis nennt einen Pflicht-Tag als Klartext: …
+- zentrale Regel greift nicht (regeln=…)
+- eigene Regel mit Kennung der IT angenommen: …
+- eigene Regel mit Platzhalter der IT angenommen: …
+- eigene Regel mit gleicher Kennung hebt die zentrale auf
+- GET /api/regeln nennt die Regeln der IT nicht: …
+- gespeicherte Kollision still uebergangen: …
+- Editor zeigt die Kollision nicht: …
+- Dienste der IT nicht gemeldet: …
+- eigene Dienste trotz Vorgabe: …, …
+- feste Dienste in die eigenen Einstellungen geschrieben: …
+- fehlerhafte Vorgabe gestartet: …
+- …: Abbruch mit …
+- unlesbarer Vorgabenordner gestartet
+- unlesbarer Ordner: Abbruch mit …
+- unlesbarer Ordner: roher …
+- eigener Ordner hebt die Vorgabe am Systemort auf: …
+- MASCHERA_VORGABEN ohne Ordner gestartet
+- ohne Ordner: falscher Abbruch
+- ohne Vorgaben gilt etwas als vorgegeben
 
 ## `tests/test_app.py`
 
@@ -740,6 +809,13 @@ Auslieferung der Oberflaeche, C1.
 - wsgi ohne Modellangabe lief an: rc=…
 - wsgi mit unbekanntem Pack lief an: rc=…
 - wsgi ohne Modell antwortet nicht wie erwartet: rc=… … …
+
+### T-APP-25: app/ ist ein Paket, ohne Suchpfad-Eingriffe
+
+- app/__init__.py fehlt
+- app/…:…: «…» ohne Paketnamen, richtig: from app import …
+- app/…: Suchpfad-Eingriff «…», erlaubt ist nur der Stamm unter `if not __package__:`
+- app/…: mehr als ein Startzweig
 
 ## `tests/test_befunde.py`
 
@@ -1336,10 +1412,19 @@ Das eigene Fenster: Adresse, Port und dass die Wahl bleibt.
 - tools/paket/macos-symbol-1024.png fehlt
 - das macOS-Symbol misst …x…
 - macos_bauen.py gibt PyInstaller kein Symbol mit (--icon, iconutil)
+- unerwartete Workflows: …
 - … darf mehr als lesen: …
 - … nutzt pull_request_target, das liehe Beitraegen von aussen Geheimnisse und Schreibrechte
 - …: nur … Actions gefunden, die Wache sucht an der falschen Stelle
 - …: Action nicht auf einen Commit festgenagelt: …
+- scorecard.yml: Jobs oder Rechte anders: …
+- scorecard.yml: andere Ausloeser: …
+- scorecard.yml greift auf Geheimnisse zu
+- publiccode.yml laeuft nicht nur bei Aenderung der Datei: …
+- publiccode.yml: Pruefer fehlt oder kommentiert Pull Requests
+- publiccode.yml: checkout behaelt die Anmeldung
+- publiccode.yml: maintenance.contacts fehlt
+- publiccode.yml: intendedAudience.countries ohne ch
 - der Paket-Workflow startet nicht nur von Hand: …
 - release.yml startet nicht nur bei einem Tag: …
 - release.yml legt auch im Probelauf ein Release an
@@ -1350,15 +1435,13 @@ Das eigene Fenster: Adresse, Port und dass die Wahl bleibt.
 - release.yml: Job abbild haengt keine geprüfte Herkunftsangabe an
 - release.yml: Job docker hat noch das Recht zum Signieren
 - release.yml: SHA256SUMS wird nicht signiert
+- release.yml: keine geprueften Herkunftsnachweise fuer alle Dateien
 - release.yml: keine SBOM fuer …
 - release.yml: kein Job tests aus tests.yml
 - release.yml: Job … baut ohne gruene Pruefungen
 - Dockerfile: Grundabbild nicht auf einen Digest festgelegt: …
 - release.yml: trivy fehlt, ohne feste Fassung, Pruefsumme oder Abbruch
 - release.yml baut das Abbild ohne `pull: true`
-- der Signatur-Workflow startet nicht nur von Hand: …
-- abbild-signieren.yml setzt ${{ … }} direkt in ein Skript
-- abbild-signieren.yml: Rechte des Jobs …
 - der Testlauf startet bei etwas anderem als Push, Pull Request und dem Release: …
 - tests.yml: Job tests oder ruff fehlt
 - dependabot.yml hat keinen pip-Eintrag mehr
@@ -1444,6 +1527,7 @@ Das eigene Fenster: Adresse, Port und dass die Wahl bleibt.
 - Fehlertext als HTML eingesetzt: …
 - Fehlertext fehlt oder anders maskiert
 - Fehlerseite ohne eigene CSP
+- ein Abbruch beim Start erscheint nicht im Fenster
 - main setzt den Fehlertext wieder selbst ins HTML
 
 ### T-FENSTER-37: Gesamtanalyse 1.12.2026 (G5): ruff mit festen Regeln und festem Job
@@ -1503,7 +1587,7 @@ Das eigene Fenster: Adresse, Port und dass die Wahl bleibt.
 - sperre/…: … Paket(e) ohne Pruefsumme
 - sperre/: unerwartete oder fehlende Listen: …
 - sperre/… traegt nicht genau torch in der CPU-Fassung: …
-- sperre/macos-intel-numpy.txt traegt nicht das numpy der Intel-Liste: …
+- sperre/macos-intel-numpy.txt traegt nicht das numpy der Intel-Liste (… Eintraege)
 - sperre/… traegt mehr als PyMuPDF
 - sperre/…: … gehoert nicht hinein
 - sperre/…: … aus … fehlt
@@ -1512,6 +1596,26 @@ Das eigene Fenster: Adresse, Port und dass die Wahl bleibt.
 - …: installiert noch aus einer offenen Liste
 - …: zu wenige pip-Aufrufe gefunden (…)
 - …: pip ohne Pruefsummen: …
+
+### T-FENSTER-45: Die Pruefungen laufen auf den Fassungen, die ausgeliefert werden
+
+- tests.yml: Jobs … statt tests, ruff, neueste
+- tests.yml, Job tests: sperre/….txt nicht mit --require-hashes
+- tests.yml, Job tests: torch nicht ohne Index aus dem geprueften Download
+- tests.yml, Job tests: installiert noch aus einer offenen Liste
+- tests.yml, Job tests: Fassungsabgleich nicht direkt vor den Pruefungen (…)
+- tests.yml: der Fassungsabgleich liest nicht alle drei Sperrlisten oder haelt nicht an
+- tests.yml, Job neueste: haelt den Lauf an (continue-on-error fehlt)
+- tests.yml, Job neueste: laeuft auch im Release
+- tests.yml, Job neueste: installiert nicht die neuesten Fassungen
+
+### T-FENSTER-46: Das Flatpak traegt dieselben Fassungen wie die Sperrlisten
+
+- flatpak-python-deps.json: nur … Raeder
+- Flatpak: Rad ohne lesbare Fassung: …
+- Flatpak: … steht in keiner Sperrliste
+- Flatpak: … … statt … wie in den Sperrlisten
+- flatpak_deps.py: ohne Vorgabe aus den Sperrlisten oder ohne WEGLASSEN
 
 ## `tests/test_gold_berufe.py`
 
@@ -1695,13 +1799,22 @@ Test der Stufenzusammenfuehrung (SPEC §3, §4).
 - Zusammenfuehrung verliert Spannen, der Wert steht unmaskiert da: …
 - Zusammenfuehrung weitet Spannen aus, kein Leck, der Wert bleibt maskiert, aber die Grenzen wandern und der Platzhalter frisst Nachbartext: …
 - … Faelle, in denen die Ansage nicht der Schleife entspricht, z. B. …
+
+### T-INFERENCE-Z: Zwei Koepfe: alte Labels wie das Ausgangsmodell, neue nur dazu
+
 - mit kopf_alt muessen es zwei Paesse sein
 - Pass alt weicht vom Modell mit nur den alten Zeilen ab
 - Pass neu liefert ein altes Label
 - ohne kopf_alt ein Pass
+
+### T-INFERENCE-Z2: Zerstueckelte Titel werden eine Spanne, Namen und Orte nicht
+
 - Titelteile nicht zusammengefuegt: …
 - Orte zusammengefuegt: …
 - ueber einen Zeilenumbruch zusammengefuegt: …
+
+### T-INFERENCE-Z3: Satzzeichen am Rand von JOBTITLE/FAMILYROLE fallen weg, alte Tags bleiben
+
 - Klammern nicht abgeschnitten: …
 - «-/» und Komma nicht abgeschnitten: …
 - Abkuerzungspunkt abgeschnitten: …
@@ -1710,17 +1823,35 @@ Test der Stufenzusammenfuehrung (SPEC §3, §4).
 - altes Tag veraendert: …
 - Spanne ohne Buchstaben blieb: …
 - spannen_aus_paessen saeubert die Raender nicht (beide Laeufer gehen dort durch)
+
+### T-INFERENCE-Z4: Alte Tags gewinnen gegen JOBTITLE/FAMILYROLE, auch gegen laengere Spannen
+
 - die laengere neue Spanne verdraengt die Strasse: …
 - eine ueberlappende neue Spanne blieb neben der alten stehen: …
+
+### T-INFERENCE-Z5: Eine auslaendische IBAN aus dem Modell bleibt maskiert
+
 - DE-IBAN verworfen: …
 - eine IBAN mit falscher Pruefziffer gilt
+
+### T-INFERENCE-Z6: Der nicht ueberdeckte Rest einer verlorenen Spanne bleibt maskiert
+
 - Rest der Autonummer im Klartext: …
 - die laengere Spanne gewinnt nicht mehr: …
+
+### T-INFERENCE-Z7: Eine Familienrolle vor einem Namen behaelt ihren Rest
+
 - «fille» im Klartext: …
 - der Name verliert: …
+
+### T-INFERENCE-Z8: Ein Stueck eines Aktenzeichens wird zur ganzen Nummer, ein blosses Satzzeichen faellt weg
+
 - Aktenzeichen nicht ganz: …
 - ein blosser Strich wurde als Aktenzeichen behalten
 - der Punkt am Satzende gehoert zum Aktenzeichen
+
+### T-INFERENCE-Z9: Rand, Rollenkuerzel, Personenkuerzel und Form der Modelltreffer
+
 - …: … fehlt in …
 - ein blosser Punkt wurde maskiert
 - «Der» allein wurde maskiert
@@ -1731,16 +1862,42 @@ Test der Stufenzusammenfuehrung (SPEC §3, §4).
 - «Procès-verbal» allein wurde maskiert
 - die Feldbezeichnung «Vorsitz» wurde maskiert
 - ein Firmenname mit Gliederungswort fiel weg
+
+### T-INFERENCE-Z10: Ein Beruf behaelt gegen ORG seinen ungedeckten Rest (seit 2.7.0)
+
 - die ORG-Spanne wurde angetastet: …
 - Rest des Berufs im Klartext: …
+
+### T-INFERENCE-Z11: Ein Name nach einem Titel ist eine Person, auch wenn das Modell ORG sagt
+
 - «…» steht mit ORG/JOBTITLE im Klartext da: …
 - Treffer beginnt mit einem Punkt: …
 - «…» ist nicht mehr …: …
+
+### T-INFERENCE-Z12: Jede Anrede, voll und abgekuerzt, in vier Sprachen, mit ORG und JOBTITLE im Klartext
+
 - Namen nach Anrede im Klartext (…): …
 - Rest aus Kleinwoertern: …
 - Anrede als eigener Treffer: …
 - «Professorin» als Funktion fiel weg
 - der Nachname «Herr» fiel weg
+
+### T-INFERENCE-Z13: Eine ORG-Kette «Name, Funktion, Firma» gibt den Namen frei (seit 2.9.0, M1)
+
+- «…» steht mit ORG im Klartext da: …
+- belegter Name blieb ORG: …
+- belegter Doppelname steht mit ORG im Klartext da: …
+- Amt geteilt: …
+
+### T-INFERENCE-Z14: Anrede im Briefkopf, abgekuerzte Anrede als Vorname, Person vor «of … AG» (seit 2.9.0, O8-G12)
+
+- Anrede «…» maskiert: …
+- Name lesbar: …
+- «Hrn.» als Vorname: …
+- Initiale «M.» lesbar: …
+- «…» mit ORG im Klartext lesbar: …
+- Firma nicht mehr ORG: …
+- Firma mit Personennamen geteilt: …
 
 ## `tests/test_injector.py`
 
@@ -1899,7 +2056,7 @@ Der Mail-Einleser: nur der Textinhalt, und nichts, was nur so aussieht.
 ### T-MAIL-6: ⚠️ Ein Outlook-.msg wird als OLE2 erkannt und gelesen
 
 - …: ein kaputtes OLE2 wurde gelesen
-- …: die Absage sagt nicht, was zu tun ist: …
+- …: die Absage sagt nicht, was zu tun ist: …: …
 - …: unerwartete Ausnahme …: …
 - der UTF-16-Rumpf kommt nicht zurueck
 - der Betreff kommt nicht zurueck
@@ -1990,6 +2147,7 @@ Der Mail-Einleser: nur der Textinhalt, und nichts, was nur so aussieht.
 ### T-MAIL-15: Gegenpruefung 5.12.2026 (G3): unlesbare Weiterleitung wird gemeldet
 
 - unlesbare Weiterleitung ohne Hinweis: …
+- mbox weicht von mailbox ab (… statt …): …
 
 ## `tests/test_masking.py`
 
@@ -2166,6 +2324,13 @@ Das Nachladen des Modells, ohne Netz, ohne Fenster, ohne 1,2 GB.
 - Aenderung nicht erkannt: …
 - falsche config.json nicht erkannt: …
 - fremder Modellname geprueft
+
+### T-MODELL-16: Strategiebericht S4: das Modell kommt nur ueber https (Probeserver: 127.0.0.1)
+
+- Manifest-Quelle nicht https: …
+- …: geholt statt abgewiesen
+- …: falscher Grund …
+- trotz Abweisung etwas geschrieben
 
 ## `tests/test_oberflaeche.js`
 
@@ -3113,6 +3278,23 @@ Die Oberflaechenlogik gegen eine strenge DOM-Attrappe.
 - ausliefern.fish zaehlt … nicht als Oberflaeche
 - start() steht nicht am Ende des letzten Teils
 
+### T-OBERFLAECHE-101: Seit 2.9.0: Vorgaben der IT sperren und zeigen
+
+- ohne Vorgabe fehlt «Nach Updates suchen»
+- «Nach Updates suchen» steht da, obwohl die IT es abgeschaltet hat
+- ein Pflicht-Tag laesst sich in den Klartext umlegen
+- ein freies Tag ist gesperrt
+- feste Dienste lassen sich bearbeiten oder entfernen
+- feste Dienste: «Hinzufuegen» offen oder kein Hinweis
+- ohne Vorgabe bleiben die Dienste gesperrt
+- der Hinweis faellt ohne eigene Sprache nicht auf Englisch zurueck
+- der Hinweis traegt keinen sicheren Verweis
+- der Hinweis steht nach dem Neuzeichnen doppelt da
+- ohne Vorgabe bleibt ein Hinweis stehen
+- «Entfernen» hebt die Maske eines Pflicht-Tags auf
+- ein Pflicht-Platzhalter laesst sich in einen freien Tag umwandeln
+- «Entfernen» wirkt bei einem freien Tag nicht mehr
+
 ## `tests/test_pack.py`
 
 Der Pack ist ein Parameter, kein fester Name (seit 2.8.0, Gemini Ge4, Opus G2).
@@ -3467,6 +3649,25 @@ Der Anforderungskatalog in `specs/` bleibt wahr.
 - 08 fuehrt die Zeile … nicht
 - train.py: … nicht mehr gefunden
 
+### T-SPECS-13: Niemand verweist auf ein Dokument, das nur noch Wegweiser ist
+
+- nur … Wegweiser unter docs/ erkannt
+- … verweist auf …, das nur noch Wegweiser ist
+
+### T-SPECS-14: Das englische Bedrohungsmodell haelt Schritt mit Kapitel 13
+
+- Kapitel 13 nennt nur … Pruefungen, die Suche greift nicht
+- docs/THREAT_MODEL.md nennt … aus Kapitel 13 nicht
+- docs/THREAT_MODEL.md ist ein Wegweiser geworden
+
+### T-SPECS-15: Datenblatt und Serveranleitung: beide Sprachen, bestehende Pruefungen, aktuelle Fassung
+
+- VERSION in app/serve.py nicht gefunden
+- docs/… und docs/… nennen verschiedene Pruefungen: …
+- docs/… nennt …, das es nicht gibt
+- die vier Dokumente nennen verschiedene Fassungen: …
+- Datenblatt und Serveranleitung nennen …, VERSION ist weiter
+
 ## `tests/test_streuung.py`
 
 Was `tools/streuung.py` zusagt, als Pruefung statt als Kommentar.
@@ -3554,6 +3755,9 @@ Eigene Regeln des Anwenders, Schritt 11.
 
 - Wortliste: …
 - … still als leere Regeln gelesen: …
+- … ist gueltig und leer, wurde abgewiesen
+- Kollision mit der IT angenommen: …
+- falscher Grund: …
 
 ### T-USER-RULES-8: Gegenpruefung 28.11.2026: Wertformen, Grossschreibung, not_after, Backtracking, Typen
 
@@ -3622,6 +3826,25 @@ Variantengeneratoren: alle Kombinationen statt einzelner Faelle.
 
 - Aktenzeichen hinter … mit Trenner …: … Ziffern im Klartext
 - Datum als Aktenzeichen: …
+
+### T-VARIANTEN-5: PDF-Stroeme: jede Packart wird gelesen wie von MuPDF
+
+- PDF-Strom nicht abgewiesen: …
+- PDF-Strom faelschlich abgewiesen: …
+- Unlesbarer Strom durchgelassen: …
+- Gewoehnliches Bild abgewiesen: …
+- Abgleich mit MuPDF: kein Ergebnis
+- Liest anders als MuPDF: … (… statt … Bytes)
+- Abgleich: … von … gelesen
+
+### T-VARIANTEN-6: Fuzzer: Saatfaelle und Funde aus tools/fuzz_leser.py
+
+- Fuzzer-Saat: …
+- PDF mit Woerterbuch als Filtername wird nicht abgewiesen
+- kaputter Absender fehlt im Text: …
+- kaputter Content-Type (…): keine Absage mail_kaputt
+- ZIP mit ungueltigem Eintragsnamen: keine Absage docx_kaputt
+- kaputte .msg: keine Absage msg_unlesbar
 
 ## `tests/test_vertrauen.py`
 

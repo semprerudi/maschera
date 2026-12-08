@@ -4,7 +4,7 @@
     python3 app/oberflaeche.py --ohne-modell
     python3 app/oberflaeche.py --model runs/ch-v71f
 
-**Kein zweiter Server.** `app.py` baut dieselbe Anwendung wie `serve.py`
+**Kein zweiter Server.** `oberflaeche.py` baut dieselbe Anwendung wie `serve.py`
 und haengt die Auslieferung der Oberflaeche daran. Ein Codepfad, eine
 Sperre, ein Laeufer — ein eigener Server mit eigener Kette waere eine
 zweite Wahrheit darueber, was maskiert wird.
@@ -22,7 +22,7 @@ jemand MASCHERA benutzt. `tests/test_app.py` prueft das an jeder
 ausgelieferten Datei.
 
 **Keine Erkennung im Browser.** Browserseitige Regexe als Rueckfall waeren
-genau der Fall, vor dem `docs/API_OBERFLAECHE.md` bei `ohne_modell`
+genau der Fall, vor dem `specs/07_api.md` bei `ohne_modell`
 warnt: eine Maskierung mit gruener Anzeige, die keine ist.
 """
 from __future__ import annotations
@@ -32,19 +32,47 @@ from pathlib import Path
 
 
 WURZEL = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(WURZEL))
+# Als Datei gestartet (`python app/oberflaeche.py`, die Starter der Pakete) fehlt
+# der Projektstamm im Suchpfad; mit `python -m app.oberflaeche` oder unter
+# gunicorn ist er schon da. `app/` ist seit 2.9.0 ein Paket (O8-G8),
+# seine Module importieren sich als `from app import …`.
+if not __package__:
+    sys.path.insert(0, str(WURZEL))
 # ⚠️ ZUERST, vor jedem fremden Import: Telemetrie und Netz der Bibliotheken
 # aus. Begruendung und Liste in `core/umgebung.py`.
 from core import umgebung  # noqa: E402
 umgebung.abschotten()
-sys.path.insert(0, str(WURZEL / "app"))
 
 from flask import Flask, jsonify, redirect, request, send_from_directory  # noqa: E402
 
 from core import einstellungen  # noqa: E402
-from dienst_waechter import SITZUNG_COOKIE  # noqa: E402
-from serve import Zustand, baue  # noqa: E402
+from app.dienst_waechter import SITZUNG_COOKIE  # noqa: E402
+from app.serve import Zustand, baue  # noqa: E402
 from typing import TYPE_CHECKING  # noqa: E402
+import secrets  # noqa: E402
+import time  # noqa: E402
+
+# Wie lange ein Einmal-Token fuer «Im Browser oeffnen» gilt. Der Browser
+# ruft die Adresse sofort auf; startet er erst, reicht eine Minute.
+EINMAL_SEKUNDEN = 60
+
+
+def einmal_ausstellen(app: Flask) -> str:
+    """Ein Token fuer EINEN Aufruf von `/?einmal=…` (seit 2.9.0, O8-G3).
+
+    «Im Browser oeffnen» startet unter Linux und macOS einen Prozess mit der
+    Adresse als Argument; jedes Konto auf dem Rechner liest sie in `ps`.
+    Stand dort der Sitzungsschluessel, galt er danach als Cookie weiter. Das
+    Token ist nach dem ersten Aufruf oder nach einer Minute wertlos, und der
+    Schluessel selbst verlaesst den Prozess nicht.
+    """
+    token = secrets.token_urlsafe(32)
+    jetzt = time.monotonic()
+    offen = app.config.setdefault("EINMAL", {})
+    for alt in [t for t, bis in offen.items() if bis < jetzt]:
+        offen.pop(alt, None)
+    offen[token] = jetzt + EINMAL_SEKUNDEN
+    return token
 
 if TYPE_CHECKING:
     from flask.typing import ResponseReturnValue
@@ -84,12 +112,22 @@ def baue_mit_oberflaeche(z: Zustand, statisch: Path | None = None,
         # Cookie: HttpOnly (kein Skript liest ihn), SameSite=Strict (keine
         # fremde Seite schickt ihn mit). Die Umleitung nimmt ihn aus der
         # Adresszeile und dem Verlauf.
+        # «Im Browser oeffnen» bringt statt des Schluessels ein Einmal-Token
+        # (seit 2.9.0, O8-G3); es wird beim ersten Aufruf verbraucht, auch
+        # wenn es abgelaufen ist.
         soll = app.config.get("SITZUNG")
         angeboten = request.args.get("sitzung")
-        if soll and angeboten is not None:
+        einmal = request.args.get("einmal")
+        if soll and (angeboten is not None or einmal is not None):
             import hmac
             weiter = redirect("/", code=303)
-            if hmac.compare_digest(angeboten.encode(), soll.encode()):
+            gut = False
+            if angeboten is not None:
+                gut = hmac.compare_digest(angeboten.encode(), soll.encode())
+            elif einmal:
+                bis = app.config.setdefault("EINMAL", {}).pop(einmal, None)
+                gut = bis is not None and time.monotonic() <= bis
+            if gut:
                 weiter.set_cookie(SITZUNG_COOKIE, soll, httponly=True,
                                   samesite="Strict", path="/")
             return weiter
@@ -130,7 +168,7 @@ def baue_mit_oberflaeche(z: Zustand, statisch: Path | None = None,
 def main() -> int:
     # Ablauf, Argumente und Warnungen in `dienst_start.py`, gemeinsam mit
     # `app/serve.py` (seit 2.7.0).
-    import dienst_start
+    from app import dienst_start
     return dienst_start.starten(
         "MASCHERA: Kern und Oberflaeche.", baue_mit_oberflaeche, "/",
         vorpruefung=lambda: None if (OBERFLAECHE / "index.html").is_file()

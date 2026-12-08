@@ -45,19 +45,27 @@ services:
     # heisst: nur die lokalen Namen (127.0.0.1, localhost).
     environment:
       MASCHERA_WIRT: "${MASCHERA_WIRT:-}"
+      # Seit 2.9.0: die Kopfzeile, in der der Anmelde-Proxy den Benutzer
+      # nennt (etwa X-Forwarded-User). Dann hat jeder eigene Vorlagen,
+      # Regeln und Vorlieben. Leer heisst: ein Ordner fuer alle, wie bisher.
+      MASCHERA_BENUTZER_KOPF: "${MASCHERA_BENUTZER_KOPF:-}"
 
-    # Die Einstellungen des Anwenders — Regeln, Vorlagen, Vorlieben.
+    # Die Einstellungen des Anwenders — Regeln, Vorlagen, Vorlieben; mit
+    # MASCHERA_BENUTZER_KOPF je Benutzer unter `benutzer/<name>/`.
     # Ohne dieses Volumen sind sie nach jedem Neustart weg, und das
     # waere ein stiller Verlust: die Oberflaeche wuerde weiter anbieten,
     # sie zu sichern.
     volumes:
       - maschera-config:/home/maschera/.config/maschera
+      # Seit 2.9.0: zentrale Vorgaben der IT, schreibgeschuetzt
+      # (vorgaben.json, regeln.yaml). Siehe LIESMICH «Vorgaben der IT».
+      # - ./vorgaben:/etc/maschera:ro
 
     # ⚠️ Das Dateisystem bleibt schreibgeschuetzt. Der Grundsatz «nichts
     # wird geschrieben» ist damit nicht mehr nur eine Zusage im Code,
-    # sondern eine Eigenschaft des Betriebs. `/tmp` braucht es trotzdem:
-    # `pymupdf` und `mailbox` brauchen einen Pfad, und `/api/lesen` legt
-    # die hochgeladene Datei fuer die Dauer des Lesens dorthin.
+    # sondern eine Eigenschaft des Betriebs. `/tmp` bleibt als tmpfs fuer
+    # Bibliotheken, die dort ablegen. Dokumente legt der Dienst seit 2.9.0
+    # nicht mehr dorthin (O8-G5): sie bleiben im Speicher.
     read_only: true
     tmpfs:
       - /tmp:size=256m,mode=1777,noexec,nosuid,nodev

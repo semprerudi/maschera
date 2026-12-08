@@ -69,6 +69,13 @@ Erkennung in `core/`. Die Spezifikation steht in `specs/` (Kapitel 01 bis 16).
    **E. Übriges.** Fehler in der Logik, Abstürze, Rennbedingungen,
    Pakete mit bekannten Lücken.
 
+   **F. Erledigtes nachstellen.** In `berichte/offen.md` stehen Befunde
+   früherer Runden als `erledigt`. «Erledigt» heisst dort zunächst nur
+   «umgesetzt». Nimm alle erledigten der Klasse `erkennung` und mindestens
+   fünf weitere, stelle sie mit dem Nachweis aus ihrem Bericht gegen diesen
+   Stand nach und schreibe je Kennung eine Zeile «hält» oder «hält nicht». Was
+   nicht hält, wird ein eigener Befund mit Verweis auf die alte Kennung.
+
 ## Vertiefte Prüfung je Bereich
 
 Das ist eine **defensive Qualitätsprüfung unseres eigenen Open-Source-Projekts**.

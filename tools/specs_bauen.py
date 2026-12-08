@@ -30,7 +30,14 @@ WURZEL = Path(__file__).resolve().parent.parent
 ZIEL = WURZEL / "specs" / "erzeugt"
 KOPF = ("<!-- Erzeugt von tools/specs_bauen.py aus dem Code. "
         "Nicht von Hand aendern. -->\n\n")
-PUNKT = re.compile(r"^\s*(\d+[a-z]?)\.\s+(.+)$", re.S)
+# Punktnummern: Ziffern mit optionalem Kleinbuchstaben («3b») oder die Reihe Z
+# («Z», «Z2» … in test_inference.py). Bis 8.12.2026 nur Ziffern: die Z-Punkte
+# fehlten im Katalog, und weil TESTKENNUNG sie auch nicht kannte, fiel kein
+# Verweis darauf auf (O8-Z12).
+PUNKT = re.compile(r"^\s*(Z\d*|\d+[a-z]?)\.\s+(.+)$", re.S)
+# Die Form einer Kennung `T-<DATEI>-<PUNKT>`, fuer jede Stelle, die sie sucht
+# (hier und in tests/test_specs.py).
+TESTKENNUNG = r"\bT-[A-Z][A-Z-]*?-(?:Z\d*|\d+[A-Z]?)\b"
 PRUEFWORTE = {"check", "pruefe"}
 
 
@@ -466,8 +473,7 @@ def rueckverfolgung() -> str:
             kopf = teil.split("\n", 1)[0].lstrip("# ").strip()
             kennung, _, titel = kopf.partition(" ")
             status = re.search(r"Status\s+`(\w+)`", teil)
-            tests = sorted(set(re.findall(r"\bT-[A-Z][A-Z-]*-\d+[A-Z]?\b",
-                                          teil)))
+            tests = sorted(set(re.findall(TESTKENNUNG, teil)))
             zeilen.append(f"{kennung};{titel.replace(';', ',')};"
                           f"{status.group(1) if status else ''};"
                           f"{' '.join(tests)}\n")

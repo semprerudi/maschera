@@ -8,8 +8,9 @@ import json
 import os
 import threading
 
-from fenster_tray import BEENDEN, im_browser_oeffnen, neustart_ausloesen
+from app.fenster_tray import BEENDEN, im_browser_oeffnen, neustart_ausloesen
 from pathlib import Path
+from collections.abc import Callable
 from typing import Any
 
 
@@ -41,7 +42,8 @@ class Onboarding:
         # Speicher voll ist. `tests/test_fenster.py` Punkt 23 haelt das fest.
         self._geholt = False
         self._fenster: Any = None     # setzt `main()`, sobald es steht
-        self._browser: str | None = None  # Adresse mit Schluessel, ebenso
+        # Stellt die Adresse mit Einmal-Token aus, ebenso von `main()` gesetzt.
+        self._browser: Callable[[], str | None] | None = None
 
     # -- von der Seite gerufen ---------------------------------------------
 
@@ -132,7 +134,7 @@ class Onboarding:
         try:
             if self._fenster is not None:
                 self._fenster.evaluate_js(ruf)
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001, S110 (Fenster schon zu: die Meldung hat niemanden mehr)
             pass
 
     def _holen(self) -> None:

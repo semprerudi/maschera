@@ -1,19 +1,28 @@
 #!/usr/bin/env python3
 """Aus einem pip-Aufloesungsbericht das Flatpak-Modul mit den Raedern bauen.
 
+    grep -oE '^[A-Za-z0-9_.-]+==[^ ]+' sperre/linux-appimage.txt \\
+        sperre/linux-torch.txt sperre/pdf.txt | cut -d: -f2 > /tmp/vorgabe.txt
     flatpak --filesystem=/tmp --user --devel --share=network \\
         --command=pip3 run org.kde.Sdk//6.11 \\
         download --no-deps --index-url https://download.pytorch.org/whl/cpu \\
-        "torch>=2.13" -d /tmp/torch
+        -c /tmp/vorgabe.txt torch -d /tmp/torch
     flatpak --filesystem=/tmp --user --devel --share=network \\
         --command=pip3 run org.kde.Sdk//6.11 \\
         install --dry-run --ignore-installed --report /tmp/pip-report.json \\
-        -r requirements-flatpak.txt /tmp/torch/torch-*.whl
+        -r requirements-flatpak.txt -c /tmp/vorgabe.txt /tmp/torch/torch-*.whl
     flatpak --filesystem=/tmp --user --devel --share=network \\
         --command=pip3 run org.kde.Sdk//6.11 \\
         install --dry-run --ignore-installed --no-deps \\
-        --report /tmp/pip-report-pdf.json -r requirements-pdf.txt
+        --report /tmp/pip-report-pdf.json -r ../../requirements-pdf.txt \\
+        -c /tmp/vorgabe.txt
     python3 tools/paket/flatpak_deps.py /tmp/pip-report.json /tmp/pip-report-pdf.json
+
+Die Vorgabe (`-c`) kommt aus den Sperrlisten der AppImage: das Flatpak traegt
+dieselben Fassungen wie die anderen Linux-Pakete (seit 2.9.0, O8-G4). Ohne sie
+loeste es frei auf und blieb stehen, wo es zuletzt aufgeloest wurde
+(transformers 5.21, als alle anderen 5.26 trugen). `test_fenster` Punkt 46
+vergleicht jedes gemeinsame Paket.
 
 Das torch-Rad kommt EINZELN vom CPU-Index und geht als Datei in die
 Aufloesung; alles andere nur von PyPI. Ein Zusatzindex in
@@ -48,6 +57,12 @@ from pathlib import Path
 
 HIER = Path(__file__).resolve().parent
 ZIEL = HIER / "flatpak-python-deps.json"
+
+# Was transformers mitzieht, MASCHERA aber nicht braucht: `kernels` laedt
+# Rechenkerne aus dem Netz nach und fehlt aus demselben Grund in Docker,
+# AppImage, Windows und macOS (AUSSCHLIESSEN in windows_bauen.py, test_fenster
+# Punkt 42). Bis transformers 5.21 zog es niemand; seit 5.26 schon.
+WEGLASSEN = frozenset({"kernels"})
 
 
 def _von_pypi(name: str, fassung: str) -> tuple[str, str] | None:
@@ -113,6 +128,8 @@ def main(*berichte: Path) -> int:
     nachgeholt: list[str] = []
     gehasht: list[str] = []
 
+    daten["install"] = [e for e in daten["install"]
+                        if e["metadata"]["name"].lower() not in WEGLASSEN]
     for eintrag in daten["install"]:
         name = eintrag["metadata"]["name"]
         fassung = eintrag["metadata"]["version"]

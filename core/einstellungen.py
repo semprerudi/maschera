@@ -40,7 +40,7 @@ MAX_DIENSTE = 20
 ERLAUBTE_SCHEMATA = ("https://", "http://")
 
 # Die erlaubten Schriftgroessen. Dieselbe Liste steht in `app/static/js/`,
-# im Auswahlfeld von `index.html` und im Vertrag `docs/API_OBERFLAECHE.md`;
+# im Auswahlfeld von `index.html` und im Vertrag `specs/07_api.md`;
 # `tests/test_api.py` Punkt 17 haelt die vier Stellen zusammen.
 GROESSEN = (70, 80, 90, 100, 110, 125, 140)
 # «sans» (Systemschrift) gab es bis 2.0. Sie unterschied sich von IBM Plex
@@ -157,7 +157,7 @@ class Abgelehnt(hinweise.Abgelehnt):
     """Eine Einstellung, die so nicht gespeichert werden darf."""
 
 
-def _dienste(roh: Any) -> list[dict]:
+def _dienste(roh: Any) -> list[dict[str, Any]]:
     """WACHE — das Schema der Adresse wird geprueft, nicht nur die Form.
 
     Diese URL landet in `window.open`. Ein Eintrag `javascript:…` liefe dort
@@ -170,7 +170,7 @@ def _dienste(roh: Any) -> list[dict]:
     if len(roh) > MAX_DIENSTE:
         raise Abgelehnt(f"Hoechstens {MAX_DIENSTE} Dienste.",
                         schluessel="dienste_zu_viele", hoechstens=MAX_DIENSTE)
-    sauber: list[dict] = []
+    sauber: list[dict[str, Any]] = []
     kennungen: set[str] = set()
     for i, d in enumerate(roh, 1):
         if not isinstance(d, dict):
@@ -220,7 +220,7 @@ def _dienste(roh: Any) -> list[dict]:
     return sauber
 
 
-def pruefe(roh: Any) -> dict:
+def pruefe(roh: Any) -> dict[str, Any]:
     if not isinstance(roh, dict):
         raise Abgelehnt("Kein Objekt.", schluessel="einst_kein_objekt")
 
@@ -334,7 +334,7 @@ def pruefe(roh: Any) -> dict:
     }
 
 
-def lade() -> dict:
+def lade() -> dict[str, Any]:
     """Gespeicherte Einstellungen. Fehlt oder kaputt -> die Vorgabe.
 
     Eine verdorbene Datei macht das Werkzeug nicht unbenutzbar: sie liefert
@@ -368,7 +368,7 @@ def kaputt() -> bool:
     return False
 
 
-def speichere(roh: Any) -> dict:
+def speichere(roh: Any) -> dict[str, Any]:
     sauber = pruefe(roh)
     # ⚠️ NUR BEIM SPEICHERN, nicht in `pruefe()`. Ohne Dienst weiss
     # «Kopieren und oeffnen» nicht, wohin (Issue #11: alle entfernt,

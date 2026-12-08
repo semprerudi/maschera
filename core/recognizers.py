@@ -63,7 +63,7 @@ def anchor_variants(word: str) -> set[str]:
 class Recognizer:
     tag: str
     stage: int
-    regex: re.Pattern
+    regex: re.Pattern[str]
     validator: str | None
     anchor_words: tuple[str, ...]
     anchor_required: bool

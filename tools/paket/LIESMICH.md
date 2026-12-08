@@ -3,6 +3,11 @@
 Die Fassung steht an einer Stelle: `VERSION` in `app/serve.py`. Alle
 Bauskripte lesen sie dort über `tools/paket/fassung.fish`.
 
+Wer MASCHERA in einer Organisation betreibt, beginnt mit
+[`docs/SERVERBETRIEB.md`](../../docs/SERVERBETRIEB.md) (englisch
+[`docs/SERVER_SETUP.md`](../../docs/SERVER_SETUP.md)) und dem Datenblatt
+[`docs/DATENBLATT.md`](../../docs/DATENBLATT.md). Diese Datei beschreibt den Bau.
+
 | | |
 |---|---|
 | `Dockerfile` | das Abbild. Bau-Kontext ist der **Projektstamm** |
@@ -11,7 +16,7 @@ Bauskripte lesen sie dort über `tools/paket/fassung.fish`.
 | `requirements-paket.txt` | die Laufzeit des Pakets — mit torch, begründet |
 | `requirements-*.txt` | was jeder Bauweg braucht, mit Untergrenzen |
 | `sperren.fish` | erzeugt daraus die Sperrlisten in `sperre/`: feste Fassungen mit sha256 |
-| `sperre/` | was **wirklich** installiert wird; Docker, AppImage, Windows und macOS nehmen nur diese (seit 2.8.0); das Flatpak ist über `flatpak-python-deps.json` mit Prüfsummen festgelegt |
+| `sperre/` | was **wirklich** installiert wird; Docker, AppImage, Windows und macOS nehmen nur diese (seit 2.8.0); das Flatpak ist über `flatpak-python-deps.json` mit Prüfsummen festgelegt, aufgelöst mit den Sperrlisten als Vorgabe (`flatpak_deps.py`, seit 2.9.0) |
 | `sbom_liste.py` | die SBOM-Liste aus dem, was PyInstaller eingepackt hat |
 | `appimage_bauen.fish` | baut die AppImage nach `dist/` |
 | `AppRun`, `maschera.desktop` | der Start der AppImage |
@@ -128,7 +133,7 @@ statt vorausgesetzt.
 | | |
 |---|---|
 | **Keine Anmeldung** | Das Werkzeug hat keine. `app/oberflaeche.py` warnt beim Start ausdrücklich. Ohne Proxy mit Anmeldung kann jeder, der den Namen kennt, Personendaten hochladen |
-| **Einstellungen sind gemeinsam** | Regeln, Vorlagen und Vorlieben liegen in **einem** Verzeichnis. Bei mehreren Nutzern sieht jeder die Regeln aller |
+| **Einstellungen je Benutzer nur mit Anmelde-Proxy** | Ohne `MASCHERA_BENUTZER_KOPF` liegen Regeln, Vorlagen und Vorlieben in **einem** Verzeichnis, und bei mehreren Nutzern sieht jeder die aller. Seit 2.9.0 hat mit der Variablen jeder seinen eigenen Ordner, siehe «Benutzer» unten |
 | **Ein Dokument zur Zeit** | Eine Sperre um die ganze Kette. Zwei gleichzeitige Anfragen warten aufeinander |
 
 ### Die wichtigste Zeile
@@ -186,6 +191,86 @@ ersten Start von aussen aufrufen: es muss eine Anmeldung kommen, nicht
 die Anwendung.
 
 ---
+
+### Benutzer: eigene Einstellungen je Person (seit 2.9.0)
+
+Steht ein Anmelde-Proxy vor dem Dienst, reicht er meist den Namen des
+angemeldeten Benutzers in einer Kopfzeile weiter. `MASCHERA_BENUTZER_KOPF`
+nennt diese Kopfzeile; dann hat jeder Benutzer eigene Vorlagen, Regeln,
+Klartext-Vorlieben und Einstellungen, abgelegt im Volumen unter
+`benutzer/<name>/`:
+
+| Proxy | Kopfzeile | Was es dort braucht |
+|---|---|---|
+| oauth2-proxy | `X-Forwarded-User` | `--pass-user-headers` (Vorgabe) |
+| Authelia, Authentik | `Remote-User` | Traefik: `authResponseHeaders=Remote-User` |
+| Traefik ForwardAuth allgemein | die durchgereichte | `authResponseHeaders` |
+| nginx `auth_request` | frei gewählt | `auth_request_set` und `proxy_set_header` |
+
+```sh
+MASCHERA_WIRT=maschera.firma.ch
+MASCHERA_BENUTZER_KOPF=X-Forwarded-User
+```
+
+- **Ohne gültige Kopfzeile antwortet der Dienst auf alles mit 403**
+  (`benutzer_fehlt`). Das ist Absicht: ein Proxy, der die Kopfzeile nicht
+  setzt, fällt sofort auf, statt still alle in einen Ordner zu legen.
+- Der Ordnername ist der Benutzername klein geschrieben, wenn er nur aus
+  a bis z, Ziffern und `. _ @ -` besteht (ohne Umlaute), sonst `_` und eine
+  Prüfsumme; `pfade.ordnername('Name')` im Container nennt ihn. Wer
+  austritt: seinen Ordner im Volumen löschen.
+- `MASCHERA_REGELN` oder `--regeln` zusammen mit der Variablen bricht den
+  Start ab: ein fester Regelpfad gälte für alle.
+
+⚠️ **Der Dienst glaubt der Kopfzeile, weil er nur über den Proxy
+erreichbar ist.** Zwei Dinge müssen deshalb stimmen: der Port hängt an
+`127.0.0.1` (siehe «Die wichtigste Zeile»), und der Proxy setzt die
+Kopfzeile selbst und **überschreibt** eine, die der Browser mitschickt.
+Sonst kann sich jeder als jeder ausgeben. Nach dem Einrichten von
+aussen prüfen: `curl -H "X-Forwarded-User: test" https://maschera.firma.ch/`
+muss bei der Anmeldung landen, nicht in der Oberfläche.
+
+### Vorgaben der IT (seit 2.9.0)
+
+Was die IT für alle festlegt und kein Benutzer ändern kann, liegt in einem
+Ordner, schreibgeschützt eingehängt nach `/etc/maschera` (oder wohin
+`MASCHERA_VORGABEN` zeigt):
+
+```yaml
+volumes:
+  - ./vorgaben:/etc/maschera:ro
+```
+
+`vorgaben.json`, jedes Feld ist freiwillig:
+
+```json
+{ "update_suche": false,
+  "pflicht_tags": ["FULLNAME", "GIVENNAME", "AHVN13", "IBAN"],
+  "hinweis": { "de": "Bitte die KI-Weisung beachten.",
+               "fr": "Merci de respecter la directive sur l'IA.",
+               "it": "Si prega di rispettare la direttiva sull'IA.",
+               "en": "Please follow the AI policy." },
+  "hinweis_link": "https://intranet.firma.ch/ki-weisung",
+  "dienste": [ { "id": "copilot", "name": "Copilot",
+                 "url": "https://copilot.firma.ch" } ] }
+```
+
+| Feld | Wirkung |
+|---|---|
+| `update_suche` | `false` schaltet «Nach Updates suchen» ab; der Dienst fragt nie bei GitHub |
+| `pflicht_tags` | diese Tags kann niemand auf Klartext stellen, auch nicht für ein einzelnes Dokument |
+| `hinweis`, `hinweis_link` | ein Satz je Sprache und ein Link, etwa auf die KI-Weisung der Firma |
+| `dienste` | nur diese KI-Dienste stehen im Menü «Dienst öffnen» |
+
+Dazu `regeln.yaml` im Format der eigenen Regeln (Kundennummern,
+Dossiernummern): sie gelten bei allen und lassen sich nicht abschalten.
+Die eigenen Regeln jedes Benutzers kommen dazu.
+
+- **Gelesen beim Start.** Nach einer Änderung den Dienst neu starten.
+- **Ein Fehler bricht den Start ab**, mit dem Grund in der Startmeldung
+  (`docker logs maschera`): ein Tippfehler im Feldnamen, ein unbekannter
+  Tag, ein Link ohne `https`. So gilt nie still eine Vorgabe nicht.
+- Die Tagnamen stehen in `specs/erzeugt/tags.md` und unter `/api/tags`.
 
 ## Was im Abbild NICHT ist
 

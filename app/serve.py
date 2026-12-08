@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Der Flask-Kern. Die bestehende Kette hinter den Endpunkten aus
-`docs/API_OBERFLAECHE.md`.
+`specs/07_api.md`.
 
     python3 app/serve.py --model runs/ch-v71f
     python3 app/serve.py --onnx release/ch-v71f --port 4141
@@ -46,6 +46,8 @@ Oberflaeche darum; die Endpunkte sind dieselben.
 from __future__ import annotations
 
 import bisect
+import io
+import os
 import time
 
 import sys
@@ -59,15 +61,20 @@ import logging as _logging
 _logging.getLogger("werkzeug").setLevel(_logging.ERROR)
 
 WURZEL = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(WURZEL))
+# Als Datei gestartet (`python app/serve.py`, die Starter der Pakete) fehlt
+# der Projektstamm im Suchpfad; mit `python -m app.serve` oder unter
+# gunicorn ist er schon da. `app/` ist seit 2.9.0 ein Paket (O8-G8),
+# seine Module importieren sich als `from app import …`.
+if not __package__:
+    sys.path.insert(0, str(WURZEL))
 # ⚠️ ZUERST, vor jedem fremden Import: Telemetrie und Netz der Bibliotheken
 # aus. Begruendung und Liste in `core/umgebung.py`.
 from core import umgebung  # noqa: E402
 umgebung.abschotten()
 
-from flask import Flask  # noqa: E402
+from flask import Flask, Request  # noqa: E402
 
-from core import user_rules  # noqa: E402
+from core import user_rules, vorgaben  # noqa: E402
 from core.hinweise import Abbruch, hinweis  # noqa: E402
 from core.inference import filter_text  # noqa: E402
 from core.textform import absaetze_straffen  # noqa: E402
@@ -79,12 +86,12 @@ from core.mitschreiber import Mitschreiber  # noqa: E402
 # Seit 2.7.0 in eigenen Dateien neben dieser (Gesamtanalyse G3). Die Namen
 # aus `dienst_hilfen` werden hier weitergereicht: Werkzeuge und Pruefungen
 # finden sie in `serve` wie bisher.
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import dienst_einstellungen  # noqa: E402
-import dienst_maskieren  # noqa: E402
-import dienst_system  # noqa: E402
-import dienst_waechter  # noqa: E402
-from dienst_hilfen import (FALSCH, LEERER_BEFUND, MAX_UPLOAD,  # noqa: E402,F401
+from app import dienst_einstellungen  # noqa: E402
+from app.antwortformen import Hinweis, MaskierAntwort, Spanne, Verworfen  # noqa: E402
+from app import dienst_maskieren  # noqa: E402
+from app import dienst_system  # noqa: E402
+from app import dienst_waechter  # noqa: E402
+from app.dienst_hilfen import (FALSCH, LEERER_BEFUND, MAX_UPLOAD,  # noqa: E402,F401
                            NAME_HOECHSTENS, WAHR, WIRTE_LOKAL,
                            _hinweise_ohne_modell, _lies_roh, _sicherer_name,
                            erlaubte_wirte, kurzpfad, paketart, wahrheitswert,
@@ -101,7 +108,7 @@ if TYPE_CHECKING:
 # hier heraus. `tests/test_fenster.py` Punkt 7 prueft, dass es bei dieser
 # einen Stelle bleibt. In einem Fehlerbericht sagt sie, welcher Stand
 # gemeint ist.
-VERSION = "2.8.0"
+VERSION = "2.9.0"
 
 
 class Zustand:
@@ -118,6 +125,20 @@ class Zustand:
         self.pack_name = self.pack.NAME
         self.max_length = max_length
         self.regeln_pfad = regeln_pfad
+        # Ein fester Regelpfad gilt fuer ALLE. Mit Benutzern je eigener
+        # Ordner (seit 2.9.0) hiesse das: eine Regel von A maskierte bei B mit,
+        # und B koennte sie aendern. Lieber beim Start abbrechen als die
+        # Trennung still aufheben.
+        if (os.environ.get("MASCHERA_BENUTZER_KOPF", "").strip()
+                and (regeln_pfad or os.environ.get("MASCHERA_REGELN"))):
+            raise Abbruch(
+                "MASCHERA_BENUTZER_KOPF und ein fester Regelpfad (--regeln "
+                "oder MASCHERA_REGELN) schliessen sich aus: mit Benutzern hat "
+                "jeder seine eigenen Regeln. Einen der beiden weglassen.",
+                schluessel="benutzer_regeln_fest")
+        # Die zentralen Vorgaben der IT (seit 2.9.0), einmal beim Start. Ein
+        # Fehler darin bricht hier ab, siehe `core/vorgaben.py`.
+        self.vorgaben = vorgaben.lade(self.pack)
         self.sperre = threading.Lock()
         self.modellname: str | None = None
         self.scorer: Mitschreiber | None = None
@@ -184,10 +205,20 @@ class Zustand:
 
     # -- abgeleitete Tabellen, je Anfrage frisch, weil Regeln sich aendern --
 
-    def regeln(self, anwenden: bool = True) -> list:
+    def regeln(self, anwenden: bool = True) -> list[user_rules.Regel]:
+        """Die zentralen Regeln der IT, dann die eigenen.
+
+        Die zentralen gelten immer, auch mit `regeln: false`: abschalten
+        kann der Benutzer nur seine eigenen. Eine eigene Regel mit derselben
+        Kennung oder demselben Platzhalter wie eine zentrale wird
+        abgewiesen, nicht still uebergangen (Gegenpruefung 8.12.2026, B2/B3).
+        """
+        zentral = list(self.vorgaben.regeln)
         if not anwenden:
-            return []
-        return user_rules.lade(self.regeln_pfad, self.pack)
+            return zentral
+        eigene = user_rules.lade(self.regeln_pfad, self.pack)
+        user_rules.gegen_zentral(eigene, zentral)
+        return zentral + eigene
 
     @property
     def ohne_modell(self) -> bool:
@@ -195,7 +226,7 @@ class Zustand:
 
 
 def _durchlauf(z: Zustand, text: str, ohne: set[str], woerterbuch: bool,
-               regelsatz: list, hinweise: list[dict]) -> dict:
+               regelsatz: list, hinweise: list[Hinweis]) -> MaskierAntwort:
     """Ein Dokument durch die Kette. Erwartet, dass `z.sperre` gehalten wird."""
     # Leerzeilen zusammenfassen, bevor gerechnet wird: alle Positionen der
     # Antwort beziehen sich auf diesen Text, und er geht als `original` zurueck
@@ -303,7 +334,7 @@ def _durchlauf(z: Zustand, text: str, ohne: set[str], woerterbuch: bool,
     def zeile_von(pos: int) -> int:
         return bisect.bisect_left(_umbrueche, pos) + 1
 
-    spans = []
+    spans: list[Spanne] = []
     maskierte_zeichen = 0
     for s in ergebnis.spans:
         wert = s.value(text)
@@ -326,7 +357,7 @@ def _durchlauf(z: Zustand, text: str, ohne: set[str], woerterbuch: bool,
             "zeile": zeile_von(s.start),
         })
 
-    verworfen = []
+    verworfen: list[Verworfen] = []
     for tag, wert, grund in ergebnis.dropped:
         verworfen.append({"tag": tag, "text": wert, "grund": grund})
 
@@ -350,8 +381,24 @@ def _durchlauf(z: Zustand, text: str, ohne: set[str], woerterbuch: bool,
     }
 
 
+class _SpeicherRequest(Request):
+    """Hochgeladene Dateien bleiben im Speicher (seit 2.9.0, O8-G5).
+
+    Werkzeug legt jede Datei ueber 500 KB in eine temporaere Datei auf der
+    Platte, bevor der Endpunkt sie sieht. Die Datei traegt Personendaten,
+    und ein Absturz liesse sie dort liegen. `MAX_CONTENT_LENGTH` begrenzt,
+    was so im Speicher landet, auf 25 MB.
+    """
+
+    def _get_file_stream(self, total_content_length: int | None,
+                         content_type: str | None, filename: str | None = None,
+                         content_length: int | None = None) -> io.BytesIO:
+        return io.BytesIO()
+
+
 def baue(z: Zustand) -> Flask:
     app = Flask(__name__)
+    app.request_class = _SpeicherRequest
     app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD
     # `app.json` ist der DefaultJSONProvider; der Typ nennt die Basisklasse.
     app.json.ensure_ascii = False  # type: ignore[attr-defined]
@@ -370,7 +417,7 @@ def baue(z: Zustand) -> Flask:
 def main() -> int:
     # Ablauf, Argumente und Warnungen in `dienst_start.py`, gemeinsam mit
     # `app/oberflaeche.py` (seit 2.7.0).
-    import dienst_start
+    from app import dienst_start
     return dienst_start.starten(
         "Flask-Kern von MASCHERA.", baue, "/api/zustand")
 

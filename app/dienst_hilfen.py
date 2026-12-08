@@ -11,7 +11,7 @@ import os
 import sys
 from pathlib import Path
 
-from core.hinweise import hinweis
+from core.hinweise import Hinweis, hinweis
 
 
 # Mehr nimmt der Server nicht an. Ein Dokument ist laut Messung 1500 bis 4500
@@ -60,10 +60,20 @@ def erlaubte_wirte() -> set[str] | None:
     return namen
 
 
+def benutzer_kopf() -> str | None:
+    """Die Kopfzeile mit dem Benutzernamen, oder None: ein Ordner fuer alle.
+
+    `MASCHERA_BENUTZER_KOPF` (seit 2.9.0), gesetzt vom Betreiber, wenn ein
+    Anmelde-Proxy vor dem Dienst steht. Bei jeder Anfrage gelesen, wie
+    `MASCHERA_WIRT`.
+    """
+    return (os.environ.get("MASCHERA_BENUTZER_KOPF") or "").strip() or None
+
+
 def wirt_warnung() -> str | None:
     """Die Warnung beim Start, wenn `MASCHERA_WIRT=*` die Pruefung abschaltet.
 
-    EINE Stelle fuer drei Startwege (`app.py`, `serve.py`, `wsgi.py`). Mit `*`
+    EINE Stelle fuer drei Startwege (`oberflaeche.py`, `serve.py`, `wsgi.py`). Mit `*`
     antwortet der Dienst unter JEDEM Namen — die Schranke gegen DNS-Rebinding
     ist dann weg, und das gehoert beim Start laut dastehen, nicht nur in der
     Doku (Sicherheitspruefung 16.10.2026, E6; `tests/test_api.py` Punkt 25).
@@ -100,7 +110,7 @@ LEERER_BEFUND = {"pdf_ohne_text", "docx_leer", "kein_textteil",
                  "msg_ohne_textrumpf", "kein_rumpf"}
 
 
-def _hinweise_ohne_modell() -> list[dict]:
+def _hinweise_ohne_modell() -> list[Hinweis]:
     return [hinweis("ohne_modell",
                     "OHNE MODELL: nur Prüfsummen und Muster. Namen, Daten "
                     "und Adressen bleiben im KLARTEXT.")]

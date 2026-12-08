@@ -471,8 +471,12 @@ function zeichneBurger() {
   knopf.title = st.menu;
   menu.replaceChildren();
 
+  // «Nach Updates suchen» faellt weg, wenn die IT es abgeschaltet hat
+  // (seit 2.9.0): der Server antwortete ohnehin mit 403, und ein Eintrag,
+  // der nur eine Absage bringt, liest sich als Fehler.
   const sichtbar = z.adressen.filter(
     (e) => e && e.schluessel
+           && !(e.aktion === "neueste" && vorgaben().update_suche === false)
            && (e.dialog ? true
                         : e.selbst ? imEigenenFenster()
                                    : e.url !== undefined));

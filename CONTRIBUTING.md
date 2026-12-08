@@ -81,11 +81,14 @@ coverage of `app`, `core` and `packs` (needs `coverage` from
 - **Nothing is written** except the user's own settings in
   `~/.config/maschera/`, and only on an explicit command.
 - **No `innerHTML` with data from the server**, no `eval`, no inline scripts.
-- **No network access** except the cases named in `specs/13_sicherheit.md`.
+- **No network access** except the cases named in `specs/13_sicherheit.md`
+  (in English: [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md)).
 - **Unknown language is an error**, never a silent fallback to German.
 - **A leak weighs more than over-masking.**
 - Every new check belongs to a requirement in `specs/`
   (`tests/test_specs.py` enforces this).
 
-The code and the requirements catalog (`specs/`) are written in German;
-issues and pull requests in English, German, French or Italian are welcome.
+The code, its comments and the requirements catalog (`specs/`) are written in
+German and stay German. What faces outward is also in English: the README,
+`SECURITY.md`, this guide and the threat model. Issues and pull requests in
+English, German, French or Italian are welcome.

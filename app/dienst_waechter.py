@@ -5,10 +5,13 @@ Seit 2.7.0 eine eigene Datei, vorher in `serve.baue()` (Gesamtanalyse G3).
 """
 from __future__ import annotations
 
-from flask import Flask, request
+from flask import Flask, g, request
 
-from dienst_antworten import fehler
-from dienst_hilfen import MAX_UPLOAD, erlaubte_wirte, wirt_von
+from core import pfade
+
+from app.dienst_antworten import fehler
+from app.dienst_hilfen import (MAX_UPLOAD, benutzer_kopf, erlaubte_wirte,
+                               wirt_von)
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -46,6 +49,52 @@ def einrichten(app: Flask) -> None:
             f"Lokal ist er unter 127.0.0.1 erreichbar; hinter einem "
             f"Proxy gehoert der Name in MASCHERA_WIRT.",
             403, schluessel="wirt_unbekannt", wirt=wirt)
+
+    # -- Benutzer aus der Kopfzeile des Anmelde-Proxys (seit 2.9.0) ---------
+
+    @app.before_request
+    def benutzer_aus_kopf() -> ResponseReturnValue | None:
+        """Wer arbeitet: der Name, den der Anmelde-Proxy weiterreicht.
+
+        Nur mit `MASCHERA_BENUTZER_KOPF` (etwa `X-Forwarded-User`); ohne die
+        Variable gilt alles wie bis 2.8, ein Ordner fuer alle. Mit ihr hat
+        jeder Benutzer eigene Vorlagen, Regeln, Vorlieben und Einstellungen
+        (`core.pfade.konfig`).
+
+        ⚠️ Fehlt die Kopfzeile, wird ABGELEHNT, nicht auf den gemeinsamen
+        Ordner zurueckgefallen. Ein falsch eingerichteter Proxy liefe sonst
+        still im alten Zustand weiter, und die Vorlagen aller laegen wieder
+        beieinander. Dasselbe fuer einen Namen mit Steuerzeichen oder ueber
+        200 Zeichen: das ist kein Name, den ein Anmeldedienst vergibt.
+
+        Die Kopfzeile ist nur so vertrauenswuerdig wie der Weg zum Dienst:
+        der Proxy muss sie selbst setzen und eine mitgeschickte ueberschreiben,
+        und der Dienst darf nur ueber ihn erreichbar sein (Port an 127.0.0.1).
+        Das steht in `tools/paket/LIESMICH.md`.
+        """
+        kopf = benutzer_kopf()
+        if kopf is None:
+            return None
+        name = (request.headers.get(kopf) or "").strip()
+        if not name or len(name) > 200 or not name.isprintable():
+            return fehler(
+                f"Anfrage ohne Benutzer abgelehnt: die Kopfzeile {kopf} "
+                f"fehlt oder ist ungueltig. Der Anmelde-Proxy muss sie "
+                f"setzen (MASCHERA_BENUTZER_KOPF).", 403,
+                schluessel="benutzer_fehlt", kopf=kopf)
+        g.maschera_benutzer = pfade.benutzer_setzen(name)
+        return None
+
+    @app.teardown_request
+    def benutzer_vergessen(_e: BaseException | None) -> None:
+        marke = g.pop("maschera_benutzer", None)
+        if marke is not None:
+            try:
+                pfade.benutzer_zurueck(marke)
+            except ValueError:
+                # Anderer Kontext als beim Setzen: dann gilt die Variable dort
+                # ohnehin nicht mehr. Leer setzen, damit nichts haengen bleibt.
+                pfade.benutzer_setzen(None)
 
     # -- Sitzungsschluessel (nur im Fenster) ---------------------------------
 

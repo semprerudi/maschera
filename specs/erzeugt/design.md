@@ -6,7 +6,7 @@ Quelle: `app/static/maschera.css`. Die Bedeutung steht in [11_design.md](../11_d
 
 ## Tokens
 
-110 Tokens, 78 davon im dunklen Thema anders.
+111 Tokens, 79 davon im dunklen Thema anders.
 
 | Token | Hell | Dunkel |
 |---|---|---|
@@ -84,6 +84,7 @@ Quelle: `app/static/maschera.css`. Die Bedeutung steht in [11_design.md](../11_d
 | `--bx-grund` | `oklch(0.962 0.026 38)` | `oklch(0.235 0.036 38)` |
 | `--bx-grund4` | `oklch(0.982 0.012 38)` | `oklch(0.21 0.02 38)` |
 | `--bx-grund5` | `oklch(0.965 0.024 38)` | `oklch(0.24 0.032 38)` |
+| `--bx-hover` | `oklch(0.93 0.045 38)` | `oklch(0.33 0.06 38)` |
 | `--bx-aus-schrift` | `oklch(0.66 0.038 38)` | `oklch(0.66 0.038 38)` |
 | `--bx-aus-flaeche` | `oklch(0.9 0.026 38)` | `oklch(0.3 0.026 38)` |
 | `--bx-aus-kante` | `oklch(0.86 0.038 38)` | `oklch(0.36 0.038 38)` |

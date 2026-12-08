@@ -5,30 +5,31 @@ Seit 2.7.0 eine eigene Datei, vorher in `serve.baue()` (Gesamtanalyse G3).
 """
 from __future__ import annotations
 
-import tempfile
 from pathlib import Path
 
 from flask import Flask, jsonify, request
 
 from core import vorlieben
-from core.dokumente import ALLE, lies
+from core.dokumente import ALLE, lies_daten
 from core.hinweise import Abbruch, hinweis
 from core.masking import PLACEHOLDER_RE, restore
 from core.textform import absaetze_straffen
-from dienst_antworten import abgelehnt, begruendet, fehler, json_objekt, leer
-from dienst_hilfen import (_hinweise_ohne_modell, _sicherer_name, wahrheitswert)
+from app.dienst_antworten import abgelehnt, begruendet, fehler, json_objekt, leer
+from app.antwortformen import Hinweis, MaskierAntwort, ZurueckAntwort
+from app.dienst_hilfen import (_hinweise_ohne_modell, _sicherer_name, wahrheitswert)
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from flask.typing import ResponseReturnValue
-    from serve import Zustand
+    from app.serve import Zustand
 
 
-def registriere(app: Flask, z: Zustand, _durchlauf: Callable[..., dict]) -> None:
+def registriere(app: Flask, z: Zustand,
+                _durchlauf: Callable[..., MaskierAntwort]) -> None:
     # -- Maskieren ----------------------------------------------------------
 
-    def _datei_lesen(hinweise: list[dict]) -> tuple[str | None, ResponseReturnValue | None]:
+    def _datei_lesen(hinweise: list[Hinweis]) -> tuple[str | None, ResponseReturnValue | None]:
         """Die hochgeladene Datei zu Text machen. Gibt `(text, None)` oder
         `(None, fehlerantwort)` zurueck.
 
@@ -46,7 +47,7 @@ def registriere(app: Flask, z: Zustand, _durchlauf: Callable[..., dict]) -> None
         # `y.txt`, und der Ausbruch aus dem temporaeren Ordner ist erledigt.
         #
         # Bei `.` und `/` gibt `name` aber den LEEREN String, und dann zeigte
-        # `pfad` auf das temporaere Verzeichnis selbst: `datei.save()` wuerfe
+        # `pfad` auf das temporaere Verzeichnis selbst (bis 2.8): das Speichern wuerfe
         # `IsADirectoryError` am Behandler vorbei, und der Aufrufer bekaeme eine
         # HTML-Seite statt der JSON-Absage. Das `or` steht deshalb HINTER `.name`.
         # `..` braucht eine eigene Zeile, weil `Path("..").name` nicht `""` ist,
@@ -57,9 +58,8 @@ def registriere(app: Flask, z: Zustand, _durchlauf: Callable[..., dict]) -> None
         #   ein NUL-Byte im Namen   -> `ValueError: embedded null byte`
         #   300 Zeichen im Namen    -> `OSError: File name too long`
         #
-        # Deshalb wird der Name zurechtgelegt und nicht bloss geprueft — er dient
-        # ohnehin nur zwei Zwecken, der Endung und einem Pfad fuer `pymupdf` und
-        # `mailbox`.
+        # Deshalb wird der Name zurechtgelegt und nicht bloss geprueft. Seit
+        # 2.9.0 dient er nur noch der Endung; einen Pfad gibt es nicht mehr.
         name = _sicherer_name(Path(datei.filename or "").name)
         endung = Path(name).suffix.lower()
         if endung not in ALLE:
@@ -69,28 +69,22 @@ def registriere(app: Flask, z: Zustand, _durchlauf: Callable[..., dict]) -> None
                 schluessel="format_unbekannt",
                 endung=endung or "(ohne Endung)",
                 moeglich=", ".join(sorted(e for e in ALLE if e)))
-        # Auf die Platte, weil `pymupdf` und `mailbox` einen Pfad brauchen. In ein
-        # temporaeres Verzeichnis, das der `with`-Block samt Inhalt wieder loescht —
-        # die Datei enthaelt Personendaten.
-        with tempfile.TemporaryDirectory() as ordner:
-            # ⚠️ NICHT der Name des Anwenders, nur seine Endung. Unter Windows
-            # sind `con.txt`, `aux.pdf`, `nul.eml` keine Dateien, sondern
-            # Geraete — ein Upload mit so einem Namen schriebe dorthin oder
-            # haengte (dieselbe Klasse wie CVE-2026-102598 in Werkzeug).
-            # Eine Liste verbotener Namen kennte den naechsten nicht; ein
-            # fester Name hat keinen (Sicherheitspruefung 16.10.2026, E7;
-            # `tests/test_api.py` Punkt 26).
-            pfad = Path(ordner) / ("eingabe" + endung)
-            datei.save(pfad)
-            try:
-                dokumente = lies(pfad)
-            # `SystemExit` gehoert dazu, und es ist KEINE `Exception`.
-            # `core/dokumente/` meldet damit die Faelle, die es ausdruecklich nicht
-            # liest: altes `.doc`, fehlendes `pymupdf`, kaputtes ZIP. Ohne diese Zeile
-            # wuerde eine saubere Absage zur 500 und saehe aus wie ein Absturz.
-            except (Exception, SystemExit) as e:  # noqa: BLE001
-                return None, begruendet(e, "Datei nicht lesbar",
-                                        schluessel="datei_unlesbar")
+        # Aus dem Speicher, nicht ueber die Platte (seit 2.9.0, O8-G5). Bis
+        # 2.8 lag jede Datei als `eingabe.<endung>` im temporaeren Ordner,
+        # weil `pymupdf` und `mailbox` einen Pfad brauchten; ein Absturz liess
+        # sie dort liegen, und geloescht wurde ohne Ueberschreiben. Der Name
+        # in Meldungen ist weiter `eingabe.<endung>`, nie der des Anwenders
+        # (Sicherheitspruefung 16.10.2026, E7): unter Windows waeren `con`
+        # und `aux` Geraete, und der Name traegt oft Personendaten.
+        try:
+            dokumente = lies_daten(datei.read(), "eingabe" + endung)
+        # `SystemExit` gehoert dazu, und es ist KEINE `Exception`.
+        # `core/dokumente/` meldet damit die Faelle, die es ausdruecklich nicht
+        # liest: altes `.doc`, fehlendes `pymupdf`, kaputtes ZIP. Ohne diese Zeile
+        # wuerde eine saubere Absage zur 500 und saehe aus wie ein Absturz.
+        except (Exception, SystemExit) as e:  # noqa: BLE001
+            return None, begruendet(e, "Datei nicht lesbar",
+                                    schluessel="datei_unlesbar")
         if not dokumente:
             return None, fehler("Datei ergab keinen Text.",
                                 schluessel="datei_ohne_text")
@@ -124,11 +118,12 @@ def registriere(app: Flask, z: Zustand, _durchlauf: Callable[..., dict]) -> None
         if not request.files:
             return fehler("Keine Datei erhalten.",
                           schluessel="keine_datei")
-        hinweise: list[dict] = []
+        hinweise: list[Hinweis] = []
         text, fehlschlag = _datei_lesen(hinweise)
         if fehlschlag is not None:
             return fehlschlag
-        assert text is not None  # `_datei_lesen`: Text oder Fehlerantwort
+        if text is None:  # `_datei_lesen`: Text oder Fehlerantwort, nie keins
+            raise RuntimeError("_datei_lesen ohne Text und ohne Fehler")
         # Hoechstens eine Leerzeile am Stueck (seit 2.7.0, `core/textform.py`).
         text = absaetze_straffen(text)
         if not text.strip():
@@ -140,7 +135,7 @@ def registriere(app: Flask, z: Zustand, _durchlauf: Callable[..., dict]) -> None
 
     @app.post("/api/anonymisieren")
     def anonymisieren() -> ResponseReturnValue:
-        hinweise: list[dict] = []
+        hinweise: list[Hinweis] = []
         if z.ohne_modell:
             hinweise.extend(_hinweise_ohne_modell())
 
@@ -154,7 +149,8 @@ def registriere(app: Flask, z: Zustand, _durchlauf: Callable[..., dict]) -> None
             text, fehlschlag = _datei_lesen(hinweise)
             if fehlschlag is not None:
                 return fehlschlag
-            assert text is not None  # `_datei_lesen`: Text oder Fehlerantwort
+            if text is None:  # `_datei_lesen`: Text oder Fehlerantwort, nie keins
+                raise RuntimeError("_datei_lesen ohne Text und ohne Fehler")
         else:
             daten = json_objekt()
             text = daten.get("text")
@@ -187,7 +183,9 @@ def registriere(app: Flask, z: Zustand, _durchlauf: Callable[..., dict]) -> None
                               schluessel="feld_ohne")
             ohne = set(roh)
         else:
-            ohne = vorlieben.lade()
+            # Ohne die Pflicht-Tags der IT: der Hinweis nannte sie sonst als
+            # Klartext, obwohl sie maskiert werden (Durchsicht 8.12.2026, D6).
+            ohne = vorlieben.lade() - z.vorgaben.pflicht_tags
             gespeichert = True
             if ohne:
                 hinweise.append(hinweis(
@@ -195,6 +193,17 @@ def registriere(app: Flask, z: Zustand, _durchlauf: Callable[..., dict]) -> None
                     "Aus den gespeicherten Vorlieben im Klartext: "
                     + ", ".join(sorted(ohne)),
                     tags=", ".join(sorted(ohne))))
+
+        # Pflicht-Tags der IT (seit 2.9.0): ausdruecklich verlangt ist es eine
+        # Absage, aus den gespeicherten Vorlieben faellt der Tag still weg
+        # (er stammt aus der Zeit vor der Vorgabe, `/api/vorlieben` zeigt ihn
+        # schon nicht mehr).
+        gesperrt = ohne & z.vorgaben.pflicht_tags
+        if gesperrt and not gespeichert:
+            return fehler(f"Von der IT vorgegeben, nie Klartext: {sorted(gesperrt)}",
+                          schluessel="vorgabe_pflicht_tag",
+                          tags=", ".join(sorted(gesperrt)))
+        ohne -= gesperrt
 
         bekannt = {t.tag for t in z.pack.get_tags()}
         unbekannt = sorted(ohne - bekannt)
@@ -279,7 +288,7 @@ def registriere(app: Flask, z: Zustand, _durchlauf: Callable[..., dict]) -> None
         fehlend = sorted({p for p in gefunden if p not in wb})
         ersetzt = sum(1 for p in gefunden if p in wb)
 
-        hinweise = []
+        hinweise: list[Hinweis] = []
         # Ein umgeschriebener Platzhalter unterscheidet sich meist nur in der
         # Gross-/Kleinschreibung — `[NAME_1]` statt `[Name_1]`. Das hier still
         # zu beheben waere falsch: dann ersetzt der Server etwas, das so nie
@@ -295,9 +304,10 @@ def registriere(app: Flask, z: Zustand, _durchlauf: Callable[..., dict]) -> None
                     f"Schreibweise. Nicht ersetzt.",
                     platzhalter=p, treffer=treffer))
 
-        return jsonify({
+        antwort: ZurueckAntwort = {
             "text": restore(text, wb),
             "ersetzt": ersetzt,
             "nicht_gefunden": fehlend,
             "hinweise": hinweise,
-        })
+        }
+        return jsonify(antwort)

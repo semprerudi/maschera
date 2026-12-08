@@ -5,23 +5,28 @@ Seit 2.7.0 eine eigene Datei, vorher in `serve.baue()` (Gesamtanalyse G3).
 """
 from __future__ import annotations
 
-import tempfile
 from pathlib import Path
 
 from flask import Flask, jsonify, request
 
 from core import einstellungen, pfade, user_rules, vorlagen, vorlieben
-from dienst_antworten import abgelehnt, begruendet, fehler, json_objekt, warnung
-from dienst_hilfen import (_lies_roh,
+from app.dienst_antworten import abgelehnt, begruendet, fehler, json_objekt, warnung
+from app.dienst_hilfen import (_lies_roh,
                            kurzpfad, wahrheitswert)
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from flask.typing import ResponseReturnValue
-    from serve import Zustand
+    from app.serve import Zustand
 
 
 def registriere(app: Flask, z: Zustand) -> None:
+    def _feste_dienste() -> dict[str, Any]:
+        """Die Dienste der IT, wenn sie welche vorgibt; sonst nichts."""
+        if z.vorgaben.dienste is None:
+            return {"dienste_fest": False}
+        return {"dienste": z.vorgaben.dienste, "dienste_fest": True}
+
     # -- Eigene Regeln ------------------------------------------------------
 
     @app.get("/api/regeln")
@@ -33,6 +38,7 @@ def registriere(app: Flask, z: Zustand) -> None:
         altlasten: set = set()
         try:
             regeln = user_rules.lade(z.regeln_pfad, z.pack, altlasten)
+            user_rules.gegen_zentral(regeln, list(z.vorgaben.regeln))
         except SystemExit as e:
             # Ein Fehler in einer Antwort mit Kennung 200: die gespeicherte
             # Regeldatei ist kaputt, der ROHTEXT wird trotzdem geliefert, damit die
@@ -64,6 +70,12 @@ def registriere(app: Flask, z: Zustand) -> None:
                  "stufe": r.recognizer.stage}
                 for r in regeln
             ],
+            # Die Regeln der IT, damit eine Kollision vermeidbar ist (B2).
+            "zentral": [
+                {"id": r.id, "bezeichnung": r.bezeichnung,
+                 "platzhalter": r.platzhalter}
+                for r in z.vorgaben.regeln
+            ],
             # «Veraltet» und nicht «deutsch»: in `altlasten` steht auch `stage`, und
             # `stage` ist kein deutscher Schluessel.
             **(warnung(
@@ -90,25 +102,29 @@ def registriere(app: Flask, z: Zustand) -> None:
         # weiteren Lauf lahm — und zwar erst beim naechsten Dokument, nicht
         # beim Speichern. Geprueft wird gegen dieselbe Funktion, die spaeter
         # laedt, nicht gegen eine zweite Fassung davon.
-        with tempfile.TemporaryDirectory() as ordner:
-            probe = Path(ordner) / "regeln.yaml"
-            probe.write_text(roh, encoding="utf-8")
-            try:
-                geprueft = user_rules.lade(probe, z.pack)
-            except SystemExit as e:
-                return begruendet(e, "Regeln abgelehnt",
-                                  schluessel="regeln_abgelehnt")
-            except Exception as e:  # noqa: BLE001
-                return begruendet(e, "Regeln nicht lesbar",
-                                  schluessel="regeln_unlesbar")
+        # Aus dem Text, nicht ueber eine temporaere Datei (seit 2.9.0, wie
+        # die Dokumente in O8-G5): Regeln koennen Namen tragen.
+        try:
+            geprueft = user_rules.lade_text(roh, z.pack)
+            user_rules.gegen_zentral(geprueft, list(z.vorgaben.regeln))
+        except SystemExit as e:
+            return begruendet(e, "Regeln abgelehnt",
+                              schluessel="regeln_abgelehnt")
+        except Exception as e:  # noqa: BLE001
+            return begruendet(e, "Regeln nicht lesbar",
+                              schluessel="regeln_unlesbar")
 
         pfad = Path(z.regeln_pfad) if z.regeln_pfad else user_rules.vorgabe()
         pfade.schreibe_privat(pfad, roh)
         return jsonify({
             "pfad": kurzpfad(pfad),
             "regeln": len(geprueft),
+            # Die Zahl steht in der Meldung (Issue #24): «Gespeichert» allein
+            # sagte nicht, ob ueberhaupt eine Regel erkannt wurde.
             **warnung(schluessel="regeln_gespeichert",
-                      text="Gespeichert. Das Messergebnis ändert sich damit."),
+                      text=f"Gespeichert, {len(geprueft)} Regeln geladen. "
+                           "Das Messergebnis ändert sich damit.",
+                      anzahl=len(geprueft)),
         })
 
     # -- Klartext-Vorlieben -------------------------------------------------
@@ -126,10 +142,15 @@ def registriere(app: Flask, z: Zustand) -> None:
         # gemeldet, nicht stillschweigend gefiltert.
         bekannt = {t.tag for t in z.pack.get_tags()}
         unbekannt = sorted(gesetzt - bekannt)
+        # Pflicht-Tags der IT (seit 2.9.0) gelten nie als Klartext, auch wenn
+        # sie aus der Zeit davor noch in der Datei stehen.
+        pflicht = z.vorgaben.pflicht_tags
+        gesetzt -= pflicht
         return jsonify({
             "klartext": sorted(gesetzt),
             "bspd": sorted(gesetzt & bspd),
             "unbekannt": unbekannt,
+            "pflicht": sorted(pflicht),
             "kaputt": vorlieben.kaputt(),
             "pfad": kurzpfad(vorlieben.pfad()),
             **warnung(schluessel="klartext_gelesen",
@@ -144,6 +165,12 @@ def registriere(app: Flask, z: Zustand) -> None:
                                             for t in roh):
             return fehler("Feld `klartext` fehlt oder ist keine Tagliste.",
                           schluessel="feld_klartext")
+
+        gesperrt = sorted(set(roh) & z.vorgaben.pflicht_tags)
+        if gesperrt:
+            return fehler(f"Von der IT vorgegeben, nie Klartext: {gesperrt}",
+                          schluessel="vorgabe_pflicht_tag",
+                          tags=", ".join(gesperrt))
 
         # Geprueft wird gegen dieselbe Funktion, die spaeter laedt —
         # `vorlieben.speichere` ruft `vorlieben.pruefe`. Unbekannte Tags werden
@@ -163,11 +190,12 @@ def registriere(app: Flask, z: Zustand) -> None:
             return begruendet(e, "Nicht gespeichert",
                               schluessel="nicht_gespeichert")
 
-        gesetzt = vorlieben.lade()
+        gesetzt = vorlieben.lade() - z.vorgaben.pflicht_tags
         bspd = {t.tag for t in z.pack.get_tags() if t.bspd}
         return jsonify({
             "klartext": sorted(gesetzt),
             "bspd": sorted(gesetzt & bspd),
+            "pflicht": sorted(z.vorgaben.pflicht_tags),
             "pfad": kurzpfad(vorlieben.pfad()),
             **warnung(schluessel="klartext_gespeichert",
                       text="Gespeichert. Diese Tags bleiben dauerhaft im "
@@ -219,19 +247,28 @@ def registriere(app: Flask, z: Zustand) -> None:
 
     @app.get("/api/einstellungen")
     def einstellungen_lesen() -> ResponseReturnValue:
-        return jsonify({**einstellungen.lade(),
+        return jsonify({**einstellungen.lade(), **_feste_dienste(),
                         "kaputt": einstellungen.kaputt(),
                         "pfad": kurzpfad(einstellungen.pfad())})
 
     @app.put("/api/einstellungen")
     def einstellungen_schreiben() -> ResponseReturnValue:
+        # Dienste der IT (seit 2.9.0) setzt `_feste_dienste()` beim Lesen und
+        # in der Antwort durch. Die Oberflaeche kennt dann nur die Liste der
+        # IT und schickt sie zurueck; gespeichert bleiben deshalb die eigenen,
+        # die schon in der Datei stehen. Hebt die IT die Vorgabe auf, hat der
+        # Benutzer sie wieder, statt der Liste der IT.
+        roh = request.get_json(silent=True)
+        if z.vorgaben.dienste is not None and isinstance(roh, dict):
+            roh = {**roh, "dienste": einstellungen.lade()["dienste"]}
         try:
-            sauber = einstellungen.speichere(request.get_json(silent=True))
+            sauber = einstellungen.speichere(roh)
         except einstellungen.Abgelehnt as e:
             return abgelehnt(e)
         except OSError as e:
             return begruendet(e, "Nicht gespeichert",
                               schluessel="nicht_gespeichert")
-        return jsonify({**sauber, "pfad": kurzpfad(einstellungen.pfad()),
+        return jsonify({**sauber, **_feste_dienste(),
+                        "pfad": kurzpfad(einstellungen.pfad()),
                         **warnung(schluessel="einstellungen_gespeichert",
                                   text="Gespeichert.")})

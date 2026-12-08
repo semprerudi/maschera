@@ -245,12 +245,34 @@ _r7 = _lade6("rules:\n  - id: wl\n    type: wordlist\n    words: ['Dr.', 'C++', 
 _t7 = "Kontakt: Dr. Meier kennt C++, Seerosen und die Seerose."
 _g7 = [_t7[s.start:s.end] for s in user_rules.erkenne(_t7, _r7)]
 check(_g7 == ["Dr.", "C++", "Seerose"], f"Wortliste: {_g7}")
-for _y7 in ("- a\n- b\n", "rules: 5\n"):
+# Issue #24 (8.12.2026): eine Datei in einem anderen Format (`patterns:`)
+# ergab still null Regeln, und die Oberflaeche meldete «Gespeichert».
+for _y7 in ("- a\n- b\n", "rules: 5\n",
+            "schema_version: 1\npatterns:\n  X:\n    tag: ORG\n    pattern: Appenzeller\n",
+            # Auch neben gueltigen Regeln: der fremde Teil fiel still weg (B4).
+            "rules:\n  - id: akte\n    type: regex\n    pattern: 'AK-[0-9]{4}'\n"
+            "patterns:\n  - id: dossier\n    regex: 'DS-[0-9]{4}'\n"):
     _e7 = _lade6(_y7)
     check(getattr(_e7, "schluessel", None) == "regeln_form",
           f"{_y7!r} still als leere Regeln gelesen: {_e7!r}")
+for _y7 in ("version: 1\n", "version: 1\nrules: []\n", "version: 1\nregeln: []\n"):
+    check(isinstance(_lade6(_y7), list), f"{_y7!r} ist gueltig und leer, wurde abgewiesen")
+# Gegen die Regeln der IT (B2, B3): gleiche Kennung, gleicher Platzhalter.
+_z7 = _lade6("rules:\n  - id: kunde\n    type: regex\n    pattern: 'KD-[0-9]{6}'\n    placeholder: Kunde\n")
+for _y7, _s7 in (
+        ("rules:\n  - id: kunde\n    type: regex\n    pattern: 'AK-[0-9]{4}'\n    placeholder: Akte\n",
+         "regeln_kennung_zentral"),
+        ("rules:\n  - id: projekt\n    type: regex\n    pattern: 'PR-[0-9]{4}'\n    placeholder: KUNDE\n",
+         "regel_platzhalter_zentral")):
+    try:
+        user_rules.gegen_zentral(_lade6(_y7), _z7)
+        check(False, f"Kollision mit der IT angenommen: {_s7}")
+    except SystemExit as _e:
+        check(getattr(_e, "schluessel", None) == _s7, f"falscher Grund: {_e!r}")
+user_rules.gegen_zentral(_lade6("rules:\n  - id: akte\n    type: regex\n    pattern: 'AK-[0-9]{4}'\n"), _z7)
 if not failures:
-    print("   OK   «Dr.» und «C++» treffen, «Seerosen» nicht; Liste statt Objekt abgewiesen")
+    print("   OK   «Dr.» und «C++» treffen, «Seerosen» nicht; Liste statt Objekt und fremdes Format abgewiesen, "
+          "auch neben Regeln; Kennung und Platzhalter der IT abgewiesen")
 
 print("\n8. Gegenpruefung 28.11.2026: Wertformen, Grossschreibung, not_after, Backtracking, Typen")
 def _f8(yaml_text, text):

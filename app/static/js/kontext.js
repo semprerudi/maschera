@@ -685,6 +685,8 @@ function wertMaskieren(wert, tag) {
 
 /* Das Tag einer bestehenden Maske wechseln. */
 function tagWechseln(ph, neuTag) {
+  // Pflicht-Tag der IT nur in einen anderen Pflicht-Tag (D3).
+  if (istPflicht(ph) && !istPflicht(`[${neuTag}_1]`)) return false;
   const wb = (z.antwort && z.antwort.woerterbuch) || {};
   const wert = wb[ph];
   if (wert === undefined) return false;
@@ -731,6 +733,10 @@ function zeichneKontext(x, y, lage, lageBehalten) {
     kreuz.append(zeichenSinnbild("schliessen", KNOPFBILDER));
     weg.classList.add("mit-kreuz");
     weg.append(kreuz, document.createTextNode(st.maskeWeg));
+    if (istPflicht(lage.ph)) {
+      weg.disabled = true;
+      weg.title = t().pflichtHinweis;
+    }
     weg.addEventListener("click", () => handlungEntfernen(lage));
   }
 
@@ -762,6 +768,11 @@ function zeichneKontext(x, y, lage, lageBehalten) {
     if (meta.aktion && meta.aktion !== "mask") {
       b.disabled = true;
       b.title = st.starrHinweis;
+    } else if (lage.ph && istPflicht(lage.ph) && !istPflicht(`[${tag}_1]`)) {
+      // Ein Pflicht-Platzhalter wird kein freier Tag: danach waere
+      // «Entfernen» offen (Durchsicht 8.12.2026, D3).
+      b.disabled = true;
+      b.title = st.pflichtHinweis;
     } else {
       b.addEventListener("click", () => handlungTag(lage, tag, meta));
     }
@@ -924,7 +935,19 @@ function zeichneKontext(x, y, lage, lageBehalten) {
   }
 }
 
+/* Pflicht-Tag der IT (seit 2.9.0): die Maske bleibt, auch von Hand. Der
+ * Knopf «Entfernen» hob sie sonst ohne Rueckfrage auf, obwohl Einstellungen
+ * und Server sie sperren (Gegenpruefung 8.12.2026, B10). */
+function istPflicht(ph) {
+  const liste = vorgaben().pflicht_tags || [];
+  return liste.includes(typOf(ph));
+}
+
 async function handlungEntfernen(lage) {
+  if (istPflicht(lage.ph)) {
+    kontextSchliessen();
+    return;
+  }
   const meta = z.tags[typOf(lage.ph)] || {};
   // Bei besonders schuetzenswerten Daten nachfragen. Der Server verlangt
   // dieselbe Bestaetigung fuer `ohne` und die Vorlieben — von Hand darf sie
@@ -1117,6 +1140,10 @@ function zeichneVokabular() {
     weg.append(zeichenSinnbild("schliessen", KNOPFBILDER));
     // Ueber denselben Weg wie das Kontextmenue: bei besonders
     // schuetzenswerten Daten mit Rueckfrage (Gegenpruefung 28.11.2026).
+    if (istPflicht(ph)) {
+      weg.disabled = true;
+      weg.title = t().pflichtHinweis;
+    }
     weg.addEventListener("click", () => { handlungEntfernen({ ph: ph }); });
     td4.append(weg);
 
@@ -1393,6 +1420,35 @@ function zeichneBeschriftung() {
   $("regeln-speichern-text").textContent = s.regelnSpeichern;
   $("einpflegen04-text").textContent = s.einpflegen04;
   $("antwort04").placeholder = s.antwortPlatz;
+  $("einst-dienste-fest").textContent = s.dienstFest;
+  zeichneVorgabeHinweis();
+}
+
+/* Der Hinweis der IT (seit 2.9.0) steht in Bereich 01 ueber dem
+ * Warnbereich, also auch ueber der Warnung «ohne Modell». Neu gezeichnet bei jedem
+ * Sprachwechsel: der Satz kommt je Sprache aus `vorgaben.json`, sonst
+ * englisch, sonst deutsch. Nur `textContent` und ein echter Verweis; die
+ * Adresse hat der Server auf `https` geprueft.
+ */
+function zeichneVorgabeHinweis() {
+  const b = $("vorgabe-hinweis");
+  b.replaceChildren();
+  const v = vorgaben();
+  const h = v.hinweis || {};
+  const satz = h[z.sprache] || h.en || h.de || Object.values(h)[0] || "";
+  b.hidden = !satz;
+  if (!satz) return;
+  b.append(zeichenSinnbild("notiz", MENUEBILDER));
+  const text = el("p", null);
+  text.append(el("strong", null, t().vorgabeIt), document.createTextNode(" " + satz));
+  if (v.hinweis_link) {
+    const a = el("a", null, t().vorgabeMehr);
+    a.href = v.hinweis_link;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    text.append(document.createTextNode(" "), a);
+  }
+  b.append(text);
 }
 
 /* Was hinausgeht, wird hier gebaut und angezeigt — nicht erst beim

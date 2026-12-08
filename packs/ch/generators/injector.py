@@ -1083,7 +1083,7 @@ def generate(n: int, seed: int = 0, lang: str | None = None,
     global _rauschrate
     _rauschrate = rauschen
     setze_zone(zone)
-    rng = random.Random(seed)
+    rng = random.Random(seed)  # noqa: S311 (Trainingsdaten, reproduzierbar, keine Kryptographie)
     templates = load_templates(lang)
     if not templates:
         raise SystemExit("keine Vorlagen gefunden")

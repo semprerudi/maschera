@@ -12,7 +12,7 @@ import re
 import zlib
 from pathlib import Path
 
-from core.hinweise import Abbruch, hinweis
+from core.hinweise import Abbruch, Hinweis, hinweis
 from core.dokumente.gemeinsam import TEIL_NAMEN
 
 
@@ -69,7 +69,7 @@ def _docx_zu_tief() -> Abbruch:
                    f"verschachtelt", schluessel="docx_tief", tiefe=DOCX_TIEFE)
 
 
-def _docx_suche(e: Any, ziele: set, w: str = W) -> Iterator[Any]:
+def _docx_suche(e: Any, ziele: set[str], w: str = W) -> Iterator[Any]:
     """Elemente mit einem Tag aus `ziele` unter `e`, in Dokumentreihenfolge.
 
     Steigt durch Huellen hinab (`w:sdt`, `w:customXml`, Aenderungsmarken …),
@@ -100,7 +100,7 @@ _UMBRUCH_ANDERS = ("{http://schemas.openxmlformats.org/drawingml/2006/main}br",
                    "{http://purl.oclc.org/ooxml/drawingml/main}br")
 
 
-def _docx_absatz(p: Any, w: str = W, gesehen: set | None = None) -> str:
+def _docx_absatz(p: Any, w: str = W, gesehen: set[str] | None = None) -> str:
     """Ein `<w:p>` zu Text. Laeufe zusammenziehen, Umbrueche behalten.
 
     Word zerlegt einen Satz in beliebig viele `<w:r>`, sobald sich die
@@ -166,7 +166,7 @@ def _docx_absatz(p: Any, w: str = W, gesehen: set | None = None) -> str:
     return re.sub(r"\n{2,}", "\n", "".join(stueck)).strip("\n")
 
 
-def _docx_tabelle(tbl: Any, w: str, zeilen: list[str], gesehen: set,
+def _docx_tabelle(tbl: Any, w: str, zeilen: list[str], gesehen: set[str],
                   tiefe: int = 0) -> None:
     """Eine Tabelle zeilenweise, Zellen mit Tabulator.
 
@@ -193,13 +193,23 @@ def _docx_tabelle(tbl: Any, w: str, zeilen: list[str], gesehen: set,
             _docx_tabelle(t, w, zeilen, gesehen, tiefe + 1)
 
 
-def docx_zu_text(pfad: Path) -> tuple[str, list[dict]]:
+def docx_zu_text(pfad: Path | bytes, name: str = "eingabe.docx"
+                 ) -> tuple[str, list[Hinweis]]:
+    """Word zu Text. `pfad` darf der Inhalt selbst sein (seit 2.9.0, O8-G5);
+    `name` steht dann in den Meldungen."""
     import xml.etree.ElementTree as ET
     import zipfile
 
-    hinweise: list[dict] = []
+    hinweise: list[Hinweis] = []
+    anzeige = name if isinstance(pfad, bytes) else pfad.name
+
+    def zip_oeffnen() -> zipfile.ZipFile:
+        # Jedes Mal frisch: aus dem Speicher (seit 2.9.0) oder vom Pfad.
+        import io
+        return zipfile.ZipFile(io.BytesIO(pfad) if isinstance(pfad, bytes)
+                               else pfad)
     try:
-        with zipfile.ZipFile(pfad) as z:
+        with zip_oeffnen() as z:
             alle_namen = z.namelist()
             namen = set(alle_namen)
             # Zwei Eintraege mit demselben Namen: `zipfile` liest den letzten,
@@ -209,7 +219,7 @@ def docx_zu_text(pfad: Path) -> tuple[str, list[dict]]:
             # und `word/Document.xml` neben dem Koeder kam sonst durch.
             if [n.lower() for n in alle_namen].count("word/document.xml") > 1:
                 raise Abbruch(
-                    f"word/document.xml steht zweimal im ZIP: {pfad.name}",
+                    f"word/document.xml steht zweimal im ZIP: {anzeige}",
                     schluessel="docx_kaputt")
             # Der echte Name, ohne Ruecksicht auf die Schreibweise: ein
             # einziges `word/Document.xml` ist gueltig und wurde vorher als
@@ -225,7 +235,7 @@ def docx_zu_text(pfad: Path) -> tuple[str, list[dict]]:
             if gross > DOCX_HOECHSTENS:
                 raise Abbruch(
                     f"word/document.xml waere {gross / 1e6:.0f} MB gross: "
-                    f"{pfad.name}\n"
+                    f"{anzeige}\n"
                     f"  Hoechstens {DOCX_HOECHSTENS // 1_000_000} MB werden "
                     f"ausgepackt. Ein Dokument dieser Groesse gibt es nicht; "
                     f"ein ZIP, das es behauptet, schon.",
@@ -250,22 +260,25 @@ def docx_zu_text(pfad: Path) -> tuple[str, list[dict]]:
             if len(roh) > DOCX_HOECHSTENS:
                 raise Abbruch(
                     f"word/document.xml ist groesser als "
-                    f"{DOCX_HOECHSTENS // 1_000_000} MB: {pfad.name}\n"
+                    f"{DOCX_HOECHSTENS // 1_000_000} MB: {anzeige}\n"
                     f"  Das ZIP kuendigt weniger an, als es enthaelt.",
                     schluessel="docx_zu_gross", mb=f">{DOCX_HOECHSTENS // 1_000_000}",
                     hoechstens=DOCX_HOECHSTENS // 1_000_000)
     # Auch verschluesselt (RuntimeError), mit kaputtem Strom (zlib.error,
     # EOFError) oder unbekannter Kompression (NotImplementedError): sonst ein
     # Absturz statt einer Absage (Gegenpruefung 28.11.2026).
+    # `ValueError` seit 2.9.0: ein Eintragsname mit UTF-8-Kennung, aber
+    # ungueltigen Bytes, wirft `UnicodeDecodeError` (gefunden mit
+    # tools/fuzz_leser.py).
     except (zipfile.BadZipFile, RuntimeError, zlib.error, NotImplementedError,
-            EOFError):
+            EOFError, ValueError):
         raise Abbruch(
-            f"Keine lesbare .docx-Datei: {pfad.name}\n"
+            f"Keine lesbare .docx-Datei: {anzeige}\n"
             "  Aeltere .doc sind ein anderes, binaeres Format.",
             schluessel="docx_kaputt")
     except KeyError:
         raise Abbruch(
-            f"ZIP ohne word/document.xml: {pfad.name}\n"
+            f"ZIP ohne word/document.xml: {anzeige}\n"
             "  Vermutlich .odt, .pptx oder .xlsx mit falscher Endung.",
             schluessel="docx_ohne_dokument")
 
@@ -285,7 +298,7 @@ def docx_zu_text(pfad: Path) -> tuple[str, list[dict]]:
     # sind zwei Zeilen die bessere Wahl.
     if _DTD.search(roh.replace(b"\0", b"")):
         raise Abbruch(
-            f"word/document.xml erklaert eine DTD: {pfad.name}\n"
+            f"word/document.xml erklaert eine DTD: {anzeige}\n"
             "  OOXML kennt keine; ein solcher Teil wird nicht gelesen.",
             schluessel="docx_dtd")
 
@@ -295,10 +308,10 @@ def docx_zu_text(pfad: Path) -> tuple[str, list[dict]]:
     # `LookupError` kommen, wenn der Teil eine Kodierung ankuendigt, die der
     # Parser nicht kann (etwa `utf-16-be` ohne BOM) oder die es nicht gibt.
     try:
-        wurzel = ET.fromstring(roh)
+        wurzel = ET.fromstring(roh)  # noqa: S314 (DTD und Entities oben abgewiesen)
     except (ET.ParseError, ValueError, LookupError):
         raise Abbruch(
-            f"word/document.xml ist kein lesbares XML: {pfad.name}",
+            f"word/document.xml ist kein lesbares XML: {anzeige}",
             schluessel="docx_xml")
     w = W_STRICT if wurzel.tag.startswith(W_STRICT) else W
     koerper = wurzel.find(w + "body")
@@ -324,7 +337,7 @@ def docx_zu_text(pfad: Path) -> tuple[str, list[dict]]:
     text = "\n".join(zeilen)
     if len(text) > DOCX_HOECHSTENS:
         raise Abbruch(f"Text des Dokuments groesser als "
-                      f"{DOCX_HOECHSTENS // 1_000_000} MB: {pfad.name}",
+                      f"{DOCX_HOECHSTENS // 1_000_000} MB: {anzeige}",
                       schluessel="docx_zu_gross",
                       mb=f">{DOCX_HOECHSTENS // 1_000_000}",
                       hoechstens=DOCX_HOECHSTENS // 1_000_000)
@@ -386,7 +399,7 @@ def docx_zu_text(pfad: Path) -> tuple[str, list[dict]]:
         if echt is None:
             return ""
         try:
-            with zipfile.ZipFile(pfad) as z, z.open(echt) as f:
+            with zip_oeffnen() as z, z.open(echt) as f:
                 roh = f.read(1 << 20)
         except Exception:  # noqa: BLE001
             # Der Teil ist da, laesst sich aber nicht lesen (kaputter Eintrag,

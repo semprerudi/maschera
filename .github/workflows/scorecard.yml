@@ -1,0 +1,42 @@
+# OpenSSF Scorecard (Strategiebericht S6): bewertet die Lieferkette des
+# Repositorys (festgenagelte Actions, Rechte, Regelsatz, Signaturen) und
+# zeigt das Ergebnis als Abzeichen im README und unter Security.
+#
+# Wochentlich, bei jedem Push auf main und wenn sich der Regelsatz aendert.
+# Oben nur `contents: read`; der eine Job darf zusaetzlich Befunde nach
+# Security hochladen (`security-events`) und das Ergebnis mit einem
+# kurzlebigen OIDC-Ausweis bei OpenSSF veroeffentlichen (`id-token`). Kein
+# Geheimnis, keine Schreibrechte am Code. Jede Action auf einen Commit
+# festgenagelt; Scorecard verlangt fuer `publish_results` genau diese Form.
+name: Scorecard
+on:
+  branch_protection_rule:
+  schedule:
+    - cron: "17 5 * * 1"
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  analyse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5  # v2.6.0
+        with:
+          results_file: results.sarif
+          results_format: sarif
+          publish_results: true
+      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934  # v4.39.5
+        with:
+          sarif_file: results.sarif

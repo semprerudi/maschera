@@ -8,6 +8,8 @@ wuerde beim naechsten Umzug vergessen.
 from __future__ import annotations
 
 import os
+import re
+from contextvars import ContextVar, Token
 from pathlib import Path
 
 NAME = "maschera"
@@ -36,8 +38,66 @@ def _basis() -> Path:
     return Path.home() / ".config"
 
 
+# ---------------------------------------------------------------------------
+# Benutzer im Serverbetrieb (seit 2.9.0, Firmenfassung)
+# ---------------------------------------------------------------------------
+#
+# Auf einem Server teilten sich bis 2.8 alle Anwender EINEN Ordner: jeder sah
+# die Vorlagen der anderen und aenderte ihre Regeln und Vorlieben mit. Seit
+# 2.9.0 setzt der Dienst je Anfrage den Benutzer, den der Anmelde-Proxy in
+# einer Kopfzeile nennt (`app/dienst_waechter.py`), und `konfig()` zeigt dann
+# in dessen eigenen Ordner. Eine Kontextvariable und kein Parameter: so
+# gilt es fuer jede Einstellungsart, auch fuer die naechste, ohne dass ein
+# Modul davon wissen muss. Ohne Benutzer (Fenster, Kommandozeile, Server
+# ohne Proxy-Kopfzeile) bleibt alles wie vorher.
+
+_BENUTZER: ContextVar[str | None] = ContextVar("maschera_benutzer",
+                                                default=None)
+BENUTZER_ORDNER = "benutzer"
+# Lesbar, wenn der Name nur aus diesen Zeichen besteht: die IT soll den
+# Ordner eines Austretenden finden. Beginnt nie mit `_`, deshalb kann ein
+# lesbarer Name nie wie ein Pruefsummen-Name aussehen.
+_LESBAR = re.compile(r"[a-z0-9][a-z0-9._@-]{0,99}")
+
+
+def benutzer() -> str | None:
+    """Der Benutzer dieser Anfrage, oder None."""
+    return _BENUTZER.get()
+
+
+def benutzer_setzen(name: str | None) -> Token[str | None]:
+    """Den Benutzer fuer diese Anfrage setzen; zurueck mit `benutzer_zurueck`."""
+    return _BENUTZER.set(name)
+
+
+def benutzer_zurueck(marke: Token[str | None]) -> None:
+    _BENUTZER.reset(marke)
+
+
+def ordnername(name: str) -> str:
+    """Der Ordnername eines Benutzers: lesbar, wenn sicher, sonst Pruefsumme.
+
+    Klein geschrieben, weil Anmeldedienste dieselbe Person mal so, mal so
+    schreiben (`Anna.Muster@firma.ch`). Alles andere, auch `..`, ein
+    Schraegstrich oder ein Steuerzeichen, wird zu `_` und 40 Hexziffern:
+    kein Name kann aus seinem Ordner hinausfuehren.
+    """
+    import hashlib
+    klein = name.strip().lower()
+    if _LESBAR.fullmatch(klein) and ".." not in klein:
+        return klein
+    return "_" + hashlib.sha256(klein.encode("utf-8")).hexdigest()[:40]
+
+
 def konfig(datei: str) -> Path:
-    """Der Ort einer Einstellungsdatei des Anwenders."""
+    """Der Ort einer Einstellungsdatei des Anwenders.
+
+    Mit gesetztem Benutzer (Serverbetrieb hinter einem Anmelde-Proxy) liegt
+    sie in `benutzer/<name>/` unter demselben Ordner.
+    """
+    wer = _BENUTZER.get()
+    if wer is not None:
+        return _basis() / NAME / BENUTZER_ORDNER / ordnername(wer) / datei
     return _basis() / NAME / datei
 
 
@@ -55,6 +115,12 @@ def schreibe_privat(pfad: Path, text: str) -> None:
     ordner = pfad.parent
     ordner.mkdir(parents=True, exist_ok=True)
     if not WINDOWS and ordner.name == NAME:
+        ordner.chmod(0o700)
+    # Der Ordner eines Benutzers und der Sammelordner darueber ebenso: ein
+    # Konto auf dem Server soll die Vorlagen nicht lesen koennen.
+    if (not WINDOWS and ordner.parent.name == BENUTZER_ORDNER
+            and ordner.parent.parent.name == NAME):
+        ordner.parent.chmod(0o700)
         ordner.chmod(0o700)
     # Atomar: erst eine Ersatzdatei daneben, dann auswechseln. Bricht der
     # Vorgang ab (Platte voll, Absturz), bleibt die alte Datei ganz statt

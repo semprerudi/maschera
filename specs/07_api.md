@@ -65,6 +65,65 @@ einem Reverse Proxy kommt dessen Name in **`MASCHERA_WIRT`** dazu;
 `0.0.0.0` ist seit 2.8.0 nicht mehr erlaubt: unter Linux und macOS erreichte eine fremde
 Webseite den lokalen Dienst über diese Adresse.
 
+## Benutzer hinter einem Anmelde-Proxy (seit 2.9.0)
+
+Bis 2.8 teilten sich alle Anwender eines Servers einen Ordner: jeder sah die Vorlagen der
+anderen und änderte ihre Regeln und Klartext-Vorlieben mit. Mit
+**`MASCHERA_BENUTZER_KOPF`** (etwa `X-Forwarded-User`) nennt der Betreiber die Kopfzeile,
+in der sein Anmelde-Proxy den Benutzernamen weiterreicht. Dann gilt:
+
+- Vorlagen, Regeln, Klartext-Vorlieben und Einstellungen liegen je Benutzer in
+  `~/.config/maschera/benutzer/<name>/`, der Sammelordner und jeder Benutzerordner mit 0700.
+- `<name>` ist der Name klein geschrieben, wenn er nur aus `a-z`, `0-9`, `.`, `_`, `@`
+  und `-` besteht (höchstens 100 Zeichen, ohne `..`); sonst `_` und 40 Hexziffern seiner
+  Prüfsumme. Kein Name führt aus dem Ordner hinaus.
+- Fehlt die Kopfzeile, ist sie leer, länger als 200 Zeichen oder trägt sie ein
+  Steuerzeichen, antwortet **jede** Anfrage mit **403** und `benutzer_fehlt`. Es gibt
+  keinen Rückfall auf den gemeinsamen Ordner: ein falsch eingerichteter Proxy fiele sonst
+  nicht auf.
+- Ein fester Regelpfad (`--regeln`, `MASCHERA_REGELN`) zusammen mit der Variablen bricht
+  den Start ab (`benutzer_regeln_fest`): er gälte für alle.
+
+Ohne die Variable bleibt alles wie bis 2.8. Die Kopfzeile ist nur so vertrauenswürdig wie
+der Weg zum Dienst: der Proxy setzt sie selbst und überschreibt eine mitgeschickte, und
+der Dienst ist nur über ihn erreichbar (`127.0.0.1:4141`). Prüfung: T-API-44.
+
+## Zentrale Vorgaben der IT (seit 2.9.0)
+
+Die IT legt einen Ordner fest, den Benutzer nicht ändern können: `MASCHERA_VORGABEN`,
+sonst der Systemort (`/etc/maschera`, Windows `%ProgramData%\MASCHERA`, macOS
+`/Library/Application Support/MASCHERA`). Darin `vorgaben.json` und, wenn gewünscht,
+`regeln.yaml` im Format der eigenen Regeln.
+
+```jsonc
+{ "update_suche": false,
+  "pflicht_tags": ["FULLNAME", "GIVENNAME", "AHVN13", "IBAN"],
+  "hinweis": { "de": "Bitte die KI-Weisung beachten.", "en": "Please follow the AI policy." },
+  "hinweis_link": "https://intranet.firma.ch/ki-weisung",
+  "dienste": [ { "id": "copilot", "name": "Copilot",
+                 "url": "https://copilot.firma.ch" } ] }
+```
+
+| Feld | Wirkung |
+|---|---|
+| `update_suche` | `false`: `POST /api/neueste` antwortet 403 `vorgabe_update_aus`, ohne zu fragen |
+| `pflicht_tags` | nie Klartext. In `ohne` ausdrücklich verlangt: 400 `vorgabe_pflicht_tag`; aus gespeicherten Vorlieben fällt der Tag still weg; `PUT /api/vorlieben` damit: 400. Nur Tags, die der Pack ersetzt (`mask`); ein Tag, den er nur markiert (`tag_only`, etwa CANTON), bricht den Start ab |
+| `hinweis`, `hinweis_link` | ein Satz je Sprache (höchstens 500 Zeichen) und eine `https`-Adresse, die die Oberfläche zeigt |
+| `dienste` | ersetzen beim Lesen die Dienste jedes Benutzers (`dienste_fest: true`); `PUT /api/einstellungen` speichert alles andere, die Dienste darin werden nicht übernommen: gespeichert bleiben die eigenen, und sie gelten wieder, wenn die IT die Vorgabe aufhebt |
+| `regeln.yaml` | gelten bei allen, auch mit `regeln: false`. Eine eigene Regel mit derselben Kennung oder demselben Platzhalter wird abgewiesen: beim Speichern 400 `regeln_kennung_zentral` bzw. `regel_platzhalter_zentral`, beim Maskieren und im Editor mit demselben Schlüssel, wenn die Datei älter ist als die Vorgabe. `GET /api/regeln` nennt die Regeln der IT in `zentral` (Kennung, Bezeichnung, Platzhalter) |
+
+Liegt am Systemort eine Vorgabe, gilt sie, auch wenn `MASCHERA_VORGABEN` anderswohin
+zeigt: auf einem Arbeitsplatz setzt der Benutzer die Variable selbst (Durchsicht
+8.12.2026, D4). Die Variable ist für den Container, wo es keinen Systemort gibt. Grenze:
+Im **Flatpak** ist `/etc` des Systems nicht sichtbar, Vorgaben unter `/etc/maschera`
+gelten dort nicht; für Organisationen sind Docker und die Pakete ohne Sandkasten gedacht.
+
+Gelesen wird beim Start. **Fehlerhaft heisst: der Start bricht ab** (`vorgaben_ungueltig`),
+mit dem Grund in der Startmeldung: eine unlesbare Datei, ein unbekanntes Feld, ein unbekannter
+Tag, ein Pflicht-Tag, den der Pack nie ersetzt, eine Adresse ohne `https`, eine ungültige Regel,
+ein gesetztes `MASCHERA_VORGABEN` ohne Ordner, ein Ordner, den der Dienst nicht lesen darf. Ohne Systemort und ohne Variable gibt es keine Vorgaben, wie bis 2.8. Prüfung:
+T-API-45.
+
 ## Fremde Webseiten schreiben nicht (seit 2.5.1)
 
 Ein `POST` oder `PUT`, dessen `Sec-Fetch-Site` weder `same-origin` noch `none`
@@ -85,8 +144,12 @@ den Schlüssel als Cookie `maschera_sitzung` (`HttpOnly`, `SameSite=Strict`); ei
 falscher Schlüssel setzt keines. Danach braucht **jede** Anfrage an `/api/`, auch
 `GET`, das Cookie oder die Kopfzeile `X-Maschera-Sitzung`, sonst **403** mit dem
 Schlüssel `sitzung_fehlt`. «Im Browser öffnen» geht im Fenster über die Brücke
-(`im_browser()`): Python öffnet den Browser mit dem Schlüssel, das Skript der Seite
-bekommt ihn nie zu sehen.
+(`im_browser()`): Python öffnet den Browser seit 2.9.0 mit einem **Einmal-Token**
+(`/?einmal=<token>`, eine Minute gültig, ein Aufruf, auch abgelaufen verbraucht), nie mit
+dem Schlüssel, denn die Adresse wird Argument eines Prozesses und stand so in der
+Prozessliste (O8-G3). Ein gültiges Token setzt das Cookie wie oben und leitet mit **303**
+auf `/` um, ein falsches setzt keines. Das Skript der Seite bekommt den Schlüssel nie zu
+sehen.
 
 Ohne Fenster (Server, `--im-browser`, `serve.py`, `oberflaeche.py`) gibt es keinen
 Schlüssel, und alles gilt wie oben. Grund: ein anderes Programm auf demselben Rechner
@@ -139,11 +202,12 @@ antwortet mit **400** und der Begründung des Lesers, nicht mit einem leeren
 `original`.
 
 ⚠️ **Dieselben Wachen wie am Dateizweig von `/api/anonymisieren`**, und
-zwar buchstäblich dieselbe Funktion, Formatliste, temporäres Verzeichnis,
+zwar buchstäblich dieselbe Funktion, Formatliste, Lesen aus dem Speicher,
 Mehrfachnachricht, die Meldungen des Lesers.
 
-⚠️ **Geschrieben wird nichts.** Die Datei liegt für die Dauer des Lesens in
-einem temporären Verzeichnis und ist danach weg.
+⚠️ **Geschrieben wird nichts.** Die Datei bleibt im Speicher, auch über 500 KB und auch
+für PDF, Word und `.mbox` (seit 2.9.0, T-API-43); bis 2.8 lag sie für die Dauer des Lesens
+in einem temporären Verzeichnis.
 
 Der Dateizweig von `/api/anonymisieren` bleibt, die Kommandozeile braucht
 ihn. Die Oberfläche geht ihn nicht.
@@ -347,6 +411,13 @@ Eigene Wörter und Muster (`~/.config/maschera/regeln.yaml`, Format in
 und die gelesenen Regeln. `PUT` prüft gegen dieselbe Funktion, die später
 lädt; abgelehnte Regeln lassen die bestehende Datei unberührt.
 
+Oben in der Datei stehen nur `version` und `rules`. Eine Datei in einem anderen
+Format (etwa `patterns:` statt `rules:`) wird mit 400 `regeln_form` abgewiesen, auch
+wenn daneben gültige Regeln stehen,
+statt still null Regeln zu ergeben; bis 2.8.0 meldete die Oberfläche dann
+«Gespeichert» (Issue #24). Die Antwort auf `PUT` nennt die Zahl der geladenen
+Regeln (`regeln`, und `anzahl` in `warnung_werte`), die Meldung sagt sie mit.
+
 ⚠️ **Wer sie ändert, ändert das Messergebnis**, das gehört in der
 Oberfläche sichtbar gemacht, nicht in ein Untermenü versteckt.
 
@@ -358,6 +429,7 @@ Welche Tags dauerhaft im Klartext bleiben
 ```jsonc
 // GET
 { "klartext": ["DATE", "ORG"], "bspd": [], "unbekannt": [], "kaputt": false,
+  "pflicht": [],                   // seit 2.9.0: von der IT, nie Klartext
   "pfad": "~/.config/maschera/klartext.json",
   "warnung": "Diese Tags bleiben dauerhaft im Klartext." }
 ```
@@ -419,6 +491,7 @@ Adresse, Port, Dienste, Darstellung, Fensterschalter
   "marken": [],                    // beispiel | willkommen | anleitung
   "dienste": [ { "id": "claude", "name": "Claude",
                  "url": "https://claude.ai/new" } ],
+  "dienste_fest": false,           // seit 2.9.0: true, wenn die IT sie vorgibt
   "kaputt": false }                // Datei da, aber unlesbar
 ```
 
@@ -490,8 +563,14 @@ Läuft der Server, mit welchem Modell, unter welchem Labelvertrag.
   "hinweise": [], "lokal": true,
   "paket": "AppImage", "system": "Linux x86_64", "python": "3.13.9",
   "ereignisse": [{ "zeit": "14:02:11", "schluessel": "datei_unlesbar",
-                   "art": "ValueError" }] }
+                   "art": "ValueError" }],
+  "vorgaben": { "aktiv": false, "update_suche": true, "pflicht_tags": [],
+                "hinweis": {}, "hinweis_link": null, "dienste_fest": false,
+                "regeln": 0 } }
 ```
+
+`vorgaben` (seit 2.9.0) sagt der Oberfläche, was die IT zentral festlegt, siehe
+«Zentrale Vorgaben der IT» unten.
 
 `paket`, `system` und `python` (seit 2.6.0) füllen die Systeminfo im Dialog «Fehler melden»
 (seit 2.7.0, vorher ein eigener Menüeintrag): die Paketart (AppImage, Flatpak, Windows, macOS, Docker, Quellcode),
@@ -536,6 +615,7 @@ Server (`core/neueste.py`), die Anfrage kann keine eigene vorgeben.
 | 503 | `neueste_nicht_erreichbar` | kein Netz, oder der Server darf nicht hinaus (Docker) |
 | 503 | `neueste_begrenzt` | GitHub begrenzt die Abfragen (403 mit `X-RateLimit-Remaining: 0`, oder 429), ohne Anmeldung 60 je Stunde und Adresse |
 | 502 | `neueste_unlesbar` | GitHub antwortet ohne lesbare Fassungsnummer |
+| 403 | `vorgabe_update_aus` | die IT hat die Suche abgeschaltet (seit 2.9.0), es wird nicht gefragt |
 
 ⚠️ **Die zweite benannte Ausnahme von «kein Nachladen von aussen»** (die erste
 ist das Modell im Flatpak, nach Zustimmung). Sie läuft **nur** auf Klick im

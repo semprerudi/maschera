@@ -244,7 +244,7 @@ def neustart_ausloesen(fenster: Any) -> None:
     if _WIN_TRAY is not None:
         try:
             _WIN_TRAY.stop()
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001, S110 (beim Beenden, Symbol ist schon weg)
             pass
     if fenster is None:
         neu_starten()
@@ -267,7 +267,7 @@ class Bruecke:
 
     def __init__(self) -> None:
         self._fenster: Any = None
-        self._browser: str | None = None
+        self._browser: Callable[[], str | None] | None = None
 
     def neustart(self) -> None:
         neustart_ausloesen(self._fenster)
@@ -277,7 +277,7 @@ class Bruecke:
         im_browser_oeffnen(self._browser)
 
 
-def im_browser_oeffnen(adresse: str | None) -> None:
+def im_browser_oeffnen(adresse: Callable[[], str | None] | None) -> None:
     """Die Oberflaeche im Standardbrowser, MIT dem Sitzungsschluessel.
 
     Seit 2.8.0 braucht die Schnittstelle des Fensters seinen Schluessel
@@ -285,11 +285,16 @@ def im_browser_oeffnen(adresse: str | None) -> None:
     Browser eine Oberflaeche, deren jede Aktion mit 403 endet. Die Adresse
     mit Schluessel setzt `Start.fenster_bauen()`; der Dienst macht daraus
     ein Cookie im Browser und nimmt ihn aus der Adresszeile.
+
+    Seit 2.9.0 (O8-G3) eine Funktion statt einer festen Adresse: sie stellt
+    bei jedem Klick ein neues Einmal-Token aus. Der Schluessel selbst stuende
+    sonst als Argument des Browserprozesses in der Prozessliste.
     """
-    if not adresse:
+    ziel = adresse() if adresse else None
+    if not ziel:
         return
     import webbrowser
-    webbrowser.open(adresse)
+    webbrowser.open(ziel)
 
 
 def neu_starten() -> None:
@@ -313,7 +318,7 @@ def neu_starten() -> None:
     else:
         optionen["start_new_session"] = True
     try:
-        subprocess.Popen(befehl, **optionen)
+        subprocess.Popen(befehl, **optionen)  # noqa: S603 (eigenes Programm, neustart_befehl)
     except OSError as fehler:
         print(f"  ⚠ Neustart gescheitert ({fehler}). Bitte von Hand starten.")
     sys.stdout.flush()
@@ -375,7 +380,7 @@ def zeigen_windows(fenster: Any) -> threading.Thread:
                 try:
                     fenster.show()
                     fenster.restore()
-                except Exception:  # noqa: BLE001
+                except Exception:  # noqa: BLE001, S110 (Fenster nicht mehr da, der naechste Klick versucht es neu)
                     pass
     faden = threading.Thread(target=horchen, daemon=True,
                              name="zeigen-windows")
@@ -424,7 +429,7 @@ def fenster_umschalten(w: Any) -> str:
     if lage:
         try:
             w.restoreGeometry(lage)
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001, S110 (alte Lage unlesbar, dann gilt die Standardlage)
             pass
     # `raise_()` und `activateWindow()` gehoeren dazu. Ohne sie kommt das
     # Fenster unter Umstaenden hinter dem zurueck, was gerade vorne steht.

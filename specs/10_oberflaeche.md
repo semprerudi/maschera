@@ -118,7 +118,9 @@ schwarze Schrift der roten Spalte nimmt sie aus (`T-OBERFLAECHE-97`).
 - **Rechtsklick auf eine Plakette oder ein Wort:** Das Menü mit Suche zeigt zuerst
   die zuletzt verwendeten Tags (bis fünf, seit 2.5; seit 2.5.1 im Sitzungsspeicher,
   also nur für die laufende Sitzung, im Browser wie im eigenen Fenster), dann die häufigsten, dann
-  Gruppen, die einzeln auf- und zugehen. Es springt dabei nicht. Man kann Tag
+  Gruppen, die einzeln auf- und zugehen. Es springt dabei nicht. Die Zeile unter der
+  Maus ist hell markenrot (`--bx-hover`), der Gruppenkopf grau, damit beides nicht
+  verwechselt wird (seit 2.9.0). Man kann Tag
   wechseln, Maskierung entfernen oder ein Wort maskieren; bei einer Plakette sagt
   eine Zeile, dass ein anderes Tag den Typ ändert. Dasselbe Menü öffnet ein
   Rechtsklick auf ID oder Typ im Vokabular.
@@ -277,6 +279,22 @@ nach 450 ms; Klick, Taste und Rollen schliessen ihn.
 | Tray und Seitenleiste | ja | nein | nein |
 | Marken | Einstellungen | `localStorage` | `localStorage` |
 | Update-Suche | über den Dienst | über den Dienst | meldet den Weg zur Download-Seite |
+
+### Vorgaben der IT (seit 2.9.0)
+
+Gibt die IT zentrale Vorgaben vor (`specs/07_api.md`, «Zentrale Vorgaben der IT»), liest die
+Oberfläche sie aus `/api/zustand` (`vorgaben`) und zeigt sie, statt nachher eine Absage zu
+bringen:
+
+| Vorgabe | Oberfläche |
+|---|---|
+| `update_suche: false` | «Nach Updates suchen» fehlt im Burgermenü |
+| `pflicht_tags` | der Tag steht in «Im Klartext lassen» gesperrt da, mit dem Tooltip «Von der IT vorgegeben: wird immer maskiert»; «Entfernen» im Tag-Menü und in der Vokabularliste ist für ihn gesperrt, mit demselben Tooltip |
+| `dienste` | Name, Adresse und Entfernen sind gesperrt, ebenso «Hinzufügen» und «Vorgaben wiederherstellen»; darüber steht «Von der IT vorgegeben» |
+| `hinweis`, `hinweis_link` | eine ruhige Zeile mit Zeichen über dem Warnbereich in Bereich 01, der Satz in der gewählten Sprache, sonst englisch, sonst deutsch, sonst die erste vorhandene, dazu «Mehr dazu» als Verweis in einem neuen Fenster |
+| `regeln.yaml` | noch nicht angezeigt (2.10.0); eine eigene Regel, die mit einer zentralen kollidiert, wird mit Kennung bzw. Platzhalter abgewiesen |
+
+Prüfung: T-OBERFLAECHE-101.
 
 ## Zustände
 

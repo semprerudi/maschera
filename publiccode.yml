@@ -135,6 +135,15 @@ legal:
 
 maintenance:
   type: community
+  # Fuer `community` Pflicht. Der Name ist das GitHub-Konto, das schon in
+  # `url` steht; Meldungen laufen ueber Issues und die private
+  # Sicherheitsmeldung (SECURITY.md).
+  contacts:
+    - name: semprerudi
+
+intendedAudience:
+  countries:
+    - ch
 
 localisation:
   localisationReady: true

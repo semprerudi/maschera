@@ -78,3 +78,27 @@ und: |
 anreden: |
   herr herrn frau monsieur madame mme mlle signor signora sig sig.ra mr mrs ms
   herren damen messieurs mesdames signori signore
+
+# Woerter, die in einer ORG-Kette nie ein Personenname sind (seit 2.9.0, M1):
+# Behoerden- und Abteilungswoerter. Ein Wort, das so heisst oder (ab sieben
+# Zeichen) auf -ung, -schaft, -heit oder -keit endet, laesst den Teil ORG.
+orgwoerter: |
+  polizei kantonspolizei stadtpolizei amt departement departements direktion
+  verwaltung gericht obergericht bezirksgericht abteilung dienst dienste stelle
+  fachstelle zentrum spital klinik schule verband kommission rat büro buero
+  sektion bereich team gruppe office service services ufficio servizio sezione
+  dipartimento tribunal tribunale commune comune gemeinde kanton canton cantone
+  stadt ville città bank versicherung ministère ministero ministry department
+  division unit agency council court police hospital hôpital ospedale
+  université università universität university hochschule fondation fondazione
+
+# Kantone und grosse Orte in den vier Sprachen: in einer ORG-Kette Ort, nicht
+# Nachname («Kantonspolizei Bern»)
+orte: |
+  zürich zurich zurigo bern berne berna luzern lucerne lucerna uri schwyz
+  obwalden nidwalden glarus zug freiburg fribourg friburgo solothurn soleure
+  soletta basel bâle basilea schaffhausen appenzell gallen graubünden grisons
+  grigioni aargau argovie argovia thurgau thurgovie turgovia tessin ticino
+  waadt vaud wallis valais vallese neuenburg neuchâtel jura genf genève ginevra
+  geneva lausanne winterthur lugano biel bienne thun köniz sion sitten chur
+  locarno bellinzona aarau olten

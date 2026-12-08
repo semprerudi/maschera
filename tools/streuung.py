@@ -86,7 +86,7 @@ def messe(modell: str, dokumente, pack, regeln, ohne, tags, max_length):
     try:
         import torch
         torch.cuda.empty_cache()
-    except Exception:  # noqa: BLE001, ohne torch oder GPU gibt es nichts freizugeben
+    except Exception:  # noqa: BLE001, S110 (ohne torch oder GPU nichts freizugeben)
         pass
     return werte
 

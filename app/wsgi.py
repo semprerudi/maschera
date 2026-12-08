@@ -26,19 +26,23 @@ from pathlib import Path
 
 
 WURZEL = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(WURZEL))
+# Als Datei gestartet (`python app/wsgi.py`, die Starter der Pakete) fehlt
+# der Projektstamm im Suchpfad; mit `python -m app.wsgi` oder unter
+# gunicorn ist er schon da. `app/` ist seit 2.9.0 ein Paket (O8-G8),
+# seine Module importieren sich als `from app import …`.
+if not __package__:
+    sys.path.insert(0, str(WURZEL))
 # ⚠️ ZUERST, vor jedem fremden Import: Telemetrie und Netz der Bibliotheken
 # aus. Begruendung und Liste in `core/umgebung.py`.
 from core import umgebung  # noqa: E402
 umgebung.abschotten()
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 # Bis 2.7 hiess das Modul `app/app.py`, wie der Ordner: `from app import …`
 # war zweideutig (Ordner auf dem Suchpfad UND Namensraumpaket) und traf je
 # nach Umgebung die falsche Seite. Seit 2.8.0 heisst es `oberflaeche`
 # (Gemini Ge2), und die Frage stellt sich nicht mehr.
-from oberflaeche import baue_mit_oberflaeche  # noqa: E402
-from serve import VERSION, Zustand, wirt_warnung  # noqa: E402
+from app.oberflaeche import baue_mit_oberflaeche  # noqa: E402
+from app.serve import VERSION, Zustand, wirt_warnung  # noqa: E402
 
 _modell = os.environ.get("MASCHERA_MODELL")
 _onnx = os.environ.get("MASCHERA_ONNX")

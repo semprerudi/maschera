@@ -1,5 +1,8 @@
 # Sicherheit
 
+Englisch zusammengefasst in [`docs/THREAT_MODEL.md`](../docs/THREAT_MODEL.md)
+(seit 2.9.0). Wer hier eine Prüfung nennt, nennt sie auch dort; `T-SPECS-14` hält das fest.
+
 ## Betrieb
 
 | | |
@@ -32,8 +35,11 @@ und `nodev`, ohne Fähigkeiten und ohne neue Rechte (`compose.yaml`,
 `compose.traefik.yaml`). Prüfung: T-API-39, T-FENSTER-43.
 
 ⚠️ **Der zweite Satz ist der wichtigere:** kein Dokumentinhalt, kein
-Wörterbuch, kein Protokoll. Eine hochgeladene Datei liegt nur für die Dauer des Lesens in
-einem temporären Verzeichnis. Ein weiterer Fall, der
+Wörterbuch, kein Protokoll. Eine hochgeladene Datei bleibt im Speicher: der Dienst nimmt
+sie nicht über eine temporäre Datei an (Werkzeug legte jede über 500 KB auf die Platte), und
+PDF und Word gehen über stdin in den eigenen Leseprozess (seit 2.9.0, O8-G5, T-API-43).
+Bis 2.8 lag sie für die Dauer des Lesens im temporären Verzeichnis, und ein Absturz liess
+sie dort liegen. Ein weiterer Fall, der
 Text anfasst, ist durch diese Formulierung **nicht** gedeckt.
 
 Alle vier prüfen gegen dieselbe Funktion, die später lädt. Eine abgelehnte
@@ -54,19 +60,21 @@ nachgeholtes Modell liegt unter `~/.local/share/maschera/modelle/`.
 | Eingeschleuster Code schickt Text fort | Kein `innerHTML` mit Serverdaten, kein `eval`, keine Inline-Skripte, dazu Content Security Policy auf jeder Antwort |
 | Fremde Webseite spricht den lokalen Dienst an (DNS Rebinding) | Wirtsprüfung auf **allen** Endpunkten. `MASCHERA_WIRT` nennt weitere Namen, `*` schaltet sie mit lauter Warnung ab |
 | Fremde Webseite im selben Browser schickt ein Formular (CSRF) | `POST` und `PUT` nur mit `Sec-Fetch-Site: same-origin` oder `none`, sonst mit passendem `Origin`. Sonst 403 `fremde_seite` (seit 2.5.1, T-API-31) |
-| Anderes Programm auf demselben Rechner spricht den Dienst des Fensters an | Sitzungsschlüssel je Start: Cookie `HttpOnly`/`SameSite=Strict`, sonst 403 `sitzung_fehlt` auf allen `/api/`-Endpunkten (seit 2.8.0, T-API-40). Grenze: ein Programm desselben Benutzers kann den Speicher des Fensters lesen; Server- und Browserbetrieb haben keinen Schlüssel |
+| Anderes Programm auf demselben Rechner spricht den Dienst des Fensters an | Sitzungsschlüssel je Start: Cookie `HttpOnly`/`SameSite=Strict`, sonst 403 `sitzung_fehlt` auf allen `/api/`-Endpunkten (seit 2.8.0, T-API-40). «Im Browser öffnen» bringt ein Einmal-Token (eine Minute, ein Aufruf), nie den Schlüssel: die Adresse wird Argument eines Prozesses und stünde in der Prozessliste (seit 2.9.0, O8-G3, T-API-40). Grenzen: ein Programm desselben Benutzers kann den Speicher des Fensters lesen; ein Cookie kennt keinen Port, der Browser schickt es auch an andere Dienste auf `127.0.0.1`; Server- und Browserbetrieb haben keinen Schlüssel |
 | Dienst ist im Netz erreichbar | Vorgabe `127.0.0.1`. `0.0.0.0` warnt, im Netz nur mit Anmeldung davor |
+| Benutzer eines Servers sehen oder ändern die Einstellungen anderer | Seit 2.9.0 mit `MASCHERA_BENUTZER_KOPF` ein Ordner je Benutzer (0700). Ohne gültige Kopfzeile 403, kein Rückfall auf den gemeinsamen Ordner; kein Name führt aus dem Ordner hinaus; ein fester Regelpfad bricht den Start ab. `T-API-44` |
+| Gefälschte Benutzer-Kopfzeile | Der Dienst glaubt der Kopfzeile nur, weil er allein über den Proxy erreichbar ist: Port an `127.0.0.1`, der Proxy setzt sie selbst und überschreibt eine mitgeschickte (`tools/paket/LIESMICH.md`). MASCHERA kann das nicht selbst prüfen |
 | Pfadausbruch beim Hochladen | Der Dateiname wird nie zum Pfad, auch keine Gerätenamen unter Windows |
 | Fehlermeldungen verraten Serverdaten | Antworten nennen den Text einer Ausnahme nicht, er steht nur im Protokoll. Meldungen der Dokumentleser nennen nur den Dateinamen, nie den Pfad |
 | Falsche Typen legen Endpunkte lahm | Ein JSON-Körper muss ein Objekt sein, Felder werden auf ihren Typ geprüft. Antwort 400 mit Schlüssel, nie 500. T-API-32 schickt jedem schreibenden Endpunkt aus der Routentabelle falsche Körper (T-API-31, T-API-32) |
 | Präpariertes Word-XML (DTD, Entities, ZIP-Bombe, Verschachtelung) | Gelesen wird seit 2.5.1 in einem eigenen Prozess mit Zeitgrenze (Speichergrenze unter Linux und in Docker), verschachtelte Tabellen werden nicht mehr vervielfacht, mehr als 200 Ebenen abgewiesen. Eine DTD wird im ganzen Dokumentteil gesucht, auch in UTF-16, und abgewiesen. Ausgepackt wird höchstens 64 MB, stückweise und mit harter Grenze, denn die Grössenangabe im ZIP lässt sich fälschen. Kaputtes XML bricht mit Meldung ab |
 | Ein Leser übersieht einen Scan | Scan ohne Textebene ist ein Fehler mit Begründung, keine leere Meldung |
 | Besonders schützenswerte Daten werden versehentlich Klartext | Tags mit `bspd` verlangen `auch_bspd` |
-| Gefälschtes Modell | Fester Commit, Prüfsumme je Datei beim Holen und bei jedem Start, seit 2.8.0 samt Gewichten (läuft neben dem Laden), nur `safetensors`. Geprüft wird ein Ordner mit dem Namen des Manifests; eigene Trainingsläufe nicht. Das ONNX-Modell des Intel-Pakets liegt im Paket neben dem Code und ist wie dieser über `SHA256SUMS` gedeckt |
-| Gefälschtes Paket | SHA256SUMS, SBOM, Signatur des Docker-Abbilds mit cosign. Seit 2.8.0 Sperrlisten mit Prüfsummen für jedes Python-Paket, die SBOM von Windows und macOS aus dem eingepackten Inhalt und ein signierter Herkunftsnachweis am Abbild (NFA-083) |
+| Gefälschtes Modell | Fester Commit, Prüfsumme je Datei beim Holen und bei jedem Start, seit 2.8.0 samt Gewichten (läuft neben dem Laden), nur `safetensors`. Geprüft wird ein Ordner mit dem Namen des Manifests; eigene Trainingsläufe nicht. Das ONNX-Modell des Intel-Pakets liegt im Paket neben dem Code und ist wie dieser über `SHA256SUMS` gedeckt. Seit 2.9.0 kommt das Modell nur über https; eine andere Adresse wird abgewiesen (T-MODELL-16) |
+| Gefälschtes Paket | SHA256SUMS, SBOM, Signatur des Docker-Abbilds mit cosign. Seit 2.8.0 Sperrlisten mit Prüfsummen für jedes Python-Paket, die SBOM von Windows und macOS aus dem eingepackten Inhalt und ein signierter Herkunftsnachweis am Abbild (NFA-083), seit 2.9.0 auch für jede Datei des Release (`gh attestation verify`) |
 | Veraltete Systembibliotheken im Docker-Abbild | Jeder Bau holt die Sicherheitsupdates von Debian (`apt-get upgrade`), pip ist entfernt. Vor dem Release prüft trivy das Abbild: von Hand im Routine-Check und seit 2.6.0 im Release-Workflow, wo eine Lücke mit Korrektur (hoch oder kritisch) das Release anhält, bevor das Abbild einen Namen bekommt |
 | Dependency Confusion | Keine zusätzliche Paketquelle. torch kommt einzeln als Datei ohne Abhängigkeiten, alles andere nur von PyPI |
-| Präpariertes PDF greift den Decoder an (CVE-2026-111497) | Drei Stufen in `core/dokumente/` (`pdf.py`, `leser.py`): Brotli-Namen vor dem Öffnen überschreiben, verdeckte Filter abweisen (auch jedes `/F` mit Verweis im Kopf eines Stroms, seit 2.5.1), Objekte und Ströme vor dem Textauszug prüfen. Seit 2.5.1 dahinter PyMuPDF 2.2 mit Brotli 1.2.1 und ein eigener Prozess mit Zeitgrenze und, unter Linux und in Docker, Speichergrenze, siehe EN-033 |
+| Präpariertes PDF greift den Decoder an (CVE-2026-111497) | Drei Stufen in `core/dokumente/` (`pdf.py`, `leser.py`): Brotli-Namen vor dem Öffnen überschreiben, verdeckte Filter abweisen (auch jedes `/F` mit Verweis im Kopf eines Stroms, seit 2.5.1), Objekte und Ströme vor dem Textauszug prüfen. Seit 2.5.1 dahinter PyMuPDF 2.2 mit Brotli 1.2.1 und ein eigener Prozess mit Zeitgrenze und, unter Linux und in Docker, Speichergrenze, siehe EN-033. Seit 2.9.0 liest die Wache jeden Strom mit Filter so wie MuPDF (LZW, RunLength, Prädiktoren) und weist ab, was sie nicht lesen kann (T-VARIANTEN-5). Die Leser werden mit Fuzzing geprüft (`tools/fuzz_leser.py`, T-VARIANTEN-6) |
 | Telemetrie einer Bibliothek | PyMuPDF nur als Kern (`requirements-pdf.txt` mit `--no-deps`), ohne die Zusatzpakete mit onnxruntime. Abgeschaltet und per Prüfung festgehalten. onnxruntime ist nur im Mac-Paket für Intel, dort mit `ORT_DISABLE_TELEMETRY`. Hugging Face ist an allen Einstiegen offline geschaltet |
 | Personendaten im öffentlichen Repository | Echte Dokumente liegen ausserhalb des Baums. Eine Wache prüft Pfade, Namen und interne Dateien vor jeder Veröffentlichung |
 

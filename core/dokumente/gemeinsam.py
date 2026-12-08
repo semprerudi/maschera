@@ -9,6 +9,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from core.hinweise import Hinweis
+
 
 # Die deutschen Namen der Word-Teile, die nicht gelesen werden. Sie stehen
 # hier fuer `hinweis(..., text=...)`; die vier uebrigen Sprachen stehen
@@ -66,7 +68,7 @@ class Dokument:
     text: str
     kennung: str          # eindeutiger Name, auch bei Mails aus einer mbox
     format: str           # text | eml | pdf | mbox
-    hinweise: list[dict]  # was beim Lesen aufgefallen ist, s. `core.hinweise`
+    hinweise: list[Hinweis]  # was beim Lesen aufgefallen ist, s. `core.hinweise`
 
 
 # ---------------------------------------------------------------------------

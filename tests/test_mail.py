@@ -169,6 +169,7 @@ import tempfile
 
 import dokumente as _D
 import core.dokumente.mail as _DM  # die inneren Namen der Mail-Teile
+from core.hinweise import Abbruch
 
 # ⚠️ AN DER SIGNATUR, NICHT AN DER ENDUNG. Genau so kam sie beim Anwender
 # an: ein `.msg`, das `.eml` hiess. Ein kaputter Klumpen mit richtiger
@@ -180,9 +181,12 @@ for _name in ("nachricht.msg", "nachricht.eml"):
         try:
             _D.lies(_p)
             check(False, f"{_name}: ein kaputtes OLE2 wurde gelesen")
-        except ValueError as e:
-            check(".eml" in str(e),
-                  f"{_name}: die Absage sagt nicht, was zu tun ist: {e}")
+        # Seit 2.9.0 ein `Abbruch` mit Schluessel: ein `ValueError` kam als
+        # «Datei nicht lesbar» an, ohne den Ausweg (S16, tools/fuzz_leser.py).
+        except Abbruch as e:
+            check(".eml" in str(e) and e.schluessel == "msg_unlesbar",
+                  f"{_name}: die Absage sagt nicht, was zu tun ist: "
+                  f"{e.schluessel}: {e}")
         except Exception as e:  # noqa: BLE001
             check(False, f"{_name}: unerwartete Ausnahme {type(e).__name__}: {e}")
 
@@ -279,7 +283,7 @@ if _olefile is not None:
     # `Exception` — die Absagen aus `dokumente.py` (altes `.doc`, fehlendes
     # `pymupdf`, kaputtes ZIP) flogen am Behandler in `app/serve.py` vorbei
     # und wurden zur 500. Eine saubere Absage sah im Browser aus wie ein
-    # Absturz des Dienstes. Deshalb hier `ValueError` und dort beide.
+    # Absturz des Dienstes. Deshalb dort beide.
     _serve = "\n".join(_p.read_text(encoding="utf-8") for _p in [WURZEL / "app" / "serve.py", *sorted((WURZEL / "app").glob("dienst_*.py"))])
     check("except (Exception, SystemExit)" in _serve,
           "`serve.py` faengt `SystemExit` aus den Einlesern nicht — eine "
@@ -559,6 +563,33 @@ _t15, _h15 = mail_zu_text(message_from_bytes(
 check("mail_innen_unlesbar" in schluessel(_h15),
       f"unlesbare Weiterleitung ohne Hinweis: {schluessel(_h15)}")
 print("   OK   Hinweis mail_innen_unlesbar")
+
+print("\nmbox aus dem Speicher trennt wie `mailbox.mbox` (seit 2.9.0, O8-G5)")
+# Der Dienst liest Uploads nicht mehr ueber die Platte; `mbox_nachrichten`
+# ersetzt dafuer `mailbox.mbox`. Verglichen an Randfaellen: Leerzeile vor
+# `From `, keine Leerzeile, CRLF mit Kennung, Text vor der ersten Trennzeile,
+# `>From` im Rumpf, leere Datei.
+import mailbox as _mb
+from core.dokumente import mbox_nachrichten as _mn
+_n_mb = len(failures)
+for _roh_mb in (
+        b"From a@b Mon\nSubject: eins\n\nText eins\n\nFrom c@d Tue\nSubject: zwei\n\nText zwei\n",
+        b"From a@b Mon\nSubject: eins\n\nText eins\nFrom c@d Tue\nSubject: zwei\n\nZwei ohne Ende",
+        b"\xef\xbb\xbfFrom a@b Mon\r\nSubject: crlf\r\n\r\nZeile\r\n\r\nFrom x Tue\r\nSubject: z\r\n\r\nB\r\n\r\n",
+        b"Muell davor\nFrom a@b Mon\nSubject: x\n\n>From quoted\nText\n\n\n",
+        b""):
+    with tempfile.TemporaryDirectory() as _d_mb:
+        _p_mb = Path(_d_mb) / "x.mbox"
+        _p_mb.write_bytes(_roh_mb[3:] if _roh_mb.startswith(b"\xef\xbb\xbf") else _roh_mb)
+        _k_mb = _mb.mbox(str(_p_mb), factory=lambda d: __import__("email").message_from_binary_file(
+            d, policy=policy.default), create=False)
+        _soll_mb = [m.as_bytes() for m in _k_mb]
+        _k_mb.close()
+    _ist_mb = [m.as_bytes() for m in _mn(_roh_mb)]
+    check(_ist_mb == _soll_mb,
+          f"mbox weicht von mailbox ab ({len(_ist_mb)} statt {len(_soll_mb)}): {_roh_mb[:40]!r}")
+if len(failures) == _n_mb:
+    print("   OK   fuenf Randfaelle byteweise wie mailbox.mbox")
 
 if uebersprungen:
     # ⚠️ `UEBERSPRUNGEN` am Zeilenanfang — `run_tests.py` erkennt den

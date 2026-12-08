@@ -296,7 +296,7 @@ for _t14 in sorted(_k14 - set(re.findall(specs_bauen.TESTKENNUNG, _tm14))):
 check("umgezogen" not in _tm14, "docs/THREAT_MODEL.md ist ein Wegweiser geworden")
 print(f"   {len(_k14)} Pruefungen aus Kapitel 13 auch im Bedrohungsmodell")
 
-print("\n15. Datenblatt und Serveranleitung: beide Sprachen, bestehende Pruefungen, aktuelle Fassung")
+print("\n15. Datenblatt und Serveranleitung: vier Sprachen, bestehende Pruefungen, aktuelle Fassung")
 # Seit 2.9.0 (Firmenfassung, Ge25): vier Dokumente fuer die IT einer Organisation.
 # Sie nennen Pruefungen und eine Fassung; beides veraltet still, wenn niemand
 # hinsieht. Die deutsche und die englische Fassung muessen dieselben Pruefungen
@@ -306,24 +306,28 @@ _kat15 = (WURZEL / "specs" / "erzeugt" / "testkatalog.md").read_text(encoding="u
 _ver15 = re.search(r'^VERSION = "(\d+)\.(\d+)\.', (WURZEL / "app" / "serve.py").read_text(encoding="utf-8"), re.M)
 check(_ver15 is not None, "VERSION in app/serve.py nicht gefunden")
 _fass15: set[str] = set()
-for _de15, _en15 in (("DATENBLATT.md", "DATASHEET.md"), ("SERVERBETRIEB.md", "SERVER_SETUP.md")):
-    _t15 = {n: (WURZEL / "docs" / n).read_text(encoding="utf-8") for n in (_de15, _en15)}
+# Seit 2.9.2 (nachgereicht) auch franzoesisch und italienisch: jede Uebersetzung nennt dieselben
+# Pruefungen wie die deutsche Fassung und dieselbe Fassungsnummer.
+for _de15, *_andere15 in (("DATENBLATT.md", "DATASHEET.md", "FICHE_TECHNIQUE.md", "SCHEDA_TECNICA.md"),
+                          ("SERVERBETRIEB.md", "SERVER_SETUP.md", "GUIDE_SERVEUR.md", "GUIDA_SERVER.md")):
+    _t15 = {n: (WURZEL / "docs" / n).read_text(encoding="utf-8") for n in (_de15, *_andere15)}
     _ids15 = {n: set(re.findall(specs_bauen.TESTKENNUNG, t)) for n, t in _t15.items()}
-    check(_ids15[_de15] == _ids15[_en15],
-          f"docs/{_de15} und docs/{_en15} nennen verschiedene Pruefungen: "
-          f"{sorted(_ids15[_de15] ^ _ids15[_en15])}")
+    for _en15 in _andere15:
+        check(_ids15[_de15] == _ids15[_en15],
+              f"docs/{_de15} und docs/{_en15} nennen verschiedene Pruefungen: "
+              f"{sorted(_ids15[_de15] ^ _ids15[_en15])}")
     for _n15, _menge15 in _ids15.items():
         for _id15 in sorted(_menge15):
             check(f"### {_id15}:" in _kat15, f"docs/{_n15} nennt {_id15}, das es nicht gibt")
     for _n15, _text15 in _t15.items():
-        _fass15 |= set(re.findall(r"(?:Fassung|release|maschera:|refs/tags/v)\s?(\d+\.\d+\.\d+)", _text15))
-check(len(_fass15) == 1, f"die vier Dokumente nennen verschiedene Fassungen: {sorted(_fass15)}")
+        _fass15 |= set(re.findall(r"(?:Fassung|release|[Vv]ersione?|maschera:|refs/tags/v)\s?(\d+\.\d+\.\d+)", _text15))
+check(len(_fass15) == 1, f"die acht Dokumente nennen verschiedene Fassungen: {sorted(_fass15)}")
 if _ver15 and _fass15:
     _doc15 = max(tuple(int(x) for x in f.split(".")[:2]) for f in _fass15)
     _min15 = min(tuple(int(x) for x in f.split(".")[:2]) for f in _fass15)
     check(_min15 >= (int(_ver15.group(1)), int(_ver15.group(2))),
           f"Datenblatt und Serveranleitung nennen {sorted(_fass15)}, VERSION ist weiter")
-print(f"   vier Dokumente, Fassung {sorted(_fass15)}")
+print(f"   acht Dokumente, Fassung {sorted(_fass15)}")
 
 print()
 if failures:

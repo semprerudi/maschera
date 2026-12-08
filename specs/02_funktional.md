@@ -328,7 +328,9 @@ Update-Suche, Pflicht-Tags, Dienste und Hinweis als Sperre, nicht erst als Absag
 Regeln nennt `GET /api/regeln` (`zentral`), die Oberfläche zeigt sie noch nicht (2.10.0) (siehe [07 API](07_api.md) und
 [10 Oberfläche](10_oberflaeche.md)). Für die IT der Organisation gibt es ein Datenblatt
 IT-Sicherheit und eine Serveranleitung, beide deutsch und englisch (`docs/DATENBLATT.md`,
-`docs/DATASHEET.md`, `docs/SERVERBETRIEB.md`, `docs/SERVER_SETUP.md`). Prüfung: T-API-45,
+`docs/DATASHEET.md`, `docs/SERVERBETRIEB.md`, `docs/SERVER_SETUP.md`), seit 2.9.2 (nachgereicht) auch
+französisch und italienisch (`docs/FICHE_TECHNIQUE.md`, `docs/SCHEDA_TECNICA.md`,
+`docs/GUIDE_SERVEUR.md`, `docs/GUIDA_SERVER.md`); bei Abweichung gilt die deutsche Fassung. Prüfung: T-API-45,
 T-OBERFLAECHE-101, T-SPECS-15.
 
 ### FA-057 Eigene Dialoge

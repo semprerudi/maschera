@@ -5,7 +5,9 @@ Bauskripte lesen sie dort über `tools/paket/fassung.fish`.
 
 Wer MASCHERA in einer Organisation betreibt, beginnt mit
 [`docs/SERVERBETRIEB.md`](../../docs/SERVERBETRIEB.md) (englisch
-[`docs/SERVER_SETUP.md`](../../docs/SERVER_SETUP.md)) und dem Datenblatt
+[`docs/SERVER_SETUP.md`](../../docs/SERVER_SETUP.md), französisch
+[`docs/GUIDE_SERVEUR.md`](../../docs/GUIDE_SERVEUR.md), italienisch
+[`docs/GUIDA_SERVER.md`](../../docs/GUIDA_SERVER.md)) und dem Datenblatt
 [`docs/DATENBLATT.md`](../../docs/DATENBLATT.md). Diese Datei beschreibt den Bau.
 
 | | |

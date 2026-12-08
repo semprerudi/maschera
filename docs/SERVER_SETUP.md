@@ -2,7 +2,8 @@
 
 This guide sets MASCHERA up as a Docker service for several people: behind the
 organisation's login, with settings of their own for each person and with policies
-set by IT. As of release 2.9.2. German: [SERVERBETRIEB.md](SERVERBETRIEB.md).
+set by IT. As of release 2.9.2. German: [SERVERBETRIEB.md](SERVERBETRIEB.md),
+French: [GUIDE_SERVEUR.md](GUIDE_SERVEUR.md), Italian: [GUIDA_SERVER.md](GUIDA_SERVER.md).
 What the service stores and where it connects to is in the
 [IT security datasheet](DATASHEET.md).
 

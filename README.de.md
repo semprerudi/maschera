@@ -347,7 +347,9 @@ Kopfzeile mit dem Benutzernamen; dann hat jede Person eigene Vorlagen,
 Regeln und Vorlieben (seit 2.9.0). Für den Betrieb in einer Organisation, mit
 Anmeldung, Vorgaben der IT und Abnahme, steht alles in
 [`docs/SERVERBETRIEB.md`](docs/SERVERBETRIEB.md); für die IT-Sicherheit das
-[`docs/DATENBLATT.md`](docs/DATENBLATT.md).
+[`docs/DATENBLATT.md`](docs/DATENBLATT.md). Beide gibt es auch auf Französisch
+([Serveranleitung](docs/GUIDE_SERVEUR.md), [Datenblatt](docs/FICHE_TECHNIQUE.md)) und Italienisch
+([Serveranleitung](docs/GUIDA_SERVER.md), [Datenblatt](docs/SCHEDA_TECNICA.md)).
 
 ### Downloads prüfen
 

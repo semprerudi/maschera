@@ -301,7 +301,8 @@ QUELLE_V = WURZEL / "app" / "serve.py"
 # eigenen Verwalter: T-SPECS-15 schlaegt an, sobald sie hinter VERSION
 # zurueckfaellt (Release 2.9.0, beide Pruefungen widersprachen sich sonst).
 SERVERDOKU_V = {WURZEL / "docs" / n for n in
-                ("DATENBLATT.md", "DATASHEET.md", "SERVERBETRIEB.md", "SERVER_SETUP.md")}
+                ("DATENBLATT.md", "DATASHEET.md", "FICHE_TECHNIQUE.md", "SCHEDA_TECNICA.md",
+                 "SERVERBETRIEB.md", "SERVER_SETUP.md", "GUIDE_SERVEUR.md", "GUIDA_SERVER.md")}
 
 _t = QUELLE_V.read_text(encoding="utf-8")
 _m = _re.search(r'^VERSION = "([^"]+)"', _t, _re.M)

@@ -3664,12 +3664,12 @@ Der Anforderungskatalog in `specs/` bleibt wahr.
 - docs/THREAT_MODEL.md nennt … aus Kapitel 13 nicht
 - docs/THREAT_MODEL.md ist ein Wegweiser geworden
 
-### T-SPECS-15: Datenblatt und Serveranleitung: beide Sprachen, bestehende Pruefungen, aktuelle Fassung
+### T-SPECS-15: Datenblatt und Serveranleitung: vier Sprachen, bestehende Pruefungen, aktuelle Fassung
 
 - VERSION in app/serve.py nicht gefunden
 - docs/… und docs/… nennen verschiedene Pruefungen: …
 - docs/… nennt …, das es nicht gibt
-- die vier Dokumente nennen verschiedene Fassungen: …
+- die acht Dokumente nennen verschiedene Fassungen: …
 - Datenblatt und Serveranleitung nennen …, VERSION ist weiter
 
 ## `tests/test_streuung.py`

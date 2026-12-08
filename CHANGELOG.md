@@ -2,6 +2,12 @@
 
 ## 2.9.2 (8.12.2026)
 
+- Nachgereicht nach dem Release, ohne neue Fassung: Datenblatt IT-Sicherheit und
+  Serveranleitung auch auf Französisch und Italienisch (`docs/FICHE_TECHNIQUE.md`,
+  `docs/GUIDE_SERVEUR.md`, `docs/SCHEDA_TECNICA.md`, `docs/GUIDA_SERVER.md`). Bei
+  Abweichung gilt die deutsche Fassung. T-SPECS-15 verlangt in allen vier Sprachen
+  dieselben Prüfkennungen und dieselbe Fassung.
+
 - Erste ausgelieferte Fassung mit den Änderungen von 2.9.0. Die Tags v2.9.0 und v2.9.1
   stehen, beide Releases hielten aber an. 2.9.0 hielt im Rauchtest der Windows- und macOS-Pakete an: Die Referenzbriefe
   (`tests/referenz_mac/referenz.json`) zeigten noch die Maskierung von 2.8.0, und der

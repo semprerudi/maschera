@@ -2,7 +2,8 @@
 
 Diese Anleitung richtet MASCHERA als Docker-Dienst für mehrere Personen ein: hinter
 der Anmeldung der Organisation, mit eigenen Einstellungen je Person und mit Vorgaben
-der IT. Stand: Fassung 2.9.2. Englisch: [SERVER_SETUP.md](SERVER_SETUP.md).
+der IT. Stand: Fassung 2.9.2. Englisch: [SERVER_SETUP.md](SERVER_SETUP.md),
+französisch: [GUIDE_SERVEUR.md](GUIDE_SERVEUR.md), italienisch: [GUIDA_SERVER.md](GUIDA_SERVER.md).
 Was der Dienst speichert und wohin er sich verbindet, steht im
 [Datenblatt IT-Sicherheit](DATENBLATT.md).
 

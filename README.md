@@ -341,7 +341,9 @@ header that carries the user name; each person then has their own templates,
 rules and preferences (since 2.9.0). For running it in an organisation, with
 login, policies set by IT and acceptance checks, see
 [`docs/SERVER_SETUP.md`](docs/SERVER_SETUP.md); for the IT security staff,
-[`docs/DATASHEET.md`](docs/DATASHEET.md).
+[`docs/DATASHEET.md`](docs/DATASHEET.md). Both also exist in French
+([server guide](docs/GUIDE_SERVEUR.md), [datasheet](docs/FICHE_TECHNIQUE.md)) and Italian
+([server guide](docs/GUIDA_SERVER.md), [datasheet](docs/SCHEDA_TECNICA.md)).
 
 ### Verify the downloads
 

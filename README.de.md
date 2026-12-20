@@ -51,6 +51,16 @@ sollen nicht mit. MASCHERA ersetzt sie durch Platzhalter:
 Den maskierten Text geben Sie dem Dienst Ihrer Wahl. Die Antwort fügen Sie
 zurück ein, und MASCHERA setzt die echten Werte wieder ein.
 
+**Oder eine ganze Datei, maskiert im eigenen Format (seit 3.0.0).** Ziehen
+Sie ein Word-, PDF-, PowerPoint-, Excel- oder OpenDocument-Dokument oder ein
+Bild hinein, gibt MASCHERA es maskiert zurück: Word und die
+Büroformate mit Formatierung, PDF und Bilder mit schwarzen Balken; Text in
+Scans und Bildern wird erkannt und ebenfalls geschwärzt. Bevor die Datei
+zurückkommt, liest MASCHERA sie noch einmal; steht darin noch ein Wert,
+bekommen Sie die Datei trotzdem, mit einer Warnung, wo er steht. MASCHERA
+übernimmt keine Haftung: prüfen Sie die Datei selbst und schwärzen Sie wenn
+nötig fertig.
+
 <p align="center">
   <img src="docs/bilder/demo-de.gif" width="960" alt="Ein erfundener Brief wird maskiert, in einen KI-Dienst eingefügt, und die Antwort kommt mit den echten Werten zurück">
   <br><sub>Schärfer, in vier Sprachen und im dunklen Modus: <a href="https://www.maschera.ch/#ablauf">www.maschera.ch</a></sub>
@@ -99,9 +109,9 @@ Das mitgelieferte Modell (`runs/ch-v71f`) wurde auf zwei Arten geprüft.
 | | Übungstexte (synthetisch) | echte Dokumente (Golddokumente) |
 |---|---|---|
 | Umfang | 2000 erzeugte Texte, 31 168 Personenangaben (Goldspannen) | 9 echte Dokumente, 280 Personenangaben (Goldspannen) |
-| **Sichtbar geblieben** (Leckrate) | **0,04 %**: 35 Angaben ganz oder teilweise übersehen | **1,27 %**: 6 Angaben ganz oder teilweise übersehen |
-| Gesamtnote (Micro-F1, 1 = perfekt) | 0,900 | 0,757 |
-| Zu viel verdeckt | 2646 Stellen | 121 Stellen |
+| **Sichtbar geblieben** (Leckrate) | **0,04 %**: 27 Angaben ganz oder teilweise übersehen | **0 %**: keine der 280 übersehen |
+| Gesamtnote (Micro-F1, 1 = perfekt) | 0,900 | 0,721 |
+| Zu viel verdeckt | 2778 Stellen | 156 Stellen |
 | Kann jeder nachprüfen | **ja** | **nein** |
 
 Die **Leckrate** ist der Anteil der Buchstaben und Ziffern aus
@@ -124,7 +134,7 @@ Download kann die Zahlen deshalb leicht verschieben. Jede Messung nennt
 einen kurzen Fingerabdruck der verwendeten Listen; Zahlen sind nur zwischen
 Läufen mit demselben Fingerabdruck vergleichbar.
 
-Die Zahlen in der Tabelle sind so mit MASCHERA 2.7.0 gemessen. Die Texte
+Die Zahlen in der Tabelle sind so mit MASCHERA 3.0.0 gemessen. Die Texte
 hängen von den Vorlagen und vom Erzeuger ab: ändern sich diese, ändern sich
 die Zahlen mit, und die Tabelle muss neu gemessen werden.
 
@@ -134,9 +144,12 @@ ein gewöhnliches Wort. Bis 2.7.0 machten sie die meisten Lecks aus, meist
 das erste Wort eines Berufs, dessen Rest als Organisation maskiert war.
 Seit 2.7.0 bleibt der ganze Beruf maskiert, und zusammen mit
 angepassten Schwellen für Alter und Orte sanken die Lecks in den
-Übungstexten von 343 auf 35. Davon sind 17 Berufe (10) und
-Familienrollen (7); alle übrigen Personenangaben zusammen lecken 18-mal
-bei 27 322, am häufigsten eine Organisation (9). Seit 2.7.0 zählen Satzzeichen
+Übungstexten von 343 auf 35. Seit 3.0.0 wird ein einmal gefundener Name
+überall im Dokument verdeckt, und einige Regeln nach dem Modell verdecken
+Orte und zweite Vornamen, die das Modell nur halb trifft; übrig bleiben 27.
+Davon sind 10 Berufe und keine eine Familienrolle; alle übrigen
+Personenangaben zusammen lecken 17-mal bei 27 322, am häufigsten eine
+Organisation (10). Seit 2.7.0 zählen Satzzeichen
 neben einem Platzhalter nicht mehr als Leck, nur Buchstaben und Ziffern.
 Mit dem Modell vor 2.5.0 (0,02 %), das beide Arten nicht kannte, lassen
 sich die Zahlen nicht vergleichen.
@@ -155,10 +168,13 @@ anlegen: `specs/09_evaluation.md`.
 
 ⚠️ **Neun Dokumente sind wenig.** Unterscheiden sich zwei Modelle in der
 Gesamtnote um weniger als etwa 0,06, ist das bei so wenigen Dokumenten
-Zufall und keine Verbesserung.
+Zufall und keine Verbesserung. Mit MASCHERA 2.7.0 blieben mit demselben
+Modell 6 der 280 sichtbar (1,27 %); 3.0.0 verdeckt mehr, das zeigt sich
+auch in der tieferen Gesamtnote und in 156 statt 121 Stellen zu viel.
 
-**Was das für Sie heisst:** In echten Dokumenten bleibt gut ein Prozent
-der Personenangaben sichtbar, nicht null. MASCHERA nimmt Ihnen die Arbeit
+**Was das für Sie heisst:** Keine übersehen in neun Dokumenten heisst
+nicht keine übersehen in Ihren. Auf den Wikipedia-Texten im Vergleich
+unten blieben 0,8 % sichtbar. MASCHERA nimmt Ihnen die Arbeit
 ab, nicht die Verantwortung: **sehen Sie den maskierten Text an, bevor Sie ihn
 weitergeben.** Dafür zeigt Bereich 02 jede Fundstelle farbig, mit ihrer
 Herkunft.
@@ -166,6 +182,54 @@ Herkunft.
 ⚠️ **Zu viel verdeckt ist kein Leck.** Ein Wort zu viel verdeckt macht den
 Text etwas schlechter lesbar; ein Wort zu wenig gibt eine Personenangabe
 preis. Im Zweifel verdeckt MASCHERA deshalb lieber zu viel.
+
+### Im Vergleich mit anderen Werkzeugen
+
+Im Dezember 2026 wurde MASCHERA auf denselben Texten mit drei frei
+erhältlichen Werkzeugen verglichen: [Presidio](https://github.com/microsoft/presidio)
+(Microsoft, Standardeinstellungen), [GLiNER PII](https://huggingface.co/urchade/gliner_multi_pii-v1)
+und dem [OpenAI Privacy Filter](https://huggingface.co/openai/privacy-filter)
+(mit der Bibliothek von OpenAI). Alle vier liefen lokal auf demselben Rechner.
+
+| Personenangaben ganz oder teilweise lesbar | MASCHERA | GLiNER | Presidio | OpenAI |
+|---|---|---|---|---|
+| 40 Wikipedia-Biografien von Schweizer Persönlichkeiten, 533 Angaben | **0,8 %** | 11,8 % | 17,1 % | 82,6 % |
+| 16 Schweizer Alltagsdokumente, 201 Angaben | **0,5 %** | 21,4 % | 30,8 % | 12,9 % |
+| Zu viel verdeckt, Wikipedia (Anteil der verdeckten Zeichen) | 32,4 % | 6,2 % | 4,8 % | 1,2 % |
+
+Gezählt sind Namen, Adressen, Orte, Daten, E-Mail, Telefon, AHV-Nummer
+und IBAN, auf Deutsch, Französisch, Italienisch und Englisch. Eine Angabe
+gilt als lesbar, wenn auch nur ein Buchstabe oder eine Ziffer sichtbar
+bleibt.
+
+⚠️ **So ist das zu lesen.** Die anderen Werkzeuge sind allgemein und
+meist auf Englisch trainiert; das Ergebnis heisst «für Schweizer
+Dokumente», nicht «allgemein besser». Der OpenAI-Filter lässt Personen
+des öffentlichen Lebens absichtlich stehen: einen Lexikoneintrag hält er
+für öffentlich. In einer Schweizer Akte sind dieselben Namen privat.
+MASCHERA wiederum verdeckt im Fliesstext deutlich zu viel, vor allem
+Berufe und Familienrollen («Politiker», «Sohn»), die es mit Absicht
+verdeckt. Die Alltagsdokumente hat Claude für diesen Test geschrieben;
+sie stehen in keiner Vorlage von MASCHERA. Die Personenangaben in beiden
+Sätzen hat Claude markiert, das auch den Code von MASCHERA geschrieben
+hat, nach Regeln, die vor dem Markieren festgelegt waren. Die
+Wikipedia-Texte selbst stammen von anderen Autorinnen und Autoren. Einige
+Regeln in MASCHERA 3.0.0 sind nach Fehlern auf den Wikipedia-Texten
+entstanden (ein Monat nach «seit» als Vorname, ein zweiter Vorname blieb
+lesbar); vorher blieben dort 1,5 % lesbar. Für MASCHERA ist dieser Satz
+deshalb kein unabhängiger Test mehr.
+
+Die Tabelle lässt sich nachrechnen. Texte, Markierungen und Skripte
+liegen in [`tools/vergleich/`](tools/vergleich/), die Wikipedia-Texte mit
+Quelle und Lizenz (CC BY-SA 4.0):
+
+```sh
+python3 tools/vergleich/saetze.py wiki
+python3 tools/vergleich/fremde.py auswerten wiki
+```
+
+Die anderen Werkzeuge laufen in einer eigenen Umgebung; ihre Fassungen
+stehen in [`tools/vergleich/README.md`](tools/vergleich/README.md).
 
 ## Das Modell
 
@@ -256,12 +320,12 @@ Start geholt?**
 
 | | Paket | Modell | Für wen |
 |---|---|---|---|
-| **AppImage** | rund 1,7 GB | fährt mit | eine einzige ausführbare Datei; keine Installation, keine Abhängigkeiten |
+| **AppImage** | rund 1,4 GB | fährt mit | eine einzige ausführbare Datei; keine Installation, keine Abhängigkeiten |
 | **Flatpak** | rund 0,4 GB, dazu die KDE-Laufzeit von Flathub | wird geholt, 1,2 GB | Debian, Ubuntu, Fedora, openSUSE, Arch, überall, wo Flatpak läuft |
 | **Windows-Installer** | rund 1,5 GB | fährt mit | Windows 11, 64 Bit; installiert ohne Administratorrechte |
 | **macOS-Abbild, Apple-Chip** | rund 1,5 GB | fährt mit | Macs mit Apple-Chip, ab macOS 14 Sonoma; nicht signiert |
 | **macOS-Abbild, Intel** | rund 1,2 GB | fährt mit, als ONNX | Intel-Macs ab macOS 13.4 Ventura; nicht signiert |
-| **Docker** | rund 4,2 GB | fährt mit | Betrieb als Dienst; Oberfläche im Browser |
+| **Docker** | rund 3,1 GB | fährt mit | Betrieb als Dienst; Oberfläche im Browser |
 
 Wird das Modell geholt, **fragt der erste Start vorher**: er nennt
 Quelle, Grösse und Ziel, und «Später» schliesst die Anwendung wieder,
@@ -291,7 +355,7 @@ Das Flatpak holt die KDE-Laufzeit beim Installieren von Flathub.
 
 Unter Windows `MASCHERA-latest-x64-setup.exe` starten. Der Installer ist
 nicht signiert, deshalb warnt Windows beim ersten Start: «Weitere
-Informationen» → «Trotzdem ausführen».
+Informationen», dann «Trotzdem ausführen».
 
 Unter macOS `MASCHERA-latest-arm64.dmg` (Apple-Chip) oder
 `MASCHERA-latest-x86_64.dmg` (Intel) öffnen und `MASCHERA` in *Programme* ziehen.
@@ -305,10 +369,10 @@ Quarantäne-Markierung entfernen:
 xattr -dr com.apple.quarantine /Applications/MASCHERA.app
 ```
 
-Das Intel-Paket rechnet dasselbe Modell mit onnxruntime statt PyTorch, weil
-es PyTorch für Intel-Macs nicht mehr gibt. Auf dem Golddokument-Testset und auf
-200 synthetischen Fällen maskiert es genau gleich und braucht weniger
-Arbeitsspeicher.
+Seit 3.0.0 rechnen die Pakete das Modell mit onnxruntime statt PyTorch:
+Windows, beide Macs, die AppImage, Docker, das Flatpak und das Arch-Paket. Auf dem
+Golddokument-Testset und auf 2000 synthetischen Fällen maskieren sie genau
+gleich, sind kleiner und brauchen weniger Arbeitsspeicher.
 
 **Ankündigung: Das Paket für Intel-Macs läuft aus.** GitHub stellt Baumaschinen für
 Intel-Macs bis etwa August 2027 bereit, und schon heute trägt das Intel-Paket eine
@@ -320,8 +384,12 @@ Docker-Abbild, das mit jedem Release nachgeführt wird.
 Für PDF trägt das Intel-Paket eine ältere PyMuPDF (1.28.2), weil es die neue Fassung
 für Intel-Macs nicht gibt. Darin sind zwei bekannte Lücken nicht geschlossen
 (CVE-2026-111497, CVE-2026-112036). MASCHERA weist PDF mit dem betroffenen Filter vorher
-ab und liest jedes PDF in einem eigenen Prozess mit Zeitgrenze. Öffnen Sie auf einem
-Intel-Mac trotzdem nur PDF, deren Herkunft Sie kennen.
+ab und liest jedes PDF in einem eigenen Prozess mit Zeitgrenze. Drei weitere Lücken
+dieser Fassung erreicht MASCHERA nicht (sie betreffen Anmerkungen schreiben und das
+Kommandozeilenwerkzeug); die Begründung steht in `tools/paket/requirements-pdf-macos-intel.txt`.
+Öffnen Sie auf einem Intel-Mac trotzdem nur PDF, deren Herkunft Sie kennen. **PDF
+unbekannter Herkunft maskieren Sie auf einem Intel-Mac besser über das Docker-Abbild:**
+es trägt die aktuelle PyMuPDF 2.2 ohne diese Lücken.
 
 Das Paket für Apple-Chips ist bisher auf einem Mac getestet, auch «Kopieren und …
 öffnen»; das Intel-Paket bisher nur im Bau auf GitHub. Nachrichten aus Apple Mail lassen sich nicht direkt ins Fenster ziehen
@@ -329,11 +397,11 @@ Das Paket für Apple-Chips ist bisher auf einem Mac getestet, auch «Kopieren un
 
 ### Docker
 
-Ein fertiges Abbild, rund 4,2 GB, das Modell fährt mit:
+Ein fertiges Abbild, rund 3,1 GB, das Modell fährt mit:
 
 ```sh
 docker run -d --name maschera -p 127.0.0.1:4141:4141 \
-    ghcr.io/semprerudi/maschera:2.9.2
+    ghcr.io/semprerudi/maschera:3.0.0
 ```
 
 Danach im Browser `http://127.0.0.1:4141` öffnen. Der Server speichert
@@ -408,8 +476,8 @@ das Abbild, sobald eine Fassung getaggt wird, `:latest` eingeschlossen. Diese pr
 Sie mit dem Tag in der Identität:
 
 ```sh
-cosign verify ghcr.io/semprerudi/maschera:2.9.2 \
-    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v2.9.2 \
+cosign verify ghcr.io/semprerudi/maschera:3.0.0 \
+    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v3.0.0 \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
@@ -417,8 +485,8 @@ Ab 2.8.0 trägt das Abbild zusätzlich einen signierten Herkunftsnachweis (SLSA)
 welcher Workflow es aus welchem Commit gebaut hat. So prüfen Sie ihn:
 
 ```sh
-cosign verify-attestation --type slsaprovenance1 ghcr.io/semprerudi/maschera:2.9.2 \
-    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v2.9.2 \
+cosign verify-attestation --type slsaprovenance1 ghcr.io/semprerudi/maschera:3.0.0 \
+    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v3.0.0 \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
@@ -445,13 +513,49 @@ dahinter, auch wie das Modell für AppImage und Docker geholt wird.
 `tools/paket/WINDOWS.md` beschreibt den Windows-Bau, wie er gelaufen ist;
 `tools/paket/MACOS.md` beschreibt den macOS-Bau, der auf GitHub läuft (Workflow `Pakete bauen`, von Hand gestartet).
 
+## Für andere Programme: API und MCP
+
+Seit 3.0.0 können andere Programme MASCHERA zum Maskieren benutzen, etwa ein
+KI-Gateway, ein eigenes Skript oder ein KI-Werkzeug wie Claude Desktop.
+
+**Einschalten.** In der Desktop-App ist die Schnittstelle aus. Unter Einstellungen,
+«Schnittstelle für andere Programme», schalten Sie sie ein und kopieren den Schlüssel.
+Er wird nur einmal angezeigt. Auf dem Server (Docker) regelt der Anmelde-Proxy den
+Zugang.
+
+**API.** `POST /v1/mask`, `/v1/analyze`, `/v1/unmask`, `GET /v1/status`. Die
+Beschreibung als OpenAPI liefert `GET /v1/openapi.json`.
+
+```sh
+curl -s http://127.0.0.1:4141/v1/mask \
+  -H "Authorization: Bearer msk_…" \
+  -H "Content-Type: application/json" \
+  -d '{"text": "Tel. 079 123 45 67"}'
+```
+
+**MCP.** Für KI-Werkzeuge startet `MASCHERA --mcp` einen MCP-Server, der an das
+laufende MASCHERA weiterreicht. Eintrag für Claude Desktop (`claude_desktop_config.json`):
+
+```json
+{ "mcpServers": { "maschera": {
+    "command": "/Pfad/zu/MASCHERA-latest-x86_64.AppImage",
+    "args": ["--mcp"],
+    "env": { "MASCHERA_SCHLUESSEL": "msk_…" } } } }
+```
+
+Das KI-Modell bekommt **nur maskierten Text**. Das Wörterbuch bleibt auf Ihrem Gerät;
+`unmask_to_file` schreibt die zurückgewandelte Antwort in eine neue Datei und sagt dem
+Modell nur, dass sie geschrieben wurde. Geprüft unter Linux (AppImage und Quellcode:
+`python -m app.mcp_bruecke`); Windows und Mac folgen. Einzelheiten in
+[`specs/07_api.md`](specs/07_api.md).
+
 ## Sofort loslegen
 
 ```sh
 python3 tools/run_tests.py
 ```
 
-Achtunddreissig Prüfungen. Sie brauchen die Pakete aus `requirements.txt`
+Einundvierzig Prüfungen. Sie brauchen die Pakete aus `requirements.txt`
 und `requirements-dev.txt`, aber kein Modell, keine GPU und keine weiteren
 Downloads: **dreiunddreissig laufen in einem frischen Klon sofort durch.**
 
@@ -511,7 +615,7 @@ tools/             Werkzeuge
 
 
 train.py           Training (braucht torch + GPU)
-tests/             siebenunddreissig Prüfdateien
+tests/             vierzig Prüfdateien
 specs/             vollständiger Anforderungskatalog
 ```
 

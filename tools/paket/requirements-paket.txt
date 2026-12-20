@@ -1,27 +1,30 @@
 # Laufzeit des AUSGELIEFERTEN Pakets — Docker und AppImage.
 #
-# Warum diese Datei neben `requirements.txt` steht: `requirements.txt`
-# beschreibt den schlanken ONNX-Weg. Im Paket laeuft dagegen torch — derselbe
-# Laeufer, mit dem gemessen wird. Am Golddokument-Testset (280 Goldspannen):
+# Seit 2.10.0 (S12) rechnet das Paket mit onnxruntime, ohne torch und ohne
+# transformers. Dieselben Gewichte, als ONNX FP32 exportiert, beim Bau
+# (`tools/paket/onnx_bauen.fish`). Gemessen am 9.12.2026 mit ch-v71f, jede
+# Zeile je Tag und Dokument gleich:
+#
+#     Laeufer        Gold: Lecks  Micro-F1  zu viel   synth.: Lecks  zu viel
+#     torch FP32               0     0.721      137              27      295
+#     ONNX FP32                0     0.721      137              27      295
+#
+# Dazu `tools/onnx_vergleich.py --streng` (keine Wahrscheinlichkeit kippt an
+# einer Schwelle) und die vier Referenzbriefe ueber einen App-Start. Das spart
+# rund 750 MB ausgepackt (torch, transformers); die AppImage misst 1429 statt
+# 1629 MB. Die INT8-Fassung bleibt draussen: sie hatte mehr Lecks (am
+# 3.12.2026 Gold 11 statt 6).
+#
+# Die Zahlen der READMEs (Golddokumente, gemessen mit 2.10.0: Kette mit
+# Propagation und den Regeln nach dem Modell, ohne eigene Regeln und
+# Vorlieben). Mit 2.7.0 waren es 6 / 0.757 / 121. Diese Zeile klammert sie
+# (`tests/test_veroeffentlichung.py`):
 #
 #     Laeufer                     Lecks   Micro-F1   Uebermask
-#     torch      runs/ch-v71f         6      0.757         121
-#     ONNX int8  release/ch-v71f     10      0.744         126
+#     torch      runs/ch-v71f         0      0.721         156
 #
-# (Gemessen am 4.12.2026 mit 2.7.0; am 3.12.2026 torch 6 / 0.754 / 122,
-# ONNX int8 11 / 0.745 / 125. Am 27.11.2026 mit 2.5.0: torch 6 / 0.757
-# / 119, ONNX int8 10 / 0.750 / 123. Das Modell davor, ch-v63b, am 3.10.2026
-# mit 1.0.1: torch 6 / 0.736 / 95, ONNX int8 13 / 0.712 / 120.)
-#
-# Zwei Laeufer mit eigener Fensterung, eigenen Sondertoken und eigener
-# Abschneidung koennen sich unterschiedlich verhalten, und jeder solche
-# Unterschied kostet Lecks. `build_release.py --verify` misst den Abstand
-# zwischen beiden.
-#
-# Das kostet Groesse: rund 2.5 GB statt 1.1 GB. Bewusst entschieden —
-# wichtiger ist, dass das Modell moeglichst alles findet.
-#
-# `requirements.txt` bleibt gueltig — fuer den ONNX-Weg (`--onnx`).
+# torch und transformers braucht nur noch der Export, nicht das Paket:
+# `requirements-onnx-export.txt`.
 
 flask>=3.1.3          # der Kern, app/serve.py; ab 3.1.3 ohne bekannte Luecke
 # Werkzeug und Jinja2 stehen hier AUSDRUECKLICH, obwohl Flask sie ohnehin
@@ -48,40 +51,15 @@ jinja2>=3.1.6         # Vorlagen von Flask, siehe oben
 gunicorn>=27.0        # der Server im Betrieb, nicht der Entwicklungsserver
 pyyaml>=6.0           # taxonomy.yaml, patterns.yaml, eigene Regeln
 regex>=2024.11.6     # eigene Regeln mit Zeitgrenze (G13)
-tokenizers>=0.15      # wird von transformers ohnehin gezogen
+tokenizers>=0.15      # der Tokenizer des Modells, ohne transformers
 # PDF: PyMuPDF steht in `requirements-pdf.txt` und wird mit --no-deps
 # installiert (seit 2.5.1, EN-033). Hier wuerde es onnxruntime nachziehen.
 # Outlook `.msg` ist OLE2, nicht MIME. Eine einzelne Python-Datei, BSD,
 # ohne eigene Abhaengigkeiten.
 olefile>=0.46         # Outlook .msg. Ohne sie laufen alle anderen weiter
 
-# NUR die CPU-Fassung, und sie kommt NICHT aus dieser Datei.
-#
-# Das voreingestellte `torch` von PyPI bringt die CUDA-Bibliotheken mit,
-# ueber 2 GB allein dafuer, und weder im Container noch in der AppImage ist
-# eine GPU. Das CPU-Rad liegt auf dem Index von PyTorch.
-#
-# ⚠️ KEIN `--extra-index-url` in dieser Datei (bis 28.10.2026 stand er
-# hier). Er ERGAENZT PyPI fuer JEDES Paket, und pip nimmt die hoechste
-# Fassung aus beiden Quellen. Der PyTorch-Index fuehrt Kopien fremder
-# Pakete (Jinja2, MarkupSafe, filelock, networkx, sympy …): jedes Paket
-# hier konnte von dort kommen. Das ist «Dependency Confusion» (Befund
-# Lockpick, 28.10.2026; PyTorch selbst traf es im Dezember 2022). Dazu
-# kam die CPU-Fassung nur, weil `2.14.0+cpu` hoeher sortiert als `2.14.0`.
-#
-# Jetzt holt jeder Bauweg das torch-Rad EINZELN und ohne Abhaengigkeiten
-# vom CPU-Index und gibt es als Datei mit; alles andere kommt nur von PyPI:
-#
-#     pip download --no-deps --index-url https://download.pytorch.org/whl/cpu \
-#         "torch>=2.13" -d /tmp/torch
-#     pip install -r requirements-paket.txt /tmp/torch/torch-*.whl
-#
-# `Dockerfile` und `appimage_bauen.fish` sehen danach trotzdem nach, dass
-# `torch.__version__` ein `+cpu` traegt; `tests/test_fenster.py` Punkt 8
-# haelt das fest, Punkt 32, dass keine Datei hier einen Zusatzindex hat.
-#
-# Untergrenzen = kleinste Fassung ohne bekannte Luecke (pip-audit,
-# 3.10.2026): torch < 2.6 CVE-2025-32434, torch < 2.10 CVE-2026-24747,
-# transformers 4.56 bis 5.2 CVE-2026-4372.
-torch>=2.13
-transformers>=5.10
+# Der Laeufer. Dieselbe Fassung wie im Intel-Mac-Paket und im Export, damit
+# der strenge Vergleich beim Bau den Laeufer misst, der ausgeliefert wird.
+# Telemetrie aus: `ORT_DISABLE_TELEMETRY` im AppRun und im Dockerfile,
+# `disable_telemetry_events()` in `OnnxScorer` (EN-029).
+onnxruntime==1.23.2

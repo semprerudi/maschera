@@ -1,7 +1,7 @@
 # MASCHERA: Datenblatt IT-Sicherheit
 
 Für die IT-Sicherheit und den Datenschutz einer Organisation, die MASCHERA als
-Server betreiben will. Stand: Fassung 2.9.2. Englisch: [DATASHEET.md](DATASHEET.md),
+Server betreiben will. Stand: Fassung 3.0.0. Englisch: [DATASHEET.md](DATASHEET.md),
 französisch: [FICHE_TECHNIQUE.md](FICHE_TECHNIQUE.md), italienisch: [SCHEDA_TECNICA.md](SCHEDA_TECNICA.md).
 Die Einrichtung beschreibt [SERVERBETRIEB.md](SERVERBETRIEB.md).
 
@@ -99,7 +99,7 @@ So gilt nie still eine Vorgabe nicht.
 | Vorlage `compose.yaml` | Dateisystem nur lesbar, `/tmp` als tmpfs mit `noexec`, `nosuid`, `nodev`; alle Capabilities entzogen; `no-new-privileges`; Arbeitsspeicher auf 3 GB begrenzt (`T-FENSTER-43`) |
 | Port | 4141 im Container; die Vorlage veröffentlicht ihn nur an `127.0.0.1` |
 | Gesundheitsprüfung | `GET /api/zustand` alle 30 Sekunden |
-| Grösse | rund 4,2 GB, das Modell eingeschlossen |
+| Grösse | rund 3,1 GB, das Modell eingeschlossen |
 | Gleichzeitigkeit | ein Dokument zur Zeit; weitere Anfragen warten |
 
 ## Lieferkette
@@ -121,8 +121,9 @@ So gilt nie still eine Vorgabe nicht.
 ## Wie gut die Erkennung ist
 
 Gemessen mit dem mitgelieferten Modell; Zahlen und Verfahren im [README](../README.de.md).
-Auf 2000 erzeugten Texten blieben 0,04 % der Zeichen aus Personenangaben lesbar, auf
-neun echten Dokumenten 1,27 %. Echte Dokumente der Organisation können anders
+Auf 2000 erzeugten Texten blieben 0,04 % der Zeichen aus Personenangaben lesbar; auf
+neun echten Dokumenten wurde keine der 280 Angaben übersehen, auf 40 Wikipedia-Biografien
+blieben 0,8 % der Angaben teilweise lesbar. Echte Dokumente der Organisation können anders
 ausfallen. Darum bleibt die Durchsicht vor dem Weitergeben Pflicht.
 
 ## Schwachstellen melden, Unterstützung

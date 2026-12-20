@@ -5,24 +5,62 @@ Seit 2.7.0 eine eigene Datei, vorher in `serve.baue()` (Gesamtanalyse G3).
 """
 from __future__ import annotations
 
+import io
+import json
 from pathlib import Path
 
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, request, send_file
 
 from core import vorlieben
-from core.dokumente import ALLE, lies_daten
+from core import fortschritt as seitenstand
+from core.dokumente import (ALLE, ALTE_BUEROENDUNGEN, ALTE_WORDENDUNGEN,
+                            BILDENDUNGEN, FREMDE_BILDENDUNGEN, bild,
+                            bild_schwaerzen, bild_zu_text, buero_maskieren,
+                            lies_daten,
+                            pdf_schwaerzen, pdf_zu_text, word_lesetext,
+                            word_schreiben)
+from core.dokumente import nachlese
 from core.hinweise import Abbruch, hinweis
 from core.masking import PLACEHOLDER_RE, restore
-from core.textform import absaetze_straffen
-from app.dienst_antworten import abgelehnt, begruendet, fehler, json_objekt, leer
+from core.textform import absaetze_straffen, wert_spannen
+from app.dienst_antworten import (abgelehnt, begruendet, fehler, json_objekt, konsole,
+                                  leer)
 from app.antwortformen import Hinweis, MaskierAntwort, ZurueckAntwort
 from app.dienst_hilfen import (_hinweise_ohne_modell, _sicherer_name, wahrheitswert)
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
+
+# Endungen, die nicht gelesen werden, deren Absage aber einen Ausweg nennt.
+ALTE_ENDUNGEN = ALTE_WORDENDUNGEN | set(ALTE_BUEROENDUNGEN) | FREMDE_BILDENDUNGEN
+# Bueroformate, die `/api/dokument` ueber das Woerterbuch maskiert (seit 3.0.0).
+_OOXML = "application/vnd.openxmlformats-officedocument."
+_ODF = "application/vnd.oasis.opendocument."
+BUERO_MASKE = {".pptx": _OOXML + "presentationml.presentation",
+               ".xlsx": _OOXML + "spreadsheetml.sheet",
+               ".xlsm": "application/vnd.ms-excel.sheet.macroEnabled.12",
+               ".odt": _ODF + "text", ".ods": _ODF + "spreadsheet",
+               ".odp": _ODF + "presentation",
+               # Vorlagen (seit 3.0.0-test.33) kommen als Vorlage zurueck.
+               ".potx": _OOXML + "presentationml.template",
+               ".xltx": _OOXML + "spreadsheetml.template",
+               ".xltm": "application/vnd.ms-excel.template.macroEnabled.12",
+               ".ott": _ODF + "text-template", ".ots": _ODF + "spreadsheet-template",
+               ".otp": _ODF + "presentation-template"}
+WORD_MASKE = {".docx": _OOXML + "wordprocessingml.document",
+              ".dotx": _OOXML + "wordprocessingml.template"}
+DATEI_MASKE = set(WORD_MASKE) | {".pdf"} | set(BUERO_MASKE)
 
 if TYPE_CHECKING:
     from flask.typing import ResponseReturnValue
     from app.serve import Zustand
+
+
+def _mit_rest(rest: list[dict[str, Any]], antwort: Any) -> Any:
+    """`X-Maschera-Rest`: was die Nachlese fand, als JSON in ASCII (seit
+    3.0.0-test.26). Fehlt der Kopf, ist nichts stehen geblieben."""
+    if rest:
+        antwort.headers["X-Maschera-Rest"] = json.dumps(rest[:50], ensure_ascii=True)
+    return antwort
 
 
 def registriere(app: Flask, z: Zustand,
@@ -62,7 +100,11 @@ def registriere(app: Flask, z: Zustand,
         # 2.9.0 dient er nur noch der Endung; einen Pfad gibt es nicht mehr.
         name = _sicherer_name(Path(datei.filename or "").name)
         endung = Path(name).suffix.lower()
-        if endung not in ALLE:
+        # Die alten Office-Formate gehen weiter zum Leser: er weist sie mit
+        # dem Ausweg ab («als .xlsx speichern»). Vorher kam hier nur «Format
+        # wird nicht gelesen», und die Meldung `word_alt` erreichte die
+        # Oberflaeche nie (gefunden mit S14, 2.10.0).
+        if endung not in ALLE and endung not in ALTE_ENDUNGEN:
             return None, fehler(
                 f"Format {endung or '(ohne Endung)'} wird nicht gelesen. "
                 f"Möglich: {', '.join(sorted(e for e in ALLE if e))}",
@@ -107,19 +149,22 @@ def registriere(app: Flask, z: Zustand,
         eine Entscheidung ist. Etwas, das von selbst laeuft, weil eine Datei ins
         Fenster gezogen wurde, ist keine Entscheidung mehr.
 
-        Gelesen wird trotzdem im SERVER, nicht im Browser: PDF und DOCX gehen
-        dort ohnehin nicht, und der leere Befund — Scan ohne Textebene — muss aus
+        Gelesen wird trotzdem im SERVER, nicht im Browser: PDF, Word und die
+        Texterkennung gehen dort ohnehin nicht, und ein leerer Befund muss aus
         derselben Quelle kommen wie sonst. Ein leerer Befund ist keine
         Entwarnung, und das darf beim Ablegen nicht still werden.
 
-        Geschrieben wird nichts. Die Datei liegt fuer die Dauer des Lesens in
-        einem temporaeren Verzeichnis und ist danach weg.
+        Geschrieben wird nichts. Die Datei bleibt im Arbeitsspeicher
+        (`_SpeicherRequest` in `serve.py`), auch eine grosse, und ist nach der
+        Antwort weg.
         """
         if not request.files:
             return fehler("Keine Datei erhalten.",
                           schluessel="keine_datei")
         hinweise: list[Hinweis] = []
-        text, fehlschlag = _datei_lesen(hinweise)
+        # Die Seiten eines PDF gehen an den Balken (seit 3.0.0-test.19).
+        with seitenstand.lauf(z.melde, z.stand_aus, 1):
+            text, fehlschlag = _datei_lesen(hinweise)
         if fehlschlag is not None:
             return fehlschlag
         if text is None:  # `_datei_lesen`: Text oder Fehlerantwort, nie keins
@@ -144,6 +189,8 @@ def registriere(app: Flask, z: Zustand,
         # damit Mail, PDF und Kodierung nicht zweimal verschieden behandelt
         # werden.
         daten: Any
+        if request.files and request.form.get("als") == "docx":
+            return _word_maskieren(hinweise)
         if request.files:
             daten = request.form
             text, fehlschlag = _datei_lesen(hinweise)
@@ -158,6 +205,72 @@ def registriere(app: Flask, z: Zustand,
                 return fehler("Feld `text` fehlt oder ist kein Text.",
                               schluessel="feld_text")
 
+        ergebnis = maskiere(daten, text, hinweise)
+        return jsonify(ergebnis) if isinstance(ergebnis, dict) else ergebnis
+
+    def _word_maskieren(hinweise: list[Hinweis]) -> ResponseReturnValue:
+        """Word direkt maskieren (seit 3.0.0, P30-2): dieselbe Antwort wie
+        sonst, dazu die maskierte Datei unter `datei` (Base64).
+
+        Die Kette sieht den Koerper UND alles andere, was in der Datei Text
+        traegt (Kopfzeilen, Kommentare …), in einem Lauf: so hat derselbe Name
+        ueberall denselben Platzhalter, und das Woerterbuch ist eines. Die
+        Antwort zeigt nur den Koerper, Zeichen fuer Zeichen derselbe Text wie
+        nach `/api/lesen` (`docx_maske.py`).
+        """
+        if sum(len(request.files.getlist(k)) for k in request.files) > 1:
+            return fehler("Bitte nur eine Datei auf einmal.",
+                          schluessel="mehrere_dateien")
+        datei = next(iter(request.files.values()))
+        name = _sicherer_name(Path(datei.filename or "").name)
+        if Path(name).suffix.lower() not in WORD_MASKE:
+            return fehler("Direkt maskieren geht nur mit Word (.docx).",
+                          schluessel="als_nur_docx")
+        roh = datei.read()
+
+        def nur_text(e: BaseException) -> ResponseReturnValue:
+            """Geht die Datei nicht, dann wenigstens der Text, wie ohne `als`.
+            Der Grund geht ins Protokoll (nur die Art), der Anwender bekommt
+            einen Hinweis statt einer Absage."""
+            konsole(f"Word direkt nicht moeglich: "
+                    f"{getattr(e, 'schluessel', None) or type(e).__name__}")
+            datei.stream.seek(0)
+            hinweise.append(hinweis(
+                "word_direkt_nicht", "Diese Word-Datei lässt sich nicht direkt "
+                "maskieren. Maskiert ist der Text; die Datei gibt es diesmal nicht."))
+            text, fehlschlag = _datei_lesen(hinweise)
+            if fehlschlag is not None:
+                return fehlschlag
+            if text is None:  # `_datei_lesen`: Text oder Fehlerantwort, nie keins
+                raise RuntimeError("_datei_lesen ohne Text und ohne Fehler")
+            ergebnis = maskiere(request.form, text, hinweise)
+            return jsonify(ergebnis) if isinstance(ergebnis, dict) else ergebnis
+
+        try:
+            text, koerper, nicht = word_lesetext(roh)
+        except (Exception, SystemExit) as e:  # noqa: BLE001
+            return nur_text(e)
+        ergebnis = maskiere(request.form, text, hinweise + nicht)
+        if not isinstance(ergebnis, dict):
+            return ergebnis
+        try:
+            antwort = nur_koerper(cast(MaskierAntwort, ergebnis), koerper)
+        except ValueError as e:
+            return nur_text(e)
+        antwort["word"] = True
+        return jsonify(antwort)
+
+    def maskiere(daten: Any, text: str,
+                 hinweise: list[Hinweis]) -> MaskierAntwort | ResponseReturnValue:
+        """Der Maskierweg nach dem Einlesen: Vorlieben, Vorgaben der IT,
+        eigene Regeln, Kette. Gibt die Antwort als Objekt oder eine
+        Fehlerantwort zurueck.
+
+        Seit 2.10.0 (S11) eine eigene Funktion: `/api/anonymisieren` und
+        `/v1/mask` gehen denselben Weg, mit denselben Pruefungen. Eine Kopie
+        fuer `/v1` haette beim naechsten neuen Schalter (etwa einer Vorgabe der
+        IT) eine Luecke gehabt.
+        """
         if not text.strip():
             return leer(hinweise)
 
@@ -247,12 +360,130 @@ def registriere(app: Flask, z: Zustand,
         # ein `SystemExit`: ungefangen naehme er den Arbeitsprozess mit.
         try:
             with z.sperre:
-                antwort = _durchlauf(z, text, ohne, woerterbuch, regeln,
-                                     hinweise)
+                return _durchlauf(z, text, ohne, woerterbuch, regeln, hinweise)
         except Abbruch as e:
             return begruendet(e, "Eigene Regel abgebrochen",
                               schluessel="regeldatei_fehlerhaft")
-        return jsonify(antwort)
+
+    def _ausgabe_name(stamm: str, tags: bool) -> str:
+        """Der Name der Datei, die zurueckgeht: genau wie die abgelegte, dazu
+        `_masc_and_tags` oder `_black_no_tags` (Entscheid 13.12.2026). Den
+        Namen selbst aendert MASCHERA nicht: maskiert («ORG_DATE_tags») half er
+        niemandem, und wer ihn anders will, benennt die Datei um. Die Endung
+        sagt, was die Datei ist, und das versteht jeder.
+        """
+        return _sicherer_name((stamm or "maschera")
+                              + ("_masc_and_tags" if tags else "_black_no_tags"))
+
+    @app.post("/api/dokument")
+    def dokument() -> ResponseReturnValue:
+        """Das maskierte Dokument im Format der abgelegten Datei (seit 3.0.0):
+        Word maskiert (P30-2), PDF geschwaerzt (P30-3).
+
+        Gebaut aus dem WOERTERBUCH, wie es die Oberflaeche gerade hat, nicht
+        aus den Spannen des Laufs: in 02 lassen sich Masken von Hand setzen,
+        entfernen und umbenennen, und ein von Hand nachmaskierter Name muss
+        auch in der Datei verschwinden. Jeder Wert wird ueberall ersetzt, an
+        Wortgrenzen (Buchstaben und Ziffern), der laengere zuerst; dieselbe
+        Regel wie `wertMaskieren()` in der Oberflaeche und wie die Propagation
+        der Kette. Die Spannen beziehen sich auf den gestrafften Text, wie ihn
+        `/api/lesen` liefert.
+
+        Geschrieben wird nichts: die Datei geht als Antwort zurueck.
+        """
+        if not request.files or sum(len(request.files.getlist(k))
+                                    for k in request.files) != 1:
+            return fehler("Bitte genau eine Datei.", schluessel="mehrere_dateien")
+        datei = next(iter(request.files.values()))
+        endung = Path(_sicherer_name(Path(datei.filename or "").name)).suffix.lower()
+        if endung not in DATEI_MASKE and endung not in BILDENDUNGEN:
+            return fehler("Direkt maskieren geht mit Word, PowerPoint, Excel, "
+                          "OpenDocument, PDF und Bildern.", schluessel="dokument_format")
+        try:
+            wb = json.loads(request.form.get("woerterbuch") or "")
+        except ValueError:
+            wb = None
+        if not isinstance(wb, dict) or not all(
+                isinstance(k, str) and isinstance(v, str) and PLACEHOLDER_RE.fullmatch(k)
+                for k, v in wb.items()):
+            return fehler("Feld `woerterbuch` fehlt oder ist keines.",
+                          schluessel="feld_woerterbuch")
+        # Mit Tags (Vorgabe) steht der Platzhalter im schwarzen Block und die
+        # Antwort einer KI laesst sich zurueckwandeln; ohne (`tags=0`) ist die
+        # Datei echt geschwaerzt: fester Block, leerer Balken.
+        tags_feld = request.form.get("tags", "1")
+        if tags_feld not in ("0", "1"):
+            return fehler("Feld `tags` ist 0 oder 1.", schluessel="feld_tags")
+        tags = tags_feld == "1"
+        stamm = _ausgabe_name(Path(_sicherer_name(Path(datei.filename or "").name)).stem,
+                              tags)
+        roh = datei.read()
+        # Was die Nachlese noch findet, haelt die Datei nicht mehr zurueck
+        # (seit 3.0.0-test.26, Entscheid 15.12.2026): sie geht hinaus, und
+        # `X-Maschera-Rest` sagt, welcher Platzhalter wo stehen blieb. Nie
+        # der Wert.
+        with nachlese.melden() as rest:
+            return _dokument_bauen(z, roh, endung, wb, tags, stamm, rest)
+
+    def _dokument_bauen(z: Zustand, roh: bytes, endung: str, wb: dict[str, str],
+                        tags: bool, stamm: str,
+                        rest: list[dict[str, Any]]) -> ResponseReturnValue:
+        if endung in BUERO_MASKE:
+            # Ueber das Woerterbuch in jedem Teil der Datei (seit 3.0.0,
+            # `buero_maske.py`); der Lesetext wird dafuer nicht gebraucht.
+            try:
+                neu = buero_maskieren(roh, endung, wb, tags)
+            except (Exception, SystemExit) as e:  # noqa: BLE001
+                return begruendet(e, "Datei nicht maskiert",
+                                  schluessel="buero_nicht_geschrieben")
+            return _mit_rest(rest, send_file(io.BytesIO(neu), as_attachment=True,
+                             download_name=stamm + endung,
+                             mimetype=BUERO_MASKE[endung]))
+        if endung in BILDENDUNGEN:
+            # Wie ein PDF, aber als Bild zurueck (seit 3.0.0, `bild.py`).
+            try:
+                text, _ = bild_zu_text(roh)
+                gestrafft = absaetze_straffen(text)
+                neu = bild_schwaerzen(roh, endung, [
+                    (a, b, ph, gestrafft[a:b])
+                    for a, b, ph in wert_spannen(gestrafft, wb, leerraum=True)], tags)
+            except (Exception, SystemExit) as e:  # noqa: BLE001
+                return begruendet(e, "Bild nicht geschwaerzt",
+                                  schluessel="bild_nicht_geschrieben")
+            aus_endung, art = bild.ausgabe(endung)
+            return _mit_rest(rest, send_file(io.BytesIO(neu), as_attachment=True,
+                             download_name=stamm + aus_endung,
+                             mimetype=art))
+        if endung == ".pdf":
+            try:
+                # Drei Durchgaenge ueber die Seiten: lesen, Karte der Zeichen,
+                # Nachlese. Der Balken zeigt sie (seit 3.0.0-test.19).
+                with seitenstand.lauf(z.melde, z.stand_aus, 3):
+                    text, _ = pdf_zu_text(roh)
+                    gestrafft = absaetze_straffen(text)
+                    # Leerraum passt auf Leerraum: ein Name auf zwei Zeilen ist
+                    # derselbe Wert (Gegenpruefung G2). Die Nachlese sucht jeden
+                    # Wert des Woerterbuchs, nicht nur die gefundenen.
+                    neu = pdf_schwaerzen(roh, [(a, b, ph, gestrafft[a:b]) for a, b, ph
+                                               in wert_spannen(gestrafft, wb,
+                                                               leerraum=True)],
+                                         tags, list(wb.values()))
+            except (Exception, SystemExit) as e:  # noqa: BLE001
+                return begruendet(e, "PDF nicht geschwaerzt",
+                                  schluessel="pdf_nicht_geschrieben")
+            return _mit_rest(rest, send_file(io.BytesIO(neu), as_attachment=True,
+                             download_name=stamm + ".pdf",
+                             mimetype="application/pdf"))
+        try:
+            text, _, _ = word_lesetext(roh)
+            neu, _ = word_schreiben(roh, wert_spannen(absaetze_straffen(text), wb,
+                                                      leerraum=True), tags, wb)
+        except (Exception, SystemExit) as e:  # noqa: BLE001
+            return begruendet(e, "Word-Datei nicht geschrieben",
+                              schluessel="docx_nicht_geschrieben")
+        return _mit_rest(rest, send_file(io.BytesIO(neu), as_attachment=True,
+                         download_name=stamm + endung,
+                         mimetype=WORD_MASKE[endung]))
 
     # -- Fortschritt --------------------------------------------------------
 
@@ -271,8 +502,12 @@ def registriere(app: Flask, z: Zustand,
     @app.post("/api/zurueckwandeln")
     def zurueckwandeln() -> ResponseReturnValue:
         daten = json_objekt()
-        text = daten.get("text")
-        wb = daten.get("woerterbuch")
+        ergebnis = zurueck(daten.get("text"), daten.get("woerterbuch"))
+        return jsonify(ergebnis) if isinstance(ergebnis, dict) else ergebnis
+
+    def zurueck(text: Any, wb: Any) -> ZurueckAntwort | ResponseReturnValue:
+        """Platzhalter zurueck in den Klartext; eine Stelle fuer
+        `/api/zurueckwandeln` und `/v1/unmask` (seit 2.10.0, S11)."""
         if not isinstance(text, str):
             return fehler("Feld `text` fehlt oder ist kein Text.",
                           schluessel="feld_text")
@@ -310,4 +545,37 @@ def registriere(app: Flask, z: Zustand,
             "nicht_gefunden": fehlend,
             "hinweise": hinweise,
         }
-        return jsonify(antwort)
+        return antwort
+
+    # Die Schnittstelle fuer andere Programme (seit 2.10.0, S11) geht durch
+    # dieselben zwei Funktionen.
+    from app import dienst_v1
+    dienst_v1.registriere(app, z, maskiere, _datei_lesen, zurueck)
+
+
+def nur_koerper(e: MaskierAntwort, n: int) -> dict[str, Any]:
+    """Die Antwort auf den ganzen Lesetext einer Word-Datei, gekuerzt auf den
+    Koerper (die ersten `n` Zeichen). Der maskierte Text wird aus den Spannen
+    neu gebaut und muss der Anfang des maskierten Lesetexts sein; sonst
+    stimmte etwas an den Lagen nicht, und es gibt keine Datei."""
+    original = e["original"][:n]
+    spans: list[dict[str, Any]] = [dict(s, end=min(s["end"], n))
+                                   for s in e["spans"] if s["start"] < n]
+    teile: list[str] = []
+    pos = 0
+    for s in sorted(spans, key=lambda x: x["start"]):
+        if s["platzhalter"] and s["start"] >= pos:
+            teile += [original[pos:s["start"]], s["platzhalter"]]
+            pos = s["end"]
+    teile.append(original[pos:])
+    maskiert = "".join(teile)
+    if not e["maskiert"].startswith(maskiert):
+        raise ValueError("maskierter Koerper weicht ab")
+    maskierte = sum(s["end"] - s["start"] for s in spans if s["platzhalter"])
+    kennzahlen = dict(e["kennzahlen"], zeichen=len(original), maskiert=maskierte,
+                      anteil=round(maskierte / max(1, len(original)), 3),
+                      fundstellen=len(spans))
+    return dict(e, original=original, maskiert=maskiert, spans=spans,
+                kennzahlen=kennzahlen)
+
+

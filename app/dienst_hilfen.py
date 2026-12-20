@@ -106,7 +106,7 @@ def wirt_von(roh: str) -> str:
 # kann die Auswahl nicht aendern.
 # Seit 2.5.1 auch die Mail-Gruende: eine Mail nur mit Bild oder eine .msg nur
 # mit RTF meldete vorher «Der Text ist leer» (Gegenpruefung 28.11.2026).
-LEERER_BEFUND = {"pdf_ohne_text", "docx_leer", "kein_textteil",
+LEERER_BEFUND = {"pdf_ohne_text", "bild_ohne_text", "docx_leer", "kein_textteil",
                  "msg_ohne_textrumpf", "kein_rumpf"}
 
 

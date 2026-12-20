@@ -25,7 +25,6 @@ softwareType: "standalone/desktop"
 description:
   de:
     localisedName: MASCHERA
-    genericName: Pseudonymisierung von Personendaten
     shortDescription: >-
       Maskiert Personendaten in Schweizer Dokumenten lokal, bevor sie an
       einen KI-Dienst gehen. Ohne GPU, ohne Netz, umkehrbar.
@@ -52,7 +51,6 @@ description:
       - Windows, macOS, Linux und Docker
   fr:
     localisedName: MASCHERA
-    genericName: Pseudonymisation de données personnelles
     shortDescription: >-
       Masque en local les données personnelles des documents suisses avant
       qu'ils partent vers un service d'IA. Sans GPU, sans réseau, réversible.
@@ -79,7 +77,6 @@ description:
       - Windows, macOS, Linux et Docker
   it:
     localisedName: MASCHERA
-    genericName: Pseudonimizzazione di dati personali
     shortDescription: >-
       Maschera in locale i dati personali nei documenti svizzeri prima che
       vadano a un servizio di IA. Senza GPU, senza rete, reversibile.
@@ -105,7 +102,6 @@ description:
       - Windows, macOS, Linux e Docker
   en:
     localisedName: MASCHERA
-    genericName: Pseudonymisation of personal data
     shortDescription: >-
       Masks personal data in Swiss documents locally before they go to an
       AI service. No GPU, no network, reversible.
@@ -143,7 +139,7 @@ maintenance:
 
 intendedAudience:
   countries:
-    - ch
+    - CH
 
 localisation:
   localisationReady: true

@@ -1,0 +1,38 @@
+"""Den Dienst fuer die Browserpruefungen starten (`test_browser.py`,
+`test_groessen.py`): `--ohne-modell`, leerer Konfigurationsordner, freier Port."""
+from __future__ import annotations
+
+import os
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+WURZEL = Path(__file__).resolve().parent.parent
+
+
+def _freier_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def dienst_starten(konf: str) -> tuple[subprocess.Popen, str]:
+    port = _freier_port()
+    env = {k: v for k, v in os.environ.items() if not k.startswith("MASCHERA_")}
+    env.update({"XDG_CONFIG_HOME": konf, "PYTHONUNBUFFERED": "1",
+                "CUDA_VISIBLE_DEVICES": ""})
+    p = subprocess.Popen([sys.executable, str(WURZEL / "app/oberflaeche.py"),
+                          "--ohne-modell", "--port", str(port)],
+                         cwd=WURZEL, env=env, stdout=subprocess.PIPE,
+                         stderr=subprocess.STDOUT, text=True)
+    ende = time.time() + 90
+    while time.time() < ende:
+        z = p.stdout.readline()
+        if not z:
+            break
+        if "http://" in z:
+            return p, f"http://127.0.0.1:{port}/"
+    p.kill()
+    raise SystemExit(f"Dienst kam nicht hoch:\n{p.stdout.read()[-800:]}")

@@ -162,7 +162,7 @@ pattern: (?:\+41|0041|0)[\s./‐-―-]?(?:\(0\)[\s./‐-―-]?)?\(?\d{2}\)?[\s./
 
 ```yaml
 stage: 2
-pattern: (?<![A-Z])(?:AG|AI|AR|BE|BL|BS|FR|GE|GL|GR|JU|LU|NE|NW|OW|SG|SH|SO|SZ|TG|TI|UR|VD|VS|ZG|ZH)[\s·-]?(?:\d{1,3}[
+pattern: (?<![A-Z])(?:AG|AI|AR|BE|BL|BS|FR|GE|GL|GR|JU|LU|NE|NW|OW|SG|SH|SO|SZ|TG|TI|UR|VD|VS|ZG|ZH)(?:[^\S\r\n]|[·-])?(?:\d{1,3}[
   '’]\d{3}|\d{1,6})(?!\d)
 ```
 
@@ -330,6 +330,46 @@ anchor:
   - case number
   - file number
   - reference no
+  - Sendungsnummer
+  - Sendungs-Nr
+  - Trackingnummer
+  - Tracking-Nr
+  - numéro d'envoi
+  - numéro de suivi
+  - numero di spedizione
+  - numero di tracciamento
+  - tracking number
+  - tracking no
+```
+
+## CASE_ID_MWST_EU
+
+```yaml
+tag: CASE_ID
+stage: 2
+pattern: (?<![A-Za-z0-9])(?:AT|BE|BG|CY|CZ|DE|DK|EE|EL|ES|FI|FR|GB|HR|HU|IE|IT|LT|LU|LV|MT|NL|PL|PT|RO|SE|SI|SK|XI)(?=(?:[
+  .]?[0-9A-Z]){8})(?:[ .]?(?=[0-9A-Z]*[0-9])[0-9A-Z]+){1,5}(?![A-Za-z0-9])
+anchor_same_line: true
+anchor_window: 40
+anchor_max_distance: 8
+anchor:
+  required: true
+  words:
+  - USt-Id
+  - USt-IdNr
+  - UStId
+  - Umsatzsteuer-Identifikationsnummer
+  - Umsatzsteuer-ID
+  - MWST-Nr
+  - MwSt-Nr
+  - TVA
+  - TVA intracommunautaire
+  - numéro de TVA
+  - Partita IVA
+  - P.IVA
+  - P. IVA
+  - VAT
+  - BTW
 ```
 
 ## PARCEL
@@ -359,7 +399,7 @@ anchor:
 
 ```yaml
 stage: 2
-pattern: '[A-ZÄÖÜÀÉÈ][\wäöüàéèêîôûç.''’/-]+(?:[ -](?:[A-ZÄÖÜÀÉÈ][\wäöüàéèêîôûç.''’/-]*|(?:de|di|du|da|dal|des|dei|degli|della|dello|la|le|les|el|am|im|an|auf|bei|ob|vor|unter|ausser|sur|sous|sopra|sotto|en|aux|au|à|in|et|ed|e)(?=[
+pattern: '[A-ZÄÖÜÀÉÈ][\wäöüàéèêîôûç.''’/-]+(?:[ -](?:[A-ZÄÖÜÀÉÈ][\wäöüàéèêîôûç.''’/-]*|(?:de|di|du|da|dal|des|dei|degli|della|dello|la|le|les|el|am|im|an|der|dem|den|auf|bei|ob|vor|unter|ausser|sur|sous|sopra|sotto|en|aux|au|à|in|et|ed|e)(?=[
   -]))){0,4}(?:\s\([^()]*(?:\([^()]*\)[^()]*)*\))?\s(?:AG|AI|AR|BE|BL|BS|FR|GE|GL|GR|JU|LU|NE|NW|OW|SG|SH|SO|SZ|TG|TI|UR|VD|VS|ZG|ZH)(?![A-Za-z])'
 anchor_window: 60
 anchor_after: true
@@ -399,6 +439,70 @@ pattern: (?<!gesetz vom )(?<!gesetzes vom )(?<!verordnung vom )(?<!verordnungen
   du )(?<!convention du )(?<!legge del )(?<!legge federale del )(?<!ordinanza
   del )(?<!decreto del )(?<!regolamento del )(?<!direttiva del )(?<!convenzione
   del )(?<!act of )(?<!regulation of )(?<!directive of )(?<![\d.])(?:[0-3]?\d[./-][0-1]?\d[./-](?:\d{4}|\d{2})|\d{4}-[0-1]\d-[0-3]\d|[0-3]?\d\.?\s(?:Januar|Februar|März|Maerz|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember|janvier|février|fevrier|mars|avril|mai|juin|juillet|août|aout|septembre|octobre|novembre|décembre|decembre|gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|dicembre|January|February|March|May|June|July|August|September|October|November|December)\s\d{4})(?!\d)(?!\.\d)
+```
+
+## DATE_WOCHENTAG
+
+```yaml
+tag: DATE
+stage: 2
+flags: i
+pattern: (?<![\w.])(?:Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag|Mo|Di|Mi|Do|Fr|Sa|So|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|lun|mar|mer|jeu|ven|sam|dim|lunedì|martedì|mercoledì|giovedì|venerdì|sabato|domenica|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Mon|Tue|Wed|Thu|Fri|Sat|Sun)(?=\.?,?\s+(?:[0-3]?\d[./-][0-1]?\d[./-](?:\d{4}|\d{2})|[0-3]?\d\.?\s(?:Januar|Februar|März|Maerz|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember|janvier|février|fevrier|mars|avril|mai|juin|juillet|août|aout|septembre|octobre|novembre|décembre|decembre|gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|dicembre|January|February|March|May|June|July|September|October|December|Jan|Feb|Mär|Mar|Apr|Jun|Jul|Aug|Sept|Sep|Okt|Oct|Nov|Dez|Dec|janv|févr|avr|juil|sept|oct|déc|genn|febb|magg|giu|lug|ago|sett|ott|dic)\.?\s\d{4})(?!\d)(?!\.\d))
+```
+
+## DATE_MONAT_JAHR
+
+```yaml
+tag: DATE
+stage: 2
+pattern: (?<![\d.,/])(?:0?[1-9]|1[0-2])[./](?:19|20)\d{2}(?![\d/]|[.,]\d)
+```
+
+## DATE_MONAT_KURZ
+
+```yaml
+tag: DATE
+stage: 2
+flags: i
+pattern: (?<![\d.,/])(?:0[1-9]|1[0-2])[./]\d{2}(?![\d/]|[.,]\d)
+anchor_window: 30
+anchor_same_line: true
+anchor_max_distance: 3
+anchor_ganzes_wort: true
+anchor:
+  required: true
+  words:
+  - Stand
+  - Ausgabe
+  - gültig
+  - gültig ab
+  - gültig bis
+  - per
+  - seit
+  - bis
+  - Datum
+  - Monat
+  - état
+  - état au
+  - au
+  - édition
+  - valable
+  - dès
+  - depuis
+  - jusqu'au
+  - stato
+  - edizione
+  - valido
+  - dal
+  - al
+  - fino al
+  - as of
+  - issue
+  - edition
+  - valid
+  - since
+  - until
+  - date
 ```
 
 ## USERNAME

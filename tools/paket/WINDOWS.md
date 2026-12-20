@@ -8,8 +8,8 @@ welche Maschine dafür benutzt wird und wie man drankommt, gehört nicht in
 das öffentliche Repository.
 
 **Seit dem 11.10.2026 baut GitHub den Installer** (`.github/workflows/pakete.yml`,
-von Hand gestartet): frische Umgebung, torch vom CPU-Index, Inno Setup über
-Chocolatey, Modell mit Prüfsumme. Erster Lauf am 11.10.2026: 9 Minuten,
+von Hand gestartet): frische Umgebung aus der Sperrliste, Inno Setup über
+Chocolatey, das Modell als ONNX aus dem Job `onnx-export`. Erster Lauf am 11.10.2026: 9 Minuten,
 der eingefrorene Dienst meldet die richtige Fassung und antwortet. Das Rezept unten bleibt
 gültig — für einen Bau von Hand und als Beschreibung dessen, was der
 Workflow tut. Die Sichtprüfung aus Abschnitt 5 kann GitHub nicht.
@@ -21,8 +21,12 @@ Workflow tut. Die Sichtprüfung aus Abschnitt 5 kann GitHub nicht.
 | | |
 |---|---|
 | `dist\MASCHERA-<fassung>-x64-setup.exe` | ein Installer, rund 1,4 GB |
-| installiert | ohne Administratorrechte in den Benutzerordner, rund 1,7 GB in gut 5000 Dateien |
-| enthält | Python, das Modell `ch-v71f`, PyTorch (CPU), die Anzeigeschicht Edge (WebView2) |
+| installiert | ohne Administratorrechte in den Benutzerordner |
+| enthält | Python, das Modell `ch-v71f` als ONNX FP32 mit onnxruntime, die Anzeigeschicht Edge (WebView2) |
+
+**Seit 2.10.0 ohne PyTorch** (S12 Schritt 3), wie AppImage, Docker und beide
+Macs. Bis 2.9 waren es rund 1,4 GB Installer und 1,7 GB installiert; die neuen
+Grössen stehen nach dem ersten Bau in `specs/`.
 | lädt im Betrieb | **nichts** — dieselbe Zusage wie bei der AppImage |
 
 ⚠️ **Die Gewichte fahren mit**, wie bei der AppImage: das Werkzeug ist nach
@@ -104,8 +108,18 @@ Set-NetConnectionProfile -InterfaceAlias Ethernet -NetworkCategory Private
 
 ## 2. Der Baum
 
-Der Quellcode aus diesem Repository, dazu das Modell unter `runs\ch-v71f\`
-(nicht im Repository — 1,2 GB gehören nicht in Git):
+Der Quellcode aus diesem Repository, dazu das Modell als ONNX-Ordner
+(nicht im Repository — 1,2 GB gehören nicht in Git). Er entsteht auf Linux,
+weil der Export torch braucht und das Paket nicht:
+
+```fish
+fish tools/paket/onnx_bauen.fish dist/onnx-fp32
+```
+
+Das prüft die Gewichte gegen das Manifest, exportiert, vergleicht streng mit
+torch und schreibt `pruefsummen.json`. Den Ordner `dist/onnx-fp32` danach
+ganz auf die Windows-Maschine kopieren. Zum Vergleich, falls nötig, das
+Modell selbst:
 
 ```powershell
 py -3.13 -m venv .venv
@@ -115,27 +129,24 @@ py -3.13 -m venv .venv
 
 ---
 
-## 3. Die Abhängigkeiten — torch zuerst, vom CPU-Index
+## 3. Die Abhängigkeiten — aus der Sperrliste, ohne torch
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install torch --no-deps --index-url https://download.pytorch.org/whl/cpu
-.\.venv\Scripts\python.exe -m pip install -r tools\paket\requirements-paket.txt pywebview pyinstaller pystray pillow
+.\.venv\Scripts\python.exe -m pip install --require-hashes --no-deps -r tools\paket\sperre\windows.txt
+.\.venv\Scripts\python.exe -m pip install --require-hashes --no-deps -r tools\paket\sperre\pdf.txt
 ```
 
-⚠️⚠️ **PYTORCH MUSS DIE CPU-FASSUNG SEIN.** `requirements-paket.txt` nennt
-keinen zweiten Index (ein Zusatzindex gälte für jedes Paket, siehe ihren
-Kopf). Ohne die erste Zeile käme torch von PyPI, mit CUDA. `--no-deps`
-lässt die Abhängigkeiten von torch der zweiten Zeile, also PyPI. Auf einer
-Maschine mit Grafikkarte fällt ein Fehlgriff
-nicht auf, weil die CUDA-Fassung dort läuft; sie bringt nur über 2 GB
-Bibliotheken in den Installer. Deshalb torch zuerst, ausdrücklich vom
-CPU-Index. `windows_bauen.py` prüft es und bricht ohne `+cpu` ab.
+Jedes Rad mit Prüfsumme, dieselben Fassungen wie im Workflow. Die Umgebung
+muss frisch sein: liegt torch oder transformers darin, bricht
+`windows_bauen.py` ab, sonst nähme PyInstaller es mit und der Installer wäre
+rund ein GB grösser.
 
 ---
 
 ## 4. Bauen
 
 ```powershell
+$env:MASCHERA_ONNX = "dist\onnx-fp32"
 .\.venv\Scripts\python.exe tools\paket\windows_bauen.py
 ```
 
@@ -143,7 +154,10 @@ Das Skript:
 
 1. liest die Fassung aus `app/serve.py` — die einzige Quelle — und gibt sie
    an Inno Setup weiter;
-2. prüft, dass torch die CPU-Fassung ist und das Modell daliegt;
+2. prüft, dass weder torch noch transformers installiert ist, onnxruntime
+   aber schon, und dass `MASCHERA_ONNX` auf einen Ordner mit `model.onnx`
+   zeigt; den ganzen Ordner nimmt es mit und prüft ihn gleich gegen
+   `pruefsummen.json`, damit der Bau abbricht und nicht der Start;
 3. friert mit PyInstaller nur `tools/paket/windows_start.py` ein. Der
    Quellcode liegt **unverändert als Daten** daneben und wird von dort
    ausgeführt, wie in der AppImage — so stimmen alle Pfade, die
@@ -173,7 +187,7 @@ hinsehen nicht. Dafür RustDesk oder jemand an der Maschine:
 
 | | erwartet |
 |---|---|
-| Installieren | ohne Administratorrechte; SmartScreen warnt, weil der Installer nicht signiert ist |
+| Installieren | ohne Administratorrechte; seit 3.0.0 signiert (Certum), vorher warnte SmartScreen |
 | Start | Startbildschirm, dann die Oberfläche — kein Download-Angebot |
 | Beispiel → Maskieren → Übernahme | Fundstellen farbig, Prompt übernommen |
 | Kopieren, Herunterladen, Rechtsklick | funktionieren unter Edge ohne eigene Eingriffe — einzeln zu bestätigen |
@@ -225,9 +239,9 @@ Punkt 10 lässt beide Wege auf Linux durchlaufen.
 | **winget** | machbar: ein YAML-Manifest als Pull Request gegen `microsoft/winget-pkgs`, das auf den Installer samt Prüfsumme zeigt |
 | **Microsoft Store** | braucht ein Partner-Center-Konto und MSIX; bringt gegenüber winget wenig |
 
-⚠️ **Der Installer ist nicht signiert.** SmartScreen warnt beim ersten
-Start («Weitere Informationen → Trotzdem ausführen»). Ein Zertifikat zur
-Codesignatur behebt das; es kostet jährlich.
+Seit 3.0.0 signiert der Release-Lauf Programm und Installer mit einem
+Certum-Zertifikat (`certum_anmelden.ps1`, `windows_bauen.py --signieren`).
+Bis 2.9 war der Installer unsigniert, und SmartScreen warnte beim ersten Start.
 
 ---
 

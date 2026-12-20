@@ -1,7 +1,7 @@
 # MASCHERA: IT security datasheet
 
 For the IT security and data protection staff of an organisation that wants to run
-MASCHERA as a server. As of release 2.9.2. German: [DATENBLATT.md](DATENBLATT.md),
+MASCHERA as a server. As of release 3.0.0. German: [DATENBLATT.md](DATENBLATT.md),
 French: [FICHE_TECHNIQUE.md](FICHE_TECHNIQUE.md), Italian: [SCHEDA_TECNICA.md](SCHEDA_TECNICA.md).
 The setup is described in [SERVER_SETUP.md](SERVER_SETUP.md).
 
@@ -98,7 +98,7 @@ never silently fails to apply.
 | Template `compose.yaml` | read-only file system, `/tmp` as tmpfs with `noexec`, `nosuid`, `nodev`; all capabilities dropped; `no-new-privileges`; memory limited to 3 GB (`T-FENSTER-43`) |
 | Port | 4141 inside the container; the template publishes it on `127.0.0.1` only |
 | Health check | `GET /api/zustand` every 30 seconds |
-| Size | about 4.2 GB, model included |
+| Size | about 3.1 GB, model included |
 | Concurrency | one document at a time; further requests wait |
 
 ## Supply chain
@@ -120,8 +120,9 @@ never silently fails to apply.
 ## How good the detection is
 
 Measured with the bundled model; figures and method in the [README](../README.md). On
-2000 generated texts 0.04 % of the characters of personal data stayed readable, on
-nine real documents 1.27 %. The organisation's own documents may differ. Checking the
+2000 generated texts 0.04 % of the characters of personal data stayed readable; on
+nine real documents none of 280 details was missed, on 40 Wikipedia biographies 0.8 %
+of the details stayed partly readable. The organisation's own documents may differ. Checking the
 text before passing it on therefore remains mandatory.
 
 ## Reporting vulnerabilities, support

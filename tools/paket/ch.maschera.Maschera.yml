@@ -7,12 +7,12 @@
 # `.flatpak-builder` in den PROJEKTBAUM und bricht ab, sobald das Ziel auf
 # einer anderen Dateiablage liegt.
 #
-# Der Bau braucht viel Platz (SDK, Raeder, ein entpacktes torch); ein
+# Der Bau braucht Platz (SDK, Raeder); ein
 # `/tmp` als tmpfs kann dafuer zu klein sein.
 #
 # Warum Flatpak und kein .deb: Debian und Ubuntu paketieren flask, yaml,
-# pymupdf, olefile, qtpy und PyQt6-WebEngine, aber NICHT PyTorch,
-# transformers und tokenizers. Ein `.deb` kann seine Hauptabhaengigkeit
+# pymupdf, olefile, qtpy und PyQt6-WebEngine, aber NICHT onnxruntime
+# und tokenizers. Ein `.deb` kann seine Hauptabhaengigkeit
 # also nicht aus dem System beziehen. Ein Flatpak bringt seine Laufzeit
 # selbst mit, laeuft auf allen vier Distributionen und wird ueber Flathub
 # gefunden.
@@ -90,9 +90,9 @@ modules:
   #         --report /tmp/pip-report.json -r requirements-flatpak.txt
   #     python3 tools/paket/flatpak_deps.py /tmp/pip-report.json
   #
-  # Nicht `flatpak-pip-generator`: er findet `torch/2.14.0+cpu` auf PyPI nicht
-  # (404). Die Begruendung steht im Kopf von `flatpak_deps.py`, und dort wird
-  # auch geprueft, dass ein Rad `+cpu` traegt.
+  # `flatpak_deps.py` statt `flatpak-pip-generator`: Pruefsummen auch fuer
+  # Raeder ohne Eintrag bei PyPI, und seit 3.0.0 die Wache, dass weder torch
+  # noch transformers in die Aufloesung zurueckkommen (S12).
   - flatpak-python-deps.json
 
   - name: maschera
@@ -118,6 +118,11 @@ modules:
       # `__pycache__` mit, `.pyc` fuer andere Python-Fassungen als die im
       # Sandkasten. Nichts davon wird je gelesen.
       - find /app/lib/maschera -name __pycache__ -type d -exec rm -rf {} +
+
+      # Was die Laufzeit nie laedt, aus `ballast.txt`, wie in Docker und
+      # AppImage (Gegenpruefung Gemini 12.12.2026, G21): rund 95 MB.
+      - for teil in $(grep -v -e '^#' -e '^$' tools/paket/ballast.txt); do
+          rm -rf /app/lib/python3*/site-packages/$teil; done
 
       - install -Dm755 tools/paket/maschera-start /app/bin/maschera
       - install -Dm644 tools/paket/maschera.desktop
@@ -149,6 +154,10 @@ modules:
       - install -Dm644 LICENSE-AGPL-3.0.txt
                        /app/share/licenses/maschera/LICENSE-AGPL-3.0.txt
       - install -Dm644 LIZENZ.md /app/share/licenses/maschera/LIZENZ.md
+    # `dir`: der Release-Lauf baut aus dem Checkout des Tags, den GitHub
+    # schon geprueft hat. Fuer eine Einreichung bei Flathub braucht es eine
+    # eigene Fassung mit `type: archive`, Adresse des Tags und sha256
+    # (Gegenpruefung Qwen 12.12.2026, 1b-y); keine ist geplant.
     sources:
       - type: dir
         path: ../..

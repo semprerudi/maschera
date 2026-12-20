@@ -107,17 +107,80 @@ def suche(name: str) -> Path | None:
 PFLICHT_ONNX = ("model.onnx", "tokenizer.json", "pack.json")
 
 
-def suche_onnx(name: str) -> Path | None:
-    """Ein mitgeliefertes ONNX-Modell unter `onnx/<name>` neben dem Code.
+# Der Ordnername eines nachgeholten ONNX-Modells: neben den Gewichten
+# desselben Modells, nie an ihrer Stelle.
+ONNX_ENDUNG = "-onnx"
 
-    Nur das Mac-Paket fuer Intel traegt es (seit 23.11.2026): fuer x86_64 gibt
-    es kein aktuelles torch mehr, onnxruntime rechnet dieselben Gewichte in
-    FP32. Ein ONNX-Modell wird nie nachgeholt; fehlt es, gilt `suche()`.
+
+def ohne_torch() -> bool:
+    """Bringt dieses Paket kein torch mit? Dann rechnet es nur mit ONNX.
+
+    Gefragt wird das Paket selbst und keine Kennung: ein Flatpak oder ein
+    Arch-Paket ohne torch kann die Gewichte nicht laden, gleich was in einer
+    Einstellung steht (seit 3.0.0, S12)."""
+    import importlib.util
+    return importlib.util.find_spec("torch") is None
+
+
+def suche_onnx(name: str) -> Path | None:
+    """Ein ONNX-Modell: mitgeliefert unter `onnx/<name>` neben dem Code,
+    sonst, nur in einem Paket ohne torch, nachgeholt unter
+    `~/.local/share/maschera/modelle/<name>-onnx` (seit 3.0.0, S12).
+
+    Mitgeliefert tragen es AppImage, Windows und Mac. Nachgeholt nur ohne
+    torch: wer die Gewichte rechnen kann, soll nicht still ein anderes
+    Format bekommen, nur weil es auch daliegt.
     """
-    ort = WURZEL / "onnx" / name
-    if ort.is_dir() and all((ort / d).is_file() for d in PFLICHT_ONNX):
-        return ort
+    orte = [WURZEL / "onnx" / name]
+    if ohne_torch():
+        orte.append(pfade.modell(name + ONNX_ENDUNG))
+    for ort in orte:
+        if ort.is_dir() and all((ort / d).is_file() for d in PFLICHT_ONNX):
+            return ort
     return None
+
+
+def onnx_manifest(m: dict[str, Any]) -> dict[str, Any] | None:
+    """Das ONNX-Gegenstueck aus dem Manifest des Packs, falls eingetragen.
+
+    Dieselbe Form wie das Manifest selbst, mit `art: onnx`: `hole()`,
+    `groesse()` und das Onboarding brauchen keinen zweiten Weg. Der Name
+    traegt `-onnx`, damit es neben den Gewichten liegt und nicht darauf.
+    """
+    o = m.get("onnx")
+    if not o:
+        return None
+    dateien = o.get("dateien", {})
+    fehlend = [d for d in PFLICHT_ONNX if d not in dateien]
+    if fehlend or not str(o.get("quelle", "")).count("{datei}"):
+        raise Abgelehnt(
+            f"Der ONNX-Teil des Manifests ist unvollstaendig ({fehlend or 'quelle'}). "
+            f"Ein halbes Modell zu holen waere schlimmer als keines.")
+    return {"name": m["name"] + ONNX_ENDUNG, "art": "onnx",
+            "quelle": o["quelle"], "dateien": dateien}
+
+
+def zum_holen(m: dict[str, Any]) -> dict[str, Any]:
+    """Was dieses Paket holt: ohne torch das ONNX-Modell, sonst die Gewichte.
+
+    Steht kein ONNX-Teil im Manifest, bleibt es bei den Gewichten; dann
+    braucht das Paket torch, und das ist eine Frage des Pakets, nicht hier.
+    """
+    if ohne_torch():
+        o = onnx_manifest(m)
+        if o is not None:
+            return o
+    return m
+
+
+def gefunden(m: dict[str, Any]) -> tuple[str, Path] | None:
+    """Wo das Modell zum Manifest `m` (aus `zum_holen`) liegt, und als was:
+    `("onnx", ort)` oder `("model", ort)`, sonst None."""
+    if m.get("art") == "onnx":
+        ort = suche_onnx(m["name"].removesuffix(ONNX_ENDUNG))
+        return None if ort is None else ("onnx", ort)
+    ort = suche(m["name"])
+    return None if ort is None else ("model", ort)
 
 
 # ---------------------------------------------------------------------------
@@ -307,7 +370,10 @@ def hole(m: dict[str, Any], ziel: Path, melde: Callable[[str, int, int], None] |
     Gibt den Ort zurueck, an dem das Modell liegt.
     """
     ziel.mkdir(parents=True, exist_ok=True)
-    for name in PFLICHT:
+    # ONNX: alle Dateien des Manifests (FP32 traegt die Gewichte in
+    # `model.onnx.data` neben dem Graphen). Gewichte: die Pflichtdateien.
+    onnx = m.get("art") == "onnx"
+    for name in (list(m["dateien"]) if onnx else PFLICHT):
         eintrag = m["dateien"][name]
         fertig = ziel / name
         # Schon da und richtig? Dann nicht nochmal. Ein abgebrochener Lauf soll
@@ -319,6 +385,19 @@ def hole(m: dict[str, Any], ziel: Path, melde: Callable[[str, int, int], None] |
         _hole_datei(m["quelle"].format(datei=name), fertig,
                     eintrag["sha256"], int(eintrag["bytes"]),
                     melde=melde, abbruch=abbruch)
+    if onnx:
+        # Die Pruefsummen aus dem Manifest, gegen die eben jede Datei
+        # geprueft wurde. `app/serve.py` prueft beim Start gegen sie
+        # (`pruefe_onnx_beim_start`), wie bei einem mitgelieferten Export.
+        (ziel / PRUEFSUMMEN_ONNX).write_text(json.dumps(
+            {"herkunft": m["quelle"],
+             "dateien": {n: {"bytes": int(e["bytes"]), "sha256": e["sha256"]}
+                         for n, e in m["dateien"].items()}},
+            ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        if not all((ziel / d).is_file() for d in PFLICHT_ONNX):
+            raise Abgelehnt(f"{ziel} ist nach dem Holen unvollstaendig.",
+                            "m_f_unvollstaendig")
+        return ziel
     if not vollstaendig(ziel):
         raise Abgelehnt(f"{ziel} ist nach dem Holen unvollstaendig.",
                         "m_f_unvollstaendig")
@@ -349,6 +428,75 @@ def pruefe_beim_start(ort: Path, m: dict[str, Any], gewichte: bool = True) -> li
             schaeden.append(f"{name} fehlt")
         elif _pruefsumme(pfad) != m["dateien"][name]["sha256"]:
             schaeden.append(f"{name} weicht vom Manifest ab")
+    return schaeden
+
+
+# Pruefsummen eines ONNX-Modells. Sie entstehen beim Export
+# (`tools/build_release.py`) und reisen im Ordner mit. Ein ONNX-Modell steht
+# nicht im Manifest des Packs: der Export ist nicht bitgleich ueber
+# torch-Fassungen, die Summen gehoeren also zu genau diesem Export. Sie
+# erkennen eine beschaedigte oder nachtraeglich ausgetauschte Datei, nicht
+# einen Angreifer, der auch diese Datei neu schreibt (seit 2.10.0, S12).
+PRUEFSUMMEN_ONNX = "pruefsummen.json"
+
+
+def schreibe_pruefsummen_onnx(ort: Path, herkunft: str) -> None:
+    """Jede Datei im ONNX-Ordner mit Groesse und SHA-256 festhalten."""
+    dateien = {}
+    for pfad in sorted(ort.iterdir()):
+        if pfad.is_file() and pfad.name != PRUEFSUMMEN_ONNX:
+            dateien[pfad.name] = {"bytes": pfad.stat().st_size,
+                                  "sha256": _pruefsumme(pfad)}
+    (ort / PRUEFSUMMEN_ONNX).write_text(json.dumps(
+        {"herkunft": herkunft, "dateien": dateien},
+        ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+
+
+# Die eine grosse Datei eines ONNX-Modells. Sie wird beim Start neben dem
+# Laden geprueft; alles andere vorher (Gegenpruefung Gemini 12.12.2026, G6).
+GROSS_ONNX = "model.onnx.data"
+
+
+def pruefe_onnx_beim_start(ort: Path, m: dict[str, Any] | None = None,
+                           teil: str = "alle") -> list[str]:
+    """Die Dateien eines ONNX-Modells gegen seine Pruefsummen.
+
+    Fehlen die Pruefsummen, ist das ein Schaden und keine Entwarnung: jeder
+    Export ueber `build_release.py` schreibt sie, also ist ein Ordner ohne
+    sie nicht der ausgelieferte. Leere Liste = alles gut.
+
+    Mit dem Manifest `m` des Packs und einem NACHGEHOLTEN Ordner
+    (`<name>-onnx`) muss die Liste im Ordner dem Manifest gleichen: sie
+    liegt im Datenordner des Anwenders, und wer dort die Gewichte tauscht,
+    kann auch die Liste neu schreiben. Das Manifest kommt mit dem Programm.
+    `teil`: `alle`, `klein` (ohne `GROSS_ONNX`) oder `gross` (nur diese).
+    """
+    liste = ort / PRUEFSUMMEN_ONNX
+    if not liste.is_file():
+        return [f"{PRUEFSUMMEN_ONNX} fehlt"]
+    try:
+        soll = json.loads(liste.read_text(encoding="utf-8"))["dateien"]
+    except (ValueError, KeyError, TypeError):
+        return [f"{PRUEFSUMMEN_ONNX} nicht lesbar"]
+    schaeden = [f"{name} fehlt in {PRUEFSUMMEN_ONNX}"
+                for name in PFLICHT_ONNX if name not in soll]
+    o = onnx_manifest(m) if m is not None else None
+    if o is not None and ort.name == o["name"]:
+        gleich = {n: (int(e["bytes"]), e["sha256"]) for n, e in o["dateien"].items()}
+        da = {n: (e.get("bytes"), e.get("sha256")) for n, e in soll.items()}
+        if gleich != da:
+            schaeden.append(f"{PRUEFSUMMEN_ONNX} weicht vom Manifest des Programms ab")
+            soll = o["dateien"]
+    for name, eintrag in soll.items():
+        if (teil == "klein" and name == GROSS_ONNX) or (
+                teil == "gross" and name != GROSS_ONNX):
+            continue
+        pfad = ort / name
+        if not pfad.is_file():
+            schaeden.append(f"{name} fehlt")
+        elif (pfad.stat().st_size != eintrag.get("bytes")
+              or _pruefsumme(pfad) != eintrag.get("sha256")):
+            schaeden.append(f"{name} weicht von {PRUEFSUMMEN_ONNX} ab")
     return schaeden
 
 

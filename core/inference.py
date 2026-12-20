@@ -227,6 +227,9 @@ class FilterResult:
 # Wortgrenzen
 # ---------------------------------------------------------------------------
 
+_BINDESTRICHE = set("-‐‑")
+
+
 def _wortzeichen(c: str) -> bool:
     return c.isalnum() or c in "_'’"
 
@@ -252,17 +255,34 @@ def auf_wortgrenzen(text: str, spans: list[Span],
 
     Die Zahl der ausgedehnten Spannen ist zugleich eine Diagnose: steigt sie,
     sieht das Modell Text, den es nicht kennt.
+
+    Ein Bindestrich zwischen zwei Buchstaben haelt ein Wort zusammen
+    (seit 2.10.0): «Arrière-grand-père», «Beau-frère», «Sister-in-law»,
+    «Farvagny-le-Petit» blieben sonst zur Haelfte stehen, wenn das Modell
+    nur ein Glied traf (synthetische Messung 9.12.2026).
     """
+    def bindestrich(i: int) -> bool:
+        return (0 < i < len(text) - 1 and text[i] in _BINDESTRICHE
+                and text[i - 1].isalpha() and text[i + 1].isalpha())
+
     out: list[Span] = []
     erweitert = 0
     for s in spans:
         a, b = s.start, s.end
-        while (a > 0 and a > s.start - grenze
-               and _wortzeichen(text[a - 1]) and _wortzeichen(text[a])):
-            a -= 1
-        while (b < len(text) and b < s.end + grenze
-               and _wortzeichen(text[b]) and _wortzeichen(text[b - 1])):
-            b += 1
+        while a > 0 and a > s.start - grenze:
+            if _wortzeichen(text[a - 1]) and _wortzeichen(text[a]):
+                a -= 1
+            elif a > 1 and bindestrich(a - 1) and text[a].isalpha():
+                a -= 2
+            else:
+                break
+        while b < len(text) and b < s.end + grenze:
+            if _wortzeichen(text[b]) and _wortzeichen(text[b - 1]):
+                b += 1
+            elif bindestrich(b) and text[b - 1].isalpha():
+                b += 2
+            else:
+                break
         if (a, b) != (s.start, s.end):
             erweitert += 1
         out.append(Span(s.tag, a, b, source=s.source))
@@ -342,6 +362,38 @@ LEERWOERTER = _LISTEN["leerwoerter"]
 # Allein sind sie nie ein Personendatum; in einem laengeren Treffer bleiben
 # sie stehen, die Regel greift nur, wenn der GANZE Treffer eines ist.
 GLIEDERWOERTER = _LISTEN["gliederwoerter"]
+# Monat nach einem Zeitwort: kein Name (seit 2.10.0, S8-B1, siehe Regel 5b).
+MONATE = _LISTEN["monate"]
+ZEITWOERTER = _LISTEN["zeitwoerter"]
+_WORT_DAVOR = re.compile(r"([\w'’]+)[\s-]*$")
+
+
+def _monat_nach_zeitwort(text: str, a: int, b: int) -> bool:
+    if text[a:b].lower() not in MONATE:
+        return False
+    m = _WORT_DAVOR.search(text, max(0, a - 30), a)
+    return m is not None and m.group(1).lower().replace("’", "'") in ZEITWOERTER
+ZIMMERWOERTER = _LISTEN["zimmerwoerter"]
+BINDEWOERTER = _LISTEN["bindewoerter"]
+# Nach der Zahl: Bruchteil, Strich oder Leerraum, dann das Zimmerwort
+_ZIMMER_DANACH = re.compile(r"(?:½|[.,]5)?\s?-?\s?([\w.]+)")
+
+
+def _bindewort(wort: str) -> bool:
+    # «ET» in Grossbuchstaben ist ein Kuerzel, kein «et» (wie bei _leerwort).
+    if len(wort) > 1 and wort.isupper():
+        return False
+    return wort.lower() in BINDEWOERTER
+
+
+def _zimmerzahl(text: str, a: int, b: int) -> bool:
+    """«3½» in «3½-Zimmer»: eine Wohnungsgroesse, kein Alter (seit 2.10.0)."""
+    if not re.fullmatch(r"\d{1,2}(?:½|[.,]5)?", text[a:b]):
+        return False
+    m = _ZIMMER_DANACH.match(text, b)
+    return m is not None and m.group(1).lower() in ZIMMERWOERTER
+
+
 _NAMENSTEILE = NAMENSTAGS
 
 
@@ -477,6 +529,36 @@ def _namenswort(wort: str) -> bool:
     return _grosswort(wort) and not (kern.isupper() and len(kern) <= 4)
 
 
+# Klein geschriebene Namenspartikel vor einem Nachnamen, in vier Sprachen
+# (Gegenpruefung G18, 12.12.2026). Ein Partikel macht keinen Namen; er
+# verlaengert nur einen, der direkt nach einem Vornamen steht.
+_PARTIKEL = {"von", "van", "vom", "zu", "zum", "zur", "der", "den", "ten", "ter",
+             "de", "du", "des", "la", "le", "di", "da", "dal", "del", "della",
+             "delle", "dello", "dei", "degli"}
+_PARTIKEL_APOSTROPH = re.compile(r"(?:d|l|dell|dall)['’](?=[A-ZÀ-Ý])", re.I)
+
+
+def _partikelname(text: str, a: int, b: int) -> int | None:
+    """Ende eines Nachnamens mit Partikel am Anfang von text[a:b]
+    («von Gunten», «van der Berg», «de la Tour», «d'Alessandro»), oder None.
+    Bis zu drei Partikel, dann ein gross geschriebenes Wort."""
+    woerter = list(_WORT.finditer(text, a, b))
+    i = 0
+    while i < min(3, len(woerter)) and woerter[i].group().lower() in _PARTIKEL:
+        i += 1
+    if i < len(woerter):
+        w = woerter[i]
+        m = _PARTIKEL_APOSTROPH.match(w.group())
+        kern = w.group()[m.end():] if m else w.group()
+        if (i or m) and _namenswort(kern) and not _firma([kern]) \
+                and not _orgwort(kern.strip(_SCHLUSS)):
+            ende = w.end()
+            while ende > w.start() and text[ende - 1] in _SCHLUSS:
+                ende -= 1
+            return ende
+    return None
+
+
 def _namen_nach_titel(text: str, a: int, b: int) -> list[tuple[int, int]]:
     """Personennamen nach einem Titel innerhalb von text[a:b].
 
@@ -498,7 +580,11 @@ def _namen_nach_titel(text: str, a: int, b: int) -> list[tuple[int, int]]:
             namen.append((lauf[0][0], lauf[-1][1]))
             lauf.clear()
 
-    for m in _WORT.finditer(text, a, b):
+    woerter = list(_WORT.finditer(text, a, b))
+    i = 0
+    while i < len(woerter):
+        m = woerter[i]
+        i += 1
         wort = m.group()
         x, y = m.start(), m.end()
         while x < y and text[x] in "(«\"„“.":
@@ -507,6 +593,19 @@ def _namen_nach_titel(text: str, a: int, b: int) -> list[tuple[int, int]]:
             y -= 1
         if x >= y:
             continue
+        # Ein Nachname mit Partikel nach dem Vornamen: «Verena von Gunten»,
+        # «Jean-Baptiste de la Tour». Bis 12.12.2026 beendete das klein
+        # geschriebene «von» den Namen, der Rest blieb ORG (G18).
+        if titel_offen and lauf and len(lauf) < 3 and (
+                wort.lower() in _PARTIKEL or _PARTIKEL_APOSTROPH.match(wort)):
+            ende = _partikelname(text, m.start(), b)
+            if ende is not None:
+                lauf.append((m.start(), ende))
+                while i < len(woerter) and woerter[i].start() < ende:
+                    i += 1
+                schliessen()
+                titel_offen = False
+                continue
         if _titelwort(wort):
             schliessen()
             titel_offen = True
@@ -733,6 +832,11 @@ def formen_pruefen(text: str, spans: list[Span]) -> list[Span]:
        maskiert; ein Kuerzel wird wie unter 3. behandelt, sonst bleibt es,
        wie es ist. Im Zweifel maskiert lassen: das ist kein Leck.
     5. Ein Leerwort (`LEERWOERTER`) allein wird nicht maskiert (seit 2.7.0).
+    5b. Ein Name, der nur ein Monat ist und nach einem Zeitwort steht
+       («seit Juli», «depuis août»), wird nicht maskiert (seit 2.10.0).
+    5c. Ein Bindewort («and», «et») ist keine Firma, Funktion oder Rolle,
+        auch zwischen zwei Namen nicht; eine Zimmerzahl («3½-Zimmer») ist
+        kein Alter (seit 2.10.0).
     """
     gesaeubert: list[Span] = []
     for s in spans:
@@ -778,7 +882,12 @@ def formen_pruefen(text: str, spans: list[Span]) -> list[Span]:
             _anredewort(w) for w in text[s.start:s.end].split())
     gesaeubert = [s for s in gesaeubert
                   if not (_gliederwort(text[s.start:s.end]) or nur_anrede(s)
-                          or (_leerwort(text[s.start:s.end]) and allein(s)))]
+                          or (_leerwort(text[s.start:s.end]) and allein(s))
+                          or (s.tag in _NAMENSTEILE
+                              and _monat_nach_zeitwort(text, s.start, s.end))
+                          or (s.tag not in _NAMENSTEILE
+                              and _bindewort(text[s.start:s.end]))
+                          or _zimmerzahl(text, s.start, s.end))]
 
     # 6. Ein Name nach einem Titel ist eine Person, auch wenn das Modell
     #    ORG oder JOBTITLE sagt. Der Name wird FULLNAME, der Rest des
@@ -786,12 +895,26 @@ def formen_pruefen(text: str, spans: list[Span]) -> list[Span]:
     #    Ebenso ein ORG-Treffer aus ein bis zwei grossen Woertern direkt
     #    nach einem Vornamen: «[Beatrix] [Ammann]» ist ein Nachname.
     vornamen_ende = {s.end for s in gesaeubert if s.tag == "GIVENNAME"}
+    # Fuer Namen mit Partikel: auch nach einem Namen, den das Modell als
+    # FULLNAME liefert («[Verena] [von Gunten]»).
+    namen_ende = vornamen_ende | {s.end for s in gesaeubert if s.tag == "FULLNAME"}
     getrennt: list[Span] = []
     for s in gesaeubert:
         if s.tag not in ("ORG", "JOBTITLE"):
             getrennt.append(s)
             continue
         woerter = text[s.start:s.end].split()
+        # Ein Nachname mit Partikel direkt nach einem Namen: «[Verena]
+        # [von Gunten]», «[Pieter] [van der Berg, Zurich]». Das Modell nahm ihn
+        # als ORG; wer ORG ausschaltet, las ihn im Klartext (G18).
+        partikel = _partikelname(text, s.start, s.end) if s.tag == "ORG" else None
+        if partikel is not None and any(
+                0 < s.start - e <= 1 and text[e:s.start].isspace() for e in namen_ende):
+            getrennt.append(Span("FULLNAME", s.start, partikel, source=s.source))
+            rest = _rest_behalten(text, partikel, s.end)
+            if rest:
+                getrennt.append(Span(s.tag, *rest, source=s.source))
+            continue
         if _firma(woerter):
             # «Mr John Smith of Example Holding AG» (seit 2.9.0, O8-G12): das
             # Firmenwort steht hinter einem Verbindungswort. Ist der Teil
@@ -881,20 +1004,78 @@ def formen_pruefen(text: str, spans: list[Span]) -> list[Span]:
     return out
 
 
-def merge(
-    text: str,
-    model_spans: list[Scored],
-    pack: Pack,
-    stats: dict[str, Any] | None = None,
-    thresholds: dict[str, float] | None = None,
-    user_spans: list[Span] | None = None,
-) -> tuple[list[Span], list[tuple[str, str, str]]]:
-    """Modelltreffer, Regexvorschläge und Prüfsummen zu einer Spannenliste."""
-    thresholds = thresholds or pack.get_thresholds()
-    stages = {t.tag: t.stage for t in pack.get_tags()}
-    dropped: list[tuple[str, str, str]] = []
+# Woerter innerhalb eines Ortsnamens (siehe `orte_und_vornamen`).
+_ORTSTEILE = _LISTEN["ortsteile"]
+_GROSSWORT = re.compile(r"[A-ZÄÖÜÀÂÉÈÊÎÔÛÇ][\w'’.-]*")
 
-    # --- Stufe 3: Modell, gefiltert über die Schwelle ----------------------
+
+def orte_und_vornamen(text: str, spans: list[Span]) -> list[Span]:
+    """Orte und Vornamen, die das Modell halb trifft (seit 2.10.0, S8-B1).
+
+    1. Ein Ort, der auf «und/et/e/and» endet («Zug und»): das Wort faellt weg,
+       und das grosse Wort danach ist auch ein Ort («Stans»).
+    2. Zwei Orte, zwischen denen nur Ortsteile stehen («Büren» «an der»
+       «Aare»), sind ein Ort.
+    3. Ein einzelnes grosses Wort zwischen Vor- und Nachname ist ein
+       zweiter Vorname («Emil [Georg] Bührle»).
+    Alle drei maskieren nur mehr, nie weniger.
+    """
+    def belegt(a: int, b: int) -> bool:
+        return any(x.start < b and a < x.end for x in spans)
+
+    aus: list[Span] = []
+    dazu: list[Span] = []
+    for s in spans:
+        woerter = list(re.finditer(r"\S+", text[s.start:s.end]))
+        if (s.tag == "CITY" and len(woerter) > 1
+                and woerter[-1].group().lower() in _UND):
+            ende = s.start + woerter[-2].end()
+            aus.append(Span(s.tag, s.start, ende, source=s.source))
+            i = s.end
+            while i < len(text) and text[i] == " ":
+                i += 1
+            m = _GROSSWORT.match(text, i)
+            if m and not belegt(m.start(), m.end()):
+                b = m.end()
+                while b > m.start() and text[b - 1] in ".,;:":
+                    b -= 1
+                dazu.append(Span("CITY", m.start(), b, source=s.source))
+            continue
+        aus.append(s)
+    aus = sorted(aus + dazu, key=lambda x: (x.start, x.end))
+
+    # Nur Orte unter sich vergleichen: an derselben Stelle stehen oft noch
+    # Treffer anderer Arten (FAMILYROLE «Büren»), die zwischen zwei Orten in
+    # der Liste stuenden.
+    orte = [s for s in aus if s.tag == "CITY"]
+    verbunden: list[Span] = []
+    for s in orte:
+        v = verbunden[-1] if verbunden else None
+        if v is not None and v.end < s.start:
+            zwischen = text[v.end:s.start].split()
+            if (zwischen and all(w in _ORTSTEILE for w in zwischen)
+                    and "\n" not in text[v.end:s.start]):
+                verbunden[-1] = Span("CITY", v.start, s.end, source=v.source)
+                continue
+        verbunden.append(s)
+    namen = [s for s in aus if s.tag != "CITY"] + verbunden
+
+    vor = [s for s in namen if s.tag == "GIVENNAME"]
+    nach = {s.start: s for s in namen if s.tag == "FULLNAME"}
+    for v in vor:
+        m = re.match(r" (" + _GROSSWORT.pattern + r") ", text[v.end:])
+        if m and v.end + m.end() in nach and "." not in m.group(1):
+            namen.append(Span("GIVENNAME", v.end + 1, v.end + 1 + len(m.group(1)),
+                              source=v.source))
+    return sorted(namen, key=lambda x: (x.start, x.end))
+
+
+def _modell_filtern(text: str, model_spans: list[Scored], pack: Pack,
+                    thresholds: dict[str, float],
+                    dropped: list[tuple[str, str, str]],
+                    stats: dict[str, Any] | None) -> list[Span]:
+    """Stufe 3: Modelltreffer ueber der Schwelle, danach die Regeln nach dem
+    Modell (Wortgrenzen, Kennungen, Formen, Orte und Vornamen)."""
     kept: list[Span] = []
     for treffer in model_spans:
         limit = thresholds.get(treffer.tag)
@@ -912,22 +1093,17 @@ def merge(
         text, kept, {t.tag for t in pack.get_tags() if t.kennung})
     erweitert += mehr
     kept = formen_pruefen(text, kept)
+    kept = orte_und_vornamen(text, kept)
     if stats is not None:
         stats["erweitert"] = erweitert
 
-    # --- Stufe 1 und 2: Muster ---------------------------------------------
-    regex_spans = recognize(text, pack.NAME)
+    return kept
 
-    # Benutzerregeln laufen wie Packmuster. Sie sind vom Anwender ausdruecklich
-    # erklaert — deshalb kein Vetorecht gegen Stufe 1, aber gleichrangig mit
-    # Stufe 2, und die Zusammenfuehrung entscheidet ueber die Laenge.
-    if user_spans:
-        regex_spans = list(regex_spans) + list(user_spans)
 
-    # --- Stufe-1-Override: die Prüfsumme entscheidet -----------------------
-    checksum_tags = {t.tag for t in pack.get_tags() if t.stage == 1}
-    valid: list[Span] = [s for s in regex_spans if s.tag in checksum_tags]
-
+def _pruefsummen_bestaetigen(text: str, kept: list[Span], pack: Pack,
+                             checksum_tags: set[str],
+                             dropped: list[tuple[str, str, str]]) -> list[Span]:
+    """Modelltreffer auf Pruefsummen-Tags nur mit gueltiger Pruefziffer."""
     # Modelltreffer auf einem Prüfsummen-Tag, den die Prüfung nicht bestätigt,
     # wird verworfen. Das ist die Precision-Garantie: eine "AHV-Nummer" ohne
     # gültige Prüfziffer ist keine.
@@ -942,43 +1118,46 @@ def merge(
             survivors.append(s)
         else:
             dropped.append((s.tag, value, "Pruefsumme ungueltig"))
-    kept = survivors
+    return survivors
 
-    # --- Alles zusammen, Überlappungen nach Stufenvorrang ------------------
-    everything = valid + [s for s in regex_spans if s.tag not in checksum_tags] + kept
 
-    def priority(s: Span) -> tuple[int, int, int, int]:
-        stage = stages.get(s.tag, 3)
-        # `benutzer` steht ausdruecklich in der Tabelle, gleichrangig mit den
-        # Packmustern. Ohne Eintrag zaehlte die Quelle wie das Modell und gewaenne
-        # bei gleicher Laenge nur durch einen Zufall der Reihenfolge.
-        # `tests/test_user_rules.py` Punkt 5 haelt alle drei Faelle fest.
-        # Seit 2.7.0 gewinnt bei gleicher Laenge die eigene Regel vor dem
-        # Packmuster: der Anwender hat diesen Platzhalter ausdruecklich gewollt.
-        # Anlass war das neue Aktenzeichen-Muster, das «Dossier-Nr. 123» sonst
-        # einer eigenen Regel fuer genau dieses Etikett wegnahm.
-        rank = {"benutzer": -1, "regex": 0, "model": 1}.get(s.source, 1)
-        # Reihenfolge: Stufe, dann LAENGE, dann Quelle.
-        #
-        # Die Laenge muss vor die Quelle. Sonst schluege ein kurzer Regextreffer
-        # eine laengere, richtige Modellspanne derselben Stufe: aus "P-2024-0815"
-        # (PATIENT_ID) wuerde "2024-0815" (CASE_ID), und das "P-" bliebe im
-        # Klartext.
-        #
-        # Wo die Spannen gleich lang sind, gewinnt die Regex: dort ist sie das
-        # praezisere Signal. Nur Stufe 1 (Pruefsumme) hat absoluten Vorrang.
-        # Stufe 2 ist ein Vorschlag ohne Vetorecht (SPEC §3) und darf eine
-        # laengere, richtige Modellspanne nicht verdraengen.
-        vorrang = 1 if stage == 1 else 2
-        # Seit 25.11.2026: angehaengte Tags (zweiter Kopf) kommen NACH allen
-        # anderen. Ueberschneiden sie eine Spanne eines alten Tags, gewinnt das
-        # alte, auch wenn die neue Spanne laenger ist. So behalten die alten
-        # Tags ihr Verhalten; die neuen maskieren nur, wo sonst nichts steht.
-        # Ohne das verdraengte eine lange FAMILYROLE-Spanne eine richtige
-        # Strasse (STREET-Recall 0.33 statt wie ch-v63b).
-        nachrang = 1 if s.tag in NACHRANG else 0
-        return (vorrang, nachrang, -(s.end - s.start), rank)
+def _vorrang(s: Span, stages: dict[str, int]) -> tuple[int, int, int, int]:
+    """Reihenfolge der Zusammenfuehrung: wer zuerst kommt, belegt die Stelle."""
+    stage = stages.get(s.tag, 3)
+    # `benutzer` steht ausdruecklich in der Tabelle, gleichrangig mit den
+    # Packmustern. Ohne Eintrag zaehlte die Quelle wie das Modell und gewaenne
+    # bei gleicher Laenge nur durch einen Zufall der Reihenfolge.
+    # `tests/test_user_rules.py` Punkt 5 haelt alle drei Faelle fest.
+    # Seit 2.7.0 gewinnt bei gleicher Laenge die eigene Regel vor dem
+    # Packmuster: der Anwender hat diesen Platzhalter ausdruecklich gewollt.
+    # Anlass war das neue Aktenzeichen-Muster, das «Dossier-Nr. 123» sonst
+    # einer eigenen Regel fuer genau dieses Etikett wegnahm.
+    rank = {"benutzer": -1, "regex": 0, "model": 1}.get(s.source, 1)
+    # Reihenfolge: Stufe, dann LAENGE, dann Quelle.
+    #
+    # Die Laenge muss vor die Quelle. Sonst schluege ein kurzer Regextreffer
+    # eine laengere, richtige Modellspanne derselben Stufe: aus "P-2024-0815"
+    # (PATIENT_ID) wuerde "2024-0815" (CASE_ID), und das "P-" bliebe im
+    # Klartext.
+    #
+    # Wo die Spannen gleich lang sind, gewinnt die Regex: dort ist sie das
+    # praezisere Signal. Nur Stufe 1 (Pruefsumme) hat absoluten Vorrang.
+    # Stufe 2 ist ein Vorschlag ohne Vetorecht (SPEC §3) und darf eine
+    # laengere, richtige Modellspanne nicht verdraengen.
+    vorrang = 1 if stage == 1 else 2
+    # Seit 25.11.2026: angehaengte Tags (zweiter Kopf) kommen NACH allen
+    # anderen. Ueberschneiden sie eine Spanne eines alten Tags, gewinnt das
+    # alte, auch wenn die neue Spanne laenger ist. So behalten die alten
+    # Tags ihr Verhalten; die neuen maskieren nur, wo sonst nichts steht.
+    # Ohne das verdraengte eine lange FAMILYROLE-Spanne eine richtige
+    # Strasse (STREET-Recall 0.33 statt wie ch-v63b).
+    nachrang = 1 if s.tag in NACHRANG else 0
+    return (vorrang, nachrang, -(s.end - s.start), rank)
 
+
+def _zusammenlegen(text: str, everything: list[Span],
+                   stages: dict[str, int]) -> list[Span]:
+    """Ueberlappungen nach Stufenvorrang aufloesen, Reste maskiert lassen."""
     # `Belegung` beantwortet «ist diese Stelle schon belegt?» mit einer Suche
     # statt mit einem Durchlauf ueber alles bisher Behaltene — sonst waechst
     # der Aufwand quadratisch mit der Textlaenge. Das Verschmelzen ist hier
@@ -987,7 +1166,7 @@ def merge(
 
     final: list[Span] = []
     belegt = Belegung()
-    for s in sorted(everything, key=priority):
+    for s in sorted(everything, key=lambda x: _vorrang(x, stages)):
         if belegt.frei(s.start, s.end):
             belegt.belegen(s.start, s.end)
             final.append(s)
@@ -1034,6 +1213,47 @@ def merge(
     # wie «Bundesrichter X, Praesident» als ORG; mit JOBTITLE im Klartext
     # leckten dann die Namen darin (Pruefset familie: 9). Der Vorrang der alten
     # Tags bleibt ohne Ausnahme.
+    return final
+
+
+def merge(
+    text: str,
+    model_spans: list[Scored],
+    pack: Pack,
+    stats: dict[str, Any] | None = None,
+    thresholds: dict[str, float] | None = None,
+    user_spans: list[Span] | None = None,
+) -> tuple[list[Span], list[tuple[str, str, str]]]:
+    """Modelltreffer, Regexvorschläge und Prüfsummen zu einer Spannenliste.
+
+    Vier Schritte, je eine Funktion (seit 2.10.0, O8-G1): Modell filtern,
+    Muster holen, Pruefsummen bestaetigen, nach Vorrang zusammenlegen.
+    """
+    thresholds = thresholds or pack.get_thresholds()
+    stages = {t.tag: t.stage for t in pack.get_tags()}
+    dropped: list[tuple[str, str, str]] = []
+
+    # --- Stufe 3: Modell, gefiltert über die Schwelle ----------------------
+    kept = _modell_filtern(text, model_spans, pack, thresholds, dropped, stats)
+
+    # --- Stufe 1 und 2: Muster ---------------------------------------------
+    regex_spans = recognize(text, pack.NAME)
+
+    # Benutzerregeln laufen wie Packmuster. Sie sind vom Anwender ausdruecklich
+    # erklaert — deshalb kein Vetorecht gegen Stufe 1, aber gleichrangig mit
+    # Stufe 2, und die Zusammenfuehrung entscheidet ueber die Laenge.
+    if user_spans:
+        regex_spans = list(regex_spans) + list(user_spans)
+
+    # --- Stufe-1-Override: die Prüfsumme entscheidet -----------------------
+    checksum_tags = {t.tag for t in pack.get_tags() if t.stage == 1}
+    valid: list[Span] = [s for s in regex_spans if s.tag in checksum_tags]
+
+    kept = _pruefsummen_bestaetigen(text, kept, pack, checksum_tags, dropped)
+
+    # --- Alles zusammen, Überlappungen nach Stufenvorrang ------------------
+    everything = valid + [s for s in regex_spans if s.tag not in checksum_tags] + kept
+    final = _zusammenlegen(text, everything, stages)
     return sorted(final, key=lambda s: s.start), dropped
 
 

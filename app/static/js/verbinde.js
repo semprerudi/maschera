@@ -6,6 +6,26 @@
 
 "use strict";
 
+/* Bei offenem Tagmenue rollt der Finger nur seine Liste, nie die Seite
+ * dahinter. Der Zuhoerer haengt NUR, solange das Menue offen ist, und nimmt
+ * sich danach selbst weg (Meldung 19.12.2026): ein dauernder Zuhoerer mit
+ * `passive: false` laesst Firefox bei jeder Fingerbewegung auf die Seite
+ * warten, und die klebende Kopfzeile hinkte hinterher. */
+function tagmenuWisch(e) {
+  const menu = $("kontext");
+  if (!menu || menu.hidden || !menu.classList.contains("tagmenu")) {
+    document.removeEventListener("touchmove", tagmenuWisch, { passive: false });
+    return;
+  }
+  const rollen = menu.querySelector(".tagrollen");
+  if (rollen && rollen.contains(e.target)) return;
+  e.preventDefault();
+}
+function tagmenuWischAn() {
+  // Zweimal angemeldet zaehlt einmal: derselbe Zuhoerer, dieselben Optionen.
+  document.addEventListener("touchmove", tagmenuWisch, { passive: false });
+}
+
 function verbinde() {
   // Die Knoepfe stehen im HTML, nicht hier. Uebersetzt wird ueber
   // `textContent` auf den Spannen darin — die Regel gegen `innerHTML` soll
@@ -33,7 +53,7 @@ function verbinde() {
   // Handlung driften auseinander, und dann fragt der eine nach und der
   // andere nicht — bei einem Knopf, der ein Woerterbuch wegwirft, ist das die
   // teure Richtung.
-  for (const kennung of ["knopf-neu", "knopf-neu-unten", "knopf-marke"]) {
+  for (const kennung of ["knopf-neu", "knopf-neu-unten", "knopf-neu-oben", "knopf-marke"]) {
     $(kennung).addEventListener("click", async () => {
       if (!(await neuOk())) return;
       allesLeeren();
@@ -96,12 +116,13 @@ function verbinde() {
       return;
     }
     // Apple Mail & Co. liefern ein Versprechen statt einer Datei. Kein
-    // stilles Nichts: sagen, was zu tun ist, und die Typen nennen, damit ein
-    // Fehlerbericht zeigt, was die Quelle wirklich mitbrachte.
+    // stilles Nichts: sagen, was zu tun ist, und welche Dateien gehen. Die
+    // Typen der Quelle stehen seit 3.0.0-test.26 im Protokoll, nicht mehr in
+    // der Meldung (Meldung 15.12.2026): fuer den Anwender sagten sie nichts.
     const typen = Array.prototype.slice.call(
       (e.dataTransfer && e.dataTransfer.types) || []).join(", ");
-    $("fehler").replaceChildren(
-      el("p", "fehler-text", t().drop_ohne_datei + (typen ? " (" + typen + ")" : "")));
+    protokoll("ablage_ohne_datei", { typen });
+    $("fehler").replaceChildren(meldungsZeile("fehler-text", () => t().drop_ohne_datei));
   }
 
   // ZWEI Dinge auf der ganzen Seite, nicht nur auf der Flaeche.
@@ -126,8 +147,34 @@ function verbinde() {
   function schleierAus() {
     clearTimeout(z.ziehUhr); z.ziehUhr = null;
     $("ziehschleier").hidden = true;
-    document.body.classList.remove("zieht");
+    document.body.classList.remove("zieht", "zieht-fern");
     ablageGrossZu();
+    $("ablage-fern").hidden = true;
+    $("ablage-fern").classList.remove("drueber");
+  }
+  // Steht 01 nicht im Bild, erscheint die Ablage in der Mitte des Fensters
+  // (Feedback 10.12.2026). Weiter unten abgelegt heisst: neu beginnen.
+  function erstesImBild() {
+    // Seit 3.0.0-test.57: gezaehlt wird, was von Zeile und Textfeld unter
+    // Kopfzeile und Schrittleiste noch zu sehen ist. Weniger als 160 px,
+    // und die ferne Ablage uebernimmt.
+    const r = $("rumpf01").getBoundingClientRect();
+    const oben = Math.max(ablageOben(), $("ablagezeile").getBoundingClientRect().top);
+    return Math.min(r.bottom, window.innerHeight) - oben >= 160;
+  }
+  const fern = $("ablage-fern");
+  fern.addEventListener("dragover", (e) => {
+    e.preventDefault(); fern.classList.add("drueber");
+  });
+  fern.addEventListener("dragleave", () => fern.classList.remove("drueber"));
+  // Eine Datei irgendwo ausserhalb der Flaeche von 01: EIN Ablauf mit
+  // «Neu», samt derselben Rueckfrage, dann oben einlesen.
+  async function neuMitDatei(d) {
+    if (!(await neuOk())) return;
+    allesLeeren();
+    zeichne();
+    handlungSprung("b01");
+    ablegen(d);
   }
   // ⚠️ SEIT 23.10.2026: das Ende sagen die Ereignisse, nicht eine kurze Uhr.
   // Bis dahin schloss alles nach 250 ms ohne `dragover`. Ruht die Maus,
@@ -141,9 +188,19 @@ function verbinde() {
     e.preventDefault();
     $("ziehschleier").hidden = false;
     document.body.classList.add("zieht");
-    ablageGrossAuf();
+    // Nur EINE Ablage (Meldung 15.12.2026): stand 01 halb unter der
+    // Kopfzeile, wuchs die grosse dort und die ferne erschien zusaetzlich.
+    // Ist 01 nicht im Bild, bleibt die grosse zu.
+    fern.hidden = erstesImBild();
+    document.body.classList.toggle("zieht-fern", !fern.hidden);
+    if (fern.hidden) ablageGrossAuf(); else ablageGrossZu();
+    if (!fern.hidden) {
+      $("ablage-fern-text").textContent = t().dropFern;
+      ablageFernMass(fern);
+    }
     clearTimeout(z.ziehUhr);
-    const ueberAblage = e.target && $("ablage-gross").contains(e.target);
+    const ueberAblage = e.target && ($("ablage-gross").contains(e.target)
+                                     || fern.contains(e.target));
     if (!ueberAblage) z.ziehUhr = setTimeout(schleierAus, ZIEH_NETZ_MS);
   });
   document.addEventListener("dragleave", (e) => {
@@ -158,10 +215,15 @@ function verbinde() {
   });
   document.addEventListener("dragend", schleierAus);
   document.addEventListener("drop", (e) => {
-    // Ausserhalb der Flaeche: nichts tun, aber die Datei auch NICHT vom
-    // Browser oeffnen lassen.
+    // Nie den Browser die Datei oeffnen lassen. Auf der Flaeche von 01 hat
+    // `abgelegt` schon gehandelt; ueberall sonst beginnt eine Datei neu
+    // (seit 2.10.0).
+    const ziel = e.target;
+    if (ziel && ($("ablage").contains(ziel) || $("ablage-gross").contains(ziel))) return;
     e.preventDefault();
     schleierAus();
+    const d = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (d) neuMitDatei(d);
   });
 
   for (const knopf of document.querySelectorAll("[data-sprache]")) {
@@ -224,7 +286,12 @@ function verbinde() {
   // sich der Inhalt darunter, und ohne Schatten wirkte die Kante wie ein
   // Seitenanfang.
   const schattenPruefen = () => {
-    $("kopfzeile").classList.toggle("gerollt", rollBehaelter().scrollTop > 2);
+    const gerollt = rollBehaelter().scrollTop > 2;
+    $("kopfzeile").classList.toggle("gerollt", gerollt);
+    // Untereinander klebt die Schrittleiste unter der Kopfzeile, und der
+    // Inhalt verschwindet unter IHR; dort gehoert der Schatten hin (seit
+    // 3.0.0-test.57, Meldung 19.12.2026). Das CSS waehlt, welcher zeigt.
+    $("schritte").classList.toggle("gerollt", gerollt);
   };
   // Beide Roller anhoeren — welcher es ist, haengt an der Breite, und die
   // aendert sich im laufenden Fenster.
@@ -241,16 +308,28 @@ function verbinde() {
     if ($("schritte")) {
       wurzel.setProperty("--schritthoehe", $("schritte").offsetHeight + "px");
     }
+    // Die Fusszeile: untereinander passt die Karte samt ihr ins Bild (seit
+    // 3.0.0-test.40); sie bricht je Sprache anders um.
+    if ($("fusszeile")) {
+      wurzel.setProperty("--fusshoehe", $("fusszeile").offsetHeight + "px");
+    }
   };
   window.addEventListener("resize", kopfMessen);
   // Die Schrittleiste wird erst nach dem Start gezeichnet und aendert ihre
   // Hoehe mit der Sprache; ein `resize` des Fensters kommt dabei nicht.
   if (typeof ResizeObserver === "function" && $("schritte")) {
     new ResizeObserver(kopfMessen).observe($("schritte"));
+    if ($("fusszeile")) new ResizeObserver(kopfMessen).observe($("fusszeile"));
   }
   window.addEventListener("resize", fussEinpassenBald);
-  window.addEventListener("resize", () => schrittZentrieren(false));
+  $("ansicht-maske").addEventListener("click", () => ansichtWaehlen("maske"));
+  $("ansicht-ki").addEventListener("click", () => {
+    if ($("ansicht-ki").getAttribute("aria-disabled") === "true") kiSperreZeigen();
+    else ansichtWaehlen("ki");
+  });
+  window.addEventListener("popstate", verlaufGefolgt);
   kopfMessen();
+  schieneEinrichten();
 
   document.addEventListener("click", (e) => {
     const menu = $("kontext");
@@ -264,6 +343,12 @@ function verbinde() {
   $("einst-suche").addEventListener("input", einstFiltern);
   // «Prompt & maskierter Text» klappt auf und zu (Feedback 21.10.2026);
   // zugeklappt gehoert die ganze Hoehe dem Promptfeld.
+  // Untereinander ist Platz: dort steht sie offen, acht Zeilen hoch
+  // (Meldung 18.12.2026).
+  z.hinausAuf = vorschauVorgabe();
+  window.matchMedia("(max-width: 81.24em), (max-height: 44em)")
+    .addEventListener("change", vorschauFolgt);
+  window.matchMedia("(max-height: 30em)").addEventListener("change", vorschauFolgt);
   $("hinaus-klappe").addEventListener("click", () => {
     z.hinausAuf = !z.hinausAuf;
     zeichne();
@@ -303,13 +388,8 @@ function verbinde() {
     const zeile = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? rollen.clientHeight : 1;
     rollen.scrollTop += e.deltaY * zeile;
   }, { passive: false });
-  document.addEventListener("touchmove", (e) => {
-    const menu = $("kontext");
-    if (!menu || menu.hidden || !menu.classList.contains("tagmenu")) return;
-    const rollen = menu.querySelector(".tagrollen");
-    if (rollen && rollen.contains(e.target)) return;
-    e.preventDefault();
-  }, { passive: false });
+  // Das Gegenstueck fuer den Finger haengt NICHT dauernd an der Seite,
+  // sondern nur bei offenem Tagmenue: `tagmenuWischAn()` oben in dieser Datei.
   // Das Vorlagenmenue haengt an einer festen Stelle: beim Rollen der Seite
   // (nicht seiner eigenen Liste) und bei Groessenaenderung geht es zu.
   //
@@ -396,7 +476,7 @@ function verbinde() {
   $("knopf-anleitung-zurueck").addEventListener("click",
     () => anleitungBlaettern(-1));
   $("knopf-anleitung-weiter").addEventListener("click", () => {
-    if (z.anleitungSeite >= (t().anlSeiten || []).length - 1) anleitungSchliessen();
+    if (z.anleitungSeite >= anlSeiten().length - 1) anleitungSchliessen();
     else anleitungBlaettern(1);
   });
   window.addEventListener("resize", () => {
@@ -527,6 +607,15 @@ function verbinde() {
     $("schalter-tray").setAttribute("aria-checked", String(z.tray));
     merkeFenster();
   });
+  // Sofort beim Dienst, nicht erst beim Speichern: der Schluessel entsteht
+  // dort, und er soll sofort zum Kopieren dastehen.
+  $("schalter-schnittstelle").addEventListener("click", () => {
+    schnittstelleSetzen(!z.schnittstelleAn);
+  });
+  $("knopf-schluessel-neu").addEventListener("click", () => {
+    schnittstelleSetzen(true);
+  });
+  $("knopf-schluessel-kopieren").addEventListener("click", schluesselKopieren);
   $("schalter-widget").addEventListener("click", () => {
     z.fenstermodus = z.fenstermodus === "widget" ? "voll" : "widget";
     $("schalter-widget").setAttribute("aria-checked",
@@ -534,10 +623,25 @@ function verbinde() {
     merkeFenster();
   });
 
+  // Der Schalter speichert sofort, samt dem Text im Feld: «aus» soll nicht
+  // erst mit einem zweiten Knopf gelten (seit 2.10.0).
+  $("schalter-regeln").addEventListener("click", async () => {
+    const befund = $("einst-regeln-befund");
+    const neu = !z.regelnAn;
+    try {
+      const d = await setzeRegeln($("einst-regeln").value, neu);
+      regelnSchalterZeigen(neu);
+      befund.className = "einst-befund gut";
+      befund.textContent = warnungText(d);
+    } catch (e) {
+      befund.className = "einst-befund schlecht";
+      befund.textContent = fehlerText(e);
+    }
+  });
   $("knopf-regeln-speichern").addEventListener("click", async () => {
     const befund = $("einst-regeln-befund");
     try {
-      const d = await setzeRegeln($("einst-regeln").value);
+      const d = await setzeRegeln($("einst-regeln").value, true);
       befund.className = "einst-befund gut";
       befund.textContent = warnungText(d);
     } catch (e) {
@@ -605,7 +709,10 @@ function verbinde() {
     fokusOhneSprung($("prompt"));
   };
   $("knopf-uebernahme").addEventListener("click", uebernehmen);
-  $("knopf-uebernahme-vok").addEventListener("click", uebernehmen);
+  $("reiter-text").addEventListener("click", () => reiterWaehlen("text"));
+  $("reiter-vok").addEventListener("click", () => reiterWaehlen("vok"));
+  reiterZeigen();
+  window.addEventListener("resize", reiterZeigen);
 
   $("antwort04").addEventListener("input", (e) => {
     z.antwort04 = e.target.value;
@@ -677,9 +784,12 @@ function verbinde() {
    * Rechtsbuendig zum Knopf.
    */
   function dienstmenuStellen() {
-    const menu = $("dienstmenu");
     const knopf = $("knopf-dienstmenu");
-    const gruppe = knopf.closest(".sendegruppe") || knopf;
+    menuStellen($("dienstmenu"), knopf.closest(".sendegruppe") || knopf);
+  }
+  // Dasselbe fuer jedes Menue an einem Splitknopf (seit 3.0.0-test.19 auch
+  // das Dokumentmenue in 02).
+  function menuStellen(menu, gruppe) {
     const k = gruppe.getBoundingClientRect();
     const luft = 4;
     // Erst messen, dann stellen: vorher steht die Breite noch nicht fest.
@@ -705,17 +815,27 @@ function verbinde() {
   // aendert sich das Fenster, stuende es sonst irgendwo im Raum. Beide
   // Ereignisse in der Erfassungsphase, damit auch das Rollen INNERHALB
   // eines Kastens ankommt — es steigt nicht auf.
-  window.addEventListener("resize", () => {
+  const menueNachfuehren = () => {
     if (!$("dienstmenu").hidden) dienstmenuStellen();
-  });
-  window.addEventListener("scroll", () => {
-    if (!$("dienstmenu").hidden) dienstmenuStellen();
-  }, true);
+    if (!$("dokumentmenu").hidden) menuStellen($("dokumentmenu"), $("dokgruppe"));
+  };
+  window.addEventListener("resize", menueNachfuehren);
+  window.addEventListener("scroll", menueNachfuehren, true);
   document.addEventListener("click", () => {
     const menu = $("dienstmenu");
     if (menu && !menu.hidden) {
       menu.hidden = true;
       $("knopf-dienstmenu").setAttribute("aria-expanded", "false");
+    }
+    if (!$("dokumentmenu").hidden) {
+      $("dokumentmenu").hidden = true;
+      $("knopf-dokumentmenu").setAttribute("aria-expanded", "false");
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !$("dokumentmenu").hidden) {
+      $("dokumentmenu").hidden = true;
+      $("knopf-dokumentmenu").setAttribute("aria-expanded", "false");
     }
   });
 
@@ -842,6 +962,24 @@ function verbinde() {
   $("knopf-herunter-mask").addEventListener("click", () => {
     textHerunter(z.antwort && z.antwort.maskiert, "maschera-maskiert");
   });
+  $("knopf-herunter-dokument").addEventListener("click", dokumentHerunter);
+  // Die zwei Knoepfe neben dem Splitknopf (breit): je ein Weg, gemerkt wie
+  // im Menue, damit schmal danach derselbe links im Splitknopf steht.
+  for (const [id, mitTags] of [["knopf-dok-tags", true], ["knopf-dok-schwarz", false]]) {
+    $(id).addEventListener("click", () => {
+      tagsMerken(mitTags);
+      zeichne();
+      dokumentHerunter();
+    });
+  }
+  $("knopf-dokumentmenu").addEventListener("click", (e) => {
+    e.stopPropagation();
+    const menu = $("dokumentmenu");
+    menu.hidden = !menu.hidden;
+    if (!menu.hidden) menuStellen(menu, $("dokgruppe"));
+    $("knopf-dokumentmenu").setAttribute("aria-expanded", String(!menu.hidden));
+  });
+  $("knopf-warten-ab").addEventListener("click", warteAbbrechen);
   $("knopf-herunter-final").addEventListener("click", () => {
     // Der FELDINHALT, nicht `z.final.text` — Bereich 05 ist ein Textfeld, und
     // der Anwender kann ihn geaendert haben.
@@ -939,10 +1077,10 @@ function abgleichOrig() {
  * der Schrittleiste springt weiter ueber `springeZu()` und behaelt seine
  * Mitte.
  */
-function handlungSprung(kennung) {
+function handlungSprung(kennung, unten = false) {
   z.schrittMitte = null;
   schrittMitteMarkieren();
-  springeZu(kennung);
+  springeZu(kennung, unten);
 }
 
 /* Die Zeile zwischen 04 und 05 (nur untereinander sichtbar): waehrend des
@@ -1123,6 +1261,9 @@ async function einpflegen(text) {
   z.schrittMitte = null;
   zeichneEinpflegenZeile();
   schrittMitteMarkieren();
+  // Gleich ans Ende (seit 3.0.0-test.58, Meldung 19.12.2026): dort sieht man
+  // die Zeile mit dem Ladezeichen, 05 sich fuellen und danach «eingepflegt».
+  springeZu("version");
   blitzen("bvok", EINPFLEGEN_VOK);
   try {
     z.final = await zurueckwandeln(text, w);
@@ -1145,7 +1286,7 @@ async function einpflegen(text) {
     zeichneEinpflegenZeile();
     schrittMitteMarkieren();
     $("fehler").replaceChildren(
-      el("p", "fehler-text", fehlerText(e)));
+      meldungsZeile("fehler-text", () => fehlerText(e)));
   }
 }
 
@@ -1165,6 +1306,8 @@ function hatWoerterbuch() {
  */
 function allesLeeren() {
   z.orig = "";
+  z.datei = null;
+  z.dateiText = "";
   z.antwort = null;
   z.bearbeiten = false;
   z.uebernommen = false;
@@ -1175,7 +1318,7 @@ function allesLeeren() {
   z.final = null;
   // Auch die Anzeige zurueck: aufgeklappte Tafeln zeigten sonst nur noch
   // den Platzhaltersatz.
-  z.hinausAuf = false;
+  z.hinausAuf = vorschauVorgabe();
   z.hinweiseAuf = false;
   z.uebernahmeLaeuft = false;
   // Seit 2.2 auch das Uebrige, was eine Sitzung hinterlaesst (Musterfrage

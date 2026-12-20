@@ -1,0 +1,6 @@
+# Werkzeuge der Workflows, ohne Abhaengigkeiten (seit 3.0.0, Scorecard
+# PinnedDependencies). Gesperrt in `sperre/werkzeuge.txt`; installiert mit
+# `--require-hashes --no-deps`. ruff in derselben Fassung wie `uvx ruff==`
+# in CONTRIBUTING.md.
+uv
+ruff==0.17.1

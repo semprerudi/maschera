@@ -30,11 +30,14 @@ tokenizers>=0.15
 # installiert (seit 2.5.1, EN-033). Hier wuerde es onnxruntime nachziehen.
 olefile>=0.46             # Outlook .msg
 
-# NUR die CPU-Fassung. Das Rad kommt getrennt vom CPU-Index, nicht ueber
-# einen Zusatzindex hier; warum, steht in `requirements-paket.txt`, wie,
-# im Kopf von `flatpak_deps.py`.
-torch>=2.13
-transformers>=5.10
+# Seit 3.0.0 ohne torch und transformers (S12): das Flatpak rechnet wie die
+# AppImage mit onnxruntime und holt beim ersten Start das Modell als ONNX
+# (`core/modell.py`, `zum_holen`).
+onnxruntime==1.23.2
+# Nur zum Bauen: `proxy_tools` (unter pywebview) gibt es nur als Quelltext,
+# und `--no-index` findet setuptools sonst nirgends. Bis 2.x kam es ueber
+# torch mit; ohne torch brach der Flatpak-Bau daran ab (12.12.2026).
+setuptools==84.2.1
 
 # ⚠️ OHNE `[qt]`. Das Extra zieht PyQt6 nach, und genau das darf nicht
 # passieren. pywebview findet den Unterbau ueber `qtpy` und das PyQt6

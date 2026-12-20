@@ -7,15 +7,16 @@
 # eingepackten Paketfassungen (`tools/paket/sbom_liste.py`, aus dem, was
 # PyInstaller eingepackt hat), fuer die SBOM und zum Vergleichen.
 #
-# Die Jobs sind unabhaengig: scheitert einer, laeuft der andere weiter.
+# Die Paket-Jobs sind unabhaengig voneinander (scheitert einer, laufen die
+# anderen weiter); alle warten auf `onnx-export`.
 #
-# Seit dem 23.11.2026 zwei Mac-Pakete:
-#   macos        arm64, torch, ab macOS 14
-#   macos-intel  x86_64, onnxruntime 1.23.2, ab macOS 13.4. Fuer x86_64 gibt es
-#                kein aktuelles torch; das Modell kommt als ONNX FP32 aus dem
-#                Job `onnx-export`, der es auf Linux mit torch exportiert und
-#                gegen torch prueft (`tools/onnx_vergleich.py --streng`: kein
-#                Vertrauenswert darf an einer Schwelle kippen).
+# Seit 2.10.0 (S12 Schritt 3) rechnen alle drei Pakete ohne torch, mit
+# onnxruntime 1.23.2. Das Modell kommt als ONNX FP32 aus dem Job
+# `onnx-export`, der es auf Linux mit torch exportiert und gegen torch prueft
+# (`tools/onnx_vergleich.py --streng`: kein Vertrauenswert darf an einer
+# Schwelle kippen). Zwei Mac-Pakete seit dem 23.11.2026:
+#   macos        arm64, ab macOS 14
+#   macos-intel  x86_64, ab macOS 13.4 (das letzte onnxruntime-Rad fuer x86_64)
 # Beide Mac-Jobs pruefen jede Programmdatei auf Architektur und Minimum
 # (`tools/paket/macho_pruefen.py`) und vergleichen vier erfundene Briefe mit
 # der Referenz (`tools/paket/referenz_pruefen.py`). Der Runner
@@ -34,14 +35,27 @@
 name: Pakete bauen
 on:
   workflow_dispatch:
+    inputs:
+      # Zum Erproben der Signatur ohne Release (seit 3.0.0, S10). Die
+      # Umgebung `signatur` laesst nur Tags `v*` zu (seit 13.12.2026, G7; vorher auch `main`).
+      signieren:
+        type: boolean
+        default: false
   # `release.yml` ruft ihn auf; die Artefakte landen dann im selben Lauf.
   workflow_call:
+    inputs:
+      # Seit 3.0.0 (S10): nur das Release signiert den Windows-Installer.
+      # Ein Lauf von Hand bleibt unsigniert und braucht kein Geheimnis.
+      signieren:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   macos:
+    needs: onnx-export
     runs-on: macos-15   # Apple Silicon (arm64). macos-14 ist seit 2.11.2026 abgeschaltet
     timeout-minutes: 120
     env:
@@ -53,13 +67,13 @@ jobs:
         with:
           python-version: "3.13"
 
-      # Auf macOS ist torch von PyPI schon die CPU-Fassung (ohne `+cpu`);
-      # ein zweiter Index braucht es nicht. Seit 2.8.0 (G8) nur aus den
-      # Sperrlisten, jedes Rad mit Pruefsumme (tools/paket/sperren.fish).
-      - name: Abhaengigkeiten
+      # Seit 2.8.0 (G8) nur aus den Sperrlisten, jedes Rad mit Pruefsumme
+      # (tools/paket/sperren.fish). Seit 2.10.0 ohne torch.
+      - name: Abhaengigkeiten (ohne torch)
         run: |
           pip install --require-hashes --no-deps -r tools/paket/sperre/macos.txt
           pip install --require-hashes --no-deps -r tools/paket/sperre/pdf.txt
+          python -c "import platform, onnxruntime; print(platform.machine(), 'onnxruntime', onnxruntime.__version__)"
 
       - name: Anzeigeschicht (Messwert fuer MACOS.md Abschnitt 6)
         continue-on-error: true
@@ -77,16 +91,14 @@ jobs:
               print("cocoa: NICHT importierbar:", type(e).__name__, e)
           PY
 
-      - name: Modell holen (Pruefsumme aus packs/ch/modell.json)
-        run: |
-          python -c "
-          from pathlib import Path
-          from core import modell
-          modell.hole(modell.manifest('ch'), Path('runs/ch-v71f'))
-          print('Modell geholt')
-          "
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: onnx-fp32
+          path: onnx-fp32
 
       - name: Bauen
+        env:
+          MASCHERA_ONNX: onnx-fp32
         run: python tools/paket/macos_bauen.py
 
       # Aus dem, was PyInstaller eingepackt hat (seit 2.8.0, G9), nicht aus
@@ -127,8 +139,18 @@ jobs:
             echo "::error title=Rauchtest::Der Server auf Port 4141 hat nicht geantwortet"
             exit 1
           fi
+          curl -fsS http://127.0.0.1:4141/api/zustand | grep -q '"modell": *"[^"]*onnx' \
+            || { echo "::error title=Rauchtest::das Paket rechnet nicht mit dem ONNX-Modell"; exit 1; }
           python tools/paket/referenz_pruefen.py http://127.0.0.1:4141
           kill "$PID" 2>/dev/null || true
+
+      # MCP ueber Ein- und Ausgabe eines Fensterprogramms (seit 2.10.0). Ein
+      # Messwert: haelt das Release nicht an, meldet aber eine Warnung.
+      - name: MCP (Messwert)
+        continue-on-error: true
+        run: |
+          python tools/paket/mcp_pruefen.py "dist/macos-bau/dist/MASCHERA.app/Contents/MacOS/MASCHERA" \
+            || echo "::warning title=MCP macOS::MASCHERA --mcp antwortet nicht ueber stdout"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: always()
@@ -163,7 +185,8 @@ jobs:
         run: |
           pip download --no-deps --require-hashes --index-url https://download.pytorch.org/whl/cpu \
             -r tools/paket/sperre/linux-torch.txt -d torch-rad
-          pip install --no-deps --no-index torch-rad/torch-*.whl
+          pip install --require-hashes --no-deps --no-index --find-links torch-rad \
+            -r tools/paket/sperre/linux-torch.txt
           pip install --require-hashes --no-deps -r tools/paket/sperre/linux-onnx.txt
           pip install --require-hashes --no-deps -r tools/paket/sperre/pdf.txt
       - name: Modell holen (Pruefsumme aus packs/ch/modell.json)
@@ -206,7 +229,8 @@ jobs:
         run: |
           pip download --no-deps --require-hashes --only-binary=:all: --platform macosx_13_0_x86_64 \
             --python-version 3.13 --implementation cp -r tools/paket/sperre/macos-intel-numpy.txt -d raeder
-          pip install --no-deps --no-index raeder/numpy-*.whl
+          pip install --require-hashes --no-deps --no-index --find-links raeder \
+            -r tools/paket/sperre/macos-intel-numpy.txt
           pip install --require-hashes --no-deps -r tools/paket/sperre/macos-intel.txt
           # PyMuPDF 2.x hat kein Intel-Mac-Rad: eigene Liste (requirements-pdf-macos-intel.txt).
           pip install --require-hashes --no-deps --only-binary=:all: -r tools/paket/sperre/pdf-macos-intel.txt
@@ -287,6 +311,7 @@ jobs:
           [ "$ok" = 1 ] || { echo "::warning title=Rosetta::Port 4141 antwortet nicht"; exit 1; }
 
   windows:
+    needs: onnx-export
     # Fest auf die Fassung (seit 2.8.0, Ge22): `windows-latest` wechselt das
     # Abbild ohne Ankuendigung, und derselbe Commit baute dann anders.
     runs-on: windows-2025   # x64
@@ -300,37 +325,28 @@ jobs:
         with:
           python-version: "3.13"
 
-      # ⚠️ torch ZUERST, einzeln und ohne Abhaengigkeiten vom CPU-Index
-      # (WINDOWS.md Abschnitt 3); danach ist torch erfuellt und wird nicht
-      # ersetzt, und seine Abhaengigkeiten kommen von PyPI.
-      # `windows_bauen.py` bricht ohnehin ab, wenn kein `+cpu` dasteht.
       # Seit 2.8.0 (G8) nur aus den Sperrlisten, jedes Rad mit Pruefsumme.
-      - name: Abhaengigkeiten
+      # Seit 2.10.0 ohne torch; `windows_bauen.py` bricht ab, wenn es da ist.
+      - name: Abhaengigkeiten (ohne torch)
         run: |
-          pip download --no-deps --require-hashes --index-url https://download.pytorch.org/whl/cpu \
-            -r tools/paket/sperre/windows-torch.txt -d torch-rad
-          pip install --no-deps --no-index torch-rad/torch-*.whl
           pip install --require-hashes --no-deps -r tools/paket/sperre/windows.txt
           pip install --require-hashes --no-deps -r tools/paket/sperre/pdf.txt
-          python -c "import importlib.metadata as m; print('torch', m.version('torch')); print('werkzeug', m.version('werkzeug'))"
+          python -c "import importlib.metadata as m; print('onnxruntime', m.version('onnxruntime')); print('werkzeug', m.version('werkzeug'))"
 
-      # Chocolatey ist auf den Windows-Laeufern vorinstalliert; es legt
-      # ISCC.exe unter «Program Files (x86)\Inno Setup 6», wo
-      # `windows_bauen.py` (iscc()) sucht.
+      # Feste Fassung, signiert geprueft (G7). ISCC.exe liegt unter
+      # «Program Files (x86)\Inno Setup 6», wo `windows_bauen.py` sucht.
       - name: Inno Setup
         shell: pwsh
-        run: choco install innosetup --no-progress -y
+        run: tools/paket/inno_setup.ps1
 
-      - name: Modell holen (Pruefsumme aus packs/ch/modell.json)
-        run: |
-          python -c "
-          from pathlib import Path
-          from core import modell
-          modell.hole(modell.manifest('ch'), Path('runs/ch-v71f'))
-          print('Modell geholt')
-          "
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: onnx-fp32
+          path: onnx-fp32
 
       - name: Bauen
+        env:
+          MASCHERA_ONNX: onnx-fp32
         run: python tools/paket/windows_bauen.py
 
       # Aus dem, was PyInstaller eingepackt hat (seit 2.8.0, G9), nicht aus
@@ -364,10 +380,21 @@ jobs:
           # Dieselben Referenzbriefe wie auf beiden Macs (seit 2.8.0, Ge22):
           # das Windows-Paket maskiert Zeichen fuer Zeichen gleich.
           ref=0
-          if [ "$ok" = 1 ]; then python tools/paket/referenz_pruefen.py http://127.0.0.1:4141 || ref=1; fi
+          if [ "$ok" = 1 ]; then
+            curl -fsS http://127.0.0.1:4141/api/zustand | grep -q '"modell": *"[^"]*onnx' || ref=1
+            python tools/paket/referenz_pruefen.py http://127.0.0.1:4141 || ref=1
+          fi
           taskkill //F //T //IM MASCHERA.exe 2>/dev/null || true
           [ "$ok" = 1 ] || { echo "::error title=Rauchtest Windows::Port 4141 antwortet nicht"; exit 1; }
-          [ "$ref" = 0 ] || { echo "::error title=Referenz Windows::Maskierung weicht von der Referenz ab"; exit 1; }
+          [ "$ref" = 0 ] || { echo "::error title=Referenz Windows::kein ONNX-Modell oder Maskierung weicht von der Referenz ab"; exit 1; }
+
+      # MCP ueber Ein- und Ausgabe eines Fensterprogramms (seit 2.10.0). Ein
+      # Messwert: haelt das Release nicht an, meldet aber eine Warnung.
+      - name: MCP (Messwert)
+        continue-on-error: true
+        run: |
+          python tools/paket/mcp_pruefen.py "dist/windows-bau/dist/MASCHERA/MASCHERA.exe" \
+            || echo "::warning title=MCP Windows::MASCHERA --mcp antwortet nicht ueber stdout"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: always()
@@ -377,9 +404,62 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      # Unsigniert nur ausserhalb des Releases; im Release laedt
+      # `windows-signieren` den signierten unter demselben Namen hoch. Der
+      # Release-Job holt ALLE Artefakte des Laufs, ein zweiter Installer
+      # waeren 1,3 GB Weg fuer nichts.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: ${{ !inputs.signieren }}
         with:
           name: MASCHERA-Windows-setup
           path: dist/MASCHERA-*-x64-setup.exe
           retention-days: 7
           compression-level: 0   # das Modell liegt ohnehin unkomprimiert drin
+
+      # Der fertige PyInstaller-Ordner fuer das Signieren, nur im Release.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: inputs.signieren
+        with:
+          name: MASCHERA-Windows-ordner
+          path: dist/windows-bau/dist/MASCHERA
+          retention-days: 1
+          compression-level: 0
+
+  # Signieren mit Certum SimplySign (seit 3.0.0, S10). Ein eigener Job, NACH
+  # Bau und Rauchtest: der Bau laeuft ohne das Geheimnis, und nur dieser Job
+  # steht in der Umgebung `signatur`, die CERTUM_EMAIL und CERTUM_OTPAUTH
+  # traegt (vom Anwender eingetragen, nur fuer Tags v*).
+  windows-signieren:
+    if: inputs.signieren
+    needs: windows
+    runs-on: windows-2025
+    timeout-minutes: 30
+    environment: signatur
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Inno Setup
+        shell: pwsh
+        run: tools/paket/inno_setup.ps1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: MASCHERA-Windows-ordner
+          path: dist/windows-bau/dist/MASCHERA
+      - name: Certum SimplySign anmelden
+        shell: pwsh
+        env:
+          CERTUM_EMAIL: ${{ secrets.CERTUM_EMAIL }}
+          CERTUM_OTPAUTH: ${{ secrets.CERTUM_OTPAUTH }}
+          CERTUM_THUMBPRINT: ${{ vars.CERTUM_THUMBPRINT }}
+        run: tools/paket/certum_anmelden.ps1
+      - name: Signieren und Installer neu schnueren
+        shell: pwsh
+        run: python tools/paket/windows_bauen.py --signieren
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: MASCHERA-Windows-setup
+          path: dist/MASCHERA-*-x64-setup.exe
+          retention-days: 7
+          compression-level: 0

@@ -9,12 +9,14 @@ anderen. Die beiden Einstiege unterscheiden sich nur darin, was sie bauen
 """
 from __future__ import annotations
 
+from typing import Any
+
 import argparse
 import os
 from collections.abc import Callable
 
 
-def starten(beschreibung: str, baue_app: Callable, pfad: str,
+def starten(beschreibung: str, baue_app: Callable[..., Any], pfad: str,
             vorpruefung: Callable[[], str | None] | None = None) -> int:
     """Argumente lesen, Zustand bauen, ankuendigen, Flask starten.
 

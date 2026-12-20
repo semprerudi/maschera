@@ -83,6 +83,17 @@ jobs:
   pakete:
     needs: [pruefen, tests]
     uses: ./.github/workflows/pakete.yml
+    with:
+      # Windows mit Certum (S10): gebaut, in 3.0.0 abgeschaltet. Im Probelauf
+      # vom 20.12.2026 nahm SimplySign die Anmeldung auf dem Laeufer nicht an.
+      # Wieder `true`, sobald `pakete.yml` mit `signieren` gruen ist; dann
+      # auch Kapitel 12 (T-FENSTER-48 haelt beide gleich).
+      signieren: false
+    # Ohne `inherit` kamen CERTUM_EMAIL und CERTUM_OTPAUTH im aufgerufenen
+    # Workflow leer an, obwohl der Job in der Umgebung `signatur` steht
+    # (Probelauf 3.0.0). Auf Ebene des Repositorys liegt kein Geheimnis; in
+    # pakete.yml liest sie nur `windows-signieren`.
+    secrets: inherit
 
   appimage:
     needs: [pruefen, tests]
@@ -103,7 +114,7 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q fish zsync librsvg2-bin
-          pip install uv
+          pip install --require-hashes --no-deps -r tools/paket/sperre/werkzeuge.txt
           # appimagetool ist selbst eine AppImage: fest auf 1.9.1 und die
           # Pruefsumme, ohne FUSE ausgepackt gestartet.
           curl -fsSL -o /tmp/appimagetool \
@@ -123,6 +134,8 @@ jobs:
       - name: Bauen
         env:
           MASCHERA_UPDATE_URL: https://github.com/semprerudi/maschera/releases/latest/download
+          # glibc-Pruefung und SBOM lesen danach dist/AppDir.
+          MASCHERA_APPDIR_BEHALTEN: "1"
         run: fish tools/paket/appimage_bauen.fish
       # Laeuft weiter auf Ubuntu 22.04 (glibc 2.35) und Debian 12 (2.36)?
       # Bricht ab, sobald eine Datei im AppDir eine neuere glibc verlangt.
@@ -157,7 +170,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     container:
-      image: ghcr.io/flathub-infra/flatpak-github-actions:kde-6.11
+      # Auf einen Digest festgelegt (Gegenpruefung Gemini 12.12.2026, G16):
+      # der Tag allein laesst das Abbild unter demselben Namen wechseln.
+      image: ghcr.io/flathub-infra/flatpak-github-actions:kde-6.11@sha256:176cabd582921c60bcfe1362f870017000f2556162b66bf33ddc1071c4693a85
       # `--volume /var/lib/flatpak` (23.11.2026): die Laufzeiten liegen im Abbild
       # in einer unteren Overlay-Schicht. Muss flatpak-builder sie aktualisieren,
       # scheitert das mit «Invalid cross-device link», und der Builder stuerzt ab
@@ -300,6 +315,9 @@ jobs:
             mkdir -p "sbom/$art"
             cp "lauf/paketfassungen-$art/pakete-$art.txt" "sbom/$art/requirements.txt"
           done
+          # Flatpak (seit 3.0.0, G21): die Raeder aus flatpak-python-deps.json,
+          # die der Bau mit Pruefsumme installiert.
+          python3 tools/paket/flatpak_sbom_liste.py --aus sbom/flatpak/requirements.txt
       - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56  # v0.24.4
         with:
           path: sbom/windows
@@ -319,6 +337,13 @@ jobs:
           path: sbom/macos-intel
           format: spdx-json
           output-file: aus/maschera-${{ env.FASSUNG }}-macos-x86_64.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56  # v0.24.4
+        with:
+          path: sbom/flatpak
+          format: spdx-json
+          output-file: aus/maschera-${{ env.FASSUNG }}-flatpak.spdx.json
           upload-artifact: false
           upload-release-assets: false
       - name: Pruefsummen

@@ -112,17 +112,43 @@ function seitenWert(text) {
   return mb ? String(text).replace("{mb}", String(mb)) : String(text);
 }
 
+/* Platzhalter wie «[FULLNAME_1]» im Lesetext als kleine Marke, wie in der
+ * App (Hilfe seit 3.0.0). Text und Marke ueber createElement. Ein «→» in
+ * einem Menuepfad wird ein gezeichneter Pfeil: Pfeile sind in MASCHERA
+ * immer Zeichnungen, nie Schriftzeichen (Meldung 18.12.2026). */
+const PLATZHALTER_IM_TEXT = /\[[A-Z][A-Z0-9_]*_\d+\]|→/g;
+const SEITENBILDER = { rechts: ["M5 12h14", "m12 5 7 7-7 7"] };
+function textMitMarken(knoten, text) {
+  let zuletzt = 0;
+  for (const m of text.matchAll(PLATZHALTER_IM_TEXT)) {
+    let marke;
+    if (m[0] === "→") {
+      marke = zeichenSinnbild("rechts", SEITENBILDER);
+      marke.classList.add("seite-pfeil");
+      marke.setAttribute("aria-label", "→");
+    } else {
+      marke = el("span", "seite-tag", m[0]);
+    }
+    knoten.append(document.createTextNode(text.slice(zuletzt, m.index)), marke);
+    zuletzt = m.index + m[0].length;
+  }
+  knoten.append(document.createTextNode(text.slice(zuletzt)));
+}
+
 function textHinein(knoten, inhalt) {
   if (!Array.isArray(inhalt)) {
-    knoten.textContent = inhalt == null ? "" : seitenWert(inhalt);
+    knoten.textContent = "";
+    textMitMarken(knoten, inhalt == null ? "" : seitenWert(inhalt));
     return knoten;
   }
   for (const stueck of inhalt) {
     if (Array.isArray(stueck)) {
       // ["b", "…"] — mehr Arten gibt es nicht, und mehr braucht es nicht.
-      knoten.append(el(stueck[0], null, seitenWert(stueck[1])));
+      const fett = el(stueck[0]);
+      textMitMarken(fett, seitenWert(stueck[1]));
+      knoten.append(fett);
     } else {
-      knoten.append(document.createTextNode(seitenWert(stueck)));
+      textMitMarken(knoten, seitenWert(stueck));
     }
   }
   return knoten;
@@ -168,30 +194,83 @@ function seiteZeigen(welche) {
   rumpf.replaceChildren();
   rumpf.append(seitenKopf(st));
 
+  // Das Inhaltsverzeichnis (seit 3.0.0, Hilfe neu gegliedert): je
+  // Ueberschrift ein Knopf, der zu ihr rollt. Knoepfe und keine Anker mit
+  // `href="#…"`: ein Anker veraenderte die Adresse des Fensters.
+  // Mit Inhaltsverzeichnis (nur die Hilfe) sind die Abschnitte nummeriert
+  // und stehen je in einem eigenen `section` (Feedback 18.12.2026:
+  // «schoener und uebersichtlicher»).
+  const nummeriert = bloecke.some(([a]) => a === "inhalt");
+  const ueber = [];
+  let ziel = rumpf;
+  const nr = (i) => el("span", "seite-nr", String(i).padStart(2, "0"));
   for (const [art, inhalt] of bloecke) {
-    if (art === "h") {
-      rumpf.append(el("h3", "seite-h", inhalt));
+    if (art === "inhalt") {
+      const liste = el("ol", "seite-inhalt");
+      bloecke.filter(([a]) => a === "h").forEach(([, titel], i) => {
+        const k = el("button", "seite-inhalt-knopf");
+        k.type = "button";
+        k.append(nr(i + 1), el("span", null, seitenWert(titel)));
+        k.addEventListener("click", () => {
+          if (ueber[i]) ueber[i].scrollIntoView({ block: "start" });
+        });
+        const li = el("li");
+        li.append(k);
+        liste.append(li);
+      });
+      rumpf.append(liste);
+    } else if (art === "h") {
+      const h = el("h3", "seite-h");
+      if (nummeriert) {
+        h.append(nr(ueber.length + 1), el("span", null, seitenWert(inhalt)));
+        ziel = el("section", "seite-abschnitt");
+        rumpf.append(ziel);
+      } else {
+        h.textContent = seitenWert(inhalt);
+      }
+      ueber.push(h);
+      ziel.append(h);
     } else if (art === "p") {
-      rumpf.append(textHinein(el("p", "seite-p"), inhalt));
+      ziel.append(textHinein(el("p", "seite-p"), inhalt));
+    } else if (art === "merke") {
+      // Der eine Satz, den niemand ueberlesen soll: selbst nachsehen.
+      ziel.append(textHinein(el("p", "seite-merke"), inhalt));
     } else if (art === "rot") {
       // Rot heisst hier dasselbe wie ueberall: «geht hinaus». Der Hinweis steht
       // zwischen 03 und 04, weil das der einzige Moment ist, in dem der Anwender
       // das Werkzeug verlaesst — und er ist der einzige rote Absatz der Hilfe.
       // Waere er einer von vielen, sagte die Farbe nichts mehr.
-      rumpf.append(textHinein(el("p", "seite-rot"), inhalt));
+      ziel.append(textHinein(el("p", "seite-rot"), inhalt));
     } else if (art === "ul") {
       const liste = el("ul", "seite-liste");
       for (const zeile of inhalt) {
         liste.append(textHinein(el("li"), zeile));
       }
-      rumpf.append(liste);
+      ziel.append(liste);
     } else if (art === "tab") {
       const tab = el("div", "seite-tab");
       for (const [links, rechts] of inhalt) {
-        tab.append(textHinein(el("div", "seite-tab-links"), links),
-                   textHinein(el("div", "seite-tab-rechts"), rechts));
+        const l = el("div", "seite-tab-links");
+        // «01 Originaltext»: die Nummer als Marke wie in der Schrittleiste.
+        const m = typeof links === "string" && /^(\d\d) (.+)$/.exec(seitenWert(links));
+        if (m) l.append(el("span", "seite-schritt", m[1]), el("span", null, m[2]));
+        else textHinein(l, links);
+        tab.append(l, textHinein(el("div", "seite-tab-rechts"), rechts));
       }
-      rumpf.append(tab);
+      ziel.append(tab);
+    } else if (art === "zwei") {
+      // Zwei Karten nebeneinander, je mit einem Muster, wie die Stelle in
+      // der Datei aussieht: mit Tag im schwarzen Block, oder nur der Block.
+      const zwei = el("div", "seite-zwei");
+      inhalt.forEach(([titel, text], i) => {
+        const karte = el("div", "seite-karte");
+        const muster = el("span", "seite-muster", i === 0 ? "[FULLNAME_1]" : "");
+        if (i !== 0) muster.classList.add("leer");
+        karte.append(el("div", "seite-karte-titel", seitenWert(titel)),
+                     muster, textHinein(el("p", "seite-karte-text"), text));
+        zwei.append(karte);
+      });
+      ziel.append(zwei);
     }
   }
   dialogVonOben($("seite"), rumpf);
@@ -219,13 +298,26 @@ function ablageGrossSetzen(ebene, l) {
   ebene.style.top = l.top + "px"; ebene.style.left = l.left + "px";
   ebene.style.width = l.width + "px"; ebene.style.height = l.height + "px";
 }
+/* Die oberste Zeile im Fenster, die nicht unter Kopfzeile oder klebender
+ * Schrittleiste liegt (seit 3.0.0-test.57, Meldung 19.12.2026). Stand 01
+ * halb weggerollt, wuchs die grosse Ablage ueber die Kopfzeile hinaus. */
+function ablageOben() {
+  let oben = 0;
+  for (const id of ["kopfzeile", "schritte"]) {
+    const e = $(id);
+    if (!e) continue;
+    const r = e.getBoundingClientRect();
+    if (r.height > 0) oben = Math.max(oben, r.bottom);
+  }
+  return Math.max(0, oben);
+}
 function ablageGrossAuf() {
   const ebene = $("ablage-gross");
   if (!ebene.hidden) return;
   clearTimeout(z.ablageGrossUhr);
   const kachel = $("b01").getBoundingClientRect();
   const zeile = $("ablagezeile");
-  const rumpf = $("orig").parentElement;
+  const rumpf = $("rumpf01");
   const start = ablageGrossLage(zeile, kachel);
   const unten = ablageGrossLage(rumpf, kachel);
   ebene.classList.remove("auf");
@@ -233,8 +325,34 @@ function ablageGrossAuf() {
   ebene.hidden = false;
   void ebene.offsetWidth;              // Startlage gilt, bevor sie waechst
   ebene.classList.add("auf");
-  ablageGrossSetzen(ebene, { top: start.top, left: start.left, width: start.width,
-                             height: unten.top + unten.height - start.top });
+  // Nie ueber Kopfzeile und Schrittleiste: oben abschneiden, unten bleibt.
+  const ende = unten.top + unten.height;
+  const top = Math.max(start.top, ablageOben() + 8 - kachel.top);
+  ablageGrossSetzen(ebene, { top, left: start.left, width: start.width,
+                             height: Math.max(0, ende - top) });
+}
+// Die ferne Ablage so gross wie die grosse in 01 (Feedback 12.12.2026), auch
+// wenn 01 gerade nicht im Bild ist: gemessen wird dieselbe Zeile und dasselbe
+// Textfeld. Hoechstens so gross, dass sie ganz ins Fenster passt.
+function ablageFernMass(fern) {
+  const kachel = $("b01").getBoundingClientRect();
+  const start = ablageGrossLage($("ablagezeile"), kachel);
+  const unten = ablageGrossLage($("rumpf01"), kachel);
+  let breite = start.width;
+  let hoehe = unten.top + unten.height - start.top;
+  // In der KI-Ansicht ist 01 ausgeblendet und misst null (Meldung
+  // 19.12.2026: ein schmaler Streifen mit umbrochenem Text). Dann gilt die
+  // Breite einer sichtbaren Karte und die Haelfte der Fensterhoehe.
+  if (hoehe < 120) {
+    const sichtbar = [...document.querySelectorAll("main.raster .bereich")]
+      .map((k) => k.getBoundingClientRect().width).filter((b) => b > 0);
+    breite = sichtbar.length ? Math.max(...sichtbar) : window.innerWidth * 0.9;
+    hoehe = window.innerHeight * 0.5;
+  }
+  breite = Math.min(breite, window.innerWidth * 0.96);
+  hoehe = Math.min(hoehe, window.innerHeight * 0.85);
+  fern.style.width = `${Math.round(breite)}px`;
+  fern.style.height = `${Math.round(hoehe)}px`;
 }
 function ablageGrossZu() {
   const ebene = $("ablage-gross");
@@ -323,6 +441,8 @@ function systeminfoText(d) {
 }
 
 async function fehlerMeldenZeigen(eintrag) {
+  // Auf der Teststufe mit Meldefach das eigene Formular (seit 3.0.0-test.24).
+  if (meldungMoeglich()) { testMeldungZeigen(); return; }
   const st = t();
   $("seite-titel").textContent = st.mFehler;
   const rumpf = $("seite-rumpf");
@@ -453,7 +573,11 @@ async function versionenZeigen() {
   for (const f of liste) {
     const block = el("section", "versionen-fassung");
     const kopf = el("h3", "seite-h versionen-titel", "MASCHERA " + f.fassung);
-    if (f.datum) {
+    // Auf einer Teststufe steht oben der Entwurf fuer das kommende Release
+    // (seit 2.10.0): lesen und korrigieren, bevor er auf GitHub geht.
+    if (f.entwurf) {
+      kopf.append(el("span", "versionen-datum versionen-entwurf", st.versionenEntwurf));
+    } else if (f.datum) {
       const [j, m, tg] = String(f.datum).split("-");
       kopf.append(el("span", "versionen-datum",
                      `${Number(tg)}.${Number(m)}.${j}`));
@@ -569,6 +693,33 @@ function zeichneBurger() {
 function burgerAuf(offen) {
   z.burgerOffen = offen;
   zeichneBurger();
+}
+
+/* Das Menue am Splitknopf fuer das maskierte Dokument (seit 3.0.0-test.19):
+ * zwei Wege, je mit dem Zeichen zum Herunterladen. Der gewaehlte wird
+ * gemerkt und steht danach links im Knopf (wie das Haekchen davor,
+ * Entscheid 12.12.2026), und die Datei kommt sofort.
+ */
+const DOK_RUNTER = ["M12 3v13", "m7 11 5 5 5-5", "M4 21h16"];
+function zeichneDokumentmenu(format) {
+  const menu = $("dokumentmenu");
+  menu.replaceChildren();
+  for (const mitTags of [true, false]) {
+    const satz = (mitTags ? t().dokMitTags : t().dokGeschwaerzt).replace("{}", format);
+    const b = el("button");
+    b.classList.toggle("aktiv", mitTags === z.dokumentTags);
+    b.type = "button";
+    b.setAttribute("role", "menuitem");
+    b.append(zeichenSinnbild("runter", { runter: DOK_RUNTER }), el("span", null, satz));
+    b.addEventListener("click", (e) => {
+      e.stopPropagation();
+      menu.hidden = true;
+      tagsMerken(mitTags);
+      zeichne();
+      dokumentHerunter();
+    });
+    menu.append(b);
+  }
 }
 
 function zeichneDienstmenu() {

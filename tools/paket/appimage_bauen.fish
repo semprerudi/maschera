@@ -3,7 +3,12 @@
 #
 #     fish tools/paket/appimage_bauen.fish
 #
-# Braucht `appimagetool` und `uv`. Ergebnis liegt in `dist/`.
+# Braucht `appimagetool` und `uv`. Ergebnis: `dist/MASCHERA-latest-x86_64.AppImage`
+# und sonst NICHTS in `dist/` (Ansage 9.12.2026). Aeltere AppImages und der
+# Bauordner `dist/AppDir` gehen am Ende weg: `dist/` reist mit dem ganzen
+# Projektordner, und 40 Bauten zu 1,6 GB machten jeden Abgleich langsam
+# (55 GB). Getestet wird meist die Webfassung auf maschera-test; welche
+# Fassung die AppImage ist, sagt `/api/zustand` und das Menue.
 #
 # ⚠️ WARUM `uv` UND NICHT DAS SYSTEM-PYTHON. Eine AppImage wird zur
 # Laufzeit unter `/tmp/.mount_XXXXXX` eingehaengt — der Pfad ist bei jedem
@@ -66,44 +71,32 @@ cp -a $PYWURZEL $BAU/usr/python
 or exit 1
 
 echo "── 3. Abhaengigkeiten nach usr/lib/python (mit Qt, rund 2 GB)"
-# torch EINZELN vom CPU-Index, ohne Abhaengigkeiten, als Datei mitgegeben;
-# alles andere nur von PyPI. Ein Zusatzindex haette fuer jedes Paket
-# gegolten (Dependency Confusion, Kopf von `requirements-paket.txt`).
+# Seit 2.10.0 ohne torch und ohne transformers: das Modell rechnet als ONNX
+# FP32 mit onnxruntime (S12, Kopf von `requirements-paket.txt`). torch
+# braucht nur der Export in Schritt 4, in einer eigenen Umgebung.
 #
 # Installiert wird aus den Sperrlisten (seit 2.8.0, G8): jede Fassung fest,
 # jedes Rad mit sha256, `--require-hashes --no-deps`. Erzeugt von
 # `tools/paket/sperren.fish` aus `requirements-appimage.txt`.
-set -l TORCHRAD (mktemp -d)
-$BAU/usr/python/bin/python3 -m pip download --quiet --no-cache-dir \
-    --no-deps --require-hashes --index-url https://download.pytorch.org/whl/cpu \
-    -r tools/paket/sperre/linux-torch.txt -d $TORCHRAD
-or exit 1
-$BAU/usr/python/bin/python3 -m pip install --quiet --no-cache-dir \
-    --target $BAU/usr/lib/python --no-deps --no-index $TORCHRAD/torch-*.whl
-or exit 1
 $BAU/usr/python/bin/python3 -m pip install --quiet --no-cache-dir \
     --target $BAU/usr/lib/python --require-hashes --no-deps \
     -r tools/paket/sperre/linux-appimage.txt
 or exit 1
-# PyMuPDF ohne Abhaengigkeiten, sonst kaeme onnxruntime mit (EN-033).
+# PyMuPDF ohne Abhaengigkeiten, sonst kaemen pymupdf-layout und pymupdf4llm mit (EN-033).
 $BAU/usr/python/bin/python3 -m pip install --quiet --no-cache-dir \
     --target $BAU/usr/lib/python --require-hashes --no-deps \
     -r tools/paket/sperre/pdf.txt
 or exit 1
-rm -rf $TORCHRAD
-
-# ⚠️⚠️ NACHSEHEN, NICHT HOFFEN: ist es wirklich die CPU-Fassung?
-#
-# CUDA-Bibliotheken in einer AppImage, die keine GPU sieht, fielen NICHT
-# auf, weil das Paket damit laeuft. Die Begruendung stand im Kommentar und
-# in keiner Pruefung. Jetzt hier.
-set -l torchfassung ($BAU/usr/python/bin/python3 -c \
+# ⚠️ NACHSEHEN, NICHT HOFFEN: kein torch im Paket, und onnxruntime laedt.
+if test -d $BAU/usr/lib/python/torch; or test -d $BAU/usr/lib/python/transformers
+    echo "   HALT  torch oder transformers im Paket — seit 2.10.0 rechnet es mit ONNX."
+    exit 1
+end
+set -l ortfassung ($BAU/usr/python/bin/python3 -c \
     "import sys; sys.path.insert(0, '$BAU/usr/lib/python'); \
-     import torch; print(torch.__version__)" 2>/dev/null)
-if not string match -q "*+cpu*" -- "$torchfassung"
-    echo "   HALT  torch ist '$torchfassung' — ohne '+cpu'."
-    echo "         Das sind ueber 2 GB CUDA in einer AppImage ohne GPU."
-    echo "         Siehe den Kopf von tools/paket/requirements-paket.txt."
+     import onnxruntime; print(onnxruntime.__version__)" 2>/dev/null)
+or begin
+    echo "   HALT  onnxruntime laedt nicht."
     exit 1
 end
 
@@ -123,7 +116,7 @@ end
 # `AUSSCHLIESSEN` in windows_bauen.py und im Dockerfile.
 # Seit 2.8.0 fehlt es in der Sperrliste; die Zeile bleibt als Rueckhalt.
 rm -rf $BAU/usr/lib/python/kernels $BAU/usr/lib/python/kernels-*.dist-info
-echo "   ok    torch $torchfassung"
+echo "   ok    onnxruntime $ortfassung, ohne torch"
 
 echo "── 4. MASCHERA selbst"
 # ⚠️ Dieselbe Liste wie im Dockerfile, und aus derselben Rechnung:
@@ -144,14 +137,16 @@ rm -rf $BAU/usr/lib/maschera/packs/*/nomenclatures \
        $BAU/usr/lib/maschera/packs/*/pack.yaml
 find $BAU/usr/lib/maschera -name __pycache__ -type d -exec rm -rf {} + 2>/dev/null
 
-mkdir -p $BAU/usr/lib/maschera/runs
-cp -a runs/ch-v71f $BAU/usr/lib/maschera/runs/
-rm -rf $BAU/usr/lib/maschera/runs/ch-v71f/checkpoint-*
-# Und alles, was Pickle sein kann — `training_args.bin` ist eine. Wird zur
-# Laufzeit nicht gelesen (`core/modell.py`, `PFLICHT`), und eine Pickle-Datei
-# im Paket kann beim Oeffnen Code ausfuehren. Dieselbe Liste: `.dockerignore`,
-# `windows_bauen.py`; `tests/test_fenster.py` Punkt 25 haelt sie zusammen.
-find $BAU/usr/lib/maschera/runs/ch-v71f -type f '(' -name '*.bin' -o -name '*.pt' \
+# Das Modell als ONNX FP32 unter `onnx/<name>`, wo `fenster.py` es sucht
+# (`core/modell.suche_onnx`). Export samt Pruefsummen und strengem Vergleich
+# mit torch in `onnx_bauen.fish`; ohne die Pruefsummen startet es nicht.
+fish tools/paket/onnx_bauen.fish $BAU/usr/lib/maschera/onnx/ch-v71f
+or exit 1
+# Und alles, was Pickle sein kann — im Modellordner hat nichts davon etwas
+# verloren, und eine Pickle-Datei im Paket kann beim Oeffnen Code ausfuehren.
+# Dieselbe Liste: `.dockerignore`, `windows_bauen.py`; `tests/test_fenster.py`
+# Punkt 25 haelt sie zusammen.
+find $BAU/usr/lib/maschera/onnx/ch-v71f -type f '(' -name '*.bin' -o -name '*.pt' \
     -o -name '*.pth' -o -name '*.pkl' -o -name '*.ckpt' -o -name '*.pickle' ')' -delete
 
 # Die Lizenztexte fahren mit — das gebaute Paket steht unter AGPL-3.0, und
@@ -295,29 +290,49 @@ if test -f $STAMM/$ZNAME; and not test -f $ZIEL.zsync
     mv $STAMM/$ZNAME $ZIEL.zsync
 end
 
-# ⚠️ STABILE NAMEN, damit die Adresse sich nicht mit jeder Fassung aendert.
-# HARTE VERKNUEPFUNG und keine Kopie: 1,6 GB zweimal auf der Platte fuer
-# dieselben Bloecke, und der Abgleich schoebe sie ein zweites Mal uebers
-# Netz.
+# ⚠️ EIN NAME, EINE DATEI (seit 2.10.0). Bis dahin blieb jede Fassung unter
+# ihrem Namen liegen, dazu eine harte Verknuepfung auf `latest`. Harte
+# Verknuepfungen kennt der Abgleich nicht (rsync ohne -H): er schob jede
+# zweimal. Jetzt wird umbenannt, und alles andere in `dist/` geht weg.
 rm -f $STAMM/dist/$STABIL $STAMM/dist/$STABIL.zsync
-ln $ZIEL $STAMM/dist/$STABIL
+mv $ZIEL $STAMM/dist/$STABIL
 if test -f "$ZIEL.zsync"
-    ln $ZIEL.zsync $STAMM/dist/$STABIL.zsync
-    echo "   $STABIL + .zsync verknuepft"
+    mv $ZIEL.zsync $STAMM/dist/$STABIL.zsync
+    echo "   $STABIL + .zsync"
 else if test -z "$UPDATE_URL"
     # ⚠️ NICHT «zsyncmake fehlte?» raten. Beim ersten Lauf stand genau das
     # da, waehrend `zsyncmake` installiert war — der Grund war die
     # fehlende Adresse, und ohne `-u` erzeugt `appimagetool` gar keine
     # `.zsync`. Eine Meldung, die die falsche Ursache nennt, schickt den
     # Naechsten in die Irre; das ist teurer als keine Meldung.
-    echo "   $STABIL verknuepft (keine .zsync — ohne MASCHERA_UPDATE_URL"
+    echo "   $STABIL abgelegt (keine .zsync — ohne MASCHERA_UPDATE_URL"
     echo "     erzeugt appimagetool keine)"
 else
-    echo "   ⚠ $STABIL verknuepft, aber KEINE .zsync — Adresse ist gesetzt,"
+    echo "   ⚠ $STABIL abgelegt, aber KEINE .zsync — Adresse ist gesetzt,"
     echo "     also fehlt `zsyncmake`. Ohne sie vergleicht Gearlever"
     echo "     wieder die Dateigroesse. paru -S zsync"
 end
 
+# Aufraeumen: in `dist/` bleibt nur die AppImage (und `vorpruefung.txt`, die
+# `tools/ausliefern.fish` liest). Erst jetzt, nach erfolgreichem Packen: bricht
+# der Bau vorher ab, bleibt `AppDir` zum Nachsehen liegen.
+if not test -f $STAMM/app/serve.py
+    echo "   HALT  $STAMM ist nicht der Projektstamm, es wird nichts geloescht"
+    exit 1
+end
+# `MASCHERA_APPDIR_BEHALTEN` laesst `AppDir` stehen: release.yml misst darin
+# den glibc-Bedarf und schreibt die SBOM. Seit v737 raeumte der Bau es auch
+# dort weg, und der erste Release-Lauf danach (Probe 3.0.0) brach ab.
+for alt in $STAMM/dist/*
+    switch (basename $alt)
+        case $STABIL $STABIL.zsync vorpruefung.txt
+            continue
+        case AppDir
+            set -q MASCHERA_APPDIR_BEHALTEN; and continue
+    end
+    rm -rf $alt
+end
+
 echo
-echo "FERTIG: $ZIEL"
-du -h $ZIEL
+echo "FERTIG: $STAMM/dist/$STABIL ($FASSUNG)"
+du -h $STAMM/dist/$STABIL

@@ -15,6 +15,20 @@ Datei ein oder ersetzt sie.
     mpy tools/versionshinweise.py                 aktuelle Fassung uebernehmen
     mpy tools/versionshinweise.py --aus ORDNER    Releasetexte vX.Y.Z.md einlesen
     mpy tools/versionshinweise.py --pruefen X.Y.Z Abbruch, wenn sie fehlt
+    mpy tools/versionshinweise.py --entwurf       als Entwurf (Teststufe)
+    mpy tools/versionshinweise.py --pruefen X.Y.Z --entwurf
+                                                  Entwurf genuegt (Teststufe)
+
+Seit 2.10.0 bringt jede Teststufe X.Y.Z-test.N den Entwurf fuer X.Y.Z mit,
+damit er in der App gelesen und korrigiert werden kann, bevor er auf GitHub
+geht. Ein Entwurf traegt `"entwurf": true` und kein Datum; die App zeigt ihn
+so an. Das Release ruft das Werkzeug ohne `--entwurf` auf, dann bekommt die
+Fassung ihr Datum, und `--pruefen` ohne `--entwurf` haelt bei einem Entwurf an.
+
+Seit 18.12.2026 sind die aelteren Fassungen von Hand gekuerzt, auf die Form
+ab 3.0.0 (ein Einstieg, «Das Wichtigste»). Der volle Text bleibt im Release
+auf GitHub und im CHANGELOG. `--aus` wuerde die gekuerzten Fassungen mit dem
+vollen Text ueberschreiben; deshalb nur fuer eine fehlende Fassung benutzen.
 
 Was nur auf GitHub einen Sinn hat, faellt weg: Downloads, Lizenz, «Fehler
 gefunden?», Tabellen, Codebloecke, Pruefsummen und der Verweis auf das
@@ -125,8 +139,10 @@ def schreiben(fassungen: list[dict]) -> None:
     daten = {
         "_kommentar": [
             "Versionshinweise fuer das Burgermenue, neueste zuerst.",
-            "Gefuehrt von tools/versionshinweise.py aus den Releasetexten,",
-            "nicht von Hand. Markdown in einer kleinen Teilmenge:",
+            "Die aktuelle Fassung fuehrt tools/versionshinweise.py aus den",
+            "Releasetexten. Aeltere sind von Hand gekuerzt; der volle Text",
+            "steht im Release auf GitHub und im CHANGELOG.",
+            "Markdown in einer kleinen Teilmenge:",
             "## Titel, - Aufzaehlung, **fett**, `code`, [Text](Adresse).",
         ],
         "fassungen": fassungen,
@@ -139,8 +155,10 @@ def einsetzen(fassungen: list[dict], neu: dict) -> list[dict]:
     alt = {e["fassung"]: e for e in fassungen}
     # Das Datum bleibt beim ersten Eintrag: ein zweiter Lauf vor dem
     # Release aendert den Text, nicht den Tag.
-    if neu["fassung"] in alt and "datum" in alt[neu["fassung"]]:
-        neu["datum"] = alt[neu["fassung"]]["datum"]
+    # Ein Entwurf hat kein Datum; das Release setzt das seine.
+    vorher = alt.get(neu["fassung"], {})
+    if not neu.get("entwurf") and not vorher.get("entwurf") and "datum" in vorher:
+        neu["datum"] = vorher["datum"]
     alt[neu["fassung"]] = neu
     return list(alt.values())
 
@@ -151,6 +169,8 @@ def main() -> int:
                    help="Ordner mit Releasetexten vX.Y.Z.md (einmalig)")
     p.add_argument("--pruefen", metavar="FASSUNG",
                    help="nur pruefen, ob diese Fassung eingetragen ist")
+    p.add_argument("--entwurf", action="store_true",
+                   help="als Entwurf eintragen; mit --pruefen: Entwurf genuegt")
     a = p.parse_args()
 
     if a.pruefen:
@@ -160,7 +180,12 @@ def main() -> int:
             print(f"versionshinweise.json: {a.pruefen} fehlt in "
                   f"{', '.join(fehlt)}. RELEASE-NOTES(.fr/.it).md nachfuehren, "
                   f"dann: mpy tools/versionshinweise.py", file=sys.stderr)
-        return 1 if fehlt else 0
+            return 1
+        if e.get("entwurf") and not a.entwurf:
+            print(f"versionshinweise.json: {a.pruefen} ist noch ein Entwurf. "
+                  f"Fuer das Release: mpy tools/versionshinweise.py", file=sys.stderr)
+            return 1
+        return 0
 
     fassungen = lesen()
     if a.aus:
@@ -171,12 +196,13 @@ def main() -> int:
             print(f"  {f}")
     else:
         f, en, de = zerlegen(QUELLE.read_text(encoding="utf-8"))
-        neu = {"fassung": f, "datum": dt.date.today().isoformat(), "de": de}
+        neu = ({"fassung": f, "entwurf": True, "de": de} if a.entwurf
+               else {"fassung": f, "datum": dt.date.today().isoformat(), "de": de})
         for s, datei in UEBERSETZT.items():
             neu[s] = einsprachig(datei.read_text(encoding="utf-8"), f)
         neu["en"] = en
         fassungen = einsetzen(fassungen, neu)
-        print(f"  {f} uebernommen")
+        print(f"  {f} uebernommen" + (" (Entwurf)" if a.entwurf else ""))
     schreiben(fassungen)
     return 0
 

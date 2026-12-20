@@ -1,9 +1,10 @@
 # Bau des Mac-Pakets fuer Apple Silicon auf GitHub (pakete.yml, Job `macos`).
 #
 # Die Laufzeit aus `requirements-paket.txt`, dazu das Fenster und der Bau.
-# Auf macOS ist torch von PyPI schon die CPU-Fassung; ein zweiter Index
-# braucht es nicht. Installiert wird nur aus der Sperrliste
-# `sperre/macos.txt` (seit 2.8.0, G8); erzeugt von `tools/paket/sperren.fish`.
+# Seit 2.10.0 (S12 Schritt 3) ohne torch: das Modell rechnet als ONNX FP32 mit
+# onnxruntime 1.23.2, derselben Fassung wie das Intel-Paket. Installiert wird
+# nur aus der Sperrliste `sperre/macos.txt` (seit 2.8.0, G8); erzeugt von
+# `tools/paket/sperren.fish`.
 
 -r requirements-paket.txt
 pywebview>=6.2.1,<7       # festgelegt, siehe requirements-appimage.txt

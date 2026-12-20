@@ -351,7 +351,18 @@ print("\n8. Beide Bauwege sehen nach, dass torch die CPU-Fassung ist")
 #
 # Geprueft wird die BEZIEHUNG und nicht ein Wortlaut: jeder Bauweg, der
 # `requirements` einliest, muss danach `+cpu` nachsehen.
-for _datei in ("appimage_bauen.fish", "Dockerfile"):
+# Seit 2.10.0 (S12) holt torch nur noch der Export: die Stufe `onnx` im
+# Dockerfile und `onnx_bauen.fish` fuer die AppImage. Die AppImage selbst
+# muss nachsehen, dass KEIN torch hineingeraten ist.
+_app8 = ohne_kommentare((WURZEL / "tools/paket/appimage_bauen.fish").read_text(encoding="utf-8"))
+check("onnx_bauen.fish" in _app8 and "usr/lib/python/torch" in _app8
+      and "usr/lib/python/transformers" in _app8,
+      "appimage_bauen.fish exportiert nicht ueber onnx_bauen.fish oder sieht nicht nach, "
+      "dass torch und transformers fehlen")
+_dock8 = ohne_kommentare((WURZEL / "tools/paket/Dockerfile").read_text(encoding="utf-8"))
+check("('torch', 'transformers')" in _dock8 and "MASCHERA_ONNX=onnx/ch-v71f" in _dock8,
+      "Dockerfile sieht nicht nach, dass torch und transformers im Abbild fehlen")
+for _datei in ("onnx_bauen.fish", "Dockerfile"):
     _q = (WURZEL / "tools" / "paket" / _datei).read_text(encoding="utf-8")
     _code = ohne_kommentare(_q)
     check("+cpu" in _code,
@@ -362,7 +373,7 @@ for _datei in ("appimage_bauen.fish", "Dockerfile"):
           f"{_datei} liest `torch.__version__` nicht — dann prueft es "
           f"etwas anderes als die eingebaute Fassung")
 if not failures:
-    print("   OK   AppImage und Abbild brechen ohne `+cpu` ab")
+    print("   OK   Export bricht ohne `+cpu` ab; AppImage und Abbild ohne torch")
 
 print("\n9. Qt wird ueber `qtpy` geholt, nie direkt")
 # `requirements-appimage.txt` legt die Bindung mit `QT_API=pyqt6` fest,
@@ -526,6 +537,11 @@ if (WURZEL / "tools" / "paket" / "PKGBUILD").is_file():
     _verpackungen.append("PKGBUILD")
 for _verpackung in _verpackungen:
     _code = ohne_kommentare((WURZEL / "tools" / "paket" / _verpackung).read_text(encoding="utf-8"))
+    if _verpackung == "Dockerfile":
+        # Nur das Abbild, nicht die Stufe `onnx` (seit 2.10.0): der Export
+        # braucht `evaluate_model.py` fuer den strengen Vergleich, und von
+        # dort kommt nur das ONNX-Modell ins Abbild.
+        _code = _code.rsplit("\nFROM ", 1)[-1]
     _mit = [n for n in ("dokumente.py", "filter_document.py", "evaluate_model.py") if n in _code]
     check(not _mit, f"{_verpackung} nimmt noch {_mit} aus tools/ mit")
 
@@ -1464,9 +1480,13 @@ def _indizes(pfad: Path) -> list[str]:
 _paket_dir = WURZEL / "tools" / "paket"
 _abbild = _pakete(_paket_dir / "requirements-paket.txt")
 _flatpak = _pakete(_paket_dir / "requirements-flatpak.txt")
-_nur_flatpak = {"pywebview", "qtpy"}
+_nur_flatpak = {"pywebview", "qtpy", "setuptools"}
 # gunicorn nur im Abbild: das Flatpak startet das Fenster, nie den Dienst.
 _nur_abbild = {"gunicorn"}
+# Seit 3.0.0 rechnet auch das Flatpak mit onnxruntime (S12); die Ausnahme
+# fuer torch und transformers ist weg, und keines der beiden darf zurueck.
+check(not ({"torch", "transformers"} & set(_flatpak)),
+      "torch oder transformers wieder in requirements-flatpak.txt")
 check(set(_flatpak) - _nur_flatpak == set(_abbild) - _nur_abbild,
       f"andere Pakete: nur im Abbild "
       f"{sorted(set(_abbild) - set(_flatpak) - _nur_abbild)}, nur im Flatpak "
@@ -1658,13 +1678,15 @@ _appimage25 = ohne_kommentare((WURZEL / "tools/paket/appimage_bauen.fish")
 # `.dockerignore` am alten Namen pruefen und gruen bleiben, waehrend die
 # Pickle-Datei des neuen ins Abbild reist.
 import re as _re25
-_mod25 = _re25.search(r"ENV MASCHERA_MODELL=runs/(\S+)",
-                      (WURZEL / "tools/paket/Dockerfile").read_text(encoding="utf-8"))
-check(_mod25 is not None, "Dockerfile setzt MASCHERA_MODELL nicht")
+# Seit 2.10.0 (S12) rechnet das Abbild mit ONNX: `runs/<name>` geht nur in
+# die Stufe `onnx`, ins Abbild kommt das exportierte `onnx/<name>`.
+_df25 = (WURZEL / "tools/paket/Dockerfile").read_text(encoding="utf-8")
+_mod25 = _re25.search(r"ENV MASCHERA_ONNX=onnx/(\S+)", _df25)
+check(_mod25 is not None, "Dockerfile setzt MASCHERA_ONNX nicht")
 _mod25 = _mod25.group(1) if _mod25 else "?"
-check(f"COPY --chown=maschera:maschera runs/{_mod25}/ runs/{_mod25}/"
-      in (WURZEL / "tools/paket/Dockerfile").read_text(encoding="utf-8"),
-      f"Dockerfile kopiert nicht runs/{_mod25}, setzt es aber als Modell")
+check(f"COPY runs/{_mod25}/ runs/{_mod25}/" in _df25
+      and f"COPY --from=onnx --chown=maschera:maschera /onnx/{_mod25}/ onnx/{_mod25}/" in _df25,
+      f"Dockerfile exportiert nicht runs/{_mod25} oder nimmt onnx/{_mod25} nicht ins Abbild")
 check(f"!runs/{_mod25}/" in _docker25,
       f".dockerignore laesst runs/{_mod25}/ nicht in den Bau-Kontext")
 for _e in _endungen25:
@@ -1672,26 +1694,47 @@ for _e in _endungen25:
           f".dockerignore laesst {_e} im Modellordner nicht weg")
     check(f"-name '{_e}'" in _appimage25,
           f"appimage_bauen.fish loescht {_e} im Modellordner nicht")
+# Seit 2.10.0 (S12 Schritt 3) bauen Windows und beide Macs aus dem
+# ONNX-Ordner (`onnx_zusammenstellen`): der GANZE Ordner ohne Pickle, danach
+# gegen `pruefsummen.json`. Bis 2.10.0-test.4 nahm der Mac-Bau eine feste
+# Auswahl ohne `pruefsummen.json`, und das Paket waere beim Start
+# abgebrochen. Ausgefuehrt auf einem kleinen Ordner, mit Gegenprobe.
+from core import modell as _modell25
+import contextlib, io
 with _tf.TemporaryDirectory() as _tmp25:
-    _wurzel25 = Path(_tmp25) / "baum"
-    _modell25 = _wurzel25 / "runs" / _wbm.MODELL
-    (_modell25 / "checkpoint-100").mkdir(parents=True)
-    for _n in ("config.json", "model.safetensors", "pack.json",
-               "training_args.bin", "pytorch_model.bin", "x.pt", "x.pth",
-               "x.pkl", "x.ckpt", "x.pickle", "checkpoint-100/optimizer.pt"):
-        (_modell25 / _n).write_bytes(b"x")
-    _alt25 = _wbm.WURZEL
-    _wbm.WURZEL = _wurzel25
+    _q25 = Path(_tmp25) / "onnx"
+    _q25.mkdir()
+    for _n in ("model.onnx", "model.onnx.data", "tokenizer.json",
+               "tokenizer_config.json", "pack.json"):
+        (_q25 / _n).write_bytes(_n.encode())
+    _modell25.schreibe_pruefsummen_onnx(_q25, herkunft="probe")
+    (_q25 / "checkpoint-100").mkdir()
+    for _n in ("training_args.bin", "x.pt", "x.pth", "x.pkl", "x.ckpt",
+               "x.pickle", "checkpoint-100/optimizer.pt"):
+        (_q25 / _n).write_bytes(b"x")
+    _ziel25 = Path(_tmp25) / "ziel"
     try:
-        _ziel25 = Path(_tmp25) / "modell"
-        _wbm.modell_zusammenstellen(_ziel25)
-    finally:
-        _wbm.WURZEL = _alt25
+        with contextlib.redirect_stdout(io.StringIO()):
+            _wbm.onnx_zusammenstellen(_q25, _ziel25)
+    except SystemExit as _e25:
+        check(False, f"onnx_zusammenstellen bricht bei einem sauberen Export ab: {_e25}")
     _drin25 = sorted(_p.name for _p in _ziel25.rglob("*") if _p.is_file())
-    check(_drin25 == ["config.json", "model.safetensors", "pack.json"],
-          f"der Windows-Modellordner enthaelt {_drin25}")
+    check(_drin25 == ["model.onnx", "model.onnx.data", "pack.json", "pruefsummen.json",
+                      "tokenizer.json", "tokenizer_config.json"],
+          f"der ONNX-Ordner im Paket enthaelt {_drin25}")
+    # Gegenprobe: eine veraenderte Datei bricht den Bau ab.
+    (_q25 / "tokenizer.json").write_bytes(b"anders")
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            _wbm.onnx_zusammenstellen(_q25, Path(_tmp25) / "ziel2")
+        _brach25 = False
+    except SystemExit:
+        _brach25 = True
+    check(_brach25, "onnx_zusammenstellen baut weiter, obwohl eine Datei von "
+          "pruefsummen.json abweicht")
 if not failures:
-    print("   OK   Docker, AppImage und Windows lassen Pickle und Checkpoints weg")
+    print("   OK   Docker, AppImage, Windows und Mac lassen Pickle und Checkpoints weg; "
+          "der ONNX-Ordner kommt ganz und geprueft ins Paket")
 
 print("\n28. Der Hilfsprozess der Standardbibliothek wird erkannt, fremder Code nicht")
 # ⚠️ Unter macOS stand beim Start `fenster.py: error: unrecognized arguments: -B
@@ -1723,6 +1766,29 @@ for _fremd in (
     _aufrufe.clear()
     check(_ws.hilfsprozess(_fremd, tracker=_aufrufe.append) is False
           and not _aufrufe, f"ein fremder Aufruf wurde angenommen: {_fremd}")
+# Jede Art des Leseprozesses kommt im eingefrorenen Programm an. Bis 3.0.0
+# liess `leser()` nur pdf und docx durch: Excel, PowerPoint und OpenDocument
+# brachen in den Paketen fuer Windows und macOS ab.
+import sys as _sys28
+_sys28.path.insert(0, str(WURZEL))
+from core import dokumente as _dok28
+_gelesen28 = []
+_alt28 = _dok28.lese_kind
+_dok28.lese_kind = lambda art, pfad: _gelesen28.append(art) or 0
+try:
+    for _art28 in _dok28.LESER_ARTEN + _dok28.MASKE_ARTEN:
+        try:
+            _ws.leser(["x", "--maschera-lesen", _art28, "-"], WURZEL)
+        except SystemExit:
+            pass
+    try:
+        _ws.leser(["x", "--maschera-lesen", "boese", "-"], WURZEL)
+    except SystemExit as _e28:
+        check(_e28.code == 2, "eine fremde Art wurde nicht abgewiesen")
+finally:
+    _dok28.lese_kind = _alt28
+check(_gelesen28 == list(_dok28.LESER_ARTEN + _dok28.MASKE_ARTEN),
+      f"nicht jede Art erreicht den Leser: {_gelesen28}")
 _q = (WURZEL / "tools/paket/windows_start.py").read_text(encoding="utf-8")
 check("exec(" not in ohne_kommentare(_q) and "eval(" not in ohne_kommentare(_q),
       "windows_start.py fuehrt Text aus (exec/eval)")
@@ -1771,8 +1837,8 @@ print("\n26. Der macOS-Bau teilt die Listen mit Windows, die Workflows sind zahm
 #      Schreibrechte liehe.
 _mac = ohne_kommentare((WURZEL / "tools/paket/macos_bauen.py")
                        .read_text(encoding="utf-8"))
-for _name in ("wb.zusammenstellen(", "wb.modell_zusammenstellen(",
-              "wb.importe()", "wb.DATEN"):
+for _name in ("wb.zusammenstellen(", "wb.onnx_zusammenstellen(",
+              "wb.onnx_quelle()", "wb.ballast_module()", "wb.importe()", "wb.DATEN"):
     check(_name in _mac, f"macos_bauen.py benutzt {_name} nicht — dann "
           "laufen die Listen von Windows und macOS auseinander")
 # Das macOS-Paket traegt ein Symbol. Ohne `--icon` zeigt macOS das allgemeine
@@ -1856,8 +1922,19 @@ else:
             check(_wart.get("type") not in ("community", "internal")
                   or all(k.get("name") for k in _wart.get("contacts") or [{}]),
                   "publiccode.yml: maintenance.contacts fehlt")
-            check("ch" in (_pcd.get("intendedAudience", {}).get("countries") or []),
-                  "publiccode.yml: intendedAudience.countries ohne ch")
+            # Grossbuchstaben: kleine Laendercodes meldet der Pruefer als veraltet.
+            check("CH" in (_pcd.get("intendedAudience", {}).get("countries") or []),
+                  "publiccode.yml: intendedAudience.countries ohne CH")
+            # `genericName` ist veraltet und hoechstens 35 Zeichen lang; die
+            # fr- und it-Fassung waren laenger, und der Lauf vom 8.12.2026 war
+            # rot, ohne dass es jemand sah (Wartungsbericht 12.12.2026).
+            for _spr, _bes in (_pcd.get("description") or {}).items():
+                check("genericName" not in _bes,
+                      f"publiccode.yml: description.{_spr}.genericName (veraltet)")
+                check(len(_bes.get("shortDescription", "")) <= 150,
+                      f"publiccode.yml: description.{_spr}.shortDescription ueber 150")
+                check(all(len(_f) <= 100 for _f in _bes.get("features", [])),
+                      f"publiccode.yml: description.{_spr}.features ueber 100")
         if _wf.name == "pakete.yml":
             # Von Hand, oder als Teil von `release.yml` (`workflow_call`).
             check(_ausl == {"workflow_dispatch", "workflow_call"},
@@ -1921,8 +1998,19 @@ else:
                   and "gh attestation verify" in _rel26
                   and _jobs26.get("release", {}).get("permissions", {}).get("attestations") == "write",
                   "release.yml: keine geprueften Herkunftsnachweise fuer alle Dateien")
-            for _art26 in ("windows", "macos-arm64", "macos-x86_64"):
+            for _art26 in ("windows", "macos-arm64", "macos-x86_64", "flatpak"):
                 check(f"-{_art26}.spdx.json" in _rel26, f"release.yml: keine SBOM fuer {_art26}")
+            # G21 (12.12.2026): das Flatpak laesst den Ballast weg wie Docker
+            # und AppImage, und seine SBOM kommt aus den gepruefsummten Raedern.
+            _fy26 = (WURZEL / "tools/paket/ch.maschera.Maschera.yml").read_text(encoding="utf-8")
+            check("tools/paket/ballast.txt" in _fy26, "Flatpak: Ballast nicht entfernt")
+            sys.path.insert(0, str(WURZEL / "tools/paket"))
+            import flatpak_sbom_liste as _fs26
+            _ls26 = _fs26.liste()
+            check(any(x.startswith("onnxruntime==") for x in _ls26)
+                  and any(x.startswith("pymupdf==") for x in _ls26),
+                  f"Flatpak-SBOM ohne onnxruntime oder pymupdf: {_ls26[:5]}")
+            check("flatpak_sbom_liste.py" in _rel26, "release.yml: keine Liste fuer die Flatpak-SBOM")
             # G21 (Gegenpruefung 4.12.2026): kein Paket ohne gruene
             # Pruefungen auf dem Tag. Jeder Bau wartet auf `tests`, und
             # `tests` ist die Testsuite samt ruff aus tests.yml.
@@ -1937,6 +2025,11 @@ else:
             _from26 = re.findall(r"^FROM (\S+)", _df26, re.M)
             check(_from26 and all(re.search(r"@sha256:[0-9a-f]{64}$", _f) for _f in _from26),
                   f"Dockerfile: Grundabbild nicht auf einen Digest festgelegt: {_from26}")
+            # G16 (12.12.2026): auch jedes Container-Abbild eines Jobs.
+            _bild26 = [str(j.get("container", {}).get("image", "")) for j in _jobs26.values()
+                       if isinstance(j.get("container"), dict)]
+            check(_bild26 and all(re.search(r"@sha256:[0-9a-f]{64}$", b) for b in _bild26),
+                  f"release.yml: Container-Abbild nicht auf einen Digest festgelegt: {_bild26}")
             check(re.fullmatch(r"\d+\.\d+\.\d+", str(_env26.get("TRIVY_FASSUNG", "")))
                   and re.fullmatch(r"[0-9a-f]{64}", str(_env26.get("TRIVY_SHA256", "")))
                   and "sha256sum -c" in _tr26.get("run", "")
@@ -2091,7 +2184,7 @@ check(len(re.findall(r"pip install --require-hashes --no-deps --only-binary=:all
       and "pdf-macos-intel" not in _pk31.split("  macos-intel-rosetta:", 1)[1],
       "die Intel-Liste fuer PyMuPDF steht nicht genau einmal, nur im Intel-Job, mit --no-deps --only-binary")
 for _f31, _soll31 in ((".github/workflows/pakete.yml", 3), (".github/workflows/tests.yml", 2),
-                      ("tools/paket/Dockerfile", 1), ("tools/paket/appimage_bauen.fish", 1)):
+                      ("tools/paket/Dockerfile", 2), ("tools/paket/appimage_bauen.fish", 1)):
     # Fortgesetzte Zeilen zusammengezogen; seit 2.8.0 lesen Docker und
     # AppImage die Sperrliste `sperre/pdf.txt` (Punkt 44).
     _q31 = re.sub(r"\\\n\s*", " ", (WURZEL / _f31).read_text(encoding="utf-8"))
@@ -2101,8 +2194,12 @@ _fp31 = (WURZEL / "tools/paket/flatpak-python-deps.json").read_text(encoding="ut
 check("pip3 install --no-index --no-deps" in _fp31,
       "Flatpak installiert mit Aufloesung: PyMuPDF holte die Zusatzpakete")
 check(re.search(r"pymupdf-2\.\d+[^\"]*\.whl", _fp31) is not None, "Flatpak traegt nicht PyMuPDF 2.x")
-check(not re.search(r"onnxruntime|pymupdf_layout|pymupdf-layout|pymupdf4llm", _fp31),
-      "Flatpak traegt onnxruntime oder die Zusatzpakete von PyMuPDF")
+# onnxruntime traegt das Flatpak seit 3.0.0 selbst (S12), in der Fassung der
+# AppImage; ueber PyMuPDF darf trotzdem nichts nachkommen.
+check(not re.search(r"pymupdf_layout|pymupdf-layout|pymupdf4llm", _fp31),
+      "Flatpak traegt die Zusatzpakete von PyMuPDF")
+check(len(re.findall(r"onnxruntime-[\d.]+-", _fp31)) == 1,
+      "Flatpak: onnxruntime nicht genau einmal")
 for _f31 in (*sorted(str(_d.relative_to(WURZEL)) for _d in (WURZEL / "core/dokumente").glob("*.py")),
               "tests/test_scan_pdf.py"):
     check(not re.search(r"^\s*import fitz", (WURZEL / _f31).read_text(encoding="utf-8"), re.M),
@@ -2139,6 +2236,7 @@ for _f32 in _listen32:
 # In den Bauwegen: nirgends ein Zusatzindex, und wo torch vom CPU-Index
 # kommt, nur ohne Abhaengigkeiten.
 _bau32 = ["tools/paket/Dockerfile", "tools/paket/appimage_bauen.fish",
+          "tools/paket/onnx_bauen.fish",
           ".github/workflows/tests.yml", ".github/workflows/pakete.yml",
           ".github/workflows/release.yml"]
 for _f32 in _bau32:
@@ -2152,7 +2250,7 @@ for _f32 in _bau32:
         if re.search(r"https://download\.pytorch\.org/whl/cpu\b", _aufruf):
             check("--no-deps" in _aufruf,
                   f"{_f32}: torch vom CPU-Index MIT Abhaengigkeiten: {_aufruf.strip()[:90]}")
-for _f32 in ("tools/paket/Dockerfile", "tools/paket/appimage_bauen.fish",
+for _f32 in ("tools/paket/Dockerfile", "tools/paket/onnx_bauen.fish",
              ".github/workflows/tests.yml"):
     _q32 = (WURZEL / _f32).read_text(encoding="utf-8")
     check("torch-*.whl" in _q32 and "download.pytorch.org/whl/cpu" in _q32,
@@ -2184,7 +2282,7 @@ if _min33:
                   f"pakete.yml {_job33}: keine Pruefung der Programmdateien fuer {_arch33}")
             check("referenz_pruefen.py" in _b33,
                   f"pakete.yml {_job33}: kein Vergleich mit der Referenz")
-            check("continue-on-error" not in _b33.split("Rauchtest und Referenz", 1)[-1].split("upload-artifact", 1)[0],
+            check("continue-on-error" not in re.split(r"\n      - ", _b33.split("Rauchtest und Referenz", 1)[-1], maxsplit=1)[0],
                   f"pakete.yml {_job33}: Rauchtest bricht den Lauf nicht ab")
 # Intel: ohne torch und transformers, onnxruntime fest auf 1.23.2 (das letzte
 # x86_64-Rad), und der Export im CI prueft streng gegen torch.
@@ -2199,7 +2297,8 @@ check("onnx_vergleich.py --torch runs/ch-v71f --onnx onnx-fp32 --streng" in _wf3
       "pakete.yml: ONNX-Export ohne strengen Vergleich mit torch")
 # Seit 2.8.0 steht die Fassung in den Sperrlisten (Punkt 44): beide gleich.
 _ort33 = [re.search(r"^onnxruntime==(\S+)", (WURZEL / "tools/paket/sperre" / _n).read_text(encoding="utf-8"), re.M)
-          for _n in ("linux-onnx.txt", "macos-intel.txt")]
+          for _n in ("linux-onnx.txt", "macos-intel.txt", "macos.txt", "windows.txt",
+                     "linux-paket.txt", "linux-appimage.txt")]
 check(all(_ort33) and {_m[1] for _m in _ort33} == {"1.23.2"}
       and "sperre/linux-onnx.txt" in _wf33,
       "pakete.yml: Export prueft nicht mit derselben onnxruntime wie das Paket")
@@ -2210,7 +2309,7 @@ check("aus/MASCHERA-latest-x86_64.dmg" in _rel33,
       "release.yml: das Intel-DMG kommt nicht ins Release")
 # Die App findet ein mitgeliefertes ONNX-Modell vor jeder Suche nach `runs/`.
 _fe33 = "\n".join(_p.read_text(encoding="utf-8") for _p in [WURZEL / "app" / "fenster.py", *sorted((WURZEL / "app").glob("fenster_*.py"))])
-_p_onnx, _p_man = _fe33.find("suche_onnx("), _fe33.find("_gefunden = _modell.suche(")
+_p_onnx, _p_man = _fe33.find("suche_onnx("), _fe33.find("_treffer = _modell.gefunden(")
 check(0 < _p_onnx < _p_man, "fenster.py: suche_onnx steht nicht vor der Suche nach runs/")
 # Der Leser der Programmdateien erkennt, was er erkennen soll.
 import importlib.util as _ilu33, plistlib as _pl33, struct as _st33, tempfile as _tf33
@@ -2250,7 +2349,7 @@ check(any("fett: Architektur arm64" in f for f in _fett) and len(_fett) == 1,
 if len(failures) == _vor33:
     print(f"   OK   arm64 ab {_min33[1]}, Intel ab {_min33[2]} ohne torch; Pruefung der Programmdateien greift")
 
-print("\n34. Windows-Rauchtest haelt das Release an; kein fremdes onnxruntime im Bau")
+print("\n34. Windows-Rauchtest haelt das Release an; Windows und Mac bauen ohne torch")
 # Entscheid 28.11.2026: im Release-Lauf (Aufruf aus release.yml) haelt ein
 # gescheiterter Start an, nur der Handlauf bleibt ein Messwert.
 _vor34 = len(failures)
@@ -2267,12 +2366,38 @@ check("uses: ./.github/workflows/pakete.yml" in (WURZEL / ".github/workflows/rel
       "release.yml ruft pakete.yml nicht auf")
 _wb34 = (WURZEL / "tools/paket/windows_bauen.py").read_text(encoding="utf-8")
 _mb34 = (WURZEL / "tools/paket/macos_bauen.py").read_text(encoding="utf-8")
-check(re.search(r'liste = importe\(\)\n(?:\s*#.*\n)*\s*if "onnxruntime" in liste:\n\s*raise SystemExit\(ONNX_FREMD\)', _wb34) is not None,
-      "windows_bauen.py nimmt ein installiertes onnxruntime mit")
-check('if arch == "arm64" and "onnxruntime" in liste:' in _mb34,
-      "macos_bauen.py nimmt fuer arm64 ein installiertes onnxruntime mit")
+# Seit 2.10.0 (S12 Schritt 3): Windows und beide Macs rechnen mit ONNX. Der
+# Bau bricht ab, wenn torch oder transformers in der Umgebung liegt (sonst
+# naehme die Importliste es mit), und wenn onnxruntime fehlt.
+_wbo34 = ohne_kommentare(_wb34)
+_mbo34 = ohne_kommentare(_mb34)
+check(re.search(r'for fremd in \("torch", "transformers"\):\s*if importlib\.util\.find_spec\(fremd\) is not None:\s*raise SystemExit', _wbo34) is not None,
+      "windows_bauen.onnx_quelle bricht bei torch oder transformers nicht ab")
+check(re.search(r"def main\(\).*?quelle = onnx_quelle\(\)", _wbo34, re.S) is not None
+      and "onnx_quelle = wb.onnx_quelle()" in _mbo34,
+      "windows_bauen.py oder macos_bauen.py ruft onnx_quelle nicht auf")
+for _n34, _q34 in (("windows_bauen.py", _wbo34), ("macos_bauen.py", _mbo34)):
+    check('if "onnxruntime" not in liste:\n        raise SystemExit' in _q34,
+          f"{_n34}: baut weiter ohne onnxruntime in der Importliste")
+    check("torch" not in re.sub(r"TORCH_FREMD|\(\"torch\", \"transformers\"\)", "", _q34),
+          f"{_n34}: nennt torch noch ausserhalb der Abbruchpruefung")
+# Im Workflow: beide Jobs warten auf den Export, bauen daraus und pruefen im
+# Rauchtest, dass das Paket mit ONNX rechnet; kein torch-Index mehr.
+for _job34 in ("macos", "windows"):
+    _b34 = re.search(rf"^  {_job34}:\n(.*?)(?=^  [a-z][a-z0-9-]*:\n|\Z)", _pak34, re.M | re.S)
+    _b34 = _b34[1] if _b34 else ""
+    check("needs: onnx-export" in _b34 and "MASCHERA_ONNX: onnx-fp32" in _b34
+          and "name: onnx-fp32" in _b34,
+          f"pakete.yml {_job34}: baut nicht aus dem ONNX-Export")
+    check(not [z for z in _b34.splitlines() if "pip " in z and "torch" in z]
+          and "download.pytorch.org" not in _b34,
+          f"pakete.yml {_job34}: installiert noch torch")
+    check('''"modell": *"[^"]*onnx''' in _b34,
+          f"pakete.yml {_job34}: Rauchtest prueft nicht, dass mit ONNX gerechnet wird")
+    check("mcp_pruefen.py" in _b34, f"pakete.yml {_job34}: MCP wird nicht gemessen")
 if len(failures) == _vor34:
-    print("   OK   Rauchtest mit Referenz im Release scharf, onnxruntime nur im Intel-Mac-Paket")
+    print("   OK   Rauchtest mit Referenz im Release scharf; Windows und Mac ohne torch, "
+          "aus dem ONNX-Export, im Rauchtest mit ONNX")
 
 print("\n35. Gegenpruefung 28.11.2026 (gering): kein Zugriffsprotokoll, vier Schalter, pip weg")
 _vor35 = len(failures)
@@ -2354,8 +2479,19 @@ check(_aus37 <= {"ANN401", "B904"}, f"pyproject.toml: unbegruendete Ausnahmen in
 import yaml as _yaml37
 _tw37 = _yaml37.safe_load((WURZEL / ".github/workflows/tests.yml").read_text(encoding="utf-8"))
 _lauf37 = " ".join(_st.get("run", "") for _st in _tw37.get("jobs", {}).get("ruff", {}).get("steps", []))
-check(re.search(r"ruff==\d+\.\d+\.\d+", _lauf37) and "ruff check" in _lauf37,
-      "tests.yml: kein Job ruff mit fester Fassung")
+# Seit 3.0.0 aus der Sperrliste mit Pruefsumme (Scorecard), die ruff fest traegt.
+_wz37 = (WURZEL / "tools/paket/sperre/werkzeuge.txt").read_text(encoding="utf-8")
+check(re.search(r"--require-hashes[^\n]*sperre/werkzeuge\.txt", _lauf37)
+      and re.search(r"(?m)^ruff==\d+\.\d+\.\d+ ", _wz37) and "ruff check" in _lauf37,
+      "tests.yml: kein Job ruff mit fester Fassung aus sperre/werkzeuge.txt")
+# ausliefern.fish laesst lokal dieselbe Fassung laufen und muss sie dort
+# lesen, wo tests.yml sie holt (bis 3.0.0 suchte es in tests.yml und hielt).
+# Im oeffentlichen Paket fehlt ausliefern.fish (es nennt den Server).
+_ausf37 = WURZEL / "tools/ausliefern.fish"
+if _ausf37.exists():
+    check("ruff==[0-9.]+' < tools/paket/sperre/werkzeuge.txt"
+          in _ausf37.read_text(encoding="utf-8"),
+          "ausliefern.fish liest die ruff-Fassung nicht aus sperre/werkzeuge.txt")
 if len(failures) == _vor37:
     print("   OK   F, E9, E402, BLE001, RUF100, ANN, B, PLE; Job ruff mit fester Fassung")
 
@@ -2448,6 +2584,15 @@ check("/bau/ballast.txt" in (WURZEL / "tools/paket/Dockerfile").read_text(encodi
       "das Dockerfile liest ballast.txt nicht")
 check("tools/paket/ballast.txt" in (WURZEL / "tools/paket/appimage_bauen.fish").read_text(encoding="utf-8"),
       "appimage_bauen.fish liest ballast.txt nicht")
+# Was als Ballast weggeht, darf der eigene Code nie importieren (seit 2.10.0:
+# sympy, mpmath, huggingface_hub, hf_xet). Ein Import faende das Modul im
+# Paket nicht, und zwar erst beim Anwender.
+_mod41 = {_e.removesuffix(".py") for _e in _bl41 if "/" not in _e}
+for _p41 in sorted([*(WURZEL / "core").rglob("*.py"), *(WURZEL / "app").glob("*.py")]):
+    _q41 = ohne_kommentare(_p41.read_text(encoding="utf-8"))
+    for _m41 in _mod41:
+        check(not re.search(rf"^\s*(?:from|import)\s+{_m41}\b", _q41, re.M),
+              f"{_p41.relative_to(WURZEL)} importiert {_m41}, das ballast.txt aus dem Paket nimmt")
 # Ob die Eintraege in der CPU-Fassung der Pakete stehen, laesst sich hier
 # nicht pruefen (die Entwicklungsumgebung hat eine andere torch-Fassung);
 # gemessen wird es am gebauten Abbild (UEBERGABE v602).
@@ -2463,17 +2608,24 @@ _wb42 = (WURZEL / "tools/paket/windows_bauen.py").read_text(encoding="utf-8")
 _mb42 = (WURZEL / "tools/paket/macos_bauen.py").read_text(encoding="utf-8")
 _m42 = re.search(r"^AUSSCHLIESSEN = \(([^)]*)\)", _wb42, re.M)
 check(_m42 and '"kernels"' in _m42.group(1), "AUSSCHLIESSEN nennt kernels nicht")
-check('for modul in AUSSCHLIESSEN:\n        argumente += ["--exclude-module", modul]' in _wb42,
-      "windows_bauen.py gibt AUSSCHLIESSEN nicht an PyInstaller")
-check('for modul in wb.AUSSCHLIESSEN:\n        argumente += ["--exclude-module", modul]' in _mb42,
-      "macos_bauen.py gibt AUSSCHLIESSEN nicht an PyInstaller")
+# Seit 2.10.0 dazu `ballast.txt` (sympy, mpmath, huggingface_hub, hf_xet).
+check('for modul in (*AUSSCHLIESSEN, *ballast_module()):\n        argumente += ["--exclude-module", modul]' in _wb42,
+      "windows_bauen.py gibt AUSSCHLIESSEN und ballast.txt nicht an PyInstaller")
+check('for modul in (*wb.AUSSCHLIESSEN, *wb.ballast_module()):\n        argumente += ["--exclude-module", modul]' in _mb42,
+      "macos_bauen.py gibt AUSSCHLIESSEN und ballast.txt nicht an PyInstaller")
+check(_wbm.ballast_module() == ["sympy", "isympy", "mpmath", "huggingface_hub", "hf_xet"],
+      f"ballast_module liest ballast.txt falsch: {_wbm.ballast_module()}")
 # Seit 2.8.0 auch Docker und AppImage (Gemini-Bericht 5.12.2026): dort lief
 # es dank `use_kernels=False` harmlos mit, aber ohne Grund. Flatpak ist auf
 # eine transformers-Fassung ohne `kernels` festgelegt (flatpak-python-deps).
 _df42 = (WURZEL / "tools/paket/Dockerfile").read_text(encoding="utf-8")
 _ai42 = (WURZEL / "tools/paket/appimage_bauen.fish").read_text(encoding="utf-8")
 _fp42 = (WURZEL / "tools/paket/flatpak-python-deps.json").read_text(encoding="utf-8")
-check("pip uninstall -y kernels" in _df42, "das Dockerfile laesst kernels drin")
+# Seit 2.10.0 traegt das Abbild kein transformers mehr, und die Pruefung im
+# Dockerfile bricht ab, wenn es doch hineingeraet; `kernels` haengt daran.
+check("('torch', 'transformers')" in _df42 and "kernels" not in
+      (WURZEL / "tools/paket/sperre/linux-paket.txt").read_text(encoding="utf-8"),
+      "das Dockerfile laesst kernels drin")
 check("rm -rf $BAU/usr/lib/python/kernels $BAU/usr/lib/python/kernels-*.dist-info" in _ai42,
       "appimage_bauen.fish laesst kernels drin")
 check("kernels" not in _fp42, "das Flatpak bringt kernels mit")
@@ -2543,20 +2695,22 @@ def _quelle44(pfad, gesehen=None):
 # Sperrliste, Quellliste, wo torch herkommt (None: in der Liste selbst,
 # "": gar nicht), was nicht hinein darf.
 _plan44 = (
-    ("linux-paket.txt", "tools/paket/requirements-paket.txt", "linux-torch.txt", ("torch", "pymupdf")),
-    ("linux-appimage.txt", "tools/paket/requirements-appimage.txt", "linux-torch.txt", ("torch", "pymupdf")),
+    ("linux-paket.txt", "tools/paket/requirements-paket.txt", "", ("torch", "transformers", "pymupdf")),
+    ("linux-appimage.txt", "tools/paket/requirements-appimage.txt", "", ("torch", "transformers", "pymupdf")),
     ("linux-onnx.txt", "tools/paket/requirements-onnx-export.txt", "linux-torch.txt", ("torch", "pymupdf")),
-    ("windows.txt", "tools/paket/requirements-windows.txt", "windows-torch.txt", ("torch", "pymupdf")),
-    ("macos.txt", "tools/paket/requirements-macos.txt", None, ("pymupdf",)),
+    ("windows.txt", "tools/paket/requirements-windows.txt", "", ("torch", "transformers", "pymupdf")),
+    ("macos.txt", "tools/paket/requirements-macos.txt", "", ("torch", "transformers", "pymupdf")),
     ("macos-intel.txt", "tools/paket/requirements-macos-intel-bau.txt", "", ("torch", "pymupdf")),
     ("pdf.txt", "requirements-pdf.txt", "", ()),
     ("pdf-macos-intel.txt", "tools/paket/requirements-pdf-macos-intel.txt", "", ()),
+    # Seit 3.0.0 (Scorecard PinnedDependencies): die Werkzeuge der Workflows.
+    ("werkzeuge.txt", "tools/paket/requirements-werkzeuge.txt", "", ("torch", "transformers", "pymupdf")),
+    ("pruefen.txt", "tools/paket/requirements-pruefen.txt", "", ("torch", "transformers", "pymupdf")),
 )
 _alle44 = {_n: _sperre44(_n) for _n in sorted(p.name for p in _sp44.glob("*.txt"))}
-check(set(_alle44) == {_p[0] for _p in _plan44} | {"linux-torch.txt", "windows-torch.txt",
-                                                    "macos-intel-numpy.txt"},
+check(set(_alle44) == {_p[0] for _p in _plan44} | {"linux-torch.txt", "macos-intel-numpy.txt"},
       f"sperre/: unerwartete oder fehlende Listen: {sorted(_alle44)}")
-for _t44 in ("linux-torch.txt", "windows-torch.txt"):
+for _t44 in ("linux-torch.txt",):
     _s44 = _alle44.get(_t44, {})
     check(list(_s44) == ["torch"] and "+cpu" in _s44.get("torch", ""),
           f"sperre/{_t44} traegt nicht genau torch in der CPU-Fassung: {_s44}")
@@ -2584,13 +2738,16 @@ for _n44, _q44, _tq44, _fremde44 in _plan44:
 # Die Bauwege: jeder pip-Aufruf mit Pruefsummen oder ohne Index, und keine
 # offene Liste mehr. Der Testlauf (tests.yml) baut nichts, was ausgeliefert
 # wird, und bleibt offen.
-for _f44, _soll44 in (("tools/paket/Dockerfile", ("linux-paket.txt", "linux-torch.txt", "pdf.txt")),
-                      ("tools/paket/appimage_bauen.fish",
-                       ("linux-appimage.txt", "linux-torch.txt", "pdf.txt")),
+for _f44, _soll44, _mind44 in (
+                      ("tools/paket/Dockerfile",
+                       ("linux-paket.txt", "linux-onnx.txt", "linux-torch.txt", "pdf.txt"), 3),
+                      ("tools/paket/appimage_bauen.fish", ("linux-appimage.txt", "pdf.txt"), 2),
+                      ("tools/paket/onnx_bauen.fish",
+                       ("linux-onnx.txt", "linux-torch.txt", "pdf.txt"), 3),
                       (".github/workflows/pakete.yml",
                        ("macos.txt", "linux-onnx.txt", "linux-torch.txt", "macos-intel.txt",
                         "macos-intel-numpy.txt", "pdf-macos-intel.txt", "windows.txt",
-                        "windows-torch.txt", "pdf.txt"))):
+                        "pdf.txt"), 3)):
     _q44 = re.sub(r"(^|\s)#.*$", "", (WURZEL / _f44).read_text(encoding="utf-8"), flags=re.M)
     _q44 = re.sub(r"\\\n\s*", " ", _q44)
     for _sp in _soll44:
@@ -2598,7 +2755,7 @@ for _f44, _soll44 in (("tools/paket/Dockerfile", ("linux-paket.txt", "linux-torc
     check(not re.search(r"-r\s+\S*requirements", _q44),
           f"{_f44}: installiert noch aus einer offenen Liste")
     _aufrufe44 = re.findall(r"pip[3]? (?:install|download)[^\n&]*", _q44)
-    check(len(_aufrufe44) >= 3, f"{_f44}: zu wenige pip-Aufrufe gefunden ({len(_aufrufe44)})")
+    check(len(_aufrufe44) >= _mind44, f"{_f44}: zu wenige pip-Aufrufe gefunden ({len(_aufrufe44)})")
     for _a44 in _aufrufe44:
         check("--require-hashes" in _a44 or "--no-index" in _a44,
               f"{_f44}: pip ohne Pruefsummen: {_a44.strip()[:90]}")
@@ -2619,10 +2776,11 @@ _job45 = {j.split(":", 1)[0]: j for j in _jobs45 if j.strip()}
 check(set(_job45) == {"tests", "ruff", "neueste"},
       f"tests.yml: Jobs {sorted(_job45)} statt tests, ruff, neueste")
 _t45 = _job45.get("tests", "")
-for _liste45 in ("linux-torch", "linux-paket", "pdf"):
+for _liste45 in ("linux-torch", "linux-onnx", "pdf"):
     check(re.search(r"--require-hashes[^\n]*sperre/" + _liste45 + r"\.txt", _t45) is not None,
           f"tests.yml, Job tests: sperre/{_liste45}.txt nicht mit --require-hashes")
-check(re.search(r"pip install --no-deps --no-index /tmp/torch/torch-\*\.whl", _t45) is not None,
+check(re.search(r"pip install --require-hashes --no-deps --no-index --find-links /tmp/torch\s+"
+                r"-r tools/paket/sperre/linux-torch\.txt", _t45) is not None,
       "tests.yml, Job tests: torch nicht ohne Index aus dem geprueften Download")
 check(not re.search(r"requirements(-paket|-pdf)?\.txt", _t45),
       "tests.yml, Job tests: installiert noch aus einer offenen Liste")
@@ -2630,15 +2788,25 @@ _schritte45 = re.findall(r"- name: ([^\n]+)", _t45)
 check("Fassungen wie im Paket" in _schritte45 and _schritte45[-1] == "Pruefungen"
       and _schritte45.index("Fassungen wie im Paket") == len(_schritte45) - 2,
       f"tests.yml, Job tests: Fassungsabgleich nicht direkt vor den Pruefungen ({_schritte45})")
-check(all(f"sperre/{_l}" in _t45 for _l in ("linux-paket.txt", "linux-torch.txt", "pdf.txt"))
+check(all(f"sperre/{_l}" in _t45 for _l in ("linux-onnx.txt", "linux-torch.txt", "pdf.txt"))
       and "sys.exit(1 if falsch else 0)" in _t45,
       "tests.yml: der Fassungsabgleich liest nicht alle drei Sperrlisten oder haelt nicht an")
 _n45 = _job45.get("neueste", "")
 check("continue-on-error: true" in _n45, "tests.yml, Job neueste: haelt den Lauf an (continue-on-error fehlt)")
 check("if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'" in _n45,
       "tests.yml, Job neueste: laeuft auch im Release")
-check("--require-hashes" not in _n45 and "requirements-paket.txt" in _n45,
+check("--require-hashes" not in _n45 and "requirements-onnx-export.txt" in _n45,
       "tests.yml, Job neueste: installiert nicht die neuesten Fassungen")
+# Seit 3.0.0 (Scorecard PinnedDependencies): jedes `pip install` in den
+# Workflows prueft Pruefsummen. Ausgenommen nur der Job `neueste`, der mit
+# Absicht das Neueste holt und nur warnt.
+for _wf45 in sorted((WURZEL / ".github/workflows").glob("*.yml")):
+    _q45 = re.sub(r"\\\n\s*", " ", _wf45.read_text(encoding="utf-8"))
+    if _wf45.name == "tests.yml":
+        _q45 = "\n".join(v for k, v in _job45.items() if k != "neueste")
+    for _z45 in re.findall(r"\bpip3? install\b[^\n]*", _q45):
+        check("--require-hashes" in _z45,
+              f"{_wf45.name}: pip install ohne Pruefsumme: {_z45.strip()[:80]}")
 if len(failures) == _vor45:
     print("   OK   Job tests aus drei Sperrlisten mit Abgleich, Job neueste warnt nur, nicht im Release")
 
@@ -2652,14 +2820,20 @@ import urllib.parse
 _vor46 = len(failures)
 _norm46 = lambda n: re.sub(r"[-_.]+", "-", n).lower()
 _soll46: dict[str, str] = {}
-for _l46 in ("linux-appimage", "linux-torch", "pdf"):
+# Seit 3.0.0 (S12) ohne torch: dieselben Listen wie die AppImage. Nur
+# setuptools, das Bauwerkzeug fuer `proxy_tools`, steht allein in der Liste
+# des Exports und kommt von dort.
+for _n46, _v46 in re.findall(r"(?m)^(setuptools)==(\S+)",
+                             (WURZEL / "tools/paket/sperre/linux-onnx.txt").read_text(encoding="utf-8")):
+    _soll46[_n46] = _v46
+for _l46 in ("linux-appimage", "pdf"):
     for _n46, _v46 in re.findall(r"(?m)^([A-Za-z0-9_.\-]+)==(\S+)",
                                  (WURZEL / f"tools/paket/sperre/{_l46}.txt").read_text(encoding="utf-8")):
         _soll46[_norm46(_n46)] = _v46
 _fpj46 = json.loads((WURZEL / "tools/paket/flatpak-python-deps.json").read_text(encoding="utf-8"))
 _raeder46 = [q.get("dest-filename") or urllib.parse.unquote(q["url"].rsplit("/", 1)[-1])
              for q in _fpj46["sources"]]
-check(len(_raeder46) >= 40, f"flatpak-python-deps.json: nur {len(_raeder46)} Raeder")
+check(len(_raeder46) >= 30, f"flatpak-python-deps.json: nur {len(_raeder46)} Raeder")
 for _r46 in _raeder46:
     _m46 = re.match(r"([A-Za-z0-9_.]+?)-(\d[^-]*?)(?:-|\.tar\.gz$)", _r46)
     if not _m46:
@@ -2670,10 +2844,145 @@ for _r46 in _raeder46:
     check(_soll46.get(_n46, _v46) == _v46,
           f"Flatpak: {_n46} {_v46} statt {_soll46.get(_n46)} wie in den Sperrlisten")
 _fpd46 = (WURZEL / "tools/paket/flatpak_deps.py").read_text(encoding="utf-8")
-check('WEGLASSEN = frozenset({"kernels"})' in _fpd46 and "-c /tmp/vorgabe.txt" in _fpd46,
+check('WEGLASSEN = frozenset({"kernels"})' in _fpd46 and "-c $T/vorgabe.txt" in _fpd46,
       "flatpak_deps.py: ohne Vorgabe aus den Sperrlisten oder ohne WEGLASSEN")
 if len(failures) == _vor46:
     print(f"   OK   {len(_raeder46)} Raeder im Flatpak, jedes in der Fassung der Sperrlisten")
+
+print("\n47. Das AUR-Paket bekommt Fassung und Pruefsumme, nie SKIP")
+# `aur_vorbereiten.py` ersetzt drei Zeilen der Vorlage. Fehlt eine, darf es
+# nicht still ein PKGBUILD mit `sha256sums=('SKIP')` schreiben (S9, 2.10.0).
+_vor47 = len(failures)
+if (WURZEL / "tools/paket/PKGBUILD").is_file():
+    import importlib.util as _iu47
+    _sp47 = _iu47.spec_from_file_location(
+        "aur47", WURZEL / "tools/paket/aur_vorbereiten.py")
+    _aur47 = _iu47.module_from_spec(_sp47)
+    _sp47.loader.exec_module(_aur47)
+    _vl47 = (WURZEL / "tools/paket/PKGBUILD").read_text(encoding="utf-8")
+    _aus47 = _aur47.pkgbuild(_vl47, "9.8.7", "ab" * 32)
+    check("\npkgver=9.8.7\n" in _aus47 and "\npkgrel=1\n" in _aus47
+          and f"sha256sums=('{'ab' * 32}')" in _aus47 and "SKIP" not in _aus47,
+          "aur_vorbereiten: Fassung, pkgrel oder Pruefsumme nicht ersetzt")
+    try:
+        _aur47.pkgbuild(_vl47.replace("sha256sums=", "#sha256sums="), "9.8.7", "ab" * 32)
+        check(False, "aur_vorbereiten: PKGBUILD ohne sha256sums ging still durch")
+    except SystemExit:
+        pass
+    if len(failures) == _vor47:
+        print("   OK   PKGBUILD mit Fassung und Pruefsumme; fehlende Zeile bricht ab")
+
+print("\n48. Windows wird im Release mit Certum signiert, das Geheimnis nur im Signier-Job")
+# Seit 3.0.0 (S10). Der Bau laeuft ohne Geheimnis; nur `windows-signieren`
+# steht in der Umgebung `signatur`. Das Anmeldeskript prueft den Installer
+# von SimplySign doppelt und gibt weder Geheimnis noch Code aus.
+_vor48 = len(failures)
+_pk48 = (WURZEL / ".github/workflows/pakete.yml").read_text(encoding="utf-8")
+_jobs48 = re.split(r"(?m)^  (?=[a-z][a-z0-9-]*:\n)", _pk48.split("\njobs:\n", 1)[1])
+_job48 = {j.split(":", 1)[0]: j for j in _jobs48 if j.strip()}
+_sig48 = _job48.get("windows-signieren", "")
+check("environment: signatur" in _sig48 and "needs: windows" in _sig48
+      and "if: inputs.signieren" in _sig48,
+      "pakete.yml: kein Job windows-signieren in der Umgebung signatur nach dem Bau")
+check(all("secrets.CERTUM" not in j for n, j in _job48.items() if n != "windows-signieren"),
+      "pakete.yml: ein CERTUM-Geheimnis ausserhalb von windows-signieren")
+check("--signieren" in _sig48 and "certum_anmelden.ps1" in _sig48,
+      "pakete.yml: windows-signieren meldet nicht an oder signiert nicht")
+_rel48 = (WURZEL / ".github/workflows/release.yml").read_text(encoding="utf-8")
+# Ob der Release-Lauf signiert, sagt Kapitel 12; release.yml folgt ihm
+# (3.0.0 ging unsigniert hinaus, weil die Anmeldung bei Certum scheiterte).
+_k12_48 = (WURZEL / "specs/12_pakete_release.md").read_text(encoding="utf-8")
+_soll48 = "true" if "seit 3.0.0 signiert" in _k12_48 else "false"
+_ist48 = (_yaml37.safe_load(_rel48)["jobs"]["pakete"].get("with") or {}).get("signieren")
+check(str(_ist48).lower() == _soll48,
+      f"release.yml signieren: {_ist48}, Kapitel 12 sagt {_soll48}")
+_ps48 = (WURZEL / "tools/paket/certum_anmelden.ps1").read_text(encoding="utf-8")
+check("Get-FileHash" in _ps48 and "Get-AuthenticodeSignature" in _ps48
+      and re.search(r"\$Summe = '[0-9A-F]{64}'", _ps48) is not None,
+      "certum_anmelden.ps1: Installer ohne Pruefsumme oder Signaturpruefung")
+check(not re.search(r"Write-(Host|Output)[^\n]*\$(Otpauth|Email|schluessel|teile\['secret'\])", _ps48)
+      and not re.search(r"Write-(Host|Output)[^\n]*\(Code ", _ps48),
+      "certum_anmelden.ps1: Geheimnis oder Code in der Ausgabe")
+# G7 (12.12.2026): Inno Setup nur in fester Fassung, nirgends ungepinnt.
+check(not re.search(r"choco install innosetup(?![^\n]*--version)", _pk48 + _rel48),
+      "Workflow: Inno Setup ohne feste Fassung")
+check(all("inno_setup.ps1" in _job48.get(n, "") for n in ("windows", "windows-signieren")),
+      "pakete.yml: ein Windows-Job holt Inno Setup nicht ueber inno_setup.ps1")
+_in48 = (WURZEL / "tools/paket/inno_setup.ps1").read_text(encoding="utf-8")
+check(re.search(r"\$Fassung = '\d+\.\d+\.\d+'", _in48) is not None
+      and "--version=$Fassung" in _in48 and "Get-AuthenticodeSignature" in _in48
+      and "throw \"Inno Setup: Fassung" in _in48,
+      "inno_setup.ps1: ohne feste Fassung, Fassungspruefung oder Signaturpruefung")
+_wb48 = (WURZEL / "tools/paket/windows_bauen.py").read_text(encoding="utf-8")
+check('"/tr", ZEITSTEMPEL' in _wb48 and '"verify", "/pa", "/tw"' in _wb48,
+      "windows_bauen.py: Signatur ohne Zeitstempel oder ohne Nachpruefung")
+_iss48 = (WURZEL / "tools/paket/maschera.iss").read_text(encoding="utf-8")
+check("SignTool=maschera" in _iss48 and "SignedUninstaller=yes" in _iss48,
+      "maschera.iss: Installer oder Deinstallierer unsigniert")
+if len(failures) == _vor48:
+    print("   OK   Signier-Job nach dem Bau, Geheimnis nur dort, Installer doppelt geprueft, Zeitstempel")
+
+print("\n49. Ausgeliefert wird, was geprueft ist: gemeinsame Pakete mit gleicher Fassung")
+# 17.12.2026: tokenizers stieg in allen Paketen auf 1.0.0, waehrend die
+# Pruefungen auf 0.23 liefen (dort haelt transformers es unten). 1.0 kennt
+# `no_truncation()` nicht mehr, die Erkennung waere beim Start abgestuerzt,
+# und jede Pruefung war gruen. Jedes Paket, das in einer ausgelieferten
+# Sperrliste UND in der Liste der Pruefungen steht, hat dieselbe Fassung;
+# `sperren.fish` sperrt die ausgelieferten deshalb gegen sie (`-c`).
+_vor49 = len(failures)
+_geprueft49 = _sperre44("linux-onnx.txt")
+for _n49 in ("linux-paket.txt", "linux-appimage.txt", "windows.txt",
+             "macos.txt", "macos-intel.txt"):
+    _p49 = _sperre44(_n49)
+    _ab49 = {k: (v, _geprueft49[k]) for k, v in _p49.items()
+             if k in _geprueft49 and _geprueft49[k] != v}
+    check(not _ab49, f"sperre/{_n49}: anders als geprueft (Paket, Fassung, geprueft): {_ab49}")
+_sf49 = (WURZEL / "tools/paket/sperren.fish").read_text(encoding="utf-8")
+check("set -l GEPRUEFT -c $ZIEL/linux-onnx.txt" in _sf49
+      and _sf49.index("sperre linux-onnx.txt") < _sf49.index("sperre linux-paket.txt"),
+      "sperren.fish: die ausgelieferten Listen sind nicht gegen die gepruefte gesperrt")
+if len(failures) == _vor49:
+    print("   OK   fuenf ausgelieferte Sperrlisten mit den Fassungen der Pruefungen")
+
+print("\n50. Was release.yml nach dem Bau liest, raeumt der Bau nicht weg")
+# Probelauf 3.0.0 (20.12.2026): seit v737 loeschte appimage_bauen.fish
+# `dist/AppDir`, und glibc-Pruefung und SBOM in release.yml fanden nichts.
+# Lokal lief das nie, auf GitHub erst beim naechsten Release. Dazu: die
+# Fassung von Inno Setup kommt nicht allein aus ProductVersion (dort 0.0.0.0).
+_vor50 = len(failures)
+_rel50 = (WURZEL / ".github/workflows/release.yml").read_text(encoding="utf-8")
+_bau50 = (WURZEL / "tools/paket/appimage_bauen.fish").read_text(encoding="utf-8")
+if "dist/AppDir" in _rel50:
+    _schritt50 = _yaml37.safe_load(_rel50)["jobs"]["appimage"]["steps"]
+    _env50 = next((st.get("env", {}) for st in _schritt50
+                   if "appimage_bauen.fish" in st.get("run", "")), {})
+    check("MASCHERA_APPDIR_BEHALTEN" in _env50,
+          "release.yml liest dist/AppDir, baut aber ohne MASCHERA_APPDIR_BEHALTEN")
+    check(re.search(r"case AppDir\s+set -q MASCHERA_APPDIR_BEHALTEN; and continue", _bau50),
+          "appimage_bauen.fish raeumt AppDir auch mit MASCHERA_APPDIR_BEHALTEN weg")
+check("FileVersion" in _in48 and "DisplayVersion" in _in48 and ".StartsWith(" not in _in48,
+      "inno_setup.ps1: Fassung nur aus ProductVersion oder nur am Anfang verglichen")
+# Der Installer nimmt das Modell dort, wo windows_bauen.py es ablegt
+# (Probelauf 3.0.0: maschera.iss suchte noch unter runs\, «No files found»).
+_wbz50 = re.search(r'maschera/(\w+)/\{MODELL\}', _wb48)
+_iss50 = re.findall(r'_internal\\maschera\\(\w+)\\\*', _iss48)
+check(_wbz50 is not None and _iss50 and set(_iss50) == {_wbz50.group(1)},
+      f"maschera.iss sucht das Modell unter {_iss50}, windows_bauen.py legt es unter "
+      f"{_wbz50.group(1) if _wbz50 else '?'} ab")
+# Der Signier-Job laeuft in pakete.yml, aufgerufen aus release.yml: ohne
+# `secrets: inherit` sind die Geheimnisse der Umgebung dort leer.
+_pak50 = _yaml37.safe_load(_rel50)["jobs"]["pakete"]
+check(_pak50.get("with", {}).get("signieren") is not True
+      or _pak50.get("secrets") == "inherit",
+      "release.yml ruft pakete.yml mit signieren, aber ohne secrets: inherit")
+# certum_anmelden.ps1 laeuft unter StrictMode: ein Funktionsergebnis, dessen
+# .Count gelesen wird, steht in @(...), sonst ist es leer $null.
+_cert50 = (WURZEL / "tools/paket/certum_anmelden.ps1").read_text(encoding="utf-8")
+check("StrictMode" in _cert50 and re.search(r"=\s*Zertifikat\)", _cert50) is None
+      and "@(Zertifikat)" in _cert50,
+      "certum_anmelden.ps1: Zertifikat ohne @(...) zugewiesen, .Count scheitert unter StrictMode")
+if len(failures) == _vor50:
+    print("   OK   AppDir bleibt im Release-Bau; Inno-Fassung genau; Modellpfad im Installer stimmt")
 
 print()
 if failures:

@@ -334,7 +334,10 @@ def _i18n() -> dict:
         raise SystemExit("I18N nicht gefunden in app/static/js/")
     skript = (t.group(0) + "\nprocess.stdout.write(JSON.stringify(I18N, "
               "(k, v) => typeof v === 'function' ? String(v) : v));")
-    lauf = subprocess.run(["node", "-e", skript], capture_output=True,
+    # Ueber stdin, nicht als `-e`: ein einzelnes Argument darf unter Linux
+    # hoechstens 128 KB lang sein, und die Beschriftungen sind seit 2.10.0
+    # laenger (E2BIG, «Argument list too long»).
+    lauf = subprocess.run(["node", "-"], input=skript, capture_output=True,
                           text=True, encoding="utf-8", check=True)
     return json.loads(lauf.stdout)
 

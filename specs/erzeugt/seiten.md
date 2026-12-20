@@ -11,8 +11,329 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
 ```json
 [
  [
+  "inhalt"
+ ],
+ [
+  "h",
+  "Was MASCHERA macht"
+ ],
+ [
   "p",
-  "MASCHERA ersetzt Personendaten in einem Text durch Platzhalter, damit Sie ihn einem KI-Werkzeug geben können, ohne die Daten preiszugeben. Aus «Andrea Brülhart» wird «[FULLNAME_1]». Die Antwort setzt MASCHERA anschliessend wieder zurück."
+  "MASCHERA ersetzt Personendaten durch Platzhalter, damit Sie einen Text oder ein Dokument einem KI-Werkzeug geben können, ohne die Daten preiszugeben. Aus «Andrea Brülhart» wird «[FULLNAME_1]». Die Antwort der KI setzt MASCHERA anschliessend wieder zurück. Alles läuft auf Ihrem Gerät."
+ ],
+ [
+  "h",
+  "Der Weg durch das Fenster"
+ ],
+ [
+  "p",
+  [
+   "Das Fenster hat zwei Ansichten. Oben in der Mitte wechseln Sie zwischen ",
+   [
+    "b",
+    "1 Maskieren"
+   ],
+   " und ",
+   [
+    "b",
+    "2 Mit KI weiterarbeiten"
+   ],
+   ". Der Schritt, in dem Sie sind, hat einen dunklen Kreis, ein erledigter einen grünen Haken."
+  ]
+ ],
+ [
+  "ul",
+  [
+   [
+    [
+     "b",
+     "Maskieren"
+    ],
+    ": links der Originaltext, rechts der maskierte Text und dem Vokabular in einem Kasten. Darunter lädt der Knopf mit dem Dateiformat das Dokument maskiert herunter, sein Pfeil wählt das Format. Oft ist die Arbeit damit fertig."
+   ],
+   [
+    [
+     "b",
+     "In Prompt übernehmen"
+    ],
+    " unter dem Kasten nimmt den maskierten Text mit und wechselt zur zweiten Ansicht."
+   ],
+   [
+    [
+     "b",
+     "Mit KI weiterarbeiten"
+    ],
+    ": Promptzusammenführung, Antwort und Finaler Text nebeneinander. Zurück geht es mit dem Umschalter oben, die Arbeit bleibt erhalten."
+   ],
+   [
+    [
+     "b",
+     "Neu"
+    ],
+    " oben links leert alles und beginnt von vorn; am Ende der KI-Ansicht heisst derselbe Knopf «Neu beginnen»."
+   ],
+   "Im schmalen Fenster stehen die Kästen untereinander, «Text» und «Vokabular» sind dort zwei Reiter."
+  ]
+ ],
+ [
+  "tab",
+  [
+   [
+    "Originaltext",
+    [
+     "Text einfügen, tippen oder eine Datei hineinziehen (txt, md, csv, json, eml, msg, mbox, pdf, docx, dotx, xlsx, xlsm, xltx, xltm, pptx, potx, odt, ods, odp, ott, ots, otp, png, jpg, jpeg, bmp, tif, tiff, gif). Dann ",
+     [
+      "b",
+      "Maskieren"
+     ],
+     ". Höchstens {mb} MB je Datei; die Dauer hängt an der Textlänge und nicht an der Dateigrösse. Rund 100 Seiten (300 000 Zeichen) brauchen etwa eine Minute."
+    ]
+   ],
+   [
+    "Maskierter Text",
+    [
+     "Das Ergebnis. Jeder Platzhalter ist farbig; ein Rechtsklick darauf ändert oder entfernt ihn, ein Rechtsklick auf gewöhnlichen Text maskiert ihn nachträglich. ",
+     [
+      "b",
+      "Bearbeiten"
+     ],
+     " öffnet den Text zum Korrigieren von Hand; die Platzhalter dabei stehen lassen. Bei einer Datei lädt der Knopf unter dem Kasten sie maskiert herunter. Im schmalen Fenster sind «Text» und «Vokabular» zwei Reiter."
+    ]
+   ],
+   [
+    "Promptzusammenführung",
+    [
+     "Ihre Frage an das KI-Werkzeug. Darunter zeigt der Kasten «Prompt & maskierter Text», was wirklich hinausgeht. Der rote Punkt mit «Verlässt Ihr Gerät» steht dort, wo es das Gerät verlässt. ",
+     [
+      "b",
+      "Alles kopieren und … öffnen"
+     ],
+     " legt beides in die Zwischenablage und öffnet den gewählten Dienst."
+    ]
+   ]
+  ]
+ ],
+ [
+  "rot",
+  "Ab hier arbeiten Sie selbst online. Nehmen Sie den Prompt zum KI-Dienst, arbeiten Sie dort, bis das Ergebnis stimmt, und kommen Sie mit der Antwort hierher zurück."
+ ],
+ [
+  "tab",
+  [
+   [
+    "Antwort",
+    "Die Antwort des Dienstes hier einfügen."
+   ],
+   [
+    "Finaler Text",
+    [
+     [
+      "b",
+      "Vokabular einpflegen"
+     ],
+     " setzt Ihre echten Daten wieder ein, über das Wörterbuch."
+    ]
+   ]
+  ]
+ ],
+ [
+  "h",
+  "Was mit Ihrer Datei passiert"
+ ],
+ [
+  "p",
+  [
+   "Für die KI nehmen Sie den maskierten Text. Brauchen Sie das Dokument selbst, lädt der Knopf links von ",
+   [
+    "b",
+    "In Prompt übernehmen"
+   ],
+   " es maskiert herunter, im selben Format. Jeder Wert aus dem Wörterbuch wird dabei in der ganzen Datei ersetzt, auch an Stellen, die der Originaltext nicht zeigt."
+  ]
+ ],
+ [
+  "tab",
+  [
+   [
+    "Word",
+    "Formatierung, Tabellen und Fettschrift bleiben. Jeder Platzhalter steht schwarz hinterlegt mit weisser Schrift. Mitmaskiert werden Kopf- und Fusszeilen, Fussnoten, Kommentare, Textfelder, gelöschter Text der Änderungsverfolgung, Link-Adressen und Bildbeschreibungen. Was Sie im maskierten Text von Hand ändern, gilt auch in der Datei. Autor, Firma, die Namen bei Kommentaren und das Vorschaubild werden entfernt."
+   ],
+   [
+    "PDF",
+    "Jeder Wert bekommt einen schwarzen Balken, der Platzhalter steht weiss darauf. Der Wert wird aus der Seite entfernt, nicht nur verdeckt. Gescannte Seiten und Bilder im PDF liest MASCHERA mit Texterkennung und schwärzt sie ebenso. Angaben, Lesezeichen, Notizen, Links, Formularfelder und Anhänge werden entfernt."
+   ],
+   [
+    "Bilder",
+    "PNG, JPEG, BMP, TIFF und GIF liest MASCHERA mit Texterkennung und schwärzt den Text darin. Das Bild behält seine Grösse; Angaben der Kamera wie Ort und Zeit fallen weg. PNG und JPEG behalten ihr Format, die anderen kommen als PNG."
+   ],
+   [
+    "PowerPoint, Excel, OpenDocument",
+    "Die Formatierung bleibt. In PowerPoint und OpenDocument ist jeder Platzhalter schwarz hinterlegt; Excel-Zellen lassen sich so nicht hervorheben. Mitmaskiert werden Folienmaster und Layouts, Kopf- und Fusszeilen, Kommentare, Notizen und Bildbeschreibungen, und Text in Bildern wird geschwärzt. Ein Blatt, das nach einer Person heisst, wird samt Verweisen umbenannt. Eine Vorlage kommt als Vorlage zurück."
+   ],
+   [
+    "Mail und Text",
+    [
+     "Hier gibt es keine Datei zurück, nur den maskierten Text: kopieren oder mit ",
+     [
+      "b",
+      "Text herunterladen"
+     ],
+     " speichern."
+    ]
+   ]
+  ]
+ ],
+ [
+  "p",
+  "Fotos, Gesichter und Unterschriften erkennt MASCHERA nicht. Sie bleiben in der Datei, und beim Lesen steht ein Hinweis da."
+ ],
+ [
+  "p",
+  "Zum Schluss liest MASCHERA die fertige Datei nochmals, unabhängig vom Maskieren. Steht noch ein Wert darin, bekommen Sie die Datei trotzdem, und ein Hinweis nennt den Platzhalter und wo er steht, nie den Wert. Prüfen Sie die Datei dann selbst und schwärzen Sie fertig."
+ ],
+ [
+  "p",
+  "Die Datei heisst wie das Original, mit «_masc_and_tags» oder «_black_no_tags» hinten. Verrät der Name zu viel, benennen Sie die Datei vor dem Weitergeben um."
+ ],
+ [
+  "h",
+  "Mit Tags oder geschwärzt"
+ ],
+ [
+  "p",
+  "Der Pfeil am Knopf zum Herunterladen bietet zwei Fassungen. MASCHERA merkt sich Ihre Wahl."
+ ],
+ [
+  "zwei",
+  [
+   [
+    "Mit Tags",
+    "Der Platzhalter steht im schwarzen Block, etwa [FULLNAME_1]. Gedacht für die Arbeit mit einer KI: deren Antwort lässt sich über das Wörterbuch zurückwandeln."
+   ],
+   [
+    "Geschwärzt",
+    "Statt des Platzhalters steht ein schwarzer Block, für jeden Wert gleich lang; im PDF und im Bild ein leerer Balken. Gedacht zum Weitergeben an Menschen. Diese Datei lässt sich nicht mehr zurückwandeln."
+   ]
+  ]
+ ],
+ [
+  "h",
+  "Die Platzhalter"
+ ],
+ [
+  "p",
+  "Ein Platzhalter nennt die Art des Werts und eine Nummer: [FULLNAME_1], [DATE_2], [IBAN_1]. Derselbe Wert bekommt im ganzen Text dieselbe Nummer. So sieht auch die KI, dass zweimal dieselbe Person gemeint ist."
+ ],
+ [
+  "tab",
+  [
+   [
+    "Person",
+    "Name, Vorname, Beruf, Rolle in der Familie, Alter, Geschlecht, Zivilstand"
+   ],
+   [
+    "Herkunft und Zugehörigkeit",
+    "Nationalität, Religion, Heimatort, Aufenthaltsstatus, Bewilligung, Stimmrecht, Land"
+   ],
+   [
+    "Anschrift und Ort",
+    "Strasse, Hausnummer, Postleitzahl, Ort, Gebäude- und Wohnungsnummer (EGID, EWID), Parzelle"
+   ],
+   [
+    "Erreichbarkeit",
+    "E-Mail, Telefon, Webadresse, IP-Adresse, Benutzername"
+   ],
+   [
+    "Amtliche Nummern",
+    "AHV-Nummer, UID, Ausweisnummer, Gemeindenummer, Autonummer"
+   ],
+   [
+    "Finanzen",
+    "IBAN, Kreditkarte, QR-Referenz, Betrag"
+   ],
+   [
+    "Gesundheit und Versicherung",
+    "Versichertenkarte, Patientennummer, Sozialversicherung, Police, Gesundheitseinrichtung, ZSR, GLN"
+   ],
+   [
+    "Verfahren, Zeit, Organisation",
+    "Dossier- und Fallnummer, Datum, Uhrzeit, Organisation"
+   ]
+  ]
+ ],
+ [
+  "p",
+  [
+   "Kantone werden erkannt, aber nie ersetzt. Unter ",
+   [
+    "b",
+    "Einstellungen"
+   ],
+   " sehen Sie alle Arten und schalten einzelne aus. Im Text ändert ein Rechtsklick auf einen Platzhalter seine Art oder entfernt ihn."
+  ]
+ ],
+ [
+  "h",
+  "Das Wörterbuch"
+ ],
+ [
+  "p",
+  [
+   "Es hält fest, welcher Platzhalter für welchen Wert steht, und liegt nur im Browserfenster. Im ",
+   [
+    "b",
+    "Vokabular"
+   ],
+   " sehen Sie jeden Platzhalter mit seinem Wert, korrigieren einen Wert oder entfernen eine Maske. Wer das Wörterbuch verliert, kann den Text nie mehr zurückwandeln. Deshalb der Knopf ",
+   [
+    "b",
+    "Herunterladen"
+   ],
+   ". Die Datei enthält die echten Werte im Klartext: sie gehört an einen Ort, an den auch das Original gehört."
+  ]
+ ],
+ [
+  "h",
+  "Grenzen: bitte selbst nachsehen"
+ ],
+ [
+  "merke",
+  [
+   "Das Modell kann Personendaten ",
+   [
+    "b",
+    "übersehen"
+   ],
+   ". Sehen Sie sich den maskierten Text an, ",
+   [
+    "b",
+    "bevor"
+   ],
+   " Sie ihn hinausgeben. Das ist der einzige Handgriff, den Ihnen kein Werkzeug abnimmt."
+  ]
+ ],
+ [
+  "p",
+  "MASCHERA maskiert im Zweifel zu viel. Ein Ortsname, der wie ein Nachname aussieht, wird ersetzt. Das ist Absicht: ein zu viel ersetztes Wort kostet Sie einen Handgriff, ein übersehenes kostet die Daten einer Person."
+ ],
+ [
+  "p",
+  "Umgekehrt ist ein leerer Befund keine Entwarnung. Ein Bild oder eine Scanseite ohne lesbaren Text wird abgewiesen statt «sauber» gemeldet. Dort ist nichts zu erkennen, nicht nichts zu finden."
+ ],
+ [
+  "h",
+  "Eigene Regeln"
+ ],
+ [
+  "p",
+  [
+   "Dossiernummern, Fallnummern, interne Projektnamen: was nur bei Ihnen vorkommt, kennt kein Modell. Unter ",
+   [
+    "b",
+    "Einstellungen → Eigene Regeln"
+   ],
+   " tragen Sie es als YAML ein. Die Schlüssel sind englisch, damit dieselbe Datei in jeder Bediensprache funktioniert; die Werte bleiben in der Sprache Ihrer Dokumente. Mit dem Schalter darunter setzen Sie die Regeln aus, ohne sie zu löschen."
+  ]
  ],
  [
   "h",
@@ -33,124 +354,17 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
  [
   "p",
   [
-   "Es gibt in MASCHERA keinen Endpunkt, der Text verschickt, und es wird auch keinen geben. Der Weg nach draussen führt immer über Ihre Zwischenablage: Sie kopieren, Sie fügen ein. Damit bleibt sichtbar, was hinausgeht. Bereich ",
+   "Es gibt in MASCHERA keinen Endpunkt, der Text verschickt, und es wird auch keinen geben. Der Weg nach draussen führt immer über Ihre Zwischenablage: Sie kopieren, Sie fügen ein. Damit bleibt sichtbar, was hinausgeht. Der Kasten ",
    [
     "b",
-    "03 Prompt"
+    "Prompt & maskierter Text"
    ],
-   " zeigt genau den Text, der zum Dienst gelangt, und zählt seine Zeichen."
+   " zeigt genau den Text, der zum Dienst gelangt."
   ]
  ],
  [
   "p",
   "Geschrieben wird nur, was Sie ausdrücklich speichern: Ihre Regeln, Vorlagen, Vorlieben und Einstellungen. Kein Dokumentinhalt, kein Wörterbuch, kein Protokoll."
- ],
- [
-  "h",
-  "Der Weg durch das Fenster"
- ],
- [
-  "tab",
-  [
-   [
-    "01 Originaltext",
-    [
-     "Text einfügen, tippen oder eine Datei hineinziehen (txt, md, csv, json, eml, msg, mbox, pdf, docx). Dann ",
-     [
-      "b",
-      "Maskieren"
-     ],
-     ". Höchstens {mb} MB je Datei; die Dauer hängt an der Textlänge und nicht an der Dateigrösse. Rund 100 Seiten (300 000 Zeichen) brauchen etwa eine Minute."
-    ]
-   ],
-   [
-    "02 Maskiert",
-    [
-     "Das Ergebnis. Jeder Platzhalter ist farbig; ein Rechtsklick darauf ändert oder entfernt ihn. Ein Rechtsklick auf gewöhnlichen Text maskiert ihn nachträglich. ",
-     [
-      "b",
-      "Bearbeiten"
-     ],
-     " öffnet den Text zum Korrigieren von Hand. Die Platzhalter dabei stehen lassen."
-    ]
-   ],
-   [
-    "03 Prompt",
-    [
-     "Ihre Frage an das KI-Werkzeug. Darunter steht, was wirklich hinausgeht. Die orange gestrichelte Zone bedeutet: ab hier verlässt es das Gerät. ",
-     [
-      "b",
-      "Alles kopieren und … öffnen"
-     ],
-     " legt beides in die Zwischenablage und öffnet den gewählten Dienst."
-    ]
-   ]
-  ]
- ],
- [
-  "rot",
-  "Ab hier arbeiten Sie selbst online. Nehmen Sie den Prompt zum KI-Dienst, arbeiten Sie dort, bis das Ergebnis stimmt, und kommen Sie mit der Antwort hierher zurück."
- ],
- [
-  "tab",
-  [
-   [
-    "04 Antwort",
-    "Die Antwort des Dienstes hier einfügen."
-   ],
-   [
-    "05 Finaler Text",
-    [
-     [
-      "b",
-      "Vokabular einpflegen"
-     ],
-     " setzt Ihre echten Daten wieder ein, über das Wörterbuch."
-    ]
-   ]
-  ]
- ],
- [
-  "h",
-  "Das Wörterbuch"
- ],
- [
-  "p",
-  [
-   "Es hält fest, welcher Platzhalter für welchen Wert steht, und liegt nur im Browserfenster. Wer es verliert, kann den Text nie mehr zurückwandeln. Deshalb der Knopf ",
-   [
-    "b",
-    "Herunterladen"
-   ],
-   ". Die Datei enthält die echten Werte im Klartext: sie gehört an einen Ort, an den auch das Original gehört."
-  ]
- ],
- [
-  "h",
-  "Übermaskierung ist kein Fehler"
- ],
- [
-  "p",
-  "MASCHERA maskiert im Zweifel zu viel. Ein Ortsname, der wie ein Nachname aussieht, wird ersetzt. Das ist Absicht: ein zu viel ersetztes Wort kostet Sie einen Handgriff, ein übersehenes kostet die Daten einer Person."
- ],
- [
-  "p",
-  "Umgekehrt ist ein leerer Befund keine Entwarnung. Ein eingescanntes PDF ohne Textebene wird abgewiesen statt «sauber» gemeldet. Dort ist nichts zu erkennen, nicht nichts zu finden."
- ],
- [
-  "h",
-  "Eigene Regeln"
- ],
- [
-  "p",
-  [
-   "Dossiernummern, Fallnummern, interne Projektnamen: was nur bei Ihnen vorkommt, kennt kein Modell. Unter ",
-   [
-    "b",
-    "Einstellungen → Eigene Regeln"
-   ],
-   " tragen Sie es als YAML ein. Die Schlüssel sind englisch, damit dieselbe Datei in jeder Bediensprache funktioniert; die Werte bleiben in der Sprache Ihrer Dokumente."
-  ]
  ],
  [
   "h",
@@ -165,26 +379,6 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
     "Maskieren"
    ],
    ". Ein maskierter Text ist kein anonymer Text: solange das Wörterbuch existiert, ist der Bezug zur Person herstellbar."
-  ]
- ],
- [
-  "h",
-  "⚠ Entwicklungsfassung, bitte nachsehen"
- ],
- [
-  "p",
-  [
-   "MASCHERA ist noch nicht fertig, und das Modell ist es nie: es kann Personendaten ",
-   [
-    "b",
-    "übersehen"
-   ],
-   ". Sehen Sie sich den maskierten Text an, ",
-   [
-    "b",
-    "bevor"
-   ],
-   " Sie ihn hinausgeben. Das ist der einzige Handgriff, den Ihnen kein Werkzeug abnimmt."
   ]
  ],
  [
@@ -206,8 +400,329 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
 ```json
 [
  [
+  "inhalt"
+ ],
+ [
+  "h",
+  "Ce que fait MASCHERA"
+ ],
+ [
   "p",
-  "MASCHERA remplace les données personnelles d’un texte par des marqueurs, pour que vous puissiez le confier à un outil IA sans livrer ces données. « Andrea Brülhart » devient « [FULLNAME_1] ». MASCHERA rétablit ensuite la réponse."
+  "MASCHERA remplace les données personnelles par des marqueurs, pour que vous puissiez confier un texte ou un document à un outil IA sans livrer ces données. « Andrea Brülhart » devient « [FULLNAME_1] ». MASCHERA rétablit ensuite la réponse de l’IA. Tout se passe sur votre appareil."
+ ],
+ [
+  "h",
+  "Le parcours dans la fenêtre"
+ ],
+ [
+  "p",
+  [
+   "La fenêtre a deux vues. En haut au centre, vous passez de ",
+   [
+    "b",
+    "1 Masquer"
+   ],
+   " à ",
+   [
+    "b",
+    "2 Continuer avec l’IA"
+   ],
+   " et inversement. L’étape où vous êtes porte un cercle foncé, une étape terminée une coche verte."
+  ]
+ ],
+ [
+  "ul",
+  [
+   [
+    [
+     "b",
+     "Masquer"
+    ],
+    " : à gauche le texte original, à droite le texte masqué et le vocabulaire dans un même cadre. En dessous, le bouton au nom du format télécharge le document masqué ; sa flèche choisit le format. Souvent, le travail s’arrête là."
+   ],
+   [
+    [
+     "b",
+     "Reprendre dans le prompt"
+    ],
+    " sous le cadre emporte le texte masqué et passe à la seconde vue."
+   ],
+   [
+    [
+     "b",
+     "Continuer avec l’IA"
+    ],
+    " : Assemblage du prompt, Réponse et Texte final côte à côte. Le sélecteur en haut ramène à la première vue, le travail est conservé."
+   ],
+   [
+    [
+     "b",
+     "Nouveau"
+    ],
+    " en haut à gauche vide tout et recommence depuis le début ; à la fin de la vue IA, le même bouton s’appelle « Recommencer »."
+   ],
+   "Dans une fenêtre étroite, les cadres sont empilés ; « Texte » et « Vocabulaire » y sont deux onglets."
+  ]
+ ],
+ [
+  "tab",
+  [
+   [
+    "Texte original",
+    [
+     "Coller du texte, l’écrire ou y glisser un fichier (txt, md, csv, json, eml, msg, mbox, pdf, docx, dotx, xlsx, xlsm, xltx, xltm, pptx, potx, odt, ods, odp, ott, ots, otp, png, jpg, jpeg, bmp, tif, tiff, gif). Puis ",
+     [
+      "b",
+      "Masquer"
+     ],
+     ". Au plus {mb} Mo par fichier ; la durée dépend de la longueur du texte et non de la taille du fichier. Environ 100 pages (300 000 caractères) prennent à peu près une minute."
+    ]
+   ],
+   [
+    "Texte masqué",
+    [
+     "Le résultat. Chaque marqueur est coloré ; un clic droit dessus le modifie ou le retire, un clic droit sur du texte ordinaire le masque après coup. ",
+     [
+      "b",
+      "Modifier"
+     ],
+     " ouvre le texte à la correction manuelle, en laissant les marqueurs en place. Pour un fichier, le bouton sous le cadre le télécharge masqué. Dans une fenêtre étroite, « Texte » et « Vocabulaire » sont deux onglets."
+    ]
+   ],
+   [
+    "Assemblage du prompt",
+    [
+     "Votre question à l’outil IA. En dessous, le cadre « Prompt & texte masqué » montre ce qui sort réellement. Le point rouge avec « Quitte votre appareil » marque l’endroit où cela quitte l’appareil. ",
+     [
+      "b",
+      "Tout copier et ouvrir …"
+     ],
+     " met le tout dans le presse-papiers et ouvre le service choisi."
+    ]
+   ]
+  ]
+ ],
+ [
+  "rot",
+  "À partir d’ici, vous travaillez vous-même en ligne. Emportez le prompt vers le service d’IA, travaillez là-bas jusqu’à ce que le résultat vous convienne, puis revenez ici avec la réponse."
+ ],
+ [
+  "tab",
+  [
+   [
+    "Réponse",
+    "Coller ici la réponse du service."
+   ],
+   [
+    "Texte final",
+    [
+     [
+      "b",
+      "Appliquer le vocabulaire"
+     ],
+     " remet vos données réelles en place, via le vocabulaire."
+    ]
+   ]
+  ]
+ ],
+ [
+  "h",
+  "Ce qui arrive à votre fichier"
+ ],
+ [
+  "p",
+  [
+   "Pour l’IA, vous prenez le texte masqué. Si vous avez besoin du document lui-même, le bouton à gauche de ",
+   [
+    "b",
+    "Reprendre dans le prompt"
+   ],
+   " le télécharge masqué, dans le même format. Chaque valeur du vocabulaire est alors remplacée dans tout le fichier, y compris aux endroits que le texte original n’affiche pas."
+  ]
+ ],
+ [
+  "tab",
+  [
+   [
+    "Word",
+    "La mise en forme, les tableaux et le gras restent. Chaque marqueur est surligné en noir avec des lettres blanches. Sont masqués aussi : en-têtes et pieds de page, notes de bas de page, commentaires, zones de texte, texte supprimé du suivi des modifications, adresses de liens et descriptions d’images. Ce que vous modifiez à la main dans le texte masqué vaut aussi pour le fichier. L’auteur, l’entreprise, les noms des commentaires et l’aperçu sont supprimés."
+   ],
+   [
+    "PDF",
+    "Chaque valeur reçoit une barre noire, le marqueur y figure en blanc. La valeur est retirée de la page, pas seulement cachée. Les pages scannées et les images du PDF sont lues par reconnaissance de texte et caviardées de la même façon. Propriétés, signets, notes, liens, champs de formulaire et pièces jointes sont supprimés."
+   ],
+   [
+    "Images",
+    "MASCHERA lit les PNG, JPEG, BMP, TIFF et GIF par reconnaissance de texte et caviarde le texte qu’ils contiennent. L’image garde sa taille ; les données de l’appareil photo comme le lieu et l’heure disparaissent. PNG et JPEG gardent leur format, les autres reviennent en PNG."
+   ],
+   [
+    "PowerPoint, Excel, OpenDocument",
+    "La mise en forme reste. Dans PowerPoint et OpenDocument, chaque marqueur est surligné en noir ; les cellules Excel ne le permettent pas. Sont masqués aussi : masques et dispositions des diapositives, en-têtes et pieds de page, commentaires, notes et descriptions d’images, et le texte des images est caviardé. Une feuille qui porte le nom d’une personne est renommée, références comprises. Un modèle revient sous forme de modèle."
+   ],
+   [
+    "E-mail et texte",
+    [
+     "Ici, aucun fichier ne revient, seulement le texte masqué : copiez-le ou enregistrez-le avec ",
+     [
+      "b",
+      "Télécharger le texte"
+     ],
+     "."
+    ]
+   ]
+  ]
+ ],
+ [
+  "p",
+  "MASCHERA ne reconnaît ni les photos, ni les visages, ni les signatures. Ils restent dans le fichier, et un avis s’affiche à la lecture."
+ ],
+ [
+  "p",
+  "Pour finir, MASCHERA relit le fichier terminé, indépendamment du masquage. S’il contient encore une valeur, vous recevez quand même le fichier, et un avis indique le marqueur et l’endroit, jamais la valeur. Vérifiez alors le fichier vous-même et terminez le caviardage."
+ ],
+ [
+  "p",
+  "Le fichier porte le nom de l’original, suivi de « _masc_and_tags » ou « _black_no_tags ». Si le nom en dit trop, renommez le fichier avant de le transmettre."
+ ],
+ [
+  "h",
+  "Avec tags ou caviardage"
+ ],
+ [
+  "p",
+  "La flèche du bouton de téléchargement propose deux versions. MASCHERA retient votre choix."
+ ],
+ [
+  "zwei",
+  [
+   [
+    "Avec tags",
+    "Le marqueur figure dans le bloc noir, par exemple [FULLNAME_1]. Pensé pour travailler avec une IA : sa réponse peut être rétablie via le vocabulaire."
+   ],
+   [
+    "Noirci",
+    "À la place du marqueur, un bloc noir de même longueur pour chaque valeur ; dans le PDF et l’image, une barre vide. Pensé pour transmettre à des personnes. Ce fichier ne peut plus être rétabli."
+   ]
+  ]
+ ],
+ [
+  "h",
+  "Les marqueurs"
+ ],
+ [
+  "p",
+  "Un marqueur indique le type de la valeur et un numéro : [FULLNAME_1], [DATE_2], [IBAN_1]. La même valeur reçoit le même numéro dans tout le texte. Ainsi, l’IA voit aussi qu’il s’agit deux fois de la même personne."
+ ],
+ [
+  "tab",
+  [
+   [
+    "Personne",
+    "Nom, prénom, profession, rôle familial, âge, sexe, état civil"
+   ],
+   [
+    "Origine et appartenance",
+    "Nationalité, religion, lieu d’origine, statut de séjour, autorisation, droit de vote, pays"
+   ],
+   [
+    "Adresse et lieu",
+    "Rue, numéro, code postal, localité, numéros de bâtiment et de logement (EGID, EWID), parcelle"
+   ],
+   [
+    "Contact",
+    "E-mail, téléphone, adresse web, adresse IP, nom d’utilisateur"
+   ],
+   [
+    "Numéros officiels",
+    "Numéro AVS, IDE, numéro de pièce d’identité, numéro de commune, plaque"
+   ],
+   [
+    "Finances",
+    "IBAN, carte de crédit, référence QR, montant"
+   ],
+   [
+    "Santé et assurance",
+    "Carte d’assuré, numéro de patient, assurance sociale, police, établissement de santé, RCC, GLN"
+   ],
+   [
+    "Procédure, temps, organisation",
+    "Numéro de dossier et d’affaire, date, heure, organisation"
+   ]
+  ]
+ ],
+ [
+  "p",
+  [
+   "Les cantons sont reconnus, mais jamais remplacés. Sous ",
+   [
+    "b",
+    "Réglages"
+   ],
+   " vous voyez tous les types et pouvez en désactiver. Dans le texte, un clic droit sur un marqueur change son type ou le retire."
+  ]
+ ],
+ [
+  "h",
+  "Le vocabulaire"
+ ],
+ [
+  "p",
+  [
+   "Il retient quel marqueur correspond à quelle valeur et ne vit que dans la fenêtre du navigateur. Dans le ",
+   [
+    "b",
+    "Vocabulaire"
+   ],
+   " vous voyez chaque marqueur avec sa valeur, corrigez une valeur ou retirez un masque. Qui perd le vocabulaire ne pourra plus jamais rétablir le texte. D’où le bouton ",
+   [
+    "b",
+    "Télécharger"
+   ],
+   ". Le fichier contient les valeurs réelles en clair : sa place est là où se trouve aussi l’original."
+  ]
+ ],
+ [
+  "h",
+  "Limites : relisez vous-même"
+ ],
+ [
+  "merke",
+  [
+   "Le modèle peut ",
+   [
+    "b",
+    "passer à côté"
+   ],
+   " de données personnelles. Relisez le texte masqué ",
+   [
+    "b",
+    "avant"
+   ],
+   " de le transmettre. C’est le seul geste qu’aucun outil ne fera à votre place."
+  ]
+ ],
+ [
+  "p",
+  "Dans le doute, MASCHERA masque trop. Un nom de lieu qui ressemble à un nom de famille sera remplacé. C’est voulu : un mot remplacé en trop vous coûte un geste, un mot oublié coûte les données d’une personne."
+ ],
+ [
+  "p",
+  "À l’inverse, un résultat vide n’est pas un feu vert. Une image ou une page scannée sans texte lisible est refusée au lieu d’être déclarée « propre ». Là, il n’y a rien à reconnaître, et non rien à trouver."
+ ],
+ [
+  "h",
+  "Règles personnelles"
+ ],
+ [
+  "p",
+  [
+   "Numéros de dossier, numéros d’affaire, noms de projets internes : ce qui n’existe que chez vous, aucun modèle ne le connaît. Sous ",
+   [
+    "b",
+    "Réglages → Règles personnelles"
+   ],
+   " vous les saisissez en YAML. Les clés sont en anglais, pour que le même fichier fonctionne dans toutes les langues d’interface ; les valeurs restent dans la langue de vos documents. L’interrupteur en dessous suspend les règles sans les effacer."
+  ]
  ],
  [
   "h",
@@ -228,124 +743,17 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
  [
   "p",
   [
-   "MASCHERA n’a aucun point d’accès qui expédie du texte, et il n’y en aura pas. La sortie passe toujours par votre presse-papiers : vous copiez, vous collez. Ce qui sort reste ainsi visible. La zone ",
+   "MASCHERA n’a aucun point d’accès qui expédie du texte, et il n’y en aura pas. La sortie passe toujours par votre presse-papiers : vous copiez, vous collez. Ce qui sort reste ainsi visible. Le cadre ",
    [
     "b",
-    "03 Prompt"
+    "Prompt & texte masqué"
    ],
-   " montre exactement le texte qui parvient au service et en compte les caractères."
+   " montre exactement le texte qui parvient au service."
   ]
  ],
  [
   "p",
   "N’est écrit que ce que vous enregistrez expressément : vos règles, vos modèles, vos préférences et vos réglages. Aucun contenu de document, aucun vocabulaire, aucun journal."
- ],
- [
-  "h",
-  "Le parcours dans la fenêtre"
- ],
- [
-  "tab",
-  [
-   [
-    "01 Texte original",
-    [
-     "Coller du texte, l’écrire ou y glisser un fichier (txt, md, csv, json, eml, msg, mbox, pdf, docx). Puis ",
-     [
-      "b",
-      "Masquer"
-     ],
-     ". Au plus {mb} Mo par fichier ; la durée dépend de la longueur du texte et non de la taille du fichier. Environ 100 pages (300 000 caractères) prennent à peu près une minute."
-    ]
-   ],
-   [
-    "02 Masqué",
-    [
-     "Le résultat. Chaque marqueur est coloré ; un clic droit dessus le modifie ou le retire. Un clic droit sur du texte ordinaire le masque après coup. ",
-     [
-      "b",
-      "Modifier"
-     ],
-     " ouvre le texte à la correction manuelle, en laissant les marqueurs en place."
-    ]
-   ],
-   [
-    "03 Prompt",
-    [
-     "Votre question à l’outil IA. En dessous s’affiche ce qui sort réellement. La zone orange en pointillés signifie : à partir d’ici, cela quitte l’appareil. ",
-     [
-      "b",
-      "Tout copier et ouvrir …"
-     ],
-     " met le tout dans le presse-papiers et ouvre le service choisi."
-    ]
-   ]
-  ]
- ],
- [
-  "rot",
-  "À partir d’ici, vous travaillez vous-même en ligne. Emportez le prompt vers le service d’IA, travaillez là-bas jusqu’à ce que le résultat vous convienne, puis revenez ici avec la réponse."
- ],
- [
-  "tab",
-  [
-   [
-    "04 Réponse",
-    "Coller ici la réponse du service."
-   ],
-   [
-    "05 Texte final",
-    [
-     [
-      "b",
-      "Appliquer le vocabulaire"
-     ],
-     " remet vos données réelles en place, via le vocabulaire."
-    ]
-   ]
-  ]
- ],
- [
-  "h",
-  "Le vocabulaire"
- ],
- [
-  "p",
-  [
-   "Il retient quel marqueur correspond à quelle valeur et ne vit que dans la fenêtre du navigateur. Qui le perd ne pourra plus jamais rétablir le texte. D’où le bouton ",
-   [
-    "b",
-    "Télécharger"
-   ],
-   ". Le fichier contient les valeurs réelles en clair : sa place est là où se trouve aussi l’original."
-  ]
- ],
- [
-  "h",
-  "Trop masquer n’est pas une erreur"
- ],
- [
-  "p",
-  "Dans le doute, MASCHERA masque trop. Un nom de lieu qui ressemble à un nom de famille sera remplacé. C’est voulu : un mot remplacé en trop vous coûte un geste, un mot oublié coûte les données d’une personne."
- ],
- [
-  "p",
-  "À l’inverse, un résultat vide n’est pas un feu vert. Un PDF scanné sans couche de texte est refusé au lieu d’être déclaré « propre ». Là, il n’y a rien à reconnaître, et non rien à trouver."
- ],
- [
-  "h",
-  "Règles personnelles"
- ],
- [
-  "p",
-  [
-   "Numéros de dossier, numéros d’affaire, noms de projets internes : ce qui n’existe que chez vous, aucun modèle ne le connaît. Sous ",
-   [
-    "b",
-    "Réglages → Règles personnelles"
-   ],
-   " vous les saisissez en YAML. Les clés sont en anglais, pour que le même fichier fonctionne dans toutes les langues d’interface ; les valeurs restent dans la langue de vos documents."
-  ]
  ],
  [
   "h",
@@ -360,26 +768,6 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
     "Masquer"
    ],
    ". Un texte masqué n’est pas un texte anonyme : tant que le vocabulaire existe, le lien avec la personne peut être rétabli."
-  ]
- ],
- [
-  "h",
-  "⚠ Version de développement, vérifiez"
- ],
- [
-  "p",
-  [
-   "MASCHERA n’est pas terminé, et le modèle ne le sera jamais : il peut ",
-   [
-    "b",
-    "passer à côté"
-   ],
-   " de données personnelles. Relisez le texte masqué ",
-   [
-    "b",
-    "avant"
-   ],
-   " de le transmettre. C’est le seul geste qu’aucun outil ne fera à votre place."
   ]
  ],
  [
@@ -401,51 +789,77 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
 ```json
 [
  [
-  "p",
-  "MASCHERA sostituisce i dati personali di un testo con segnaposto, così può darlo a uno strumento IA senza rivelarli. Da «Andrea Brülhart» diventa «[FULLNAME_1]». La risposta viene poi ripristinata da MASCHERA."
+  "inhalt"
  ],
  [
   "h",
-  "Perché non esce nulla"
+  "Che cosa fa MASCHERA"
  ],
  [
   "p",
-  "Il riconoscimento avviene interamente su questo dispositivo. Durante l’uso non viene scaricato né inviato nulla, nemmeno caratteri, icone o statistiche. Senza connessione di rete funziona tutto, tranne l’apertura del servizio IA."
- ],
- [
-  "p",
-  "Un’eccezione la sceglie Lei: «Cercare aggiornamenti» nel menu chiede una volta a GitHub il numero della versione più recente. Non viene inviato nulla, e senza questo clic MASCHERA non chiede mai."
- ],
- [
-  "p",
-  "A seconda del pacchetto il modello è già incluso, oppure viene scaricato una sola volta al primo avvio: da una fonte indicata, con somma di controllo, e solo dopo il Suo consenso. Può anche rifiutare e farlo più tardi. Dopodiché resta qui."
- ],
- [
-  "p",
-  [
-   "In MASCHERA non esiste alcun endpoint che spedisca testo, e non ci sarà. La via verso l’esterno passa sempre dagli appunti: Lei copia, Lei incolla. Così resta visibile ciò che esce. L’area ",
-   [
-    "b",
-    "03 Prompt"
-   ],
-   " mostra esattamente il testo che raggiunge il servizio e ne conta i caratteri."
-  ]
- ],
- [
-  "p",
-  "Viene scritto solo ciò che salva espressamente: le Sue regole, i modelli, le preferenze e le impostazioni. Nessun contenuto di documento, nessun vocabolario, nessun registro."
+  "MASCHERA sostituisce i dati personali con segnaposto, così si può dare un testo o un documento a uno strumento IA senza rivelarli. Da «Andrea Brülhart» diventa «[FULLNAME_1]». La risposta dell’IA viene poi ripristinata da MASCHERA. Tutto avviene su questo dispositivo."
  ],
  [
   "h",
   "Il percorso nella finestra"
  ],
  [
+  "p",
+  [
+   "La finestra ha due viste. In alto al centro si passa da ",
+   [
+    "b",
+    "1 Mascherare"
+   ],
+   " a ",
+   [
+    "b",
+    "2 Continuare con l’IA"
+   ],
+   " e viceversa. Il passo attuale ha un cerchio scuro, un passo concluso un segno di spunta verde."
+  ]
+ ],
+ [
+  "ul",
+  [
+   [
+    [
+     "b",
+     "Mascherare"
+    ],
+    ": a sinistra il testo originale, a destra il testo mascherato e il vocabolario in un unico riquadro. Sotto, il pulsante con il nome del formato scarica il documento mascherato; la sua freccia sceglie il formato. Spesso il lavoro finisce qui."
+   ],
+   [
+    [
+     "b",
+     "Riprendere nel prompt"
+    ],
+    " sotto il riquadro porta con sé il testo mascherato e passa alla seconda vista."
+   ],
+   [
+    [
+     "b",
+     "Continuare con l’IA"
+    ],
+    ": Composizione del prompt, Risposta e Testo finale uno accanto all’altro. Il selettore in alto riporta alla prima vista, il lavoro resta."
+   ],
+   [
+    [
+     "b",
+     "Nuovo"
+    ],
+    " in alto a sinistra svuota tutto e ricomincia da capo; alla fine della vista IA lo stesso pulsante si chiama «Ricominciare»."
+   ],
+   "In una finestra stretta i riquadri stanno uno sotto l’altro; «Testo» e «Vocabolario» vi sono due schede."
+  ]
+ ],
+ [
   "tab",
   [
    [
-    "01 Testo originale",
+    "Testo originale",
     [
-     "Incollare il testo, scriverlo o trascinarvi un file (txt, md, csv, json, eml, msg, mbox, pdf, docx). Poi ",
+     "Incollare il testo, scriverlo o trascinarvi un file (txt, md, csv, json, eml, msg, mbox, pdf, docx, dotx, xlsx, xlsm, xltx, xltm, pptx, potx, odt, ods, odp, ott, ots, otp, png, jpg, jpeg, bmp, tif, tiff, gif). Poi ",
      [
       "b",
       "Mascherare"
@@ -454,20 +868,20 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
     ]
    ],
    [
-    "02 Mascherato",
+    "Testo mascherato",
     [
-     "Il risultato. Ogni segnaposto è colorato; un clic destro lo cambia o lo rimuove. Un clic destro su testo normale lo maschera a posteriori. ",
+     "Il risultato. Ogni segnaposto è colorato; un clic destro lo cambia o lo rimuove, un clic destro su testo normale lo maschera a posteriori. ",
      [
       "b",
       "Modificare"
      ],
-     " apre il testo alla correzione a mano, lasciando i segnaposto al loro posto."
+     " apre il testo alla correzione a mano, lasciando i segnaposto al loro posto. Per un file, il pulsante sotto il riquadro lo scarica mascherato. Nella finestra stretta «Testo» e «Vocabolario» sono due linguette."
     ]
    ],
    [
-    "03 Prompt",
+    "Composizione del prompt",
     [
-     "La Sua domanda allo strumento IA. Sotto si vede ciò che esce davvero. La zona arancione tratteggiata significa: da qui in poi lascia il dispositivo. ",
+     "La domanda allo strumento IA. Sotto, il riquadro «Prompt & testo mascherato» mostra ciò che esce davvero. Il punto rosso con «Lascia il dispositivo» indica dove lascia il dispositivo. ",
      [
       "b",
       "Copiare tutto e aprire …"
@@ -479,25 +893,161 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
  ],
  [
   "rot",
-  "Da qui in poi lavora Lei stesso online. Porti il prompt al servizio di IA, lavori lì finché il risultato non La soddisfa, poi torni qui con la risposta."
+  "Da qui in poi si lavora online. Portare il prompt al servizio di IA, lavorare lì finché il risultato non soddisfa, poi tornare qui con la risposta."
  ],
  [
   "tab",
   [
    [
-    "04 Risposta",
+    "Risposta",
     "Incollare qui la risposta del servizio."
    ],
    [
-    "05 Testo finale",
+    "Testo finale",
     [
      [
       "b",
       "Applicare il vocabolario"
      ],
-     " reinserisce i Suoi dati reali, tramite il vocabolario."
+     " reinserisce i dati reali, tramite il vocabolario."
     ]
    ]
+  ]
+ ],
+ [
+  "h",
+  "Che cosa succede al file"
+ ],
+ [
+  "p",
+  [
+   "Per l’IA si prende il testo mascherato. Se serve il documento stesso, il pulsante a sinistra di ",
+   [
+    "b",
+    "Riprendere nel prompt"
+   ],
+   " lo scarica mascherato, nello stesso formato. Ogni valore del vocabolario viene sostituito nell’intero file, anche nei punti che il testo originale non mostra."
+  ]
+ ],
+ [
+  "tab",
+  [
+   [
+    "Word",
+    "Formattazione, tabelle e grassetto restano. Ogni segnaposto è evidenziato in nero con lettere bianche. Vengono mascherati anche intestazioni e piè di pagina, note a piè di pagina, commenti, caselle di testo, testo eliminato delle revisioni, indirizzi dei link e descrizioni delle immagini. Ciò che si modifica a mano nel testo mascherato vale anche per il file. Autore, azienda, i nomi sui commenti e l’anteprima vengono rimossi."
+   ],
+   [
+    "PDF",
+    "Ogni valore riceve una barra nera, con il segnaposto scritto in bianco. Il valore viene tolto dalla pagina, non solo coperto. Le pagine scansionate e le immagini nel PDF vengono lette con il riconoscimento del testo e oscurate allo stesso modo. Proprietà, segnalibri, note, link, campi modulo e allegati vengono rimossi."
+   ],
+   [
+    "Immagini",
+    "MASCHERA legge PNG, JPEG, BMP, TIFF e GIF con il riconoscimento del testo e oscura il testo che contengono. L’immagine mantiene le sue dimensioni; i dati della fotocamera come luogo e ora spariscono. PNG e JPEG mantengono il loro formato, gli altri tornano come PNG."
+   ],
+   [
+    "PowerPoint, Excel, OpenDocument",
+    "La formattazione resta. In PowerPoint e OpenDocument ogni segnaposto è evidenziato in nero; le celle di Excel non lo permettono. Vengono mascherati anche schemi e layout delle diapositive, intestazioni e piè di pagina, commenti, note e descrizioni delle immagini, e il testo nelle immagini viene oscurato. Un foglio che porta il nome di una persona viene rinominato insieme ai riferimenti. Un modello torna come modello."
+   ],
+   [
+    "E-mail e testo",
+    [
+     "Qui non torna alcun file, solo il testo mascherato: copiarlo o salvarlo con ",
+     [
+      "b",
+      "Scaricare il testo"
+     ],
+     "."
+    ]
+   ]
+  ]
+ ],
+ [
+  "p",
+  "MASCHERA non riconosce foto, volti e firme. Restano nel file, e alla lettura compare un avviso."
+ ],
+ [
+  "p",
+  "Alla fine MASCHERA rilegge il file finito, indipendentemente dal mascheramento. Se contiene ancora un valore, il file arriva comunque, e un avviso indica il segnaposto e dove si trova, mai il valore. In quel caso controllare il file e completare l’oscuramento."
+ ],
+ [
+  "p",
+  "Il file si chiama come l’originale, con «_masc_and_tags» o «_black_no_tags» in fondo. Se il nome rivela troppo, rinominare il file prima di passarlo ad altri."
+ ],
+ [
+  "h",
+  "Con tag o oscuramento"
+ ],
+ [
+  "p",
+  "La freccia del pulsante per scaricare offre due versioni. MASCHERA ricorda la scelta."
+ ],
+ [
+  "zwei",
+  [
+   [
+    "Con tag",
+    "Il segnaposto sta nel blocco nero, per esempio [FULLNAME_1]. Pensato per lavorare con un’IA: la sua risposta si può ripristinare tramite il vocabolario."
+   ],
+   [
+    "Oscurato",
+    "Al posto del segnaposto c’è un blocco nero, uguale per ogni valore; nel PDF e nell’immagine una barra vuota. Pensato per passarlo ad altre persone. Questo file non si può più ripristinare."
+   ]
+  ]
+ ],
+ [
+  "h",
+  "I segnaposto"
+ ],
+ [
+  "p",
+  "Un segnaposto indica il tipo del valore e un numero: [FULLNAME_1], [DATE_2], [IBAN_1]. Lo stesso valore riceve lo stesso numero in tutto il testo. Così anche l’IA vede che si tratta due volte della stessa persona."
+ ],
+ [
+  "tab",
+  [
+   [
+    "Persona",
+    "Nome, nome proprio, professione, ruolo in famiglia, età, sesso, stato civile"
+   ],
+   [
+    "Origine e appartenenza",
+    "Nazionalità, religione, luogo d’origine, statuto di soggiorno, permesso, diritto di voto, paese"
+   ],
+   [
+    "Indirizzo e luogo",
+    "Via, numero civico, codice postale, località, numeri di edificio e di abitazione (EGID, EWID), particella"
+   ],
+   [
+    "Contatti",
+    "E-mail, telefono, indirizzo web, indirizzo IP, nome utente"
+   ],
+   [
+    "Numeri ufficiali",
+    "Numero AVS, IDI, numero del documento d’identità, numero del comune, targa"
+   ],
+   [
+    "Finanze",
+    "IBAN, carta di credito, riferimento QR, importo"
+   ],
+   [
+    "Salute e assicurazione",
+    "Tessera d’assicurato, numero del paziente, assicurazione sociale, polizza, istituto sanitario, RCC, GLN"
+   ],
+   [
+    "Procedura, tempo, organizzazione",
+    "Numero di dossier e di pratica, data, ora, organizzazione"
+   ]
+  ]
+ ],
+ [
+  "p",
+  [
+   "I cantoni vengono riconosciuti, ma mai sostituiti. In ",
+   [
+    "b",
+    "Impostazioni"
+   ],
+   " si vedono tutti i tipi e si possono disattivare singolarmente. Nel testo un clic destro su un segnaposto ne cambia il tipo o lo rimuove."
   ]
  ],
  [
@@ -507,7 +1057,12 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
  [
   "p",
   [
-   "Tiene nota di quale segnaposto sta per quale valore e vive solo nella finestra del browser. Chi lo perde non potrà mai più ripristinare il testo. Per questo il pulsante ",
+   "Tiene nota di quale segnaposto sta per quale valore e vive solo nella finestra del browser. Nel ",
+   [
+    "b",
+    "Vocabolario"
+   ],
+   " si vede ogni segnaposto con il suo valore, si corregge un valore o si rimuove una maschera. Chi perde il vocabolario non potrà mai più ripristinare il testo. Per questo il pulsante ",
    [
     "b",
     "Scaricare"
@@ -517,15 +1072,31 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
  ],
  [
   "h",
-  "Mascherare troppo non è un errore"
+  "Limiti: il controllo resta necessario"
+ ],
+ [
+  "merke",
+  [
+   "Il modello può ",
+   [
+    "b",
+    "non riconoscere"
+   ],
+   " dati personali. Rileggere il testo mascherato ",
+   [
+    "b",
+    "prima"
+   ],
+   " di consegnarlo. È l’unico gesto che nessuno strumento può fare al posto di chi lo usa."
+  ]
  ],
  [
   "p",
-  "Nel dubbio MASCHERA maschera troppo. Un nome di località che sembra un cognome viene sostituito. È voluto: una parola sostituita di troppo Le costa un gesto, una parola sfuggita costa i dati di una persona."
+  "Nel dubbio MASCHERA maschera troppo. Un nome di località che sembra un cognome viene sostituito. È voluto: una parola sostituita di troppo costa un gesto, una parola sfuggita costa i dati di una persona."
  ],
  [
   "p",
-  "Al contrario, un esito vuoto non è un via libera. Un PDF scansionato senza livello di testo viene respinto invece di essere dichiarato «pulito». Lì non c’è nulla da riconoscere, non nulla da trovare."
+  "Al contrario, un esito vuoto non è un via libera. Un’immagine o una pagina scansionata senza testo leggibile viene respinta invece di essere dichiarata «pulita». Lì non c’è nulla da riconoscere, non nulla da trovare."
  ],
  [
   "h",
@@ -534,13 +1105,44 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
  [
   "p",
   [
-   "Numeri di dossier, numeri di pratica, nomi di progetti interni: ciò che esiste solo da Lei, nessun modello lo conosce. In ",
+   "Numeri di dossier, numeri di pratica, nomi di progetti interni: ciò che esiste solo in un’organizzazione, nessun modello lo conosce. In ",
    [
     "b",
     "Impostazioni → Regole proprie"
    ],
-   " li inserisce come YAML. Le chiavi sono in inglese, così lo stesso file funziona in tutte le lingue dell’interfaccia; i valori restano nella lingua dei Suoi documenti."
+   " si inseriscono come YAML. Le chiavi sono in inglese, così lo stesso file funziona in tutte le lingue dell’interfaccia; i valori restano nella lingua dei documenti. L’interruttore sotto sospende le regole senza cancellarle."
   ]
+ ],
+ [
+  "h",
+  "Perché non esce nulla"
+ ],
+ [
+  "p",
+  "Il riconoscimento avviene interamente su questo dispositivo. Durante l’uso non viene scaricato né inviato nulla, nemmeno caratteri, icone o statistiche. Senza connessione di rete funziona tutto, tranne l’apertura del servizio IA."
+ ],
+ [
+  "p",
+  "Un’eccezione si sceglie a mano: «Cercare aggiornamenti» nel menu chiede una volta a GitHub il numero della versione più recente. Non viene inviato nulla, e senza questo clic MASCHERA non chiede mai."
+ ],
+ [
+  "p",
+  "A seconda del pacchetto il modello è già incluso, oppure viene scaricato una sola volta al primo avvio: da una fonte indicata, con somma di controllo, e solo dopo il consenso. Si può anche rifiutare e farlo più tardi. Dopodiché resta qui."
+ ],
+ [
+  "p",
+  [
+   "In MASCHERA non esiste alcun endpoint che spedisca testo, e non ci sarà. La via verso l’esterno passa sempre dagli appunti: si copia e si incolla a mano. Così resta visibile ciò che esce. Il riquadro ",
+   [
+    "b",
+    "Prompt & testo mascherato"
+   ],
+   " mostra esattamente il testo che raggiunge il servizio."
+  ]
+ ],
+ [
+  "p",
+  "Viene scritto solo ciò che si salva espressamente: le regole, i modelli, le preferenze e le impostazioni. Nessun contenuto di documento, nessun vocabolario, nessun registro."
  ],
  [
   "h",
@@ -555,26 +1157,6 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
     "Mascherare"
    ],
    ". Un testo mascherato non è un testo anonimo: finché il vocabolario esiste, il legame con la persona è ricostruibile."
-  ]
- ],
- [
-  "h",
-  "⚠ Versione in sviluppo, controlli"
- ],
- [
-  "p",
-  [
-   "MASCHERA non è finito, e il modello non lo sarà mai: può ",
-   [
-    "b",
-    "non riconoscere"
-   ],
-   " dati personali. Rilegga il testo mascherato ",
-   [
-    "b",
-    "prima"
-   ],
-   " di consegnarlo. È l’unico gesto che nessuno strumento può fare al posto Suo."
   ]
  ],
  [
@@ -596,8 +1178,329 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
 ```json
 [
  [
+  "inhalt"
+ ],
+ [
+  "h",
+  "What MASCHERA does"
+ ],
+ [
   "p",
-  "MASCHERA replaces personal data in a text with placeholders so you can hand it to an AI tool without giving the data away. «Andrea Brülhart» becomes «[FULLNAME_1]». MASCHERA then restores the answer."
+  "MASCHERA replaces personal data with placeholders so you can hand a text or a document to an AI tool without giving the data away. «Andrea Brülhart» becomes «[FULLNAME_1]». MASCHERA then puts the real data back into the AI’s answer. Everything runs on your device."
+ ],
+ [
+  "h",
+  "The way through the window"
+ ],
+ [
+  "p",
+  [
+   "The window has two views. At the top centre you switch between ",
+   [
+    "b",
+    "1 Mask"
+   ],
+   " and ",
+   [
+    "b",
+    "2 Continue with AI"
+   ],
+   ". The step you are in has a dark circle, a finished step a green tick."
+  ]
+ ],
+ [
+  "ul",
+  [
+   [
+    [
+     "b",
+     "Mask"
+    ],
+    ": on the left the original text, on the right the masked text and the vocabulary in one box. Below it, the button named after the file format downloads the masked document; its arrow picks the format. Often the work ends there."
+   ],
+   [
+    [
+     "b",
+     "Add to prompt"
+    ],
+    " below the box takes the masked text along and switches to the second view."
+   ],
+   [
+    [
+     "b",
+     "Continue with AI"
+    ],
+    ": Prompt assembly, Answer and Final text side by side. The switch at the top takes you back, your work is kept."
+   ],
+   [
+    [
+     "b",
+     "New"
+    ],
+    " at the top left clears everything and starts over; at the end of the AI view the same button is called “Start over”."
+   ],
+   "In a narrow window the boxes stand one below the other; “Text” and “Vocabulary” are two tabs there."
+  ]
+ ],
+ [
+  "tab",
+  [
+   [
+    "Original text",
+    [
+     "Paste text, type it, or drag a file in (txt, md, csv, json, eml, msg, mbox, pdf, docx, dotx, xlsx, xlsm, xltx, xltm, pptx, potx, odt, ods, odp, ott, ots, otp, png, jpg, jpeg, bmp, tif, tiff, gif). Then ",
+     [
+      "b",
+      "Mask"
+     ],
+     ". At most {mb} MB per file; how long it takes depends on the text length, not the file size. About 100 pages (300,000 characters) take roughly a minute."
+    ]
+   ],
+   [
+    "Masked text",
+    [
+     "The result. Every placeholder is coloured; a right-click changes or removes it, a right-click on ordinary text masks it after the fact. ",
+     [
+      "b",
+      "Edit"
+     ],
+     " opens the text for correction by hand; leave the placeholders in place. For a file, the button below the box downloads it masked. In a narrow window, «Text» and «Vocabulary» are two tabs."
+    ]
+   ],
+   [
+    "Prompt assembly",
+    [
+     "Your question to the AI tool. Below it, the box «Prompt & masked text» shows what actually goes out. The red dot with «Leaves your device» marks where it leaves the device. ",
+     [
+      "b",
+      "Copy all and open …"
+     ],
+     " puts both on the clipboard and opens the chosen service."
+    ]
+   ]
+  ]
+ ],
+ [
+  "rot",
+  "From here you work online yourself. Take the prompt to the AI service, work there until the result is right, then come back here with the answer."
+ ],
+ [
+  "tab",
+  [
+   [
+    "Answer",
+    "Paste the service’s answer here."
+   ],
+   [
+    "Final text",
+    [
+     [
+      "b",
+      "Apply vocabulary"
+     ],
+     " puts your real data back in, through the vocabulary."
+    ]
+   ]
+  ]
+ ],
+ [
+  "h",
+  "What happens to your file"
+ ],
+ [
+  "p",
+  [
+   "For the AI you take the masked text. If you need the document itself, the button to the left of ",
+   [
+    "b",
+    "Add to prompt"
+   ],
+   " downloads it masked, in the same format. Every value in the vocabulary is replaced throughout the file, including places the original text does not show."
+  ]
+ ],
+ [
+  "tab",
+  [
+   [
+    "Word",
+    "Formatting, tables and bold stay. Every placeholder is highlighted in black with white letters. Also masked: headers and footers, footnotes, comments, text boxes, deleted text from tracked changes, link addresses and image descriptions. What you change by hand in the masked text applies to the file too. Author, company, the names on comments and the preview image are removed."
+   ],
+   [
+    "PDF",
+    "Every value gets a black bar with the placeholder in white on it. The value is removed from the page, not just covered. Scanned pages and images in the PDF are read with text recognition and redacted the same way. Properties, bookmarks, notes, links, form fields and attachments are removed."
+   ],
+   [
+    "Images",
+    "MASCHERA reads PNG, JPEG, BMP, TIFF and GIF with text recognition and redacts the text in them. The image keeps its size; camera details such as place and time are dropped. PNG and JPEG keep their format, the others come back as PNG."
+   ],
+   [
+    "PowerPoint, Excel, OpenDocument",
+    "Formatting stays. In PowerPoint and OpenDocument every placeholder is highlighted in black; Excel cells cannot be highlighted that way. Also masked: slide masters and layouts, headers and footers, comments, notes and image descriptions, and text in images is redacted. A sheet named after a person is renamed, references included. A template comes back as a template."
+   ],
+   [
+    "Mail and text",
+    [
+     "No file comes back here, only the masked text: copy it or save it with ",
+     [
+      "b",
+      "Download text"
+     ],
+     "."
+    ]
+   ]
+  ]
+ ],
+ [
+  "p",
+  "MASCHERA does not recognise photos, faces or signatures. They stay in the file, and a notice says so when it is read."
+ ],
+ [
+  "p",
+  "Finally, MASCHERA reads the finished file again, independently of the masking. If a value is still in it, you get the file anyway, and a notice names the placeholder and where it is, never the value. Then check the file yourself and finish the redaction."
+ ],
+ [
+  "p",
+  "The file keeps the name of the original, with «_masc_and_tags» or «_black_no_tags» at the end. If the name gives too much away, rename the file before passing it on."
+ ],
+ [
+  "h",
+  "With tags or redacted"
+ ],
+ [
+  "p",
+  "The arrow on the download button offers two versions. MASCHERA remembers your choice."
+ ],
+ [
+  "zwei",
+  [
+   [
+    "With tags",
+    "The placeholder stands in the black block, for example [FULLNAME_1]. Meant for working with an AI: its answer can be restored through the vocabulary."
+   ],
+   [
+    "Redacted",
+    "Instead of the placeholder there is a black block, the same length for every value; in PDFs and images an empty bar. Meant for passing on to people. This file can no longer be restored."
+   ]
+  ]
+ ],
+ [
+  "h",
+  "The placeholders"
+ ],
+ [
+  "p",
+  "A placeholder names the kind of value and a number: [FULLNAME_1], [DATE_2], [IBAN_1]. The same value gets the same number throughout the text. That way the AI can also see that the same person is meant twice."
+ ],
+ [
+  "tab",
+  [
+   [
+    "Person",
+    "Name, first name, occupation, family role, age, sex, marital status"
+   ],
+   [
+    "Origin and status",
+    "Nationality, religion, place of origin, residence status, permit, voting rights, country"
+   ],
+   [
+    "Address and place",
+    "Street, house number, postcode, place, building and dwelling numbers (EGID, EWID), plot"
+   ],
+   [
+    "Contact",
+    "Email, phone, web address, IP address, user name"
+   ],
+   [
+    "Official numbers",
+    "AHV number, UID, ID document number, municipality number, number plate"
+   ],
+   [
+    "Finance",
+    "IBAN, credit card, QR reference, amount"
+   ],
+   [
+    "Health and insurance",
+    "Insurance card, patient number, social insurance, policy, healthcare organisation, ZSR, GLN"
+   ],
+   [
+    "Case, time, organisation",
+    "File and case number, date, time, organisation"
+   ]
+  ]
+ ],
+ [
+  "p",
+  [
+   "Cantons are detected but never replaced. Under ",
+   [
+    "b",
+    "Settings"
+   ],
+   " you see all kinds and can switch single ones off. In the text, a right-click on a placeholder changes its kind or removes it."
+  ]
+ ],
+ [
+  "h",
+  "The vocabulary"
+ ],
+ [
+  "p",
+  [
+   "It records which placeholder stands for which value, and lives only in the browser window. In the ",
+   [
+    "b",
+    "Vocabulary"
+   ],
+   " you see every placeholder with its value, correct a value or remove a mask. Whoever loses the vocabulary can never restore the text. Hence the ",
+   [
+    "b",
+    "Download"
+   ],
+   " button. The file holds the real values in the clear: it belongs where the original belongs."
+  ]
+ ],
+ [
+  "h",
+  "Limits: please check yourself"
+ ],
+ [
+  "merke",
+  [
+   "The model can ",
+   [
+    "b",
+    "miss"
+   ],
+   " personal data. Read the masked text ",
+   [
+    "b",
+    "before"
+   ],
+   " you pass it on. That is the one step no tool can take for you."
+  ]
+ ],
+ [
+  "p",
+  "When in doubt MASCHERA masks too much. A place name that looks like a surname gets replaced. That is deliberate: one word replaced too many costs you a moment, one word missed costs a person’s data."
+ ],
+ [
+  "p",
+  "Conversely, an empty finding is not an all-clear. An image or scanned page without readable text is refused rather than reported «clean». There is nothing to recognise there, not nothing to find."
+ ],
+ [
+  "h",
+  "Own rules"
+ ],
+ [
+  "p",
+  [
+   "File numbers, case numbers, internal project names: what occurs only at your place, no model knows. Under ",
+   [
+    "b",
+    "Settings → Own rules"
+   ],
+   " you enter them as YAML. The keys are English so the same file works in every interface language; the values stay in the language of your documents. The switch below pauses the rules without deleting them."
+  ]
  ],
  [
   "h",
@@ -618,124 +1521,17 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
  [
   "p",
   [
-   "MASCHERA has no endpoint that sends text, and there will not be one. The way out always goes through your clipboard: you copy, you paste. What leaves stays visible that way. Area ",
+   "MASCHERA has no endpoint that sends text, and there will not be one. The way out always goes through your clipboard: you copy, you paste. What leaves stays visible that way. The box ",
    [
     "b",
-    "03 Prompt"
+    "Prompt & masked text"
    ],
-   " shows exactly the text that reaches the service, and counts its characters."
+   " shows exactly the text that reaches the service."
   ]
  ],
  [
   "p",
   "Only what you explicitly save is written: your rules, templates, preferences and settings. No document content, no vocabulary, no log."
- ],
- [
-  "h",
-  "The way through the window"
- ],
- [
-  "tab",
-  [
-   [
-    "01 Original text",
-    [
-     "Paste text, type it, or drag a file in (txt, md, csv, json, eml, msg, mbox, pdf, docx). Then ",
-     [
-      "b",
-      "Mask"
-     ],
-     ". At most {mb} MB per file; how long it takes depends on the text length, not the file size. About 100 pages (300,000 characters) take roughly a minute."
-    ]
-   ],
-   [
-    "02 Masked",
-    [
-     "The result. Every placeholder is coloured; a right-click changes or removes it. A right-click on ordinary text masks it after the fact. ",
-     [
-      "b",
-      "Edit"
-     ],
-     " opens the text for correction by hand. Leave the placeholders in place."
-    ]
-   ],
-   [
-    "03 Prompt",
-    [
-     "Your question to the AI tool. Below it stands what actually goes out. The dashed orange zone means: from here on it leaves the device. ",
-     [
-      "b",
-      "Copy all and open …"
-     ],
-     " puts both on the clipboard and opens the chosen service."
-    ]
-   ]
-  ]
- ],
- [
-  "rot",
-  "From here you work online yourself. Take the prompt to the AI service, work there until the result is right, then come back here with the answer."
- ],
- [
-  "tab",
-  [
-   [
-    "04 Answer",
-    "Paste the service’s answer here."
-   ],
-   [
-    "05 Final text",
-    [
-     [
-      "b",
-      "Apply vocabulary"
-     ],
-     " puts your real data back in, through the vocabulary."
-    ]
-   ]
-  ]
- ],
- [
-  "h",
-  "The vocabulary"
- ],
- [
-  "p",
-  [
-   "It records which placeholder stands for which value, and lives only in the browser window. Whoever loses it can never restore the text. Hence the ",
-   [
-    "b",
-    "Download"
-   ],
-   " button. The file holds the real values in the clear: it belongs where the original belongs."
-  ]
- ],
- [
-  "h",
-  "Over-masking is not a fault"
- ],
- [
-  "p",
-  "When in doubt MASCHERA masks too much. A place name that looks like a surname gets replaced. That is deliberate: one word replaced too many costs you a moment, one word missed costs a person’s data."
- ],
- [
-  "p",
-  "Conversely, an empty finding is not an all-clear. A scanned PDF without a text layer is refused rather than reported «clean». There is nothing to recognise there, not nothing to find."
- ],
- [
-  "h",
-  "Own rules"
- ],
- [
-  "p",
-  [
-   "File numbers, case numbers, internal project names: what occurs only at your place, no model knows. Under ",
-   [
-    "b",
-    "Settings → Own rules"
-   ],
-   " you enter them as YAML. The keys are English so the same file works in every interface language; the values stay in the language of your documents."
-  ]
  ],
  [
   "h",
@@ -750,26 +1546,6 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
     "Mask"
    ],
    ". A masked text is not an anonymous text: as long as the vocabulary exists, the link to the person can be restored."
-  ]
- ],
- [
-  "h",
-  "⚠ Development version, please check"
- ],
- [
-  "p",
-  [
-   "MASCHERA is not finished, and the model never will be: it can ",
-   [
-    "b",
-    "miss"
-   ],
-   " personal data. Read the masked text ",
-   [
-    "b",
-    "before"
-   ],
-   " you pass it on. That is the one step no tool can take for you."
   ]
  ],
  [
@@ -794,7 +1570,11 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
 [
  [
   "Maskieren, KI fragen, zurückholen",
-  "MASCHERA ersetzt Namen, Adressen und Nummern durch Platzhalter, bevor Ihr Text zu einer KI geht. Die Antwort fügen Sie wieder ein, und MASCHERA setzt die echten Werte zurück. Die KI sieht nur den maskierten Text, den Sie geprüft haben."
+  "MASCHERA ersetzt Namen, Adressen und Nummern durch Platzhalter, bevor Ihr Text zu einer KI geht. Die Antwort fügen Sie wieder ein, und MASCHERA setzt die echten Werte zurück. Die KI sieht nur den maskierten Text, den Sie geprüft haben. Dafür hat das Fenster zwei Ansichten: «Maskieren» und «Mit KI weiterarbeiten»."
+ ],
+ [
+  "Text oder ganze Datei",
+  "Fügen Sie Text ein oder ziehen Sie eine Datei hinein: Word, PDF, Excel, PowerPoint, OpenDocument, E-Mails und Bilder. Für die KI erhalten Sie den maskierten Text. Das Dokument selbst laden Sie im selben Format herunter: mit Tags wie das Word im Bild oder ganz geschwärzt wie das PDF. Bilder werden mitgeschwärzt."
  ],
  [
   "100% lokal, funktioniert auch ohne Internet",
@@ -804,7 +1584,7 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
  ],
  [
   "Gebaut für schnelles Arbeiten",
-  "Ziehen Sie das Fenster schmal und stellen Sie es als Seitenleiste neben Ihr Mailprogramm oder Ihr Dokument. Unter Windows und Linux wartet MASCHERA neben der Uhr, mit geladenem Modell. Dateien und E-Mails ziehen Sie einfach hinein."
+  "Ziehen Sie das Fenster schmal und stellen Sie es als Seitenleiste neben Ihr Mailprogramm oder Ihr Dokument. Unter Windows und Linux wartet MASCHERA neben der Uhr, mit geladenem Modell."
  ],
  [
   "Sie bestimmen, was maskiert wird",
@@ -827,7 +1607,11 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
 [
  [
   "Masquer, demander à l’IA, récupérer",
-  "MASCHERA remplace les noms, adresses et numéros par des marqueurs avant que votre texte parte vers une IA. Vous recollez la réponse, et MASCHERA y remet les vraies valeurs. L’IA ne voit que le texte masqué que vous avez vérifié."
+  "MASCHERA remplace les noms, adresses et numéros par des marqueurs avant que votre texte parte vers une IA. Vous recollez la réponse, et MASCHERA y remet les vraies valeurs. L’IA ne voit que le texte masqué que vous avez vérifié. La fenêtre a pour cela deux vues : « Masquer » et « Continuer avec l’IA »."
+ ],
+ [
+  "Du texte ou un fichier entier",
+  "Collez du texte ou glissez un fichier : Word, PDF, Excel, PowerPoint, OpenDocument, courriels et images. Pour l’IA, vous recevez le texte masqué. Le document lui-même se télécharge dans le même format : avec tags comme le Word de l’image, ou entièrement caviardé comme le PDF. Les images sont caviardées aussi."
  ],
  [
   "100% local, fonctionne aussi sans Internet",
@@ -837,7 +1621,7 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
  ],
  [
   "Fait pour travailler vite",
-  "Rendez la fenêtre étroite et placez-la en barre latérale à côté de votre messagerie ou de votre document. Sous Windows et Linux, MASCHERA attend à côté de l’horloge, modèle chargé. Glissez simplement fichiers et courriels dedans."
+  "Rendez la fenêtre étroite et placez-la en barre latérale à côté de votre messagerie ou de votre document. Sous Windows et Linux, MASCHERA attend à côté de l’horloge, modèle chargé."
  ],
  [
   "C’est vous qui décidez ce qui est masqué",
@@ -860,29 +1644,33 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
 [
  [
   "Mascherare, chiedere all’IA, recuperare",
-  "MASCHERA sostituisce nomi, indirizzi e numeri con segnaposto prima che il Suo testo vada a un’IA. Incolla di nuovo la risposta, e MASCHERA rimette i valori reali. L’IA vede solo il testo mascherato che ha controllato."
+  "MASCHERA sostituisce nomi, indirizzi e numeri con segnaposto prima che il testo vada a un’IA. Si incolla di nuovo la risposta, e MASCHERA rimette i valori reali. L’IA vede solo il testo mascherato già controllato. Per questo la finestra ha due viste: «Mascherare» e «Continuare con l’IA»."
+ ],
+ [
+  "Testo o file intero",
+  "Incollare del testo o trascinare un file: Word, PDF, Excel, PowerPoint, OpenDocument, e-mail e immagini. Per l’IA c’è il testo mascherato. Il documento stesso si scarica nello stesso formato: con i tag come il Word nell’immagine, oppure annerito del tutto come il PDF. Anche le immagini vengono annerite."
  ],
  [
   "100% locale, funziona anche senza Internet",
-  "Il riconoscimento e il modello girano sul Suo dispositivo, senza scheda grafica. Sul server MASCHERA lavora solo nella memoria di lavoro e non salva né documenti, né vocabolari, né registri. MASCHERA non invia nulla da sé, la via d’uscita passa sempre dai Suoi appunti.",
+  "Il riconoscimento e il modello girano su questo dispositivo, senza scheda grafica. Sul server MASCHERA lavora solo nella memoria di lavoro e non salva né documenti, né vocabolari, né registri. MASCHERA non invia nulla da sé, la via d’uscita passa sempre dagli appunti.",
   "Non salva nulla, non invia nulla",
-  "Su questo server MASCHERA lavora solo nella memoria di lavoro, senza scheda grafica, e non salva né documenti, né vocabolari, né registri. MASCHERA non invia nulla da sé, la via d’uscita passa sempre dai Suoi appunti."
+  "Su questo server MASCHERA lavora solo nella memoria di lavoro, senza scheda grafica, e non salva né documenti, né vocabolari, né registri. MASCHERA non invia nulla da sé, la via d’uscita passa sempre dagli appunti."
  ],
  [
   "Fatto per lavorare in fretta",
-  "Restringi la finestra e mettila come barra laterale accanto alla posta o al documento. Su Windows e Linux MASCHERA aspetta accanto all’orologio, con il modello caricato. File ed e-mail li trascini semplicemente dentro."
+  "Basta restringere la finestra e metterla come barra laterale accanto alla posta o al documento. Su Windows e Linux MASCHERA aspetta accanto all’orologio, con il modello caricato."
  ],
  [
-  "Decide Lei cosa viene mascherato",
-  "Un clic destro maschera una parola in più o la libera. Nel vocabolario controlla e completa ogni segnaposto. Ciò che non va mai mascherato lo imposta una volta. Ogni elenco si può cercare e ogni riquadro si può ingrandire."
+  "Cosa viene mascherato si decide qui",
+  "Un clic destro maschera una parola in più o la libera. Nel vocabolario si controlla e completa ogni segnaposto. Ciò che non va mai mascherato si imposta una volta. Ogni elenco si può cercare e ogni riquadro si può ingrandire."
  ],
  [
-  "Il Suo flusso, i Suoi strumenti",
-  "I prompt che usa spesso li salva come modelli. I Suoi chatbot li aggiunge Lei: «Copiare tutto e aprire» copia il testo e apre subito il servizio scelto."
+  "Il proprio flusso, i propri strumenti",
+  "I prompt usati spesso si salvano come modelli, i chatbot preferiti si aggiungono a piacere: «Copiare tutto e aprire» copia il testo e apre subito il servizio scelto."
  ],
  [
   "Pronto?",
-  "Provi l’esempio, o legga di più su www.maschera.ch."
+  "Provare l’esempio, o leggere di più su www.maschera.ch."
  ]
 ]
 ```
@@ -893,7 +1681,11 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
 [
  [
   "Mask, ask the AI, restore",
-  "MASCHERA replaces names, addresses and numbers with placeholders before your text goes to an AI. You paste the answer back, and MASCHERA puts the real values back in. The AI only sees the masked text you have checked."
+  "MASCHERA replaces names, addresses and numbers with placeholders before your text goes to an AI. You paste the answer back, and MASCHERA puts the real values back in. The AI only sees the masked text you have checked. For this the window has two views: “Mask” and “Continue with AI”."
+ ],
+ [
+  "Text or a whole file",
+  "Paste text or drag in a file: Word, PDF, Excel, PowerPoint, OpenDocument, e-mails and images. For the AI, you get the masked text. The document itself downloads in the same format: with tags like the Word file in the picture, or fully blacked out like the PDF. Images are blacked out too."
  ],
  [
   "100% local, works without internet too",
@@ -903,7 +1695,7 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
  ],
  [
   "Built for working fast",
-  "Make the window narrow and place it as a sidebar next to your mail or document. On Windows and Linux, MASCHERA waits next to the clock with the model loaded. Just drag files and e-mails in."
+  "Make the window narrow and place it as a sidebar next to your mail or document. On Windows and Linux, MASCHERA waits next to the clock with the model loaded."
  ],
  [
   "You decide what gets masked",

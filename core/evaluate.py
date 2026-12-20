@@ -30,6 +30,7 @@ if TYPE_CHECKING:
 
 from dataclasses import dataclass, field
 
+from core import kette
 from core.masking import Span
 
 # Schwere eines ungeschützten Lecks. Direkte Identifikatoren und besonders
@@ -123,10 +124,8 @@ def evaluate(
     muss mit derselben Einstellung laufen wie die Kette, sonst misst sie eine
     Verarbeitung, die es nicht gab.
     """
-    actions = dict(pack.get_actions())
     excluded = set(excluded or ())
-    for tag in excluded:
-        actions[tag] = "tag_only"
+    actions = kette.aktionen(pack, ohne=excluded)
     bspd = {t.tag: t.bspd for t in pack.get_tags()}
     schwere = {t.tag: t.schwere for t in pack.get_tags()}
     report = Report()

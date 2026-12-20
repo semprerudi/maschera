@@ -34,8 +34,9 @@ from core.hinweise import Abbruch, hinweis
 # (`core.dokumente.leser._leser_befehl`), nicht hier: hier steht nur eine
 # Kopie des Verweises.
 from core.dokumente.gemeinsam import (  # noqa: F401
-    ALLE, ALTE_WORDENDUNGEN, BINAERKOEPFE, DOCXENDUNGEN, KODIERUNGEN, MAILENDUNGEN,
-    OLE2, PDFENDUNGEN, SAMMELENDUNGEN, TEIL_NAMEN, TEXTENDUNGEN, Dokument,
+    ALLE, ALTE_BUEROENDUNGEN, ALTE_WORDENDUNGEN, BILDENDUNGEN, BINAERKOEPFE,
+    DOCXENDUNGEN, FREMDE_BILDENDUNGEN, KODIERUNGEN, MAILENDUNGEN, ODFENDUNGEN, OLE2, PDFENDUNGEN, PPTXENDUNGEN,
+    SAMMELENDUNGEN, TEIL_NAMEN, TEXTENDUNGEN, XLSXENDUNGEN, Dokument,
     entschluessle, html_zu_text, text_bis_binaer)
 from core.dokumente.mail import (  # noqa: F401
     KOPFFELDER, MAIL_TIEFE, _kopfzeile, mail_zu_text, msg_zu_text)
@@ -43,9 +44,16 @@ from core.dokumente.pdf import (  # noqa: F401
     PDF_AUSGEPACKT_HOECHSTENS, inhalt_brotli_verdacht, pdf_entschaerfen, pdf_pruefen,
     pdf_verdeckter_filter)
 from core.dokumente.leser import (  # noqa: F401
-    LESER_ARTEN, LESER_MARKE, LESER_SCHALTER, PDF_SPEICHER, PDF_ZEITLIMIT,
-    _im_prozess, lese_kind, pdf_zu_text)
+    LESER_ARTEN, LESER_MARKE, LESER_SCHALTER, MASKE_ARTEN, PDF_SPEICHER,
+    PDF_ZEITLIMIT, _im_prozess, bild_schwaerzen, bild_zu_text, buero_maskieren,
+    lese_kind,
+    pdf_schwaerzen, pdf_zu_text,
+    word_lesetext,
+    word_schreiben)
 from core.dokumente.docx import DOCX_HOECHSTENS, docx_zu_text  # noqa: F401
+from core.dokumente.odf import odf_zu_text  # noqa: F401
+from core.dokumente.pptx import pptx_zu_text  # noqa: F401
+from core.dokumente.xlsx import xlsx_zu_text  # noqa: F401
 
 
 # ---------------------------------------------------------------------------
@@ -125,9 +133,34 @@ def lies_daten(roh: bytes, name: str) -> list[Dokument]:
         text, hinweise = pdf_zu_text(roh)
         return [Dokument(text, name, "pdf", hinweise)]
 
+    if endung in BILDENDUNGEN:
+        text, hinweise = bild_zu_text(roh)
+        return [Dokument(text, name, "bild", hinweise)]
+
+    if endung in FREMDE_BILDENDUNGEN:
+        raise Abbruch(
+            f"Dieses Bildformat wird nicht gelesen: {name}\n"
+            "  Als PNG oder JPEG speichern.",
+            schluessel="bild_format", endung=endung)
+
     if endung in DOCXENDUNGEN:
         text, hinweise = _im_prozess("docx", roh)
         return [Dokument(text, name, "docx", hinweise)]
+
+    # Seit 2.10.0 (S14): Excel, PowerPoint, OpenDocument, je im eigenen
+    # Leseprozess wie Word.
+    for endungen, art in ((XLSXENDUNGEN, "xlsx"), (PPTXENDUNGEN, "pptx"),
+                          (ODFENDUNGEN, "odf")):
+        if endung in endungen:
+            text, hinweise = _im_prozess(art, roh)
+            return [Dokument(text, name, endung.lstrip("."), hinweise)]
+
+    if endung in ALTE_BUEROENDUNGEN:
+        neu = ALTE_BUEROENDUNGEN[endung]
+        raise Abbruch(
+            f"Altes Office-Format wird nicht gelesen: {name}\n"
+            f"  In Office oder LibreOffice als {neu} speichern.",
+            schluessel="buero_alt", endung=endung, neu=neu)
 
     # ⚠️ Vor dem Textzweig abfangen, nicht danach. `entschluessle` scheitert
     # bei einer `.doc` nicht — cp1252 nimmt jedes Byte an —, und der Filter
@@ -147,7 +180,9 @@ def lies_daten(roh: bytes, name: str) -> list[Dokument]:
     utf16 = kopf.startswith((b"\xff\xfe", b"\xfe\xff"))
     if kopf.startswith(BINAERKOEPFE) or (b"\x00" in kopf and not utf16):
         raise Abbruch(f"Keine Textdatei: {name}. Erkannt werden Text, "
-                      f"Mail, PDF und Word (.docx).", schluessel="datei_binaer")
+                      f"Mail, PDF, Word, Excel, PowerPoint, OpenDocument und "
+                      f"Bilder.",
+                      schluessel="datei_binaer")
     if utf16:
         # Windows-Editoren speichern so («Unicode»). Bis 2.5.0 stand dann
         # jedes zweite Zeichen als Nullbyte im Text.

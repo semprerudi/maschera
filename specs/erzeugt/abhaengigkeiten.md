@@ -28,8 +28,7 @@ pyyaml>=6.0
 regex>=2024.11.6
 tokenizers>=0.15
 olefile>=0.46
-torch>=2.13
-transformers>=5.10
+onnxruntime==1.23.2
 ```
 
 ## `tools/paket/requirements-appimage.txt`
@@ -51,8 +50,8 @@ pyyaml>=6.0
 regex>=2024.11.6
 tokenizers>=0.15
 olefile>=0.46
-torch>=2.13
-transformers>=5.10
+onnxruntime==1.23.2
+setuptools==84.2.1
 pywebview>=6.2.1,<7
 qtpy>=2.4
 ```

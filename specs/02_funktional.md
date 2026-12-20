@@ -7,8 +7,8 @@ Das Verhalten im Einzelnen steht in den Fachkapiteln.
 
 ### FA-001 Text einfügen und Dateien lesen
 
-MASCHERA nimmt eingefügten Text sowie PDF, DOCX, TXT, MD, LOG, CSV, JSON, EML, MSG
-und MBOX an. Eine Binärdatei mit fehlender oder falscher Endung wird abgewiesen, Text in
+MASCHERA nimmt eingefügten Text sowie PDF, DOCX, XLSX, XLSM, PPTX, ODT, ODS, ODP, TXT, MD,
+LOG, CSV, JSON, EML, MSG und MBOX an (die Büroformate seit 3.0.0, FA-008). Eine Binärdatei mit fehlender oder falscher Endung wird abgewiesen, Text in
 UTF-16 mit Kennung (BOM) richtig gelesen (seit 2.5.1). Eine Datei je Anfrage: kommen
 mehrere, gibt es 400 statt still nur die erste (seit 2.6.0). Vor der Erkennung werden
 Leerzeilen zusammengefasst: höchstens eine am Stück, auch Zeilen aus Leerzeichen; die
@@ -22,7 +22,8 @@ wird nicht ungefragt ersetzt. Prüfung: T-OBERFLAECHE-29, T-OBERFLAECHE-30.
 
 ### FA-003 Scan ohne Textebene
 
-Ein leeres Ergebnis ist ein Fehler mit Begründung. Prüfung: T-SCAN-PDF-1,
+Ein leeres Ergebnis ist ein Fehler mit Begründung. Seit 3.0.0 liest zuerst die
+Texterkennung (FA-079); leer heisst dann: auch sie fand nichts. Prüfung: T-SCAN-PDF-1,
 T-SCAN-PDF-3, T-SCAN-PDF-5, T-API-7.
 
 ### FA-004 Mail
@@ -32,7 +33,7 @@ Mails liefern Kopf (`Date`, `From`, `Sender`, `Reply-To`, `To`, `Cc`, `Bcc`,
 `multipart/alternative` der Klartext, dazu jede andere Fassung mit Wörtern, die im
 Klartext fehlen (seit 2.5.1), sonst jeder Textteil, weitergeleitete Mails samt
 Kopf, auch als HTML oder base64, dazu Kalender und Visitenkarten. Teile ohne Text werden
-als Anhang gemeldet, auch ohne Namen. HTML liest der Parser der Standardbibliothek. Alle Klartextteile kommen mit, eine weitergeleitete Mail
+als Anhang gemeldet, auch ohne Namen. HTML liest der Parser der Standardbibliothek, auch einen als Klartext erklärten Teil, der mit `<!DOCTYPE html>`, `<html>`, `<head>` oder `<body>` beginnt (seit 3.0.0-test.54). Alle Klartextteile kommen mit, eine weitergeleitete Mail
 samt ihren Kopfzeilen auch; HTML nur, wenn es keinen Klartext gibt, entkleidet und
 gemeldet. Anhänge fallen weg, Binäres nach dem Textende wird abgeschnitten und gemeldet.
 Eine Mail ohne Textteil erfindet keinen. Bei `.msg` kommen Datum und Absenderadresse
@@ -56,12 +57,199 @@ Stelle des Dokumentteils, auch in UTF-16. Kaputtes XML, verschlüsselte oder bes
 ZIP brechen mit Meldung ab. Seit 2.5.1 liest ein eigener Prozess mit Zeitgrenze, unter
 Linux und in Docker auch mit Speichergrenze, wie bei PDF. Prüfung: T-DOKUMENTE-DOCX-3, T-DOKUMENTE-DOCX-5,
 T-DOKUMENTE-DOCX-10, T-DOKUMENTE-DOCX-11B, T-DOKUMENTE-DOCX-13, T-DOKUMENTE-DOCX-14,
-T-DOKUMENTE-DOCX-15, T-DOKUMENTE-DOCX-16, T-DOKUMENTE-DOCX-17, T-DOKUMENTE-DOCX-18. Ein Teil,
+T-DOKUMENTE-DOCX-15, T-DOKUMENTE-DOCX-16, T-DOKUMENTE-DOCX-17, T-DOKUMENTE-DOCX-18. Seit
+3.0.0 liest Word über denselben Paketleser wie Excel, PowerPoint und OpenDocument
+(`core/dokumente/paket.py`, S14), mit den Fehlerschlüsseln von Word; ein doppelter
+Teilname bricht jetzt bei jedem Teil ab, und die Grenze gilt über alle Teile zusammen.
+Prüfung: T-DOKUMENTE-DOCX-19. Ein Teil,
 der sich nicht entpacken lässt, wird als nicht gelesen gemeldet (seit 2.6.0). Formeln und Formen (auch Strict) werden gelesen; einfache Felder,
 Datenbindungen, Bausteine, Dokumentvariablen und Link-Ziele gemeldet. Der Hauptteil darf
 `word/Document.xml` heissen. Die Beziehungen werden ohne Rücksicht auf die Schreibweise und
 auch in UTF-16 gelesen: jedes externe Ziel, Kopf- und Fusszeilen unter jedem Dateinamen,
 Autoren der Änderungsverfolgung und Alternativtexte von Bildern werden gemeldet.
+
+### FA-078 PDF direkt schwärzen
+
+Seit 3.0.0. Nach dem Maskieren eines abgelegten Text-PDF holt der Knopf «PDF» in 02
+(`POST /api/dokument`) das PDF mit schwarzen Balken, der Platzhalter weiss darauf, gebaut
+aus dem Wörterbuch, wie es in dem Moment ist. Der Wert wird aus dem Seiteninhalt
+entfernt, nicht nur verdeckt; Bildpunkte unter dem Balken werden geleert, frühere
+Fassungen fallen weg. Angaben, XMP, Lesezeichen, Anmerkungen, Links, Formularfelder,
+Anhänge, JavaScript und Vorschaubilder werden ohne Erkennung entfernt. Text ausserhalb
+der sichtbaren Seite wird entfernt, auch Zeichen, die über den Rand ragen: das Lesen
+schneidet ihn ab, also kann die Kette ihn nie maskieren. Ein Wert über einen
+Zeilenumbruch wird gefunden (Leerraum passt auf Leerraum), und der Balken folgt der
+Schreibrichtung, auch bei senkrechtem Text. Das fertige PDF wird nachgelesen, auch
+ausserhalb der sichtbaren Seite, mit jedem Wert des Wörterbuchs; steht noch einer darin,
+kommt die Datei trotzdem, mit einer Warnung (siehe unten, «Datei immer mit Warnung»).
+Läuft im eigenen Leseprozess. Prüfung: T-API-50, T-API-57, T-API-60.
+
+Der Rest einer Zeile bleibt nach dem Balken stehen, wo er war (seit 3.0.0-test.48).
+PyMuPDF ab 2.0 rückt ihn beim Entfernen um das erste entfernte Zeichen nach links,
+unter den Balken. Deshalb wird jede Zeichenkette im Seiteninhalt vorher in einzelne
+Zeichen zerlegt (`core/dokumente/pdf_zeichen.py`): ein Byte je Zeichen bei einfachen
+Schriften, zwei bei Type0 mit Identity-H/V; andere Codierungen, unlesbare Ströme und
+Formulare bleiben unverändert. Prüfung: T-SCAN-PDF-13.
+
+Gescannte Seiten (FA-079) werden ebenso geschwärzt: Balken über dem ganzen erkannten Wort
+mit etwas Rand, Bildpunkte darunter ersetzt, berührte Vektorpfade entfernt, eine
+unsichtbare Textebene (Texterkennung eines Scanners) auf der Seite ganz entfernt. Die
+Nachlese liest auf Scanseiten zusätzlich die gerenderte Seite und jedes Bild für sich,
+ohne die Balken darüber, mit der Texterkennung; steht dort ein Wert, warnt sie.
+Steht an einer Stelle nicht der Wert, den das Lesen ergab, bricht das Schwärzen ab
+(`pdf_karte`). Ohne Sprachdaten wird eine Scanseite abgewiesen (`pdf_scan_nicht`).
+Prüfung: T-API-51.
+
+### FA-079 Texterkennung für Scans und Bilder
+
+Seit 3.0.0. Gescannte PDF-Seiten und PNG- und JPEG-Bilder in Word liest die
+Texterkennung Tesseract, die in PyMuPDF steckt, mit den mitgelieferten Sprachdaten
+Deutsch, Französisch, Italienisch und Englisch (`core/dokumente/tessdata/`,
+tessdata_fast, Apache-2.0, Prüfsummen in `ocr.py`; nichts wird nachgeladen). Eine
+Scanseite ist eine Seite, auf der ein Bild mehr als die halbe Fläche deckt und sichtbar
+weniger als 300 Zeichen Text stehen, oder eine Seite ohne Text mit Bild oder vielen
+Vektorpfaden; unsichtbarer Text zählt nicht. Lesen und Schwärzen nutzen dieselbe Funktion
+(`ocr.seitentext`). Eine erkannte Seite wird gemeldet (`pdf_erkannt`), weil falsch
+erkannte Zeichen dem Filter entgehen. Auf Textseiten mit Bildern liest die Erkennung nur
+die Bilder; ihr Text steht hinter dem Text der Seite, die Seite wird gemeldet
+(`pdf_bildtext`), und ein Wert darin wird wie auf einer Scanseite im Bild geschwärzt und
+nachgelesen. Text in Word-Bildern kommt als eigener Abschnitt
+hinter den übrigen Lesetext, ins selbe Wörterbuch; beim Schreiben wird jeder Wert im Bild
+geschwärzt, das Bild in Format und Grösse neu geschrieben (ohne EXIF) und nachgelesen.
+Bilder ohne Wert bleiben Byte für Byte; Bilder ohne erkannten Text und andere Formate
+werden gemeldet (`t_fotos`). In Excel, PowerPoint und OpenDocument liest die Erkennung die
+PNG- und JPEG-Bilder beim Einlesen; ihr Text steht am Ende, je unter dem Namen des Bilds
+(`bilder_gelesen`), und geht maskiert hinaus wie der übrige Text; in der maskierten Datei
+(FA-081) wird ein Wert im Bild geschwärzt wie in Word. Legt Office neben dem Bild ein SVG
+ab (Logos: das SVG wird angezeigt, das PNG ist nur Ersatz), verliert das SVG neben einem
+geschwärzten Bild seinen Verweis und wird geleert, damit das geschwärzte Bild erscheint
+(Meldung 18.12.2026, Word wie PowerPoint). Prüfung: T-API-51, T-API-52, T-API-53,
+T-DOKUMENTE-BUERO-10, T-DOKUMENTE-BUERO-21.
+
+### FA-080 Bilddateien maskieren
+
+Seit 3.0.0. PNG, JPEG (`.jpg`, `.jpeg`), BMP, TIFF (`.tif`, `.tiff`) und GIF werden wie
+eine gescannte PDF-Seite gelesen: das Bild wird zu einer einseitigen PDF-Seite, die
+Texterkennung (FA-079) liest es, gemeldet mit `bild_erkannt`, ohne Text mit
+`bild_ohne_text` (ein leerer Befund, also 400). Die Vergrösserung für die Erkennung ist
+fest (zweifach bis 2500 Bildpunkte Kante, sonst einfach), nicht aus der Auflösung in der
+Datei: ein BMP ohne Angabe wurde vierfach vergrössert falsch gelesen. Der Knopf «Bild» in
+02 (`POST /api/dokument`) schwärzt über `pdf_maske.schwaerzen` samt Nachlese und gibt die
+Seite in der Grösse des Originals zurück; PNG und JPEG behalten ihr Format, BMP, TIFF
+und GIF kommen als PNG. Die Bildpunkte werden neu geschrieben, EXIF und andere Angaben
+fallen weg; ein gedrehtes Handyfoto steht aufrecht. Gesichter, Unterschriften und Fotos
+werden nicht erkannt und nicht geschwärzt, das sagt der Hinweis. Abgewiesen mit Grund:
+mehrseitige Bilder (`bild_mehrseitig`), mehr als 60 Millionen Bildpunkte
+(`bild_zu_gross`), WebP, HEIC und AVIF (`bild_format`, PyMuPDF öffnet sie nicht),
+fehlende Sprachdaten (`bild_ohne_ocr`). Lesen und Schwärzen laufen im eigenen
+Leseprozess mit Speichergrenze. Prüfung: T-API-54.
+
+### FA-081 PowerPoint, Excel und OpenDocument als Datei maskieren
+
+Seit 3.0.0. Eine abgelegte `.pptx`, `.xlsx`, `.xlsm`, `.odt`, `.ods` oder `.odp` gibt der
+Knopf in 02 («PowerPoint», «Excel», «OpenDocument») maskiert zurück
+(`POST /api/dokument`), mit Formatierung. Anders als bei Word (FA-077) gibt es keine Karte
+vom Lesetext zur Datei: wie beim PDF wird jeder Wert des Wörterbuchs der Oberfläche überall
+in der Datei ersetzt, an Wortgrenzen, der längere zuerst (`textform.wert_spannen`). So
+werden auch Teile maskiert, die 01 nicht zeigt: Folienmaster, Layouts, Kommentare,
+Diagramme, Alternativtexte und Namen von Formen, Link-Adressen. Seit 3.0.0-test.33 liest 01
+den eigenen Text der Folienmaster und Layouts (Textfelder ausserhalb der Platzhalter und die
+Platzhalter für Kopf- und Fusszeile, nicht die Musterzeilen), die Kopf- und Fusszeilen der
+Excel-Blätter (ohne Steuercodes wie `&L`, `&P`) und die Kopf- und Fusszeilen samt eigenem
+Text der Masterfolien in OpenDocument (`styles.xml`); sie stehen am Ende, je unter dem Namen
+des Teils (`vorlagen_gelesen`, `kopf_fuss_gelesen`). Vorher wurden sie nur gemeldet, und ein
+Amtsname, der allein im Folienmaster stand, kam nie ins Wörterbuch und blieb in der
+maskierten Datei stehen (Meldung 17.12.2026). Beim Ersetzen in Excel-Kopfzeilen zählen die
+Steuercodes als Leerraum, auch die Farbe (`&KFF0000`, Thema `&K01+000`), sonst läge vor dem
+Wert keine Wortgrenze (T-DOKUMENTE-BUERO-19, -22). Die Gesamtnachlese liest Kopfzeilen ebenso
+und liest auch SVG-Bilder: ein Wert darin gibt eine Warnung (T-DOKUMENTE-BUERO-22).
+Vorlagen (`.potx`, `.xltx`, `.xltm`, `.ott`, `.ots`, `.otp`, Word `.dotx`) werden wie ihr
+Format gelesen und als Vorlage desselben Typs maskiert (T-DOKUMENTE-BUERO-20); der Knopf
+heisst nach dem Programm, eine `.potx` also «PowerPoint mit Tags» (seit 3.0.0-test.45). Die Läufe eines Absatzes
+werden zusammen gelesen; der Platzhalter steht im ersten Lauf, den der Wert berührt, mit
+dessen Formatierung, in PowerPoint als eigener Lauf schwarz hinterlegt mit weisser Schrift,
+in OpenDocument in einem `text:span` mit der Vorlage `MASCHERA_schwarz` (in Excel-Zellen
+nicht: sie kennen keine Hervorhebung). Der Splitknopf (seit 3.0.0, Pfeil mit «mit Tags» und «geschwärzt»,
+vorgabemässig mit Tags; die Wahl lädt sofort und wird gemerkt, im eigenen Fenster in den
+Einstellungen, im Browser lokal) wählt, ob die Datei die Platzhalter zeigt oder echt geschwärzt ist: ohne Tags steht in
+Word, PowerPoint, Excel und OpenDocument ein fester Block aus sechs `█`, schwarz auf
+Schwarz, im PDF und im Bild ein leerer Balken; diese Datei lässt sich nicht mehr
+zurückwandeln. Prüfung: T-DOKUMENTE-BUERO-15, T-API-56, T-OBERFLAECHE-106. Ohne Erkennung: Eigenschaften geleert, Autoren und Kürzel der
+Kommentare ersetzt, das Vorschaubild entfernt. Text in PNG- und JPEG-Bildern wird im Bild
+geschwärzt wie bei Word. Jeder Wert wird auch in jedem übrigen Attribut ersetzt
+(Folien-, Feld- und Tabellennamen, eigene Eigenschaften), ausser in reinen Zahlen. Die
+fertige Datei wird nachgelesen, einmal mit dem Maskierer und einmal unabhängig davon über
+jeden Text, jeden Absatz und jedes Attribut, auch in den Eigenschaften; steht ein Wert
+noch darin, kommt die Datei mit Warnung (`buero_nachlese`, T-DOKUMENTE-BUERO-16). Zahlen,
+Wahrheitswerte und Daten in den Eigenschaften (Folienzahl, `vt:i4`, `lastPrinted`, eigene
+Eigenschaften, ODF `meta:user-defined`) bekommen einen neutralen gültigen Wert statt eines
+leeren, sonst öffnet PowerPoint die Datei nicht (Meldung 15.12.2026, T-DOKUMENTE-BUERO-18).
+In OpenDocument wird der
+gemischte Inhalt eines Absatzes gelesen (Text zwischen den Elementen); ein Leerzeichen
+oder Tabulator als Element mitten in einem Wert fällt mit weg. Leerraum in einem Wert
+passt in der Datei auf jeden Leerraum: eine Zelle mit Umbruch mitten im Namen liest sich
+mit Leerzeichen und wird trotzdem gefunden; eine Zelle in OpenDocument mit mehreren
+Absätzen wird als ein Text gelesen. Alte Formularfelder in Excel (VML) werden gelesen und
+maskiert, samt Alternativtext; ein VML-Teil, der sich nicht als XML lesen lässt, hält
+das Maskieren an.
+
+Tabellen: eine Zahl oder ein Datum, das ein Wert ist, wird zu Text mit dem Platzhalter,
+in OpenDocument fallen dazu die Wertattribute der Zelle weg. Eine Formel, die nach dem
+Ersetzen noch einen Wert trägt, fällt weg, der angezeigte Wert bleibt; die
+Berechnungskette von Excel wird entfernt (Excel baut sie neu). Ein Blattname, der ein Wert
+ist, wird ohne die Klammern des Platzhalters umbenannt (Excel und LibreOffice erlauben
+sie nicht), samt Verweisen in Formeln, Namen, Links, Pivot-Quellen und Einstellungen.
+Grenze: umbenannt wird nur, wenn ein ganzer Wert im Blattnamen steht. Teile von Werten
+(ein Nachname allein, wo der Text den ganzen Namen trägt, ein Strassenname ohne
+Nummer) bleiben im Blattnamen stehen, auch wenn der Wert anderswo ersetzt ist.
+OpenDocument verliert dazu das Vorschaubild und die Ersatzbilder eingebetteter Objekte
+(sie zeigen ein Diagramm mit seinen Werten).
+
+Gemessen mit Dateien aus LibreOffice (`.pptx`, `.xlsx`, `.ods`, `.odt`, `.odp`):
+maskiert, wieder geöffnet, kein Wert in einem Teil, Fettdruck erhalten, eine Formel auf
+das umbenannte Blatt rechnet weiter. Prüfung: T-DOKUMENTE-BUERO-11, T-DOKUMENTE-BUERO-12,
+T-DOKUMENTE-BUERO-14,
+T-DOKUMENTE-BUERO-13, T-API-55, T-OBERFLAECHE-105.
+
+### FA-077 Word direkt maskieren
+
+Seit 3.0.0. Eine abgelegte `.docx` wird beim Maskieren als Datei an die Kette gegeben,
+solange 01 unverändert den Text zeigt, den sie beim Einlesen ergab. Die Kette sieht den
+Dokumentkörper und alles, was in der Datei sonst Text trägt (Kopf- und Fusszeilen, Fuss-
+und Endnoten, Kommentare, Ersatzfassungen von Textfeldern, gelöschten Text, Feldbefehle,
+Alternativtexte, SmartArt, Diagrammbeschriftungen, Link-Adressen), in einem Lauf und mit
+einem Wörterbuch. 02 zeigt den Körper, Zeichen für Zeichen derselbe Text wie nach dem
+Einlesen. Der Knopf «Word» in 02 (`POST /api/dokument`) holt die maskierte Datei, gebaut aus dem Wörterbuch,
+wie es in dem Moment ist: Masken, die von Hand gesetzt, entfernt oder umbenannt wurden,
+gelten auch in der Datei. Der Platzhalter steht im ersten Lauf des Werts und trägt seine
+Formatierung, als eigener Lauf schwarz hervorgehoben mit weisser Schrift, damit die
+maskierten Stellen beim Lesen sofort auffallen; ersetzt wird nur der Inhalt der
+betroffenen Textelemente, alles andere bleibt Byte für Byte. Ohne Erkennung, immer: Dokumenteigenschaften geleert, Autoren und
+Kürzel ersetzt, Dokumentvariablen geleert, Datenbindungen samt Daten entfernt,
+Vorschaubild entfernt, Ordner der Vorlage gekürzt. PNG und JPEG, die nicht geschwärzt
+werden, verlieren EXIF, XMP, IPTC, Textangaben und Kommentar; die Bildpunkte bleiben
+Byte für Byte (auch in den übrigen Bürodateien, T-DOKUMENTE-BUERO-17). Text in Bildern liest die
+Texterkennung (FA-079); Bilder ohne erkannten Text und eingebettete Dateien werden als
+nicht maskiert gemeldet. Lässt sich die Datei nicht so lesen, wird der Text maskiert,
+mit Hinweis. Das Lesen der Datei läuft in beiden Schritten im eigenen Leseprozess, auch
+in den Paketen für Windows und macOS (T-FENSTER-28). Jeder Wert des Wörterbuchs wird
+zusätzlich in jedem übrigen Attribut ersetzt (Formularfelder, Inhaltssteuerelemente,
+eigene Eigenschaften), ausser in reinen Zahlen; alles unter `customXml/` und der Name der
+Vorlage werden geleert. Die fertige Datei wird danach unabhängig vom Maskierer gelesen:
+jeder Text, jeder Absatz am Stück und jedes Attribut, auch in den Eigenschaften; steht ein
+Wert darin, kommt die Datei mit Warnung (`docx_nachlese`). Prüfung: T-API-49, T-API-57,
+T-OBERFLAECHE-31.
+
+**Datei immer mit Warnung** (seit 3.0.0-test.26, Entscheid 15.12.2026: «Nichts tun und
+nichts liefern ist keine Option. Die Verantwortung für die maskierten Daten ist beim User
+nicht bei Maschera»). Findet die Nachlese in Word, PDF, Bild, PowerPoint, Excel oder
+OpenDocument noch einen Wert, gibt `/api/dokument` die Datei trotzdem zurück und nennt im
+Kopf `X-Maschera-Rest`, was stehen blieb: Platzhalter und Teil der Datei, beim PDF «im
+lesbaren Text» oder «in den Angaben der Datei», nie den Wert. Nach dem Herunterladen
+sagt der Dialog das und dazu: MASCHERA übernimmt keine Haftung; bitte selbst prüfen und
+wenn nötig fertig schwärzen. Wer den Maskierer direkt aufruft (Kommandozeile, Werkzeuge),
+bekommt weiter einen Abbruch. Prüfung: T-API-60, T-OBERFLAECHE-110.
+
 ### FA-006 Sicher hochladen
 
 Ein Dateiname wird nie zum Pfad. Prüfung: T-API-26, T-APP-5.
@@ -78,6 +266,40 @@ Seite auch neben einer Seitenzahl. Ein Generator prüft die Schreibweisen des Fi
 ein zweiter jede Packart eines Objektstroms (seit 2.9.0, [EN-033](15_entscheide.md)).
 Prüfung: T-SCAN-PDF-6, T-SCAN-PDF-7, T-SCAN-PDF-8,
 T-SCAN-PDF-9, T-SCAN-PDF-10, T-SCAN-PDF-11, T-VARIANTEN-3, T-VARIANTEN-5.
+
+### FA-008 Excel, PowerPoint und OpenDocument
+
+Seit 3.0.0 werden Excel (`.xlsx`, `.xlsm`), PowerPoint (`.pptx`) und OpenDocument
+(`.odt`, `.ods`, `.odp`) gelesen, im eigenen Leseprozess wie Word. Hinaus geht wie bei
+allen Formaten nur maskierter Text, keine bearbeitete Datei.
+
+- **Tabellen** (Excel, `.ods`): je Blatt eine Überschrift `## <Blattname>`, je Zeile die
+  Zellen mit Tabulator an ihrer Spalte. Gelesen wird der gespeicherte Wert, nicht die
+  Formel. Eine als Datum formatierte Zahl wird zum Datum (`18.03.1964`), auch mit der
+  Datumsbasis 1904; Lautschrift fällt weg. Textfelder auf einem Blatt kommen mit. Ist die
+  erste Zeile eine Kopfzeile (mindestens drei Zellen, keine Ziffer, keine doppelt), steht
+  jeder Wert als «Bezeichnung: Wert» da; gemessen maskiert das kleine Tabellen vollständig,
+  in denen Namen auch Wörter sind. Ein Formular in zwei Spalten und eine Tabelle in einem
+  Text bleiben, wie sie sind.
+- **Präsentationen** (`.pptx`, `.odp`): je Folie `## <Nummer>` in der Reihenfolge der
+  Präsentation, Textfelder und Tabellen in der Reihenfolge der Folie, die Notizen als
+  Zitat (`> `) darunter. Die zweite Fassung aus `mc:Fallback` fällt weg.
+- **Text** (`.odt`): je Absatz eine Zeile, Leerzeichen, Tabulatoren und Umbrüche wie
+  sichtbar, Textfelder als eigene Zeile, Tabellen zeilenweise.
+- **Ausgeblendete** Blätter, Zeilen, Spalten und Folien werden mitgelesen und gezählt.
+- **Gemeldet, nicht gelesen:** Kommentare, Fussnoten, gelöschter Text, Kopf- und
+  Fusszeilen (in Excel nur mit eigenem Text, nicht aus Steuercodes), Dokumenteigenschaften,
+  Einbettungen, Diagramme, Bilder, Link-Adressen, Pivot-Zwischenspeicher und Folienmaster
+  mit eigenem Text.
+- **Abgewiesen mit Grund in vier Sprachen:** `.xls` und `.ppt` (mit dem neuen Format als
+  Ausweg), Passwortschutz, doppelte Teilnamen auch in anderer Schreibweise, ZIP-Bomben
+  (je Teil und über das ganze Paket, auch mit gefälschter Grössenangabe), eine DTD auch in
+  UTF-16, mehr als 200 Ebenen Schachtelung, kaputtes XML, ein Paket ohne Inhalt. Leere
+  Wiederholungen in `.ods` (eine Million Zeilen) werden nie ausgerollt.
+
+Prüfung: T-DOKUMENTE-BUERO-1, T-DOKUMENTE-BUERO-2, T-DOKUMENTE-BUERO-3,
+T-DOKUMENTE-BUERO-4, T-DOKUMENTE-BUERO-5, T-DOKUMENTE-BUERO-6, T-DOKUMENTE-BUERO-7,
+T-DOKUMENTE-BUERO-8, T-DOKUMENTE-BUERO-9.
 
 ## Erkennen
 
@@ -99,7 +321,16 @@ Sprachen: danach steht keine Ziffer mehr im Text. Prüfung: T-VARIANTEN-1. Akten
 jeder Form («526.4-1441/3/2/1», «VB.2026.00412», «1C_123/2026») hinter ihrem Etikett
 werden ganz maskiert, auch auf der Zeile darunter; trifft das Modell nur ein Stück einer
 Kennung, wird es auf die ganze Nummer ausgedehnt, und ein blosser Strich oder
-Schrägstrich fällt weg (seit 2.7.0). Prüfung: T-VARIANTEN-4, T-INFERENCE-Z8.
+Schrägstrich fällt weg (seit 2.7.0). Prüfung: T-VARIANTEN-4, T-INFERENCE-Z8. Hinter ihrem
+Etikett werden auch Sendungsnummern und Mehrwertsteuernummern aus dem Ausland samt
+Länderkürzel ganz maskiert («Ust-Id Nr.: DE 129 735 021», «N° TVA : FR 40 303 265 045»),
+in vier Sprachen; ohne Etikett nicht (seit 3.0.0). Prüfung: T-INFERENCE-Z16. Ein Wochentag
+direkt vor einem Datum («Fri, 24 Jul 2026», «vendredi 24 juillet 2026») wird als eigenes
+Datum maskiert, allein stehend nicht (seit 3.0.0). Prüfung: T-INFERENCE-Z17.
+Monat und Jahr ohne Tag sind ein Datum: «12/2026» und «09.2026» mit vierstelligem Jahr
+immer, die Kurzform «09.26» nur direkt hinter einem Zeitwort als ganzem Wort («Stand»,
+«gültig ab», «état au», «valido dal», «as of»), damit Preise und Fassungen bleiben (seit
+3.0.0). Prüfung: T-INFERENCE-Z23.
 Modelltreffer verlieren Satzzeichen am Rand; ein Treffer ohne Buchstaben und Ziffern fällt
 weg. Rollenkürzel (PL, TPL, GPL, PO, BO, PM, SM, BA) sind `JOBTITLE`, ein Kürzel aus zwei
 bis vier Grossbuchstaben direkt nach einem Namen ist `FULLNAME`; ein `EMAIL` ohne «@» bleibt
@@ -117,6 +348,11 @@ Schreibweise; nach einer Anrede in der Mehrzahl geht der Name über «und», «e
 weiter («MM. Dubois et Favre»). Eine Anrede, die das Modell allein als `ORG` oder `JOBTITLE`
 meldet, wird nicht maskiert, auch direkt neben einem Namen. Prüfung: T-INFERENCE-Z12, eine
 Achse aus 41 Formen in vier Sprachen mal zwei Klartext-Arten.
+Seit 3.0.0 bleibt ein Nachname mit klein geschriebenem Partikel («von Gunten», «van der
+Berg», «de la Tour», «d'Alessandro») Person, wenn er direkt nach einem Vornamen oder nach
+Titel und Vorname steht und das Modell ihn als `ORG` liefert; ohne Namen davor macht ein
+Partikel keinen Namen («Müller von Allmen AG» bleibt `ORG`). Wer `ORG` ausschaltet, las
+ihn sonst im Klartext (T-INFERENCE-Z22).
 Seit 2.9.0 wird eine `ORG`-Kette mit Komma («Ingénieur Fahi Forini, MLC Immobilien AG»,
 «XLMed, Germain Esnault») an den Kommas geteilt: ein Teil ohne Firmen- oder Amtswort, der
 mit zwei Namenswörtern endet, wird `GIVENNAME` und `FULLNAME`, der Rest bleibt `ORG`. Nicht
@@ -188,6 +424,14 @@ Ausnahme; eine Regeldatei, die nicht UTF-8 ist, gibt 400 statt 500 (T-API-37).
 `ignore_case` gilt auch für `regex`, `not_after` nur davor, auf derselben Zeile und als
 ganzes Wort. Geschachtelte Quantoren und YAML-Verweise werden abgewiesen, ein falscher
 Feldtyp ist eine Absage und kein Absturz.
+
+Seit 3.0.0 lassen sich die eigenen Regeln ausschalten, ohne sie zu löschen: die Zeile
+`active: false` oben in der Regeldatei, in der Oberfläche ein Schalter unter dem Feld.
+Ausgeschaltet gelten sie nirgends, weder in der Oberfläche noch über `/v1` oder MCP;
+die Regeln der IT gelten weiter. Fehlt die Regeldatei, stehen zwei Beispiele im Feld
+(Dossier-Nr. und Personen-Nr., Etiketten in vier Sprachen), ausgeschaltet. Ein Wert der
+Form `alphanumeric` endet nie auf Punkt oder Strich, damit der Satzpunkt draussen
+bleibt. Unter dem Feld erklärt eine Anleitung die Felder (T-USER-RULES-12). Prüfung: T-API-48.
 
 ### FA-018 Klartext-Tags
 
@@ -282,6 +526,10 @@ Schreibweise wird gemeldet und nicht ersetzt. Prüfung: T-OBERFLAECHE-68.
 
 ### FA-050 Sechs Kacheln entlang des Wegs
 
+Seit 3.0.0 in zwei Ansichten: «Maskieren» (01, 02 mit Vokabular) und «Mit KI
+weiterarbeiten» (03 bis 05), oben umzuschalten. Ein Sprung zu einer Kachel wählt
+deren Ansicht.
+
 Prüfung: T-OBERFLAECHE-1, T-OBERFLAECHE-8, T-OBERFLAECHE-86, T-OBERFLAECHE-88.
 
 ### FA-051 Vier Bediensprachen
@@ -292,8 +540,10 @@ T-MODELL-9C.
 
 ### FA-052 Willkommensschirm
 
-Fünf Seiten und Schluss, abwählbar, im Menü wieder erreichbar. Prüfung:
-T-OBERFLAECHE-90, T-OBERFLAECHE-92.
+Sechs Seiten und Schluss, abwählbar, im Menü wieder erreichbar. Seit 3.0.0 sagt Seite 2
+«Text oder ganze Datei»: welche Dateien MASCHERA liest und dass Word, PowerPoint, Excel,
+OpenDocument, PDF und Bilder maskiert im eigenen Format zurückkommen (FA-077 bis
+FA-081). Prüfung: T-OBERFLAECHE-90, T-OBERFLAECHE-92.
 
 ### FA-053 Beispiel
 
@@ -325,13 +575,14 @@ Seit 2.9.0 legt die IT in einem Ordner, den Benutzer nicht ändern können, fest
 aus, Tags, die nie im Klartext bleiben, einen Hinweis mit Verweis, die erlaubten KI-Dienste und
 Regeln, die für alle gelten. Eine fehlerhafte Vorgabe bricht den Start ab. Die Oberfläche zeigt
 Update-Suche, Pflicht-Tags, Dienste und Hinweis als Sperre, nicht erst als Absage; die zentralen
-Regeln nennt `GET /api/regeln` (`zentral`), die Oberfläche zeigt sie noch nicht (2.10.0) (siehe [07 API](07_api.md) und
+Regeln nennt `GET /api/regeln` (`zentral`), und die Oberfläche zeigt sie seit 3.0.0 über den eigenen Regeln (siehe [07 API](07_api.md) und
 [10 Oberfläche](10_oberflaeche.md)). Für die IT der Organisation gibt es ein Datenblatt
 IT-Sicherheit und eine Serveranleitung, beide deutsch und englisch (`docs/DATENBLATT.md`,
 `docs/DATASHEET.md`, `docs/SERVERBETRIEB.md`, `docs/SERVER_SETUP.md`), seit 2.9.2 (nachgereicht) auch
 französisch und italienisch (`docs/FICHE_TECHNIQUE.md`, `docs/SCHEDA_TECNICA.md`,
-`docs/GUIDE_SERVEUR.md`, `docs/GUIDA_SERVER.md`); bei Abweichung gilt die deutsche Fassung. Prüfung: T-API-45,
-T-OBERFLAECHE-101, T-SPECS-15.
+`docs/GUIDE_SERVEUR.md`, `docs/GUIDA_SERVER.md`); bei Abweichung gilt die deutsche Fassung. Paketgrössen und Signatur stehen dort, im README und in
+[12 Pakete](12_pakete_release.md) gleich. Prüfung: T-API-45,
+T-OBERFLAECHE-101, T-OBERFLAECHE-102, T-SPECS-15, T-SPECS-16.
 
 ### FA-057 Eigene Dialoge
 
@@ -388,6 +639,30 @@ Verhalten geprüft). Prüfung: T-API-25, T-APP-8, T-APP-24.
 
 `tools/filter_document.py` maskiert Dateien ohne Oberfläche. `ohne Prüfung` als
 eigener Punkt, die Kette dahinter prüfen T-INFERENCE-4 und T-VERTRAUEN-8.
+
+### FA-067 Schnittstelle für andere Programme
+
+Seit 3.0.0 (S11). `/v1/mask`, `/v1/analyze`, `/v1/unmask`, `/v1/status` und
+`/v1/openapi.json`, englisch und versioniert, mit einer festen Fehlerform
+`{"error": {"code", "message", "details"}}`. Maskieren und Zurückwandeln gehen durch
+dieselben Funktionen wie `/api/anonymisieren` und `/api/zurueckwandeln`, mit allen
+Prüfungen (Vorgaben der IT, besonders schützenswerte Tags, eigene Regeln). Im Fenster
+ist `/v1` aus, bis der Anwender in den Einstellungen «Schnittstelle für andere
+Programme» einschaltet; dann gilt nur der Schlüssel, der dabei einmal angezeigt wird
+(`Authorization: Bearer msk_…`). Gespeichert ist nur sein sha256. Ohne Fenster
+(Server) entscheidet der Anmelde-Proxy wie für `/api/`. Einzelheiten in
+[07_api.md](07_api.md#schnittstelle-für-andere-programme-v1-seit-2100). Prüfung:
+T-SCHNITTSTELLE-1, T-SCHNITTSTELLE-2, T-SCHNITTSTELLE-3.
+
+### FA-068 MCP für KI-Werkzeuge
+
+Seit 3.0.0 (S11). `MASCHERA --mcp` (oder `python -m app.mcp_bruecke`) ist ein
+MCP-Server über Standardein- und -ausgabe, der an das laufende MASCHERA über `/v1`
+weiterreicht. Drei Werkzeuge: `mask_file`, `mask_text`, `unmask_to_file`. **Zum
+Modell geht nur maskierter Text** (Entscheid 9.12.2026): das Wörterbuch bleibt im
+Speicher der Brücke, Zurückwandeln schreibt in eine neue Datei, die der Anwender nennt,
+und meldet nur, dass sie geschrieben wurde; eine bestehende Datei wird nie
+überschrieben. Prüfung: T-SCHNITTSTELLE-4.
 
 ## Modellbau und Messung
 

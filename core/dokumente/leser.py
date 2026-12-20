@@ -6,10 +6,15 @@ Teil von `core/dokumente/` (seit 2.8.0 aufgeteilt, Gemini Ge1).
 from __future__ import annotations
 
 
+import contextlib
 import json
+import re
 import subprocess
+import threading
+from collections.abc import Callable
 import sys
 from pathlib import Path
+from typing import Any
 
 if __name__ == "__main__":
     # Als Leseprozess gestartet. Der Projektstamm wird hier selbst gesetzt,
@@ -22,8 +27,14 @@ if __name__ == "__main__":
         del sys.path[0]
     sys.path[:0] = [str(_hier.parent.parent)]
 
+from core.dokumente import nachlese
 from core.hinweise import Abbruch, Hinweis, hinweis
 from core.dokumente.docx import docx_zu_text
+from core.dokumente.odf import odf_zu_text
+from core.dokumente.pptx import pptx_zu_text
+from core.dokumente.xlsx import xlsx_zu_text
+from core.dokumente import ocr
+from core import fortschritt
 from core.dokumente.pdf import (_pdf_abweisen, pdf_entschaerfen, pdf_pruefen,
                                 pdf_verdeckter_filter)
 
@@ -46,14 +57,50 @@ from core.dokumente.pdf import (_pdf_abweisen, pdf_entschaerfen, pdf_pruefen,
 # (`windows_start.py`). Hier ist es EIN Aufruf mit EINEM Pfad: eingefroren
 # `<app> --maschera-lesen <art> <pfad>`, sonst `python -s core/dokumente/leser.py --maschera-lesen
 # <art> <pfad>`. Das Ergebnis kommt als eine Zeile JSON hinter einer Marke.
-PDF_ZEITLIMIT = 120                 # Sekunden; ein 25-MB-PDF braucht unter 20
+# Sekunden. Ein 25-MB-PDF mit Text braucht unter 20; seit der Texterkennung
+# (3.0.0) braucht eine gescannte Seite etwa eine Sekunde, beim Schwaerzen
+# zwei (Erkennung und Nachlese). 300 reichen fuer gut hundert Scanseiten.
+PDF_ZEITLIMIT = 300
 PDF_SPEICHER = 3 * 1024 ** 3        # Adressraum des Lesers, wo es das gibt
 LESER_MARKE = "MASCHERA-LESER:"
 LESER_SCHALTER = "--maschera-lesen"
 # Seit 2.5.1 auch Word: eine Datei von wenigen KB konnte mit einer Million
 # leerer Elemente oder tief geschachtelten Tabellen Gigabyte belegen
 # (Gegenpruefung 28.11.2026). Im eigenen Prozess trifft das den Leser.
-LESER_ARTEN = ("pdf", "docx")
+# Seit 2.10.0 auch Excel, PowerPoint und OpenDocument (S14), aus demselben
+# Grund: ein ZIP von wenigen KB kann im Leser Gigabyte belegen.
+# Seit 3.0.0 auch Bilder: ein PNG von wenigen KB kann Gigabyte entpacken.
+LESER_ARTEN = ("pdf", "docx", "xlsx", "pptx", "odf", "bild")
+# Word direkt maskieren (seit 3.0.0, P30-2): zwei Schritte, beide hier, weil
+# beide unbekanntes XML lesen. `docx-schreiben` bekommt auf stdin eine Zeile
+# JSON mit den Spannen, danach die Datei.
+MASKE_ARTEN = ("docx-lesetext", "docx-schreiben", "pdf-schwaerzen",
+               "bild-schwaerzen", "buero-maskieren")
+
+
+_FEHLERART = re.compile(
+    r"([A-Za-z_][\w.]*(?:Error|Exception|Exit|Interrupt|Fault))(?::|$)")
+
+
+def fehlerart(fehlerausgabe: str) -> str:
+    """Die Art des Fehlers aus der letzten Zeile eines Fehlerberichts.
+
+    Nur ein Name wie `MemoryError`, nie der Rest der Zeile. Ohne
+    erkennbaren Namen: «unbekannt».
+    """
+    letzte = next((z.strip() for z in reversed(fehlerausgabe.splitlines())
+                   if z.strip()), "")
+    m = _FEHLERART.match(letzte)
+    return m.group(1) if m else "unbekannt"
+
+
+def _bueroleser(lesen: Callable[[bytes], tuple[str, list[Hinweis]]]
+                ) -> Callable[[Path | bytes], tuple[str, list[Hinweis]]]:
+    """Die Bueroleser nehmen Bytes; vom Pfad wird erst gelesen."""
+    def aus_quelle(quelle: Path | bytes) -> tuple[str, list[Hinweis]]:
+        roh = quelle if isinstance(quelle, bytes) else Path(quelle).read_bytes()
+        return lesen(roh)
+    return aus_quelle
 
 
 def lese_kind(art: str, pfad: str) -> int:
@@ -67,8 +114,16 @@ def lese_kind(art: str, pfad: str) -> int:
         resource.setrlimit(resource.RLIMIT_AS, (PDF_SPEICHER, PDF_SPEICHER))
     except (ImportError, ValueError, OSError):
         pass        # Windows kennt es nicht, macOS setzt es nicht durch
+    # Die Seiten gehen als Zeilen an den Dienst (seit 3.0.0-test.19).
+    fortschritt.kind_kanal(sys.stderr)
+    if art in MASKE_ARTEN:
+        return _maske_kind(art)
     try:
-        lesen = {"pdf": _pdf_lesen, "docx": docx_zu_text}[art]
+        lesen = {"pdf": _pdf_lesen, "docx": docx_zu_text,
+                 "xlsx": _bueroleser(xlsx_zu_text),
+                 "pptx": _bueroleser(pptx_zu_text),
+                 "odf": _bueroleser(odf_zu_text),
+                 "bild": _bild_lesen}[art]
         quelle: Path | bytes = (sys.stdin.buffer.read() if pfad == "-"
                                 else Path(pfad))
         text, hinweise = lesen(quelle)
@@ -83,6 +138,171 @@ def lese_kind(art: str, pfad: str) -> int:
     sys.stdout.write("\n" + LESER_MARKE + json.dumps(aus) + "\n")
     sys.stdout.flush()
     return 0
+
+
+def _maske_schritt(art: str, eingabe: bytes, angaben: dict[str, Any]) -> dict[str, Any]:
+    """Der eigentliche Schritt im Kindprozess (aus `_maske_kind`)."""
+    import base64
+
+    from core.dokumente import docx_maske
+    aus: dict[str, Any]
+    if art == "docx-lesetext":
+        text, koerper, hinweise = docx_maske.lesetext(eingabe)
+        aus = {"text": text, "koerper": koerper, "hinweise": hinweise}
+    elif art == "pdf-schwaerzen":
+        from core.dokumente import pdf_maske
+        roh = eingabe
+        stellen = [(int(a), int(b), str(c), str(d))
+                   for a, b, c, d in angaben["stellen"]]
+        aus = {"datei": base64.b64encode(
+            pdf_maske.schwaerzen(roh, stellen,
+                                 [str(w) for w in angaben.get("werte", [])])).decode()}
+    elif art == "buero-maskieren":
+        from core.dokumente import buero_maske
+        roh = eingabe
+        wb = {str(k): str(v) for k, v in angaben["woerterbuch"].items()}
+        aus = {"datei": base64.b64encode(buero_maske.maskieren(
+            roh, str(angaben["endung"]), wb)).decode()}
+    elif art == "bild-schwaerzen":
+        from core.dokumente import bild
+        roh = eingabe
+        stellen = [(int(a), int(b), str(c), str(d))
+                   for a, b, c, d in angaben["stellen"]]
+        aus = {"datei": base64.b64encode(bild.schwaerzen(
+            roh, str(angaben["endung"]), stellen)).decode()}
+    else:
+        spannen = [(int(a), int(b), str(c)) for a, b, c in angaben["spannen"]]
+        datei, hinweise = docx_maske.schreiben(
+            eingabe, spannen, woerterbuch={str(k): str(v) for k, v
+                                           in angaben.get("woerterbuch", {}).items()})
+        aus = {"datei": base64.b64encode(datei).decode(),
+               "hinweise": hinweise}
+    return aus
+
+
+def _maske_kind(art: str) -> int:
+    """Ein Schritt des direkten Maskierens im eigenen Prozess."""
+    from core.dokumente import nachlese, schwarz
+    aus: dict[str, Any]
+    try:
+        eingabe = sys.stdin.buffer.read()
+        angaben: dict[str, Any] = {}
+        if art != "docx-lesetext":
+            # Kopfzeile: JSON mit den Stellen und dem Schalter `tags` (seit
+            # 3.0.0: ohne Tags echt geschwaerzt, siehe `schwarz.py`).
+            kopf, _, eingabe = eingabe.partition(b"\n")
+            angaben = json.loads(kopf)
+            schwarz.tags_setzen(angaben.get("tags", True) is not False)
+        # Sammelt der Server, sammelt das Kind auch (seit 3.0.0-test.26) und
+        # gibt die Befunde mit der Datei zurueck. Der Zustand eines Prozesses
+        # reist nicht von selbst.
+        with contextlib.ExitStack() as stapel:
+            rest = (stapel.enter_context(nachlese.melden())
+                    if angaben.get("melden") else None)
+            aus = _maske_schritt(art, eingabe, angaben)
+            if rest:
+                aus["rest"] = rest
+    except Abbruch as e:
+        aus = {"abbruch": [str(e), e.schluessel, e.werte]}
+    except MemoryError:
+        aus = {"abbruch": ["Die Datei braucht zu viel Speicher",
+                           "leser_abgebrochen", {}]}
+    except Exception as e:  # noqa: BLE001
+        aus = {"fehler": f"{type(e).__name__}"}
+    sys.stdout.write("\n" + LESER_MARKE + json.dumps(aus) + "\n")
+    sys.stdout.flush()
+    return 0
+
+
+def word_lesetext(roh: bytes) -> tuple[str, int, list[Hinweis]]:
+    """Schritt 1 des direkten Maskierens: Lesetext und Laenge des Koerpers."""
+    aus = _prozess("docx-lesetext", roh)
+    return aus["text"], aus["koerper"], aus["hinweise"]
+
+
+def word_schreiben(roh: bytes, spannen: list[tuple[int, int, str]],
+                   tags: bool = True, woerterbuch: dict[str, str] | None = None
+                   ) -> tuple[bytes, list[Hinweis]]:
+    """Schritt 2: die maskierte Word-Datei. Ohne `tags` echt geschwaerzt.
+    `woerterbuch`: jeder Wert, auch ausserhalb des Lesetexts (Attribute,
+    Nachlese)."""
+    import base64
+    kopf = json.dumps({"spannen": spannen, "tags": tags, "woerterbuch": woerterbuch or {},
+                       "melden": nachlese.sammelt()},
+                      ensure_ascii=True).encode()
+    aus = _prozess("docx-schreiben", kopf + b"\n" + roh)
+    nachlese.uebernehmen(aus.get("rest", []))
+    return base64.b64decode(aus["datei"]), aus["hinweise"]
+
+
+def pdf_schwaerzen(roh: bytes, spannen: list[tuple[int, int, str, str]],
+                   tags: bool = True, werte: list[str] | None = None) -> bytes:
+    """Das geschwaerzte PDF (seit 3.0.0); `spannen` sind (Anfang, Ende,
+    Platzhalter, Wert) ueber dem gestrafften Lesetext. Ohne `tags` bleiben
+    die Balken leer."""
+    import base64
+    kopf = json.dumps({"stellen": spannen, "tags": tags, "werte": werte or [],
+                       "melden": nachlese.sammelt()},
+                      ensure_ascii=True).encode()
+    aus = _prozess("pdf-schwaerzen", kopf + b"\n" + roh)
+    nachlese.uebernehmen(aus.get("rest", []))
+    return base64.b64decode(aus["datei"])
+
+
+def bild_schwaerzen(roh: bytes, endung: str,
+                    spannen: list[tuple[int, int, str, str]],
+                    tags: bool = True) -> bytes:
+    """Das geschwaerzte Bild (seit 3.0.0), im Format nach `bild.ausgabe`."""
+    import base64
+    kopf = json.dumps({"endung": endung, "stellen": spannen, "tags": tags,
+                       "melden": nachlese.sammelt()},
+                      ensure_ascii=True).encode()
+    aus = _prozess("bild-schwaerzen", kopf + b"\n" + roh)
+    nachlese.uebernehmen(aus.get("rest", []))
+    return base64.b64decode(aus["datei"])
+
+
+def buero_maskieren(roh: bytes, endung: str, woerterbuch: dict[str, str],
+                    tags: bool = True) -> bytes:
+    """PowerPoint, Excel, OpenDocument maskiert als Datei (seit 3.0.0,
+    `buero_maske.py`)."""
+    import base64
+    kopf = json.dumps({"endung": endung, "woerterbuch": woerterbuch, "tags": tags,
+                       "melden": nachlese.sammelt()},
+                      ensure_ascii=True).encode()
+    aus = _prozess("buero-maskieren", kopf + b"\n" + roh)
+    nachlese.uebernehmen(aus.get("rest", []))
+    return base64.b64decode(aus["datei"])
+
+
+def bild_zu_text(roh: bytes) -> tuple[str, list[Hinweis]]:
+    """Ein Bild zu Text, mit Texterkennung im eigenen Prozess."""
+    return _im_prozess("bild", roh)
+
+
+def _bild_lesen(quelle: Path | bytes) -> tuple[str, list[Hinweis]]:
+    """Ein Bild ueber den PDF-Weg lesen (`bild.py`). Die Hinweise des PDF
+    passen nicht (Seiten, Layout); es bleiben zwei eigene."""
+    from core.dokumente import bild
+    roh = quelle if isinstance(quelle, bytes) else Path(quelle).read_bytes()
+    if not ocr.verfuegbar():
+        # Ohne Sprachdaten hiesse ein leerer Text «nichts erkannt», und das
+        # waere eine Entwarnung ueber nichts.
+        raise Abbruch("Bilder brauchen die Texterkennung, und ihre "
+                      "Sprachdaten fehlen.", schluessel="bild_ohne_ocr")
+    pdf, _ = bild.als_pdf(roh)
+    text, _ = _pdf_lesen(pdf)
+    if not text.strip():
+        return text, [hinweis(
+            "bild_ohne_text",
+            "Im Bild wurde kein Text erkannt. Ein leerer Befund heisst NICHT, "
+            "dass keine Personendaten drin sind: Gesichter, Unterschriften und "
+            "Fotos erkennt MASCHERA nicht.")]
+    return text, [hinweis(
+        "bild_erkannt",
+        "Bild mit Texterkennung gelesen. Falsch erkannte Zeichen findet der "
+        "Filter nicht; bitte den Text in 01 ansehen. Gesichter, Unterschriften "
+        "und Fotos werden nicht geschwärzt.")]
 
 
 def _leser_befehl(art: str, pfad: Path | str) -> list[str]:
@@ -107,28 +327,87 @@ def _im_prozess(art: str, pfad: Path | bytes) -> tuple[str, list[Hinweis]]:
     Bytes gehen ueber stdin (seit 2.9.0, O8-G5): ein hochgeladenes Dokument
     muss dafuer nicht mehr auf die Platte.
     """
+    aus = _prozess(art, pfad)
+    return aus["text"], aus["hinweise"]
+
+
+def _ausfuehren(befehl: list[str], eingabe: bytes) -> subprocess.CompletedProcess[str]:
+    """Wie `subprocess.run(..., capture_output=True, timeout=PDF_ZEITLIMIT)`,
+    aber stderr wird WAEHREND des Laufs gelesen (seit 3.0.0-test.19): dort
+    meldet der Leser seine Seiten (`fortschritt.MARKE`), und der Dienst reicht
+    sie an den Balken weiter. Alles andere auf stderr bleibt, wie vorher, fuer
+    das Protokoll. Drei Faeden, damit keine Leitung voll laeuft und haengt."""
+    weiter = fortschritt.bruecke()
+    p = subprocess.Popen(befehl, stdin=subprocess.PIPE,  # noqa: S603 (wie oben)
+                         stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    rest: list[str] = []
+
+    def fehlerkanal() -> None:
+        if p.stderr is None:
+            return
+        for roh in p.stderr:
+            zeile = roh.decode("utf-8", errors="replace")
+            if zeile.startswith(fortschritt.MARKE):
+                if weiter is not None:
+                    weiter(zeile[len(fortschritt.MARKE):])
+            else:
+                rest.append(zeile)
+
+    def schreiben() -> None:
+        if p.stdin is None:
+            return
+        try:
+            p.stdin.write(eingabe)
+            p.stdin.close()
+        except OSError:
+            pass        # der Leser ist schon weg; sein Ende sagt warum
+
+    faeden = [threading.Thread(target=fehlerkanal, daemon=True),
+              threading.Thread(target=schreiben, daemon=True)]
+    for f in faeden:
+        f.start()
+    abgelaufen = threading.Event()
+
+    def abbrechen() -> None:
+        abgelaufen.set()
+        p.kill()
+    uhr = threading.Timer(PDF_ZEITLIMIT, abbrechen)
+    uhr.start()
+    try:
+        aus = p.stdout.read() if p.stdout is not None else b""
+        p.wait()
+    finally:
+        uhr.cancel()
+    for f in faeden:
+        f.join(timeout=5)
+    if abgelaufen.is_set():
+        raise subprocess.TimeoutExpired(befehl, PDF_ZEITLIMIT)
+    return subprocess.CompletedProcess(befehl, p.returncode,
+                                       aus.decode("utf-8", errors="replace"),
+                                       "".join(rest))
+
+
+def _prozess(art: str, pfad: Path | bytes) -> dict[str, Any]:
+    """Der Lauf im eigenen Prozess; das Ergebnis als Objekt."""
     roh = pfad if isinstance(pfad, bytes) else None
     try:
-        fertig = subprocess.run(  # noqa: S603 (eigener Interpreter, feste Argumente)
-            _leser_befehl(art, "-" if isinstance(pfad, bytes) else pfad),
-            capture_output=True, timeout=PDF_ZEITLIMIT,
-            input=roh if roh is not None else b"")
+        lauf = _ausfuehren(_leser_befehl(art, "-" if isinstance(pfad, bytes) else pfad),
+                           roh if roh is not None else b"")
     except subprocess.TimeoutExpired:
         raise Abbruch(
             f"Datei nach {PDF_ZEITLIMIT} s nicht gelesen. Ein beschaedigter oder "
             f"praeparierter Inhalt haelt den Leser fest.",
             schluessel="leser_zeit", sekunden=PDF_ZEITLIMIT)
-    lauf = subprocess.CompletedProcess(
-        fertig.args, fertig.returncode,
-        fertig.stdout.decode("utf-8", errors="replace"),
-        fertig.stderr.decode("utf-8", errors="replace"))
     zeile = next((z for z in reversed(lauf.stdout.splitlines())
                   if z.startswith(LESER_MARKE)), None)
     if zeile is None:
         # Abgestuerzt, etwa an der Speichergrenze. Der Grund steht in
         # stderr, und der geht ins Protokoll, nicht in die Antwort.
-        print(f"Leser ({art}) ohne Ergebnis (Rueckgabe {lauf.returncode}): "
-              f"{lauf.stderr[-500:]}", file=sys.stderr, flush=True)
+        # Nur die ART des Fehlers, nie seine Meldung: die letzte Zeile eines
+        # Fehlerberichts ist «ValueError: …», und hinter dem Doppelpunkt kann
+        # ein Stueck des gelesenen Textes stehen (T-API-47).
+        print(f"Leser ({art}) ohne Ergebnis (Rueckgabe {lauf.returncode}, "
+              f"{fehlerart(lauf.stderr)})", file=sys.stderr, flush=True)
         raise Abbruch("Die Datei liess sich nicht lesen: der Leser brach ab "
                       "(zu gross oder beschaedigt)", schluessel="leser_abgebrochen")
     aus = json.loads(zeile[len(LESER_MARKE):])
@@ -137,7 +416,7 @@ def _im_prozess(art: str, pfad: Path | bytes) -> tuple[str, list[Hinweis]]:
         raise Abbruch(text, schluessel=schluessel, **werte)
     if "fehler" in aus:
         raise ValueError(aus["fehler"])
-    return aus["text"], aus["hinweise"]
+    return aus
 
 
 def _pdf_lesen(pfad: Path | bytes) -> tuple[str, list[Hinweis]]:
@@ -159,6 +438,8 @@ def _pdf_lesen(pfad: Path | bytes) -> tuple[str, list[Hinweis]]:
     hinweise: list[Hinweis] = []
     seiten = []
     bildseiten: list[int] = []
+    erkannt: list[int] = []
+    bildtext: list[int] = []
     notizen = 0
     links = 0
     anhaenge = 0
@@ -166,9 +447,16 @@ def _pdf_lesen(pfad: Path | bytes) -> tuple[str, list[Hinweis]]:
     try:
         with pymupdf.open(stream=sauber, filetype="pdf") as dok:
             pdf_pruefen(dok)
+            gelesen = fortschritt.seiten(dok.page_count)
             for n, seite in enumerate(dok, 1):
-                inhalt = seite.get_text()
+                # Gescannte Seiten liest die Texterkennung (seit 3.0.0), mit
+                # derselben Funktion wie das Schwaerzen (`ocr.seitentext`).
+                inhalt, textseite, art = ocr.seitentext(seite)
                 seiten.append(inhalt)
+                if art == ocr.SCAN:
+                    erkannt.append(n)
+                elif art == ocr.BILDER:
+                    bildtext.append(n)
                 # Eine Seite ohne Text, aber mit Bild, ist meist ein Scan.
                 # Der Hinweis «kein Text» kam nur, wenn das GANZE PDF leer
                 # war; ein Deckblatt mit Text verdeckte drei gescannte Seiten.
@@ -184,8 +472,9 @@ def _pdf_lesen(pfad: Path | bytes) -> tuple[str, list[Hinweis]]:
                 bedeckt = sum((b["bbox"][2] - b["bbox"][0]) * (b["bbox"][3] - b["bbox"][1])
                               for b in bilder)
                 wenig = len(inhalt.strip())
-                if (bilder and (wenig == 0 or (wenig < 300 and bedeckt > flaeche / 2))) \
-                        or (wenig == 0 and len(seite.get_drawings()) > 20):
+                if textseite is None and (
+                        (bilder and (wenig == 0 or (wenig < 300 and bedeckt > flaeche / 2)))
+                        or (wenig == 0 and len(seite.get_drawings()) > 20)):
                     bildseiten.append(n)
                 # Haftnotizen und Dateianhaenge stehen nicht im Text.
                 for a in seite.annots() or ():
@@ -194,6 +483,7 @@ def _pdf_lesen(pfad: Path | bytes) -> tuple[str, list[Hinweis]]:
                             or a.info.get("title"):
                         notizen += 1
                 links += sum(1 for l in seite.get_links() if l.get("uri"))
+                gelesen(n)
             anhaenge = dok.embfile_count()
             metadaten = sorted(k for k in ("author", "title", "subject",
                                            "keywords", "creator")
@@ -212,6 +502,19 @@ def _pdf_lesen(pfad: Path | bytes) -> tuple[str, list[Hinweis]]:
         raise
     text = "\n\n".join(seiten)
 
+    if erkannt:
+        hinweise.append(hinweis(
+            "pdf_erkannt",
+            f"{len(erkannt)} gescannte Seite(n) mit Texterkennung gelesen: "
+            f"{', '.join(map(str, erkannt))}. Falsch erkannte Zeichen findet "
+            f"der Filter nicht; bitte den Text in 01 ansehen.",
+            anzahl=len(erkannt), seiten=", ".join(map(str, erkannt))))
+    if bildtext:
+        hinweise.append(hinweis(
+            "pdf_bildtext",
+            f"Text in Bildern auf Seite(n) {', '.join(map(str, bildtext))} mit "
+            f"Texterkennung gelesen; er steht am Ende der Seite.",
+            seiten=", ".join(map(str, bildtext))))
     if text.strip() and bildseiten:
         hinweise.append(hinweis(
             "pdf_bildseiten",
@@ -251,5 +554,6 @@ def _pdf_lesen(pfad: Path | bytes) -> tuple[str, list[Hinweis]]:
 
 
 if (__name__ == "__main__" and len(sys.argv) == 4
-        and sys.argv[1] == LESER_SCHALTER and sys.argv[2] in LESER_ARTEN):
+        and sys.argv[1] == LESER_SCHALTER
+        and sys.argv[2] in LESER_ARTEN + MASKE_ARTEN):
     raise SystemExit(lese_kind(sys.argv[2], sys.argv[3]))

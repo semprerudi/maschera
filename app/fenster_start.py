@@ -486,7 +486,7 @@ START_SAETZE = {
         "erster": "Il primo avvio richiede un po’ più di tempo.",
         "w_titel": "Benvenuto",
         "w_text": "MASCHERA sostituisce i dati personali di un testo con "
-                  "segnaposto, così può darlo a uno strumento di IA "
+                  "segnaposto, così si può darlo a uno strumento di IA "
                   "senza rivelarli. Poi MASCHERA ripristina i valori "
                   "nella risposta.",
         "w_sprache": "Lingua",
@@ -522,11 +522,11 @@ START_SAETZE = {
         "m_f_nur_https":
             "L’indirizzo nel manifesto non è https. Non viene scaricato nulla.",
         "m_f_gegenstelle":
-            "Il server remoto ha un problema (HTTP {code}), non Lei. Riprovi più tardi.",
+            "Il server remoto ha un problema (HTTP {code}), non questo dispositivo. Riprovare più tardi.",
         "m_f_http":
             "Risposta inattesa (HTTP {code}).",
         "m_f_keine_verbindung":
-            "Nessuna connessione. Controlli la rete e riprovi.",
+            "Nessuna connessione. Controllare la rete e riprovare.",
         "m_f_nicht_schreibbar":
             "Impossibile scrivere {datei}: disco pieno o mancano i permessi di scrittura?",
         "m_f_unvollstaendig":
@@ -602,7 +602,7 @@ def start_sprache() -> str:
         return "de"
 
 
-def startseite(schritt: str = "s_laden", modell: dict | None = None) -> str:
+def startseite(schritt: str = "s_laden", modell: dict[str, Any] | None = None) -> str:
     """Die Startseite mit der echten Maske und der echten Fassung.
 
     `schritt` waehlt, was zu sehen ist — `s_laden` ist der gewoehnliche

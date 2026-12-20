@@ -40,6 +40,13 @@ verbessert hat. Vergleichbar ist nur die Tabelle je Dokument, und nur am
 selben Testset, wer eine Maildomain in einem Golddokument ersetzt, hat ein
 anderes Testset.
 
+**Gemessen wird der Weg des Produkts.** Seit 3.0.0 rechnen beide Messgeräte
+über `core/kette.py` `vorhersage()`: Modell, Muster, eigene Regeln, Schwellen und
+Propagation wie in der App, nur ohne das Straffen der Leerzeilen, weil die
+Goldspannen auf den Originaltext zeigen. Bis 2.9 lief die Messung über `merge()`
+allein, ohne Propagation; `--nur-merge` rechnet diesen Weg, damit ältere Zahlen
+nachprüfbar bleiben. Zahlen aus beiden Wegen sind nicht vergleichbar.
+
 **Ein kleines Testset löst wenig auf.** `tools/streuung.py` sagt, ob ein
 Unterschied grösser ist als das Rauschen zwischen Läufen.
 
@@ -55,6 +62,39 @@ schreibt nichts.
 ⚠️ Tags unter fünf Belegen werden weggelassen. Eine Schwelle auf einer
 einzigen Goldspanne ist geraten, nicht gemessen; die Belegzahl steht
 deshalb in jeder Zeile.
+
+### Vergleich mit anderen Werkzeugen (seit 3.0.0, S8)
+
+Dezember 2026, MASCHERA mit `ch-v71f` gegen Presidio (Standard, spaCy `*_lg`),
+GLiNER `urchade/gliner_multi_pii-v1` (Schwelle 0.5) und den OpenAI Privacy Filter
+(Bibliothek `opf`, Viterbi-Decoder), alle lokal auf der CPU. Gezählt wird ohne Rücksicht
+auf die Bezeichnung: eine Angabe ist geschützt, wenn jedes Zeichen ausser Leerraum
+verdeckt ist.
+
+| Angaben ganz oder teilweise lesbar | MASCHERA | GLiNER | Presidio | OpenAI |
+|---|---|---|---|---|
+| 40 Wikipedia-Biografien (533) | 0.8 % | 11.8 % | 17.1 % | 82.6 % |
+| 16 Alltagsdokumente (201) | 0.5 % | 21.4 % | 30.8 % | 12.9 % |
+| 300 synthetische Dokumente (2981) | 0.0 % | 6.8 % | 27.4 % | 14.8 % |
+| Zu viel verdeckt, Wikipedia | 32.4 % | 6.2 % | 4.8 % | 1.2 % |
+
+Regeln, vor dem Markieren festgelegt. **Muss verdeckt sein:** Personennamen und Teile
+davon, Daten mit Tag oder Monat, Gemeinden und Städte, Strassen, E-Mail, Telefon, AHV,
+IBAN, Organisationen. **Darf, muss nicht:** Jahreszahlen allein, Kantone, Länder,
+Regionen, Behörden als Amt, Berufe, Familienrollen, Uhrzeiten, Herkunftswörter. Die
+Zeile «zu viel verdeckt» zählt nur Zeichen ausserhalb beider Gruppen.
+
+Die synthetischen Dokumente stammen aus der Haltezone (Keim 99) und haben für MASCHERA
+einen Heimvorteil: die Satzvorlagen kennt das Modell aus dem Training. Der OpenAI-Filter
+lässt Personen des öffentlichen Lebens nach seiner Modellkarte absichtlich stehen; das
+erklärt die 82.6 % im Wikipedia-Satz. Die Regeln `orte_und_vornamen` und «Monat nach
+Zeitwort» (Kapitel 04) sind nach Fehlern auf dem Wikipedia-Satz entstanden; vorher blieben
+dort 1.5 % lesbar. Für MASCHERA ist dieser Satz damit kein unabhängiger Test mehr.
+
+Nachrechnen: Texte, Markierungen und Skripte liegen in `tools/vergleich/` (Wikipedia-Texte
+mit Quelle, Fassung und Lizenz CC BY-SA 4.0). `saetze.py <satz>` baut einen Satz samt
+Vorhersage von MASCHERA, `fremde.py laufen <satz> <werkzeug>` lässt ein fremdes Werkzeug
+laufen (eigene Umgebung), `fremde.py auswerten <satz>` druckt die Tabelle.
 
 ## Golddokumente: ein eigenes Testset anlegen
 

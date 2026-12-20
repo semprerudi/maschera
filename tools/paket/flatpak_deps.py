@@ -1,22 +1,24 @@
 #!/usr/bin/env python3
 """Aus einem pip-Aufloesungsbericht das Flatpak-Modul mit den Raedern bauen.
 
-    grep -oE '^[A-Za-z0-9_.-]+==[^ ]+' sperre/linux-appimage.txt \\
-        sperre/linux-torch.txt sperre/pdf.txt | cut -d: -f2 > /tmp/vorgabe.txt
-    flatpak --filesystem=/tmp --user --devel --share=network \\
+    set T (mktemp -d)
+    grep -oE '^[A-Za-z0-9_.-]+==[^ ]+' tools/paket/sperre/linux-appimage.txt \\
+        tools/paket/sperre/pdf.txt | cut -d: -f2 > $T/vorgabe.txt
+    cp tools/paket/requirements-flatpak.txt requirements-pdf.txt $T/
+    flatpak --filesystem=$T --user --devel --share=network \\
         --command=pip3 run org.kde.Sdk//6.11 \\
-        download --no-deps --index-url https://download.pytorch.org/whl/cpu \\
-        -c /tmp/vorgabe.txt torch -d /tmp/torch
-    flatpak --filesystem=/tmp --user --devel --share=network \\
-        --command=pip3 run org.kde.Sdk//6.11 \\
-        install --dry-run --ignore-installed --report /tmp/pip-report.json \\
-        -r requirements-flatpak.txt -c /tmp/vorgabe.txt /tmp/torch/torch-*.whl
-    flatpak --filesystem=/tmp --user --devel --share=network \\
+        install --dry-run --ignore-installed --report $T/pip-report.json \\
+        -r $T/requirements-flatpak.txt -c $T/vorgabe.txt
+    flatpak --filesystem=$T --user --devel --share=network \\
         --command=pip3 run org.kde.Sdk//6.11 \\
         install --dry-run --ignore-installed --no-deps \\
-        --report /tmp/pip-report-pdf.json -r ../../requirements-pdf.txt \\
-        -c /tmp/vorgabe.txt
-    python3 tools/paket/flatpak_deps.py /tmp/pip-report.json /tmp/pip-report-pdf.json
+        --report $T/pip-report-pdf.json -r $T/requirements-pdf.txt \\
+        -c $T/vorgabe.txt
+    python3 tools/paket/flatpak_deps.py $T/pip-report.json $T/pip-report-pdf.json
+
+Aus dem Projektstamm, in fish. Die Listen werden in einen eigenen Ordner
+KOPIERT: der Sandkasten sah den Projektordner auch mit `--filesystem` nicht,
+und pip meldete nur «Datei nicht gefunden» (17.12.2026).
 
 Die Vorgabe (`-c`) kommt aus den Sperrlisten der AppImage: das Flatpak traegt
 dieselben Fassungen wie die anderen Linux-Pakete (seit 2.9.0, O8-G4). Ohne sie
@@ -187,16 +189,19 @@ def main(*berichte: Path) -> int:
         print(f"  ⚠ selbst gehasht (PyPI kannte es nicht): "
               f"{', '.join(gehasht)}")
 
-    # ⚠️ DIE PRUEFUNG, DIE DAS MANIFEST VERLANGT. Ohne sie waere die
-    # CPU-Fassung eine Hoffnung: `2.14.0+cpu` sortiert heute hoeher als
-    # `2.14.0`, und das ist die Reihenfolge der Fassungen, keine Zusage.
-    cpu = [q for q in quellen if "%2Bcpu" in q["url"] or "+cpu" in q["url"]]
-    if not cpu:
-        print("\n⚠⚠ KEIN Rad mit +cpu. pip hat die CUDA-Fassung genommen;\n"
-              "   das waeren ueber 2 GB fuer eine Grafikkarte, die im\n"
-              "   Sandkasten nicht existiert. Siehe requirements-paket.txt.")
+    # ⚠️ Seit 3.0.0 OHNE torch (S12). Bis 2.x stand hier die Wache fuer die
+    # CPU-Fassung von torch; jetzt die umgekehrte: kommt torch oder
+    # transformers ueber eine Abhaengigkeit zurueck, waeren das wieder
+    # ueber 800 MB fuer nichts, und das Modell rechnete trotzdem ONNX.
+    namen = {e["metadata"]["name"].lower() for e in daten["install"]}
+    zurueck = sorted(namen & {"torch", "transformers"})
+    if zurueck:
+        print(f"\n⚠⚠ {', '.join(zurueck)} in der Aufloesung. Das Flatpak rechnet\n"
+              "   mit onnxruntime; wer zieht es nach?")
         return 1
-    print(f"  +cpu bestaetigt an {len(cpu)} Rad/Raedern")
+    if "onnxruntime" not in namen:
+        print("\n⚠⚠ onnxruntime fehlt in der Aufloesung.")
+        return 1
     return 0
 
 

@@ -81,3 +81,4 @@ __pycache__/
 # Von `tools/paket/bauen.fish` geschrieben: Fassung und Werte dieser
 # Maschine.
 tools/paket/.env
+

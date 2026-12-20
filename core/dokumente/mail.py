@@ -237,6 +237,12 @@ def _mail_teil(teil: Any, bloecke: list[str], hinweise: list[Hinweis], arten: se
                                 f"Anhang übersprungen: {name}", name=name))
         return
     text = _teil_text(teil, hinweise)
+    # Ein Klartext, der in Wahrheit eine HTML-Seite ist (Meldung 19.12.2026:
+    # eine Bestellbestaetigung mit `text/plain` im Kopf und `<!DOCTYPE html>`
+    # im Rumpf). Roh kamen 34 000 Zeichen Tags und Stilangaben in den Text,
+    # die Erkennung brauchte 30 s und hielt Attribute fuer Personendaten.
+    if typ == "text/plain" and _SIEHT_AUS_WIE_HTML.match(text):
+        typ = "text/html"
     if typ == "text/html":
         text = html_zu_text(text)
         arten.add("html")
@@ -252,6 +258,11 @@ def _mail_teil(teil: Any, bloecke: list[str], hinweise: list[Hinweis], arten: se
             f"Binärdaten und wurden weggelassen.", zeichen=weggelassen))
     if text.strip():
         bloecke.append(text)
+
+
+_SIEHT_AUS_WIE_HTML = re.compile(
+    r"\A\s*(?:<!--.*?-->\s*)*(?:<!doctype\s+html|<html[\s>]|<head[\s>]|<body[\s>])",
+    re.I | re.S)
 
 
 def mail_zu_text(nachricht: Message) -> tuple[str, list[Hinweis]]:

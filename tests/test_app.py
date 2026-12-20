@@ -321,7 +321,7 @@ check('id="lokalzeiger"' in seite2, "kein Lokalzeiger im Kopf")
 check(seite2.count("plakette online") == 0,
       f"{seite2.count('plakette online')} ONLINE-Plaketten — sie sind zum "
       f"Sendeknopf gewandert")
-check("spalte hinaus" in seite2, "Spalte 3 ist nicht abgesetzt")
+check("spalte spalte-03 hinaus" in seite2, "Spalte 3 ist nicht abgesetzt")
 check('id="onlinewarnung"' in seite2,
       "kein staendiger ONLINE-Hinweis am Sendeknopf")
 # ⚠️ Der Hinweis muss in ALLEN VIER Sprachen dastehen und den Dienst nennen.
@@ -739,9 +739,12 @@ _css22 = _re22.sub(r"/\*.*?\*/", "", (WURZEL / "app" / "static" /
 _erlaubt22 = {"var(--radius-md)", "var(--radius-karte)", "var(--radius-feld)",
               "var(--radius-pille)",
               "999px", "50%", "0"}
-_marke22 = _re22.search(r"--radius-md:\s*([^;]+);", _css22)
-check(_marke22 and _marke22.group(1).strip() == "4px",
-      "`--radius-md` ist nicht 4px — die Rundung der Feldknoepfe")
+# Seit 3.0.0-test.54 tragen alle vier Marken denselben Wert (Meldung
+# 19.12.2026: Karte 12px ueber einem Knopf mit 4px sah ungleich aus).
+for _n22 in ("md", "karte", "feld", "pille"):
+    _marke22 = _re22.search(rf"--radius-{_n22}:\s*([^;]+);", _css22)
+    check(_marke22 and _marke22.group(1).strip() == "6px",
+          f"`--radius-{_n22}` ist nicht 6px wie die anderen Rundungen")
 for _m in _re22.finditer(r"border(?:-[a-z]+)?-radius:\s*([^;]+);", _css22):
     for _teil in _m.group(1).split():
         check(_teil in _erlaubt22,

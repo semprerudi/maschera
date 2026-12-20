@@ -76,8 +76,7 @@ from flask import Flask, Request  # noqa: E402
 
 from core import user_rules, vorgaben  # noqa: E402
 from core.hinweise import Abbruch, hinweis  # noqa: E402
-from core.inference import filter_text  # noqa: E402
-from core.textform import absaetze_straffen  # noqa: E402
+from core import kette  # noqa: E402
 from packs import aktiv, load_pack  # noqa: E402,F401
 
 from core.dokumente import ALLE, lies  # noqa: E402,F401
@@ -87,6 +86,7 @@ from core.mitschreiber import Mitschreiber  # noqa: E402
 # aus `dienst_hilfen` werden hier weitergereicht: Werkzeuge und Pruefungen
 # finden sie in `serve` wie bisher.
 from app import dienst_einstellungen  # noqa: E402
+from app import dienst_meldung  # noqa: E402
 from app.antwortformen import Hinweis, MaskierAntwort, Spanne, Verworfen  # noqa: E402
 from app import dienst_maskieren  # noqa: E402
 from app import dienst_system  # noqa: E402
@@ -99,6 +99,7 @@ from app.dienst_hilfen import (FALSCH, LEERER_BEFUND, MAX_UPLOAD,  # noqa: E402,
 from typing import TYPE_CHECKING, Any  # noqa: E402
 
 if TYPE_CHECKING:
+    from core.inference import FilterResult
     from core.masking import Span
 
 # Die Versionsnummer der Anwendung, unabhaengig von der Modellfassung.
@@ -108,7 +109,7 @@ if TYPE_CHECKING:
 # hier heraus. `tests/test_fenster.py` Punkt 7 prueft, dass es bei dieser
 # einen Stelle bleibt. In einem Fehlerbericht sagt sie, welcher Stand
 # gemeint ist.
-VERSION = "2.9.2"
+VERSION = "3.0.0"
 
 
 class Zustand:
@@ -153,7 +154,31 @@ class Zustand:
             from core.inference import OnnxScorer
             # `Any`: der zweite Zweig nimmt einen TorchScorer, und der wird
             # erst dort importiert (torch ist schwer).
-            roh: Any = OnnxScorer(onnx, max_length)
+            from core import modell as _modell
+            from concurrent.futures import ThreadPoolExecutor
+            # Wie beim torch-Weg: die Pruefsummen laufen neben dem Laden, und
+            # eine Abweichung bricht den Start ab (seit 2.10.0, S12). Bis dahin
+            # startete das Intel-Mac-Paket ein ONNX-Modell ungeprueft.
+            # Gegen das Manifest des Programms, und alles ausser den
+            # grossen Gewichten VOR dem Laden (G6, 12.12.2026): Graph,
+            # Tokenizer und Pack sind klein und werden zuerst gelesen.
+            _m = _modell.manifest(pack_name)
+            _schaeden = _modell.pruefe_onnx_beim_start(Path(onnx), _m, "klein")
+            if _schaeden:
+                raise Abbruch(
+                    "ABBRUCH: Das Modell stimmt nicht mit seinen Pruefsummen "
+                    "ueberein: " + "; ".join(_schaeden),
+                    "modell_weicht_ab", teile="; ".join(_schaeden))
+            with ThreadPoolExecutor(max_workers=1) as _pool:
+                _pruefung = _pool.submit(_modell.pruefe_onnx_beim_start,
+                                         Path(onnx), _m, "gross")
+                roh: Any = OnnxScorer(onnx, max_length)
+                _schaeden = _pruefung.result()
+            if _schaeden:
+                raise Abbruch(
+                    "ABBRUCH: Das Modell stimmt nicht mit seinen Pruefsummen "
+                    "ueberein: " + "; ".join(_schaeden),
+                    "modell_weicht_ab", teile="; ".join(_schaeden))
             roh.check_contract(self.pack)
             self.scorer = Mitschreiber(roh)
             self.modellname = onnx
@@ -199,7 +224,7 @@ class Zustand:
         with self._standsperre:
             self._stand = {"aktiv": False, "schritt": 0, "von": 0, "phase": ""}
 
-    def stand(self) -> dict:
+    def stand(self) -> dict[str, Any]:
         with self._standsperre:
             return dict(self._stand)
 
@@ -214,7 +239,8 @@ class Zustand:
         abgewiesen, nicht still uebergangen (Gegenpruefung 8.12.2026, B2/B3).
         """
         zentral = list(self.vorgaben.regeln)
-        if not anwenden:
+        # Ausgeschaltet (`active: false`, seit 2.10.0) wie `regeln: false`.
+        if not anwenden or not user_rules.ist_aktiv(self.regeln_pfad):
             return zentral
         eigene = user_rules.lade(self.regeln_pfad, self.pack)
         user_rules.gegen_zentral(eigene, zentral)
@@ -226,22 +252,11 @@ class Zustand:
 
 
 def _durchlauf(z: Zustand, text: str, ohne: set[str], woerterbuch: bool,
-               regelsatz: list, hinweise: list[Hinweis]) -> MaskierAntwort:
+               regelsatz: list[Any], hinweise: list[Hinweis]) -> MaskierAntwort:
     """Ein Dokument durch die Kette. Erwartet, dass `z.sperre` gehalten wird."""
-    # Leerzeilen zusammenfassen, bevor gerechnet wird: alle Positionen der
-    # Antwort beziehen sich auf diesen Text, und er geht als `original` zurueck
-    # (seit 2.7.0, Rueckmeldung 2.12.2026).
-    text = absaetze_straffen(text)
-    plaetze = {t.tag: t.placeholder for t in z.pack.get_tags()}
-    plaetze.update({r.tag: r.platzhalter for r in regelsatz})
-    actions = dict(z.pack.get_actions())
-    actions.update({r.tag: "mask" for r in regelsatz})
-    for tag in ohne:
-        actions[tag] = "tag_only"
-    budgets = {t.tag: t.budget for t in z.pack.get_tags()}
-    bspd = {t.tag: t.bspd for t in z.pack.get_tags()}
-    _STUFE_EINS = {t.tag: t.stage for t in z.pack.get_tags()}
-    schwellen = z.pack.get_thresholds()
+    # Aktionen, Straffung und Schwellen kommen aus `core/kette.py`, derselben
+    # Stelle wie fuer die Werkzeuge (seit 2.10.0, O8-G2).
+    actions = kette.aktionen(z.pack, regelsatz, ohne)
 
     if z.scorer is not None:
         z.scorer.werte.clear()
@@ -261,14 +276,12 @@ def _durchlauf(z: Zustand, text: str, ohne: set[str], woerterbuch: bool,
             nr, von, "modell" if nr < von else "maskieren")
     t0 = time.monotonic()
     try:
-        ergebnis = filter_text(
-            text, z.pack, z.scorer,
-            propagate=True,
-            thresholds=schwellen,
-            excluded=ohne,
-            mapping_enabled=woerterbuch,
-            rules=regelsatz,
-        )
+        # Leerzeilen werden darin zusammengefasst: alle Positionen der Antwort
+        # beziehen sich auf den gestrafften Text, und er geht als `original`
+        # zurueck (seit 2.7.0, Rueckmeldung 2.12.2026).
+        text, ergebnis = kette.maskiere(
+            text, z.pack, z.scorer, ohne=ohne, regelsatz=regelsatz,
+            woerterbuch=woerterbuch)
     finally:
         # In `finally`: bricht die Kette ab, bliebe die Anzeige sonst ewig
         # «laeuft» stehen.
@@ -276,6 +289,20 @@ def _durchlauf(z: Zustand, text: str, ohne: set[str], woerterbuch: bool,
             roh.melde = None
         z.stand_aus()
     dauer_ms = int((time.monotonic() - t0) * 1000)
+    return _antwort(z, text, ergebnis, regelsatz, actions, dauer_ms, hinweise)
+
+
+def _antwort(z: Zustand, text: str, ergebnis: FilterResult, regelsatz: list[Any],
+             actions: dict[str, str], dauer_ms: int,
+             hinweise: list[Hinweis]) -> MaskierAntwort:
+    """Das Ergebnis der Kette in der Form des API-Vertrags: Spannen mit
+    Platzhalter, Herkunft und Zeile, Verworfenes, Kennzahlen. Aus `_durchlauf`
+    herausgeloest (seit 2.10.0, O8-G1): dort wird gerechnet, hier geformt."""
+    plaetze = {t.tag: t.placeholder for t in z.pack.get_tags()}
+    plaetze.update({r.tag: r.platzhalter for r in regelsatz})
+    budgets = {t.tag: t.budget for t in z.pack.get_tags()}
+    bspd = {t.tag: t.bspd for t in z.pack.get_tags()}
+    _STUFE_EINS = {t.tag: t.stage for t in z.pack.get_tags()}
     # Die Aufloesung des Vertrauens steht bei `Mitschreiber.vertrauen_zu` in
     # `core/mitschreiber.py`, dort, wo die Werte abgelegt werden — eine
     # Stelle fuer Oberflaeche und Kommandozeile. Nicht hierher kopieren.
@@ -409,6 +436,8 @@ def baue(z: Zustand) -> Flask:
     dienst_system.registriere(app, z, VERSION)
     dienst_maskieren.registriere(app, z, _durchlauf)
     dienst_einstellungen.registriere(app, z)
+    # Nur auf der Teststufe mit Meldefach (seit 3.0.0-test.24); sonst 404.
+    dienst_meldung.registriere(app, z, VERSION)
     return app
 
 

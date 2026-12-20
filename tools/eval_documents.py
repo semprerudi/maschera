@@ -59,6 +59,7 @@ HIER = Path(__file__).resolve().parent
 sys.path.insert(0, str(HIER.parent))
 sys.path.insert(0, str(HIER))
 
+from core import kette  # noqa: E402
 from core import pfade  # noqa: E402
 from core import user_rules  # noqa: E402
 from core import vorlieben  # noqa: E402
@@ -295,9 +296,7 @@ def lecks_ohne_wert(cases, meta, pack, ohne=None) -> int:
     im Bericht steht. Dieselbe Leckdefinition wie `core/evaluate.py`:
     zeichengenau, nur maskierende Vorhersagen decken.
     """
-    actions = dict(pack.get_actions())
-    for tag in (ohne or ()):
-        actions[tag] = "tag_only"
+    actions = kette.aktionen(pack, ohne=ohne or ())
     zahl = 0
     print(f"{'Dokument':<18} {'Tag':<12} {'Start':>6} {'Ende':>6} "
           f"{'offen':>7}  Vorhersagen dort (Tag, rel. Anfang..Ende)")
@@ -349,6 +348,8 @@ def main() -> int:
     ap.add_argument("--regeln", default=None,
                     help="eigene Regeln, Vorgabe ~/.config/maschera/regeln.yaml")
     ap.add_argument("--max-length", type=int, default=512)
+    ap.add_argument("--nur-merge", action="store_true",
+                    help="Messweg bis 2.10.0: merge ohne Propagation")
     ap.add_argument("--zeige", type=int, default=0,
                     help="so viele maskierte Dokumente ausgeben")
     ap.add_argument("--auch-ungeprueft", action="store_true",
@@ -411,9 +412,10 @@ def main() -> int:
 
     cases, meta, benutzt = [], [], []
     for text, gold, m in dokumente:
-        model_spans = scorer.score(text) if scorer else []
-        pred, _ = merge(text, model_spans, pack,
-                        user_spans=user_rules.erkenne(text, regeln))
+        # Seit 2.10.0 der Weg des Produkts (mit Propagation), siehe
+        # `core/kette.py`; `--nur-merge` rechnet den alten.
+        pred = kette.vorhersage(text, pack, scorer, regeln,
+                                nur_merge=args.nur_merge)
         cases.append((text, gold, pred))
         meta.append(m)
         benutzt.append(f"{m[0]} [{m[1]}/{m[2]}]")

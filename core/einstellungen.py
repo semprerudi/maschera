@@ -14,12 +14,20 @@ Befehl. Kein Dokumentinhalt, kein Woerterbuch, kein Protokoll.
 API-Schluessel: MASCHERA sendet nichts selbst (`/api/senden` gibt es
 nicht), und ein Schluessel laege sonst im Klartext auf der Platte, ohne
 etwas zu bewirken.
+
+Die eine Ausnahme ist der EIGENE Zugangsschluessel der Schnittstelle fuer
+andere Programme (`/v1`, seit 2.10.0, S11), und auch er liegt nicht im
+Klartext da: gespeichert wird nur sein sha256 (`schnittstelle_hash`). Der
+Schluessel selbst wird beim Einschalten einmal angezeigt und nie wieder.
 """
 from __future__ import annotations
 
 from typing import Any
 
+import hashlib
+import hmac
 import json
+import secrets
 from pathlib import Path
 import re
 
@@ -137,6 +145,13 @@ VORGABE = {
     "fenstermodus": "widget",
     "thema": "automatisch",
     "marken": [],
+    # Die heruntergeladene Datei mit Tags (Platzhalter im schwarzen Block)
+    # oder echt geschwaerzt (seit 3.0.0). Gemerkt, Entscheid 12.12.2026.
+    "dokument_tags": True,
+    # Schnittstelle fuer andere Programme (seit 2.10.0, S11): aus, bis der
+    # Anwender sie einschaltet. Nur der Fingerabdruck des Schluessels.
+    "schnittstelle_an": False,
+    "schnittstelle_hash": None,
     # Alphabetisch nach Name. Gewaehlt ist trotzdem `dienst` (oben): Claude.
     # Mistral fehlte bis 1.0.2 hier, obwohl die Oberflaeche es kennt — die Liste
     # kommt vom Server, und der kannte vier.
@@ -151,6 +166,13 @@ VORGABE = {
          "url": "https://chat.mistral.ai/chat"},
     ],
 }
+
+
+# Felder mit eigenem Weg (seit 2.10.0, S11): nur `schnittstelle_einschalten`
+# und `schnittstelle_ausschalten` aendern sie. `speichere` laesst sie stehen,
+# was immer der Aufrufer schickt, und die Oberflaeche schickt sie nicht mit
+# (`tests/test_api.py` Punkt 20 nimmt genau diese aus).
+EIGENER_WEG = ("schnittstelle_an", "schnittstelle_hash")
 
 
 class Abgelehnt(hinweise.Abgelehnt):
@@ -310,6 +332,24 @@ def pruefe(roh: Any) -> dict[str, Any]:
 
     dienste = _dienste(roh.get("dienste", VORGABE["dienste"]))
 
+    tags = roh.get("dokument_tags", VORGABE["dokument_tags"])
+    if not isinstance(tags, bool):
+        raise Abgelehnt("Feld `dokument_tags` ist kein Wahrheitswert.",
+                        schluessel="dokument_tags_kein_wahrheitswert")
+
+    an = roh.get("schnittstelle_an", VORGABE["schnittstelle_an"])
+    if not isinstance(an, bool):
+        raise Abgelehnt("Feld `schnittstelle_an` ist kein Wahrheitswert.",
+                        schluessel="schnittstelle_kein_wahrheitswert")
+    fingerabdruck = roh.get("schnittstelle_hash", VORGABE["schnittstelle_hash"])
+    if fingerabdruck is not None and not (
+            isinstance(fingerabdruck, str)
+            and re.fullmatch(r"[0-9a-f]{64}", fingerabdruck)):
+        raise Abgelehnt("Feld `schnittstelle_hash` ist kein sha256.",
+                        schluessel="schnittstelle_hash_ungueltig")
+    # Ohne Schluessel ist die Schnittstelle nicht an, was immer die Datei sagt.
+    an = an and fingerabdruck is not None
+
     # ⚠️ Der zuletzt gewaehlte Dienst muss es noch geben. Wer ihn geloescht
     # hat, bekommt den ersten — sonst zeigte der Sendeknopf einen Namen, zu
     # dem keine Adresse mehr gehoert, und der Klick ginge ins Leere.
@@ -330,7 +370,10 @@ def pruefe(roh: Any) -> dict[str, Any]:
         "fenstermodus": modus,
         "thema": thema,
         "marken": marken,
+        "dokument_tags": tags,
         "dienste": dienste,
+        "schnittstelle_an": an,
+        "schnittstelle_hash": fingerabdruck,
     }
 
 
@@ -369,6 +412,16 @@ def kaputt() -> bool:
 
 
 def speichere(roh: Any) -> dict[str, Any]:
+    # Die Schnittstelle wird nur ueber `schnittstelle_einschalten` und
+    # `schnittstelle_ausschalten` geaendert. Ein PUT der Oberflaeche, das die
+    # Felder nicht kennt oder mitschickt, laesst den gespeicherten Stand stehen.
+    if isinstance(roh, dict):
+        bisher = lade()
+        roh = {**roh, **{k: bisher[k] for k in EIGENER_WEG}}
+    return _schreibe(roh)
+
+
+def _schreibe(roh: Any) -> dict[str, Any]:
     sauber = pruefe(roh)
     # ⚠️ NUR BEIM SPEICHERN, nicht in `pruefe()`. Ohne Dienst weiss
     # «Kopieren und oeffnen» nicht, wohin (Issue #11: alle entfernt,
@@ -382,3 +435,32 @@ def speichere(roh: Any) -> dict[str, Any]:
     pfade.schreibe_privat(
         pfad(), json.dumps(sauber, ensure_ascii=False, indent=2) + "\n")
     return sauber
+
+
+# -- Schnittstelle fuer andere Programme (seit 2.10.0, S11) -----------------
+
+def _fingerabdruck(schluessel: str) -> str:
+    return hashlib.sha256(schluessel.encode()).hexdigest()
+
+
+def schnittstelle_einschalten() -> str:
+    """Einen neuen Schluessel erzeugen, seinen Fingerabdruck speichern und
+    ihn EINMAL zurueckgeben. Ein frueherer Schluessel gilt danach nicht mehr."""
+    schluessel = "msk_" + secrets.token_urlsafe(32)
+    _schreibe({**lade(), "schnittstelle_an": True,
+               "schnittstelle_hash": _fingerabdruck(schluessel)})
+    return schluessel
+
+
+def schnittstelle_ausschalten() -> None:
+    """Aus, und der Schluessel ist vergessen: ein spaeteres Einschalten
+    erzeugt einen neuen."""
+    _schreibe({**lade(), "schnittstelle_an": False, "schnittstelle_hash": None})
+
+
+def schnittstelle_erlaubt(schluessel: str) -> bool:
+    """Ist die Schnittstelle an und passt der Schluessel?"""
+    e = lade()
+    if not e["schnittstelle_an"] or not e["schnittstelle_hash"] or not schluessel:
+        return False
+    return hmac.compare_digest(_fingerabdruck(schluessel), e["schnittstelle_hash"])

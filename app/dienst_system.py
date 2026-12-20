@@ -10,6 +10,7 @@ import sys
 from flask import Flask, jsonify, request
 
 from core import neueste
+from app import dienst_meldung
 from app.dienst_antworten import ereignisse, fehler, merke
 from app.antwortformen import ZustandAntwort
 from app.dienst_hilfen import (MAX_UPLOAD, WIRTE_LOKAL, _hinweise_ohne_modell, kurzpfad, paketart, wirt_von)
@@ -60,6 +61,13 @@ def registriere(app: Flask, z: Zustand, VERSION: str) -> None:
             # Was die IT zentral festlegt (seit 2.9.0): die Oberflaeche sperrt
             # danach Klartext-Tags, die Update-Suche und die Dienste.
             "vorgaben": z.vorgaben.fuer_zustand(),
+            # Gibt es den Schalter «Schnittstelle fuer andere Programme»?
+            # Nur im Fenster (seit 2.10.0, S11); auf dem Server regelt der
+            # Anmelde-Proxy den Zugang zu `/v1/`.
+            "schnittstelle_schalter": bool(app.config.get("SITZUNG")),
+            # «Fehler melden» im Menue: nur auf der Teststufe mit Meldefach
+            # (seit 3.0.0-test.24, `app/dienst_meldung.py`).
+            "meldungen": dienst_meldung.fach(VERSION) is not None,
         }
         return jsonify(antwort)
 

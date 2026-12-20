@@ -15,17 +15,15 @@ Pruefung als uebersprungen (in der CI fehlen sie).
 """
 from __future__ import annotations
 
-import os
 import re
 import signal
-import socket
 import subprocess
 import sys
 import tempfile
-import time
 from pathlib import Path
 
 WURZEL = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(WURZEL / "tests"))
 
 try:
     from playwright.sync_api import Error as PwFehler
@@ -34,6 +32,8 @@ except ImportError:
     print("UEBERSPRUNGEN: Playwright nicht installiert (requirements-dev.txt).")
     raise SystemExit(0)
 
+from browser_dienst import dienst_starten
+
 failures: list[str] = []
 
 
@@ -41,32 +41,6 @@ def check(ok: bool, msg: str) -> None:
     if not ok:
         failures.append(msg)
         print(f"   FEHL {msg}")
-
-
-def _freier_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
-
-
-def dienst_starten(konf: str) -> tuple[subprocess.Popen, str]:
-    port = _freier_port()
-    env = {k: v for k, v in os.environ.items() if not k.startswith("MASCHERA_")}
-    env.update({"XDG_CONFIG_HOME": konf, "PYTHONUNBUFFERED": "1",
-                "CUDA_VISIBLE_DEVICES": ""})
-    p = subprocess.Popen([sys.executable, str(WURZEL / "app/oberflaeche.py"),
-                          "--ohne-modell", "--port", str(port)],
-                         cwd=WURZEL, env=env, stdout=subprocess.PIPE,
-                         stderr=subprocess.STDOUT, text=True)
-    ende = time.time() + 90
-    while time.time() < ende:
-        z = p.stdout.readline()
-        if not z:
-            break
-        if "http://" in z:
-            return p, f"http://127.0.0.1:{port}/"
-    p.kill()
-    raise SystemExit(f"Dienst kam nicht hoch:\n{p.stdout.read()[-800:]}")
 
 
 def bereit(seite) -> None:
@@ -242,22 +216,59 @@ with tempfile.TemporaryDirectory() as konf:
             if len(failures) == vor:
                 print("   OK   de, fr, it, en dunkel auf 375 px")
 
-            print("\n8. Lage am Bildschirm: Einpflegen links, Sendehinweis ganz lesbar")
+            print("\n8. Lage am Bildschirm: Einpflegen rechts, Sendehinweis ganz lesbar")
             # Bisher nur am CSS-Text geprueft (test_oberflaeche.js 34 und 50).
             # Hier die Wirkung: der Knopf steht am linken Rand seines Fusses,
             # und «Verlaesst dein Geraet» ist sichtbar und nicht abgeschnitten,
             # breit wie auf dem Handy, in allen vier Sprachen.
             vor = len(failures)
+            # 03 bis 05 stehen seit 3.0.0-test.37 in der Ansicht «Mit KI
+            # weiterarbeiten».
+            for s_ in (seite, handy):
+                s_.evaluate("() => ansichtWaehlen('ki')")
+                s_.wait_for_timeout(200)
             lage = seite.evaluate("""() => {
                 const k = document.getElementById('knopf-einpflegen04');
                 const f = k.parentElement, kr = k.getBoundingClientRect(),
                       fr = f.getBoundingClientRect(), fs = getComputedStyle(f);
-                return {abstand: kr.left - fr.left - parseFloat(fs.paddingLeft)
-                                 - parseFloat(fs.borderLeftWidth),
+                // Seit 18.12.2026 rechts, wie die Hauptknoepfe der anderen
+                // Fuesse; «Leeren» steht links.
+                return {abstand: fr.right - kr.right - parseFloat(fs.paddingRight)
+                                 - parseFloat(fs.borderRightWidth),
                         breite: kr.width};
             }""")
             check(lage["breite"] > 0 and abs(lage["abstand"]) <= 2,
-                  f"«Vokabular einpflegen» steht nicht links: {lage}")
+                  f"«Vokabular einpflegen» steht nicht rechts: {lage}")
+            # Zeichen und Wort: 8 px, nicht Zwischenraum UND Rand (Meldung
+            # 18.12.2026, «Neu» und «In Prompt» hatten 14 und 16). Gemessen
+            # an jedem Knopf mit Zeichen und Wort, breit und schmal.
+            # Ausnahmen mit Absicht schmal: «Beispiel» in der Ablage und
+            # «Neu» unter 01 (ausgeblendet).
+            for s_ in (seite, handy):
+                weit = s_.evaluate("""() => {
+                    const px = (v) => parseFloat(v) || 0, aus = [];
+                    for (const b of document.querySelectorAll('button.tat, a.tat')) {
+                        if (['knopf-beispiel', 'knopf-neu'].includes(b.id)) continue;
+                        const cs = getComputedStyle(b);
+                        // Was nicht dasteht, hat keinen Abstand (breit der
+                        // Splitknopf, seit 3.0.0-test.54 durch zwei ersetzt).
+                        if (cs.display === 'none') continue;
+                        const k = [...b.children].filter((c) =>
+                            ['svg', 'span'].includes(c.tagName.toLowerCase())
+                            && getComputedStyle(c).display !== 'none');
+                        const svg = k.find((c) => c.tagName.toLowerCase() === 'svg');
+                        const sp = k.find((c) => c.tagName === 'SPAN');
+                        if (!svg || !sp) continue;
+                        const gap = /flex|grid/.test(cs.display) ? px(cs.columnGap) : 0;
+                        const vorn = k.indexOf(svg) < k.indexOf(sp);
+                        const a = gap + (vorn
+                            ? px(getComputedStyle(svg).marginRight) + px(getComputedStyle(sp).marginLeft)
+                            : px(getComputedStyle(sp).marginRight) + px(getComputedStyle(svg).marginLeft));
+                        if (Math.abs(a - 8) > 0.5) aus.push((b.id || b.className) + ': ' + a);
+                    }
+                    return aus;
+                }""")
+                check(not weit, f"Zeichen und Wort nicht 8 px auseinander: {weit}")
             hinweis = """() => {
                 const t = document.getElementById('onlinewarnung-text');
                 const r = t.getBoundingClientRect();
@@ -275,7 +286,7 @@ with tempfile.TemporaryDirectory() as konf:
                           and not h["abgeschnitten"],
                           f"{name}, {sprache}: Sendehinweis nicht ganz lesbar: {h}")
             if len(failures) == vor:
-                print("   OK   Einpflegen links, Sendehinweis in vier Sprachen ganz lesbar")
+                print("   OK   Einpflegen rechts, Sendehinweis in vier Sprachen ganz lesbar")
             browser.close()
     finally:
         dienst.send_signal(signal.SIGINT)

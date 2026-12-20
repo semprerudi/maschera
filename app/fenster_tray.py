@@ -309,7 +309,7 @@ def neu_starten() -> None:
                              bool(getattr(sys, "frozen", False)),
                              os.environ.get("APPIMAGE"), os.getpid())
     print(f"MASCHERA: Neustart: {' '.join(befehl)}")
-    optionen: dict = {"stdin": subprocess.DEVNULL,
+    optionen: dict[str, Any] = {"stdin": subprocess.DEVNULL,
                       "stdout": subprocess.DEVNULL,
                       "stderr": subprocess.DEVNULL, "close_fds": True}
     if sys.platform.startswith("win"):

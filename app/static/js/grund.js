@@ -302,9 +302,15 @@ const z = {
   sprache: "de",
   // Filter im Vokabular (seit 2.0): «alle» oder eine Gruppe aus TAG_GRUPPEN.
   vokFilter: "alle",
+  // Offener Reiter in 02, untereinander (seit 3.0.0-test.27): «text» | «vok».
+  reiter: "text",
+  ansicht: "maske",       // «maske» oder «ki», seit 3.0.0-test.37
   bearbeiten: false,
   tray: true,
   fenstermodus: "widget",
+  // Schnittstelle fuer andere Programme (seit 2.10.0, S11), aus
+  // `/api/einstellungen`. Der Schluessel selbst steht nie in `z`.
+  schnittstelleAn: false,
   // «automatisch» und nicht «hell»: die Vorgabe UEBERLAESST die Wahl dem
   // System.
   thema: "automatisch",
@@ -318,6 +324,11 @@ const z = {
   diensteFest: false,     // Dienste von der IT vorgegeben (seit 2.9.0)
   tags: {},               // tag -> {bezeichnung, gruppe, bspd, …}
   orig: "",
+  // Die abgelegte Word-Datei und der Text, den sie beim Einlesen ergab
+  // (seit 3.0.0). Nur solange 01 genau diesen Text zeigt, wird die Datei
+  // direkt maskiert; wer den Text aendert, maskiert den Text.
+  datei: null,
+  dateiText: "",
   antwort: null,          // /api/anonymisieren
   laeuft: false,
   sendeUhr: null,
@@ -327,6 +338,15 @@ const z = {
   // Marken «schon gesehen» aus den Einstellungen; gelesen nur im eigenen
   // Fenster (siehe `markeGesetzt`).
   marken: [],
+  // Mit oder ohne Tags in der heruntergeladenen Datei (seit 3.0.0); gemerkt
+  // wie die Marken (`tagsMerken`).
+  dokumentTags: true,
+  // Der Ladedialog (seit 3.0.0-test.19): Abbruch, Grund, Zeitgrenze.
+  warteAbbruch: null,
+  warteGrund: null,
+  warteUhr: null,
+  warteArt: "",
+  warteMeldung: null,
   willkommenSeite: 0,
   anleitungSeite: 0,
   anleitungFaellig: false,
@@ -359,6 +379,7 @@ const z = {
   klartext: [],
   bspdTags: [],
   regelnYaml: "",
+  regelnAn: false,        // eigene Regeln eingeschaltet (seit 2.10.0)
   vokMeldung: null,
   // Die Meldung des Einstellungsdialogs — ein eigener Kanal, siehe meldeVok().
   einstMeldung: "",
@@ -415,7 +436,10 @@ function meldungText(text, schluessel, werte) {
   for (const [name, wert] of Object.entries(werte || {})) {
     fertig = fertig.split("{" + name + "}").join(String(wert));
   }
-  return fertig;
+  // Eine Klammer, deren Wert der Server nicht mitschickt, faellt weg (seit
+  // 3.0.0-test.24): «(FULLNAME_3, word/settings.xml)» steht nur, wo die
+  // Nachlese den Ort kennt.
+  return fertig.replace(/\s*\([^()]*\{[a-z_]+\}[^()]*\)/g, "");
 }
 
 // Der Warnungsteil einer Antwort, uebersetzt. Fehlt die Warnung, kommt
@@ -589,6 +613,114 @@ function el(tag, klasse, text) {
   return e;
 }
 
+// Eine Zeile im Meldungsbereich (`#fehler`), die weiss, wie ihr Satz entsteht.
+// Bis 2.10.0 stand dort der Satz in der Sprache des Augenblicks: wer eine
+// Datei auf Deutsch las und auf Franzoesisch umstellte, behielt «1
+// Tabellenblaetter, zeilenweise gelesen». `gib` liefert den Satz in der
+// aktuellen Sprache; `meldungenNeuSetzen()` ruft es beim Sprachwechsel.
+const MELDUNGSZEILEN = [];
+
+/* Seit 3.0.0-test.33 ist jede Meldung ein Banner (Meldung vom 17.12.2026):
+ * Zeichen vorne, Satz, X zum Schliessen. Drei Stufen, je hell hinterlegt:
+ * grau `info` (gelesen, gezaehlt), orange `warn` (ein Teil ist NICHT
+ * geprueft, ein leerer Befund, eine Datei, die es nicht gibt), rot `fehler`.
+ * Die Stufe eines Hinweises haengt an seinem Schluessel, nicht am Satz. */
+const WICHTIGE_HINWEISE = new Set([
+  "mail_tief", "mail_innen_unlesbar", "kodierung_gemischt",
+  "pdf_ohne_text", "pdf_bildseiten", "pdf_erkannt", "pdf_bildtext",
+  "bilder_gelesen", "nicht_gelesen_buero",
+  "docx_nicht_maskiert", "word_direkt_nicht", "docx_leer", "bild_erkannt",
+  "bild_ohne_text"]);
+
+/* Hinweise beim Lesen einer Datei (seit 3.0.0-test.54, Meldung 19.12.2026:
+ * nach einer PDF standen vier Banner da, drei davon mit «NICHT», und keiner
+ * sagte, was zu tun ist). Ein Banner nur, wo es etwas zu tun gibt.
+ *
+ * STILL: das Layout geht im Text verloren; die maskierte Datei behaelt es.
+ * RUHIG: Teile, die nicht im Text stehen, also nicht an die KI gehen, und die
+ * die maskierte Datei entfernt (PDF: `_aufraeumen` in `pdf_maske.py`, danach
+ * nachgelesen) oder mitmaskiert (Word: `docx_maske.lesetext` liest Kopf- und
+ * Fusszeilen, Kommentare, Fussnoten). Sie kommen zusammen in EINE graue Zeile.
+ * ⚠️ NICHT ruhig: `nicht_gelesen_buero`. In Excel, PowerPoint und
+ * OpenDocument ersetzt die Datei nur Werte, die im Text gefunden wurden; ein
+ * Name, der nur in einem ungelesenen Teil steht, bliebe stehen. */
+const STILLE_HINWEISE = new Set(["pdf_seiten"]);
+const RUHIGE_HINWEISE = {
+  pdf_links: ["r_links"], pdf_metadaten: ["r_angaben"],
+  pdf_anhaenge: ["r_anhaenge"], pdf_notizen: ["r_notizen"],
+  nicht_gelesen: null,   // die Teile kommen vom Server (`werte.teile`)
+};
+
+function istRuhig(h) {
+  return Object.prototype.hasOwnProperty.call(RUHIGE_HINWEISE, hinweisSchluessel(h));
+}
+
+function ruhigSatz(ruhig) {
+  const tab = t().hinweise || {};
+  const teile = [];
+  for (const h of ruhig) {
+    const namen = RUHIGE_HINWEISE[hinweisSchluessel(h)] || ((h.werte || {}).teile || []);
+    for (const n of namen) {
+      const wort = tab[n] || n;
+      if (!teile.includes(wort)) teile.push(wort);
+    }
+  }
+  return (tab.nicht_uebernommen || "").split("{teile}").join(teile.join(", "));
+}
+
+/* Die Hinweise des Lesers in den Meldungsbereich. `weg(h)` laesst einzelne
+ * aus (die Doppelung mit einer Fehlerzeile). */
+function leseHinweiseZeigen(liste, weg) {
+  const ruhig = [];
+  for (const h of (liste || [])) {
+    if (weg && weg(h)) continue;
+    if (STILLE_HINWEISE.has(hinweisSchluessel(h))) continue;
+    if (istRuhig(h)) { ruhig.push(h); continue; }
+    $("fehler").append(meldungsZeile("hinweis", () => hinweisText(h), hinweisStufe(h)));
+  }
+  if (ruhig.length) {
+    $("fehler").append(meldungsZeile("hinweis", () => ruhigSatz(ruhig), "info"));
+  }
+}
+
+function hinweisStufe(h) {
+  return WICHTIGE_HINWEISE.has(hinweisSchluessel(h)) ? "warn" : "info";
+}
+
+const BANNER_ZEICHEN = {
+  info: ["M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z", "M12 16v-4", "M12 8h.01"],
+  warn: ["M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z", "M12 16v-4", "M12 8h.01"],
+  fehler: ["M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z",
+           "M12 9v4", "M12 17h.01"],
+  zu: ["M18 6 6 18", "M6 6l12 12"],
+};
+
+function meldungsZeile(klasse, gib, stufe) {
+  const art = stufe || (/fehler-text/.test(klasse) ? "fehler" : "info");
+  const banner = el("div", "banner banner-" + art + " " + klasse);
+  banner.setAttribute("role", art === "fehler" ? "alert" : "status");
+  const satz = el("p", "banner-text", gib());
+  const zu = el("button", "banner-zu");
+  zu.type = "button";
+  zu.setAttribute("aria-label", t().schliessen);
+  zu.append(zeichenSinnbild("zu", BANNER_ZEICHEN));
+  zu.addEventListener("click", () => banner.remove());
+  banner.append(zeichenSinnbild(art, BANNER_ZEICHEN), satz, zu);
+  // Abgehaengte Zeilen fallen heraus; die Attrappe der Pruefung kennt
+  // `isConnected` nicht und behaelt alle.
+  for (let i = MELDUNGSZEILEN.length - 1; i >= 0; i--) {
+    if (MELDUNGSZEILEN[i][2].isConnected === false) MELDUNGSZEILEN.splice(i, 1);
+  }
+  MELDUNGSZEILEN.push([satz, gib, banner, zu]);
+  return banner;
+}
+function meldungenNeuSetzen() {
+  for (const [satz, gib, , zu] of MELDUNGSZEILEN) {
+    satz.textContent = gib();
+    zu.setAttribute("aria-label", t().schliessen);
+  }
+}
+
 /* --- Serverzugriff ------------------------------------------------------ */
 
 async function holeZustand() {
@@ -603,8 +735,9 @@ async function holeTags(sprache) {
   return a.json();
 }
 
-async function maskiere(text) {
+async function maskiere(text, signal) {
   const a = await fetch("/api/anonymisieren", {
+    signal: signal,
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ text: text, woerterbuch: true,
@@ -615,16 +748,75 @@ async function maskiere(text) {
   return d;
 }
 
+// Word direkt (seit 3.0.0): dieselbe Kette, aber ueber die ganze Datei
+// (Kopfzeilen, Kommentare …), damit das Woerterbuch auch dort gilt. Die Antwort
+// zeigt den Koerper, derselbe Text wie nach dem Einlesen.
+async function maskiereWord(datei, signal) {
+  const f = new FormData();
+  f.append("datei", datei);
+  f.append("als", "docx");
+  f.append("woerterbuch", "true");
+  f.append("regeln", "true");
+  const a = await fetch("/api/anonymisieren", { method: "POST", body: f, signal: signal });
+  const d = await a.json().catch(() => ({}));
+  if (!a.ok) throw serverFehler(d, a.status);
+  return d;
+}
+
+// Das maskierte Dokument (Word maskiert, PDF geschwaerzt), gebaut aus dem
+// Woerterbuch, wie es JETZT ist: Masken, die in 02 von Hand geaendert
+// wurden, gelten auch in der Datei.
+async function holeDokument(datei, woerterbuch, tags, signal) {
+  const f = new FormData();
+  f.append("datei", datei);
+  f.append("woerterbuch", JSON.stringify(woerterbuch || {}));
+  f.append("tags", tags === false ? "0" : "1");
+  const a = await fetch("/api/dokument", { method: "POST", body: f, signal: signal });
+  if (!a.ok) {
+    const d = await a.json().catch(() => ({}));
+    throw serverFehler(d, a.status);
+  }
+  // Der Name kommt vom Server (seit 3.0.0-test.22): wie die abgelegte Datei,
+  // maskiert, mit `_tags` oder `_black`. `filename*` traegt ihn in UTF-8.
+  const kopf = a.headers.get("Content-Disposition") || "";
+  const utf = /filename\*=UTF-8''([^;]+)/i.exec(kopf);
+  const einfach = /filename="?([^";]+)"?/i.exec(kopf);
+  let name = "";
+  try { name = utf ? decodeURIComponent(utf[1]) : einfach ? einfach[1] : ""; }
+  catch (e) { name = ""; }
+  // Was die Nachlese noch fand (seit 3.0.0-test.26): die Datei kommt
+  // trotzdem, und die Oberflaeche sagt, welcher Platzhalter wo stehen blieb.
+  let rest = [];
+  try { rest = JSON.parse(a.headers.get("X-Maschera-Rest") || "[]"); }
+  catch (e) { rest = []; }
+  if (!Array.isArray(rest)) rest = [];
+  return { blob: await a.blob(), name: name, rest: rest };
+}
+
+/* Der Satz zur Warnung: «TIME_2 (word/document.xml)», je Eintrag einer.
+ * Nur Platzhalter und Teil, wie der Server sie meldet; nie ein Wert. */
+function restSatz(rest) {
+  const stellen = rest.map((r) => {
+    const w = (r && r.werte) || {};
+    const ph = typeof w.platzhalter === "string" ? w.platzhalter : "";
+    const teil = typeof w.teil === "string" ? w.teil
+      : w.ort === "text" ? t().restOrtText : w.ort === "angaben" ? t().restOrtAngaben : "";
+    return ph && teil ? `${ph} (${teil})` : ph || teil;
+  }).filter(Boolean);
+  const liste = [...new Set(stellen)].join(", ");
+  return t().dokumentRest.replace("{stellen}", liste || t().dokumentRestOhneOrt);
+}
+
 // Eine Datei wird ueber `/api/lesen` gelesen, nicht ueber
 // `/api/anonymisieren`. Dessen Dateizweig bleibt — er steht im Vertrag, und
 // die Kommandozeile braucht ihn —, aber die Oberflaeche geht ihn nicht.
 
-async function liesDatei(datei) {
+async function liesDatei(datei, signal) {
   // Ein eigener Endpunkt, der NUR liest: ein Ablegen soll nicht die ganze
   // Kette fahren. Siehe die Begruendung an `/api/lesen` in `app/serve.py`.
   const f = new FormData();
   f.append("datei", datei);
-  const a = await fetch("/api/lesen", { method: "POST", body: f });
+  const a = await fetch("/api/lesen", { method: "POST", body: f, signal: signal });
   const d = await a.json().catch(() => ({}));
   if (!a.ok) {
     // Der Grund ist wichtiger als der Status: ein gescanntes PDF ohne
@@ -671,11 +863,11 @@ async function holeRegeln() {
   return a.json();
 }
 
-async function setzeRegeln(yaml) {
+async function setzeRegeln(yaml, an) {
   const a = await fetch("/api/regeln", {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ yaml: yaml }),
+    body: JSON.stringify({ yaml: yaml, an: an !== false }),
   });
   const d = await a.json().catch(() => ({}));
   if (!a.ok) throw serverFehler(d, a.status);

@@ -1,7 +1,14 @@
 #!/usr/bin/env fish
 # Sperrlisten mit Pruefsummen fuer jedes ausgelieferte Paket (G8, Ge12).
 #
-#     fish tools/paket/sperren.fish
+#     fish tools/paket/sperren.fish          # Fassungen behalten
+#     fish tools/paket/sperren.fish --hoch   # auf die neuesten hochstufen
+#
+# OHNE `--hoch` behaelt `uv pip compile` jede Fassung, die schon in der
+# Zieldatei steht, und loest nur neu auf, was sich in der Quelle geaendert
+# hat. Wer Dependabot-Fassungen oder eine Sicherheitsluecke uebernehmen
+# will, braucht `--hoch` (seit 17.12.2026: die woechentliche Wache nahm an,
+# das Skript stufe von selbst hoch, und es aenderte nichts).
 #
 # Die Listen `requirements-*.txt` sagen, was gebraucht wird, mit
 # Untergrenzen. Die Sperrlisten in `tools/paket/sperre/` sagen, was
@@ -19,17 +26,19 @@
 #   linux-paket.txt       requirements-paket.txt          Docker
 #   linux-appimage.txt    requirements-appimage.txt       AppImage
 #   linux-onnx.txt        requirements-onnx-export.txt    pakete.yml onnx-export
-#   linux-torch.txt       torch aus requirements-paket    die drei oben
+#   linux-torch.txt       torch aus requirements-onnx-export  ONNX-Export
 #   windows.txt           requirements-windows.txt        pakete.yml windows
-#   windows-torch.txt     torch aus requirements-windows  pakete.yml windows
 #   macos.txt             requirements-macos.txt          pakete.yml macos
 #   macos-intel.txt       requirements-macos-intel-bau    pakete.yml macos-intel
 #   macos-intel-numpy.txt numpy aus macos-intel.txt       pakete.yml macos-intel
 #   pdf.txt               requirements-pdf.txt            alle ausser Intel-Mac
 #   pdf-macos-intel.txt   requirements-pdf-macos-intel    pakete.yml macos-intel
+#   werkzeuge.txt         requirements-werkzeuge.txt      Workflows (uv, ruff)
+#   pruefen.txt           requirements-pruefen.txt        tests.yml, Job tests
 #
 # Getrennt aus drei Gruenden:
-#   torch kommt unter Linux und Windows allein vom CPU-Index, alles andere
+#   torch kommt (nur noch fuer den ONNX-Export unter Linux, seit 2.10.0
+#   rechnet kein Paket mehr damit) allein vom CPU-Index, alles andere
 #   nur von PyPI (Kopf von `requirements-paket.txt`, Dependency Confusion).
 #   Deshalb steht es dort in einer eigenen Liste und fehlt in den anderen.
 #   PyMuPDF wird ohne Abhaengigkeiten installiert (EN-033).
@@ -48,6 +57,9 @@ or exit 1
 
 set -l GRUND --python-version 3.13 --generate-hashes --no-header --quiet \
     --no-annotate --no-emit-package kernels
+if contains -- --hoch $argv
+    set -a GRUND --upgrade
+end
 set -l LINUX --python-platform x86_64-manylinux_2_34
 set -l WINDOWS --python-platform x86_64-pc-windows-msvc
 set -l MAC --python-platform aarch64-apple-darwin
@@ -85,38 +97,44 @@ end
 
 set -l OHNE_TORCH --torch-backend cpu --no-emit-package torch
 
-sperre linux-paket.txt tools/paket/requirements-paket.txt $GRUND $LINUX $OHNE_TORCH
-sperre linux-appimage.txt tools/paket/requirements-appimage.txt $GRUND $LINUX $OHNE_TORCH
+# ZUERST die Liste, mit der die Pruefungen laufen (`tests.yml`, Job tests),
+# dann jede ausgelieferte GEGEN sie (`-c`): ein Paket, das in beiden steht,
+# hat dieselbe Fassung. Ohne das stieg tokenizers am 17.12.2026 in allen
+# Paketen auf 1.0.0, die Pruefungen liefen weiter auf 0.23 (transformers
+# haelt es dort unten), und die Erkennung waere beim Start abgestuerzt:
+# 1.0 kennt `no_truncation()` nicht mehr. `test_fenster` Punkt 49.
 sperre linux-onnx.txt tools/paket/requirements-onnx-export.txt $GRUND $LINUX $OHNE_TORCH
-sperre windows.txt tools/paket/requirements-windows.txt $GRUND $WINDOWS $OHNE_TORCH
+set -l GEPRUEFT -c $ZIEL/linux-onnx.txt
+sperre linux-paket.txt tools/paket/requirements-paket.txt $GRUND $LINUX $OHNE_TORCH $GEPRUEFT
+sperre linux-appimage.txt tools/paket/requirements-appimage.txt $GRUND $LINUX $OHNE_TORCH $GEPRUEFT
+sperre windows.txt tools/paket/requirements-windows.txt $GRUND $WINDOWS $GEPRUEFT
 MACOSX_DEPLOYMENT_TARGET=14.0 sperre macos.txt tools/paket/requirements-macos.txt \
-    $GRUND $MAC
+    $GRUND $MAC $GEPRUEFT
 MACOSX_DEPLOYMENT_TARGET=13.4 sperre macos-intel.txt \
-    tools/paket/requirements-macos-intel-bau.txt $GRUND $MACINTEL
+    tools/paket/requirements-macos-intel-bau.txt $GRUND $MACINTEL $GEPRUEFT
 sperre pdf.txt requirements-pdf.txt $GRUND $LINUX --no-deps
 sperre pdf-macos-intel.txt tools/paket/requirements-pdf-macos-intel.txt \
     $GRUND $MACINTEL --no-deps
+sperre werkzeuge.txt tools/paket/requirements-werkzeuge.txt $GRUND $LINUX --no-deps
+# Gegen die Paketliste: dieselben Fassungen, wo sich beide treffen.
+sperre pruefen.txt tools/paket/requirements-pruefen.txt $GRUND $LINUX \
+    -c $ZIEL/linux-onnx.txt --no-emit-package torch
 
 # torch in genau der Fassung, die die Aufloesung gewaehlt hat; dafuer
 # einmal MIT torch aufloesen, nur fuer die Zeile.
 set -l TMP (mktemp -d)
-uv pip compile $STAMM/tools/paket/requirements-paket.txt $GRUND $LINUX \
+uv pip compile $STAMM/tools/paket/requirements-onnx-export.txt $GRUND $LINUX \
     --torch-backend cpu -o $TMP/linux.txt
-and uv pip compile $STAMM/tools/paket/requirements-windows.txt $GRUND $WINDOWS \
-    --torch-backend cpu -o $TMP/windows.txt
 or exit 1
 einzeln linux-torch.txt torch $TMP/linux.txt \
-    "der torch-Zeile von tools/paket/requirements-paket.txt" \
+    "der torch-Zeile von tools/paket/requirements-onnx-export.txt" \
     $GRUND $LINUX --torch-backend cpu
-einzeln windows-torch.txt torch $TMP/windows.txt \
-    "der torch-Zeile von tools/paket/requirements-windows.txt" \
-    $GRUND $WINDOWS --torch-backend cpu
 rm -rf $TMP
 MACOSX_DEPLOYMENT_TARGET=13.4 einzeln macos-intel-numpy.txt numpy \
     $ZIEL/macos-intel.txt "der numpy-Zeile von sperre/macos-intel.txt" \
     $GRUND $MACINTEL
 
-for f in linux-torch.txt windows-torch.txt
+for f in linux-torch.txt
     if not string match -q '*+cpu*' -- (string match -r '^torch==\S+' <$ZIEL/$f)
         echo "   HALT  torch ohne +cpu in $f"
         exit 1

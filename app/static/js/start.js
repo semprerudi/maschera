@@ -25,12 +25,17 @@ async function ladeTags() {
  * absichtlich untereinander und zaehlt nicht.
  */
 function fussEinpassen() {
+  // `--zeilen` (seit 3.0.0-test.19): ein Fuss, der gewollt zwei Zeilen hat
+  // (02 einspaltig), passt, solange es nicht mehr werden.
   const passt = (f) => {
     const kinder = [...f.children].filter((k) => k.offsetWidth > 0);
     if (!kinder.length) return true;
-    const oben = kinder[0].offsetTop;
-    return !kinder.some((k) => k.offsetTop > oben + 2)
-      && f.scrollWidth <= f.clientWidth + 1;
+    const zeilen = parseInt(getComputedStyle(f).getPropertyValue("--zeilen"), 10) || 1;
+    const oben = new Set();
+    for (const k of kinder) {
+      if (![...oben].some((o) => Math.abs(o - k.offsetTop) <= 2)) oben.add(k.offsetTop);
+    }
+    return oben.size <= zeilen && f.scrollWidth <= f.clientWidth + 1;
   };
   // Der Fuss des Vokabulars zaehlt mit (seit 2.5, Feedback 27.11.2026):
   // gestapelt traegt er drei Knoepfe, und die Zeile brach um. Wie lang die
@@ -42,18 +47,45 @@ function fussEinpassen() {
     if (getComputedStyle(f).flexDirection === "column") continue;
     if (passt(f)) continue;
     // Rangfolge (Feedback 21.10.2026): der Hauptknopf behaelt sein Wort am
-    // laengsten, dann Kopieren (Rang 2), dann Bearbeiten, Leeren und
-    // Herunterladen (3 und 4). Gekuerzt wird von hinten, Rang um Rang, und
+    // laengsten, dann Kopieren (Rang 2), dann Leeren und Herunterladen (3
+    // und 4). Bearbeiten (5) gibt sein Wort zuerst ab, der Knopf fuer das
+    // maskierte Dokument (1) zuletzt: er ist der Grund, eine Datei abzulegen
+    // (Rueckmeldung 12.12.2026). Gekuerzt wird von hinten, Rang um Rang, und
     // nach jedem Schritt neu gemessen.
     let fertig = false;
-    for (const rang of ["4", "3", "2"]) {
+    const gekuerzt = [];
+    for (const rang of ["5", "4", "3", "2", "1"]) {
       const diese = gerankt.filter((k) => k.dataset.rang === rang);
       if (!diese.length) continue;
       for (const k of diese) k.classList.add("kurz");
+      gekuerzt.push(diese);
       if (passt(f)) { fertig = true; break; }
+    }
+    // Zurueckgeben, was nichts gebracht hat (seit 3.0.0-test.20): in einem
+    // Fuss mit zwei Zeilen kuerzte die zweite Zeile auch die Knoepfe der
+    // ersten, die selbst Platz hatten. Vom wichtigsten Rang her versuchen.
+    if (fertig) {
+      for (const diese of gekuerzt.slice(0, -1).reverse()) {
+        for (const k of diese) k.classList.remove("kurz");
+        if (!passt(f)) for (const k of diese) k.classList.add("kurz");
+      }
     }
     if (!fertig) f.classList.add("eng");
   }
+  // Der Splitknopf schmal (Meldung 16.12.2026): ausgeschrieben
+  // («PowerPoint mit Tags»), und nur wenn das nicht in seine Haelfte passt,
+  // die Endung («PPTX geschwärzt»). Der ganze Satz steht im Tooltip.
+  const dokKurz = $("herunter-dokument-kurz");
+  const ersatz = dokKurz.getAttribute("data-ersatz");
+  if (ersatz) {
+    dokKurz.textContent = dokKurz.getAttribute("data-voll");
+    if (dokKurz.offsetWidth && dokKurz.scrollWidth > dokKurz.clientWidth + 1) {
+      dokKurz.textContent = ersatz;
+    }
+  }
+  // Was jetzt gekuerzt ist, bekommt seinen Tooltip; was wieder Platz hat,
+  // verliert ihn (seit 3.0.0-test.26).
+  knopfTitelSetzen();
 }
 let fussGeplant = false;
 function fussEinpassenBald() {
@@ -240,6 +272,33 @@ async function markeSetzen(name, an) {
   } catch (e) { /* kein Speicher: beim naechsten Start wieder */ }
 }
 
+/* Mit oder ohne Tags in der heruntergeladenen Datei (seit 3.0.0, Entscheid
+ * 12.12.2026: gemerkt). Wie die Marken: im eigenen Fenster in den
+ * Einstellungen (`dokument_tags`), im Browser im lokalen Speicher, damit sich
+ * die Nutzer eines Servers die Wahl nicht teilen.
+ */
+const TAGS_SPEICHER = "maschera.dokumentOhneTags";
+function tagsLesen() {
+  if (imEigenenFenster()) return;
+  try { z.dokumentTags = window.localStorage.getItem(TAGS_SPEICHER) !== "1"; }
+  catch (e) { /* kein Speicher: mit Tags */ }
+}
+async function tagsMerken(an) {
+  z.dokumentTags = !!an;
+  if (imEigenenFenster()) {
+    try {
+      const d = await holeEinstellungen();
+      d.dokument_tags = z.dokumentTags;
+      await setzeEinstellungen(d);
+    } catch (e) { /* nicht gemerkt: beim naechsten Start wieder mit Tags */ }
+    return;
+  }
+  try {
+    if (an) window.localStorage.removeItem(TAGS_SPEICHER);
+    else window.localStorage.setItem(TAGS_SPEICHER, "1");
+  } catch (e) { /* kein Speicher */ }
+}
+
 /* Beim allerersten Start leuchtet «Beispiel» (seit 2.1, Feedback
  * 20.10.2026), bis irgendein Knopf geklickt wird — wer MASCHERA zum ersten
  * Mal sieht, soll merken, dass er es ausprobieren kann.
@@ -286,6 +345,85 @@ function fensterBereit() {
       clearTimeout(uhr); fertig();
     }, { once: true });
   });
+}
+
+/* Die vierte Seite der Bedienung: die Reiter ueber 02, nachgebaut aus den
+ * Klassen der echten Karte (seit 3.0.0-test.33, Meldung vom 17.12.2026: «soll
+ * aussehen wie die Applikation darunter»). Laschen buendig auf der Karte,
+ * die offene mit dem gruenen Ring; Kopf «02 Maskierter Text» mit Zaehlung;
+ * im Fuss oben die Knoepfe des Reiters, darunter «In Prompt», das bleibt. */
+const ANL_ZEICHEN = {
+  text: ["M4 6h16", "M4 12h16", "M4 18h10"],
+  vok: ["M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z",
+        "M9 4v16", "M3 10h18", "M3 15h18"],
+  stift: ["M12 20h9", "M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"],
+  herunter: ["M12 3v13", "m7 11 5 5 5-5", "M4 21h16"],
+  kopieren: ["M9 9h11v11H9z", "M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"],
+  buchab: ["M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20",
+           "M12 6v7m-3-3 3 3 3-3"],
+  buchauf: ["M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20",
+            "M12 13V6m-3 3 3-3 3 3"],
+  pfeil: ["M5 12h14", "m12 5 7 7-7 7"],
+};
+
+function reiterSzene(szene, zeiger, ph) {
+  const st = t();
+  const werte = st.anlReiterWerte || {};
+  const n = Object.keys(werte).length;
+  const knopf = (klasse, zeichen, wort, art = "button") => {
+    const b = el(art, klasse);
+    if (art === "button") { b.type = "button"; b.tabIndex = -1; }
+    b.append(zeichenSinnbild(zeichen, ANL_ZEICHEN), el("span", "", wort));
+    return b;
+  };
+  const karte = el("div", "anl-reiterkarte");
+  const leiste = el("div", "reiter02 anl-reiter");
+  const r1 = knopf("reiter anl-r1", "text", st.reiterText, "span");
+  const r2 = knopf("reiter anl-r2", "vok", st.vokabular, "span");
+  r2.append(el("b", "reiter-zahl", String(n)));
+  leiste.append(r1, r2);
+  const kasten = el("div", "bereich amzug anl-kasten");
+  const kopf = el("div", "bereich-kopf");
+  const gruppe = el("div", "titelgruppe");
+  gruppe.append(el("span", "bereich-titel", st.maskierterText));
+  const satz = (st.anlReiterSatz || "").split(/\{([A-Z_0-9]+)\}/);
+  const zahl = el("span", "bereich-zahl anl-zahl");
+  zahl.append(el("span", "anl-nur-text", st.zeichenN(satz.join("").length) + " · "
+                 + st.davonMaskiert.replace("{}", n)),
+              el("span", "anl-nur-vok", st.eintraegeN(n)));
+  kopf.append(gruppe, zahl);
+  const inhalt = el("div", "anl-reiterinhalt");
+  const text = el("div", "anl-text anl-blatt-text");
+  for (const [i, teil] of satz.entries()) {
+    text.append(i % 2 ? ph(teil) : document.createTextNode(teil));
+  }
+  const vok = el("div", "anl-vok anl-blatt-vok");
+  for (const [name, wert] of Object.entries(werte)) {
+    const zeile = el("div", "anl-vokzeile");
+    zeile.append(ph(name), el("span", "anl-vokwert", wert));
+    vok.append(zeile);
+  }
+  inhalt.append(text, vok);
+  const fuss = el("div", "anl-reiterfuss");
+  const oben = el("div", "anl-fussoben");
+  const ft = el("div", "anl-nur-text anl-fusszeile");
+  ft.append(knopf("imfeld", "stift", st.bearbeiten), knopf("imfeld", "herunter", st.textHerunter),
+            knopf("imfeld", "kopieren", st.kopieren));
+  const fv = el("div", "anl-nur-vok anl-fusszeile");
+  fv.append(knopf("ghostknopf", "buchab", st.herunterladen),
+            knopf("ghostknopf", "buchauf", st.hochladen));
+  oben.append(ft, fv);
+  // «In Prompt uebernehmen» steht unter der Karte (seit 3.0.0-test.39), wie
+  // in der App, halb breit rechts.
+  const prompt = knopf("tat hinaus-weg anl-prompt", "pfeil", st.uebernahme);
+  prompt.append(prompt.firstChild);
+  const weiter = el("div", "anl-weiter");
+  weiter.append(prompt);
+  fuss.append(oben);
+  kasten.append(kopf, inhalt, fuss);
+  karte.append(leiste, kasten, weiter);
+  szene.append(karte, zeiger);
+  return szene;
 }
 
 /* DIE ANLEITUNG (seit 25.11.2026, Feedback): wie man im maskierten Text
@@ -359,6 +497,7 @@ function anleitungSzene(nr) {
     return m;
   };
   const zeiger = el("i", "anl-zeiger");
+  if (nr === 3) return reiterSzene(szene, zeiger, ph);
   if (nr === 0 || nr === 1) {
     // Ein Ausschnitt aus 02: derselbe Rahmen, dieselbe Schrift.
     const text = el("div", "anl-text");
@@ -458,6 +597,15 @@ function anleitungAusrichten() {
     return [(r.left - s.left + r.width * fx) / k,
             (r.top - s.top + r.height * fy) / k];
   };
+  const setze = (k, v) => szene.style.setProperty(k, Math.round(v) + "px");
+  const r1 = szene.querySelector(".anl-r1"), r2 = szene.querySelector(".anl-r2");
+  if (r1 && r2) {
+    const [ax, ay] = mitte(r1, 0.5, 0.6), [bx, by] = mitte(r2, 0.4, 0.6);
+    setze("--ax", ax); setze("--ay", ay); setze("--bx", bx); setze("--by", by);
+    setze("--sx", breite * 0.5); setze("--sy", hoehe * 0.88);
+    szene.classList.add("bereit");
+    return;
+  }
   const ziel = szene.querySelector(".anl-ziel");
   const menue = szene.querySelector(".anl-menue");
   const wahl = szene.querySelector(".anl-wahl");
@@ -470,7 +618,6 @@ function anleitungAusrichten() {
   const m = menue.getBoundingClientRect(), w = wahl.getBoundingClientRect();
   const wx = mx + (w.left - m.left) / k + Math.min(w.width / k * 0.35, 90);
   const wy = my + (w.top - m.top) / k + w.height / k * 0.55;
-  const setze = (k, v) => szene.style.setProperty(k, Math.round(v) + "px");
   setze("--zx", zx); setze("--zy", zy);
   setze("--mx", mx); setze("--my", my);
   setze("--wx", wx); setze("--wy", wy);
@@ -481,6 +628,13 @@ function anleitungAusrichten() {
     setze("--kx", kx); setze("--ky", ky);
   }
   szene.classList.add("bereit");
+}
+
+/* Die vierte Seite (Reiter «Text | Vokabular») nur, wo es die Reiter gibt:
+ * untereinander. Nebeneinander stehen 02 und das Vokabular ohnehin da. */
+function anlSeiten() {
+  const alle = t().anlSeiten || [];
+  return gestapelt() ? alle : alle.slice(0, 3);
 }
 
 function anleitungZeigen(nr) {
@@ -501,7 +655,7 @@ function anleitungSchliessen() {
 }
 
 function anleitungBlaettern(schritt) {
-  const n = (t().anlSeiten || []).length;
+  const n = anlSeiten().length;
   const neu = Math.max(0, Math.min(n - 1, z.anleitungSeite + schritt));
   if (neu === z.anleitungSeite) return;
   z.anleitungSeite = neu;
@@ -510,7 +664,7 @@ function anleitungBlaettern(schritt) {
 
 function zeichneAnleitung(richtung) {
   const st = t();
-  const seiten = st.anlSeiten || [];
+  const seiten = anlSeiten();
   const nr = Math.max(0, Math.min(z.anleitungSeite || 0, seiten.length - 1));
   z.anleitungSeite = nr;
   const blaetter = seiten.map(([titel, text], i) => {
@@ -636,7 +790,7 @@ function zeichneWillkommen(richtung) {
   const lokal = auchLokal();
   const blaetter = seiten.map(([titelLokal, textLokal, titelServer, textServer], i) => {
     const schluss = i === seiten.length - 1;
-    // Auf einem Server sagt Seite 2, was dort gilt, mit eigenem Bild.
+    // Auf einem Server sagt Seite 3, was dort gilt, mit eigenem Bild.
     const server = !lokal && !!titelServer;
     const titel = server ? titelServer : titelLokal;
     const text = server ? textServer : textLokal;
@@ -711,6 +865,7 @@ async function start() {
   // Der gemessene Wert steckt danach in `--rollbalken` und bestimmt den
   // Abstand der Knoepfe in den Textfeldern.
   messeRollbalken();
+  feldSchienenEinrichten();
   // Firefox stellt beim Neuladen den Inhalt von Textfeldern wieder her, ohne
   // ein `input`-Ereignis zu feuern. Dann zeigte die Oberflaeche Text, den sie
   // selbst nicht kennt: Zaehler auf 0, MASKIEREN und KOPIEREN grau.
@@ -745,13 +900,19 @@ async function start() {
   // das Element, wirft der naechste Aufruf mitten in der Funktion — und alles
   // danach bleibt unbeschriftet und unverdrahtet, ohne dass am Server etwas
   // auffaellt.
-  $("startbild").hidden = true;
+  // Weg erst nach dem ersten Zeichnen (seit 3.0.0-test.57, Meldung
+  // 19.12.2026): im Serverbetrieb antwortet `Zustand` sofort, und fuer einen
+  // Augenblick stand die ungezeichnete Seite da, alle sechs Karten auf
+  // einmal. Bleibt etwas haengen, geht er spaetestens nach fuenf Sekunden.
+  const startbildWeg = () => { $("startbild").hidden = true; };
+  setTimeout(startbildWeg, 5000);
   // ⚠️ Wer auf 4141 antwortet, ist noch lange nicht MASCHERA.
   if (z.zustand.dienst !== "maschera") {
+    startbildWeg();
     // `falscherDienst` gibt es in allen vier Sprachen — die Portpruefung in den
     // Einstellungen benutzt denselben Satz.
-    $("fehler").append(el("p", "fehler-text",
-      t().falscherDienst.replace("{}", z.zustand.dienst)));
+    $("fehler").append(meldungsZeile("fehler-text",
+      () => t().falscherDienst.replace("{}", z.zustand.dienst)));
     return;
   }
   $("version").textContent = z.zustand.version
@@ -769,11 +930,13 @@ async function start() {
   // die steht erst fest, wenn die gespeicherte Sprache gelesen ist —
   // andersherum kaeme das Tagmenue in der Vorgabesprache.
   await ladeEinstellungen();
+  tagsLesen();
   zeichneBeschriftung();
   await ladeTags();
   await ladeVorlagen();
   await ladeAdressen();
   zeichne();
+  startbildWeg();
   // Erst jetzt: die Marken stehen in den Einstellungen, und die Adresse der
   // Webseite fuer den Schluss kommt aus `ladeAdressen()`.
   await fensterBereit();
@@ -791,6 +954,7 @@ if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     zustand: z, SRC_STYLE, FREQUENT, FARBE_VON, PH_RE, TAG_GRUPPEN, GRUPPE_VON,
     MENUEBILDER, systeminfoText,
+    protokoll, protokollKoerper, protokollStand, PROTOKOLL, meldungMoeglich,
     maskeEntfernen, wertMaskieren, tagWechseln, naechsterPlatzhalter,
     auswahlOderWort, wortgrenzen, typOf, schreibfeld,
     zeichneKontext, zeichneFeldKontext, SINNBILDER, KNOPFBILDER,
@@ -807,8 +971,8 @@ if (typeof module !== "undefined" && module.exports) {
     markdownZurueck, entwerteteReste, antwortUebernehmen,
     zerschlageneErgaenzen,
     ausgehend, uebernommenerText, phVergleich,
-    laufAnzeigen, laufAus, dauerWort, restWort, fortschrittHolen,
-    springeZu, gestapelt, einspaltig,
+    laufAnzeigen, laufAus, dauerWort, restWort, restTeil, fortschrittHolen,
+    springeZu, gestapelt, einspaltig, reiterZeigen, reiterWaehlen, anlSeiten, fussEinpassen, feldSchieneMass, schieneKacheln,
     zeichneSchritte, schrittJetzt, SCHRITT_ZIEL,
     zeichneBeschriftung,
     zeichne, zeichneFinal,

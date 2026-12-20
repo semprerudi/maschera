@@ -3,9 +3,11 @@
 
     .venv\\Scripts\\python.exe tools\\paket\\windows_bauen.py
 
-Auf einer Windows-Maschine, im Projektstamm, in einer Umgebung mit
-`requirements-paket.txt`, `pywebview` und `pyinstaller` (siehe
-`tools/paket/WINDOWS.md`). Das Modell liegt unter `runs/ch-v71f`.
+Auf einer Windows-Maschine, im Projektstamm, in einer Umgebung aus
+`sperre/windows.txt` und `sperre/pdf.txt` (siehe `tools/paket/WINDOWS.md`).
+Das Modell kommt als ONNX FP32 aus dem Ordner, den `MASCHERA_ONNX` nennt;
+er entsteht mit `tools/build_release.py --no-trim --no-quantize` (im
+Workflow: Job `onnx-export`, streng gegen torch verglichen).
 
 Ergebnis: `dist/MASCHERA-<fassung>-x64-setup.exe`.
 
@@ -21,9 +23,19 @@ Drei Schritte:
 3. **Inno Setup** schnuert daraus einen Installer, der ohne
    Administratorrechte in den Benutzerordner installiert.
 
-⚠️ torch muss die CPU-Fassung sein. Auf einer Maschine mit Grafikkarte
-laeuft die CUDA-Fassung auch — und braechte ueber 2 GB mit, die niemand
-braucht. Das Skript bricht ab, statt es zu glauben.
+**Signieren** (seit 3.0.0, S10), nur im Release-Lauf und erst NACH dem Bau,
+damit der Bau das Zertifikat nie sieht:
+
+    python tools/paket/windows_bauen.py --signieren
+
+signiert `MASCHERA.exe` aus dem fertigen PyInstaller-Ordner mit dem
+Certum-Zertifikat und schnuert den Installer neu, den Inno Setup dabei
+selbst signiert (Installer und Deinstallierer). Erwartet `MASCHERA_SIGNTOOL`
+und `MASCHERA_SIGNATUR` (Fingerabdruck), die `certum_anmelden.ps1` setzt.
+
+Seit 2.10.0 (S12 Schritt 3) ohne torch und ohne transformers, wie AppImage,
+Docker und beide Macs: das Modell rechnet mit onnxruntime. Liegt torch in
+der Bauumgebung, bricht das Skript ab, sonst naehme PyInstaller es mit.
 """
 from __future__ import annotations
 
@@ -50,6 +62,10 @@ DATEN = ("app", "core", "packs")
 # ab (Release-Lauf 4.12.2026, Windows und Mac arm64). Ohne das Modul meldet
 # transformers `is_kernels_available()` falsch und laeuft ohne.
 AUSSCHLIESSEN = ("kernels",)
+# Dazu, was die Laufzeit nie laedt, aus `ballast.txt` (seit 2.10.0): sympy und
+# mpmath kommen mit onnxruntime, huggingface_hub und hf_xet mit tokenizers.
+# Dieselbe Liste wie in AppImage und Docker; dort steht die Messung.
+BALLAST = Path(__file__).with_name("ballast.txt")
 # Aus `tools/` faehrt seit 2.7.0 nichts mehr mit: Dokumentleser,
 # Mitschreiber und torch-Laeufer liegen in `core/` (Gesamtanalyse G1).
 # Was nur zum Erzeugen und Messen da ist, steht in `draussen.txt` — der
@@ -87,13 +103,53 @@ def fassung() -> str:
     return m.group(1)
 
 
-def torch_pruefen() -> None:
-    import torch
-    if "+cpu" not in torch.__version__:
-        raise SystemExit(
-            f"torch {torch.__version__} ist nicht die CPU-Fassung. Neu holen:\n"
-            "  pip install torch --no-deps --index-url "
-            "https://download.pytorch.org/whl/cpu --force-reinstall")
+def ballast_module() -> list[str]:
+    """Die Modulnamen aus `ballast.txt` fuer `--exclude-module`."""
+    zeilen = [z.strip() for z in BALLAST.read_text(encoding="utf-8").splitlines()]
+    return [z.removesuffix(".py") for z in zeilen if z and not z.startswith("#")]
+
+
+TORCH_FREMD = ("{0} liegt in der Bauumgebung. Seit 2.10.0 rechnet das Paket mit "
+               "onnxruntime;\n  eine frische Umgebung aus den Sperrlisten nehmen.")
+
+
+def onnx_quelle() -> Path:
+    """Den Bau ohne torch vorbereiten und den ONNX-Ordner nennen.
+
+    Ist torch oder transformers installiert, findet die Importliste es, und
+    das Paket waere ein GB groesser. onnxruntime muss da sein.
+    """
+    for fremd in ("torch", "transformers"):
+        if importlib.util.find_spec(fremd) is not None:
+            raise SystemExit(TORCH_FREMD.format(fremd))
+    import onnxruntime
+    print(f"   onnxruntime {onnxruntime.__version__}")
+    quelle = Path(os.environ.get("MASCHERA_ONNX", ""))
+    if not (quelle / "model.onnx").is_file():
+        raise SystemExit("MASCHERA_ONNX zeigt nicht auf einen Ordner mit "
+                         "model.onnx (tools/build_release.py "
+                         "--no-trim --no-quantize).")
+    return quelle
+
+
+def onnx_zusammenstellen(quelle: Path, ziel: Path) -> None:
+    """Den ganzen ONNX-Ordner ohne Pickle nach `ziel`, dann gegen seine
+    Pruefsummen.
+
+    Der ganze Ordner, keine Auswahl: `pruefsummen.json` nennt jede Datei des
+    Exports, und fehlt eine, startet das Paket nicht (`app/serve.py`). Bis
+    2.10.0-test.4 nahm der Mac-Bau eine feste Liste ohne `pruefsummen.json`.
+    Geprueft wird hier, damit der Bau abbricht und nicht der Start beim
+    Anwender.
+    """
+    shutil.copytree(quelle, ziel, ignore=shutil.ignore_patterns(*MODELL_DRAUSSEN))
+    sys.path.insert(0, str(WURZEL))
+    from core import modell as _modell
+    schaeden = _modell.pruefe_onnx_beim_start(ziel)
+    if schaeden:
+        raise SystemExit("Der ONNX-Ordner im Paket stimmt nicht mit seinen "
+                         "Pruefsummen: " + "; ".join(schaeden))
+    print(f"   ONNX {ziel.name}: {len(list(ziel.iterdir()))} Dateien, Pruefsummen ok")
 
 
 def windows_pakete_pruefen() -> None:
@@ -118,17 +174,6 @@ def zusammenstellen(zwischen: Path) -> None:
                 shutil.rmtree(treffer)
             else:
                 treffer.unlink()
-
-
-def modell_zusammenstellen(ziel: Path) -> None:
-    """Den Modellordner ohne Trainingsartefakte nach `ziel` kopieren —
-    `--add-data` nimmt ein Verzeichnis ganz oder gar nicht."""
-    shutil.copytree(WURZEL / "runs" / MODELL, ziel,
-                    ignore=shutil.ignore_patterns(*MODELL_DRAUSSEN))
-
-
-ONNX_FREMD = ("onnxruntime liegt in der Bauumgebung, diese Fassung rechnet aber "
-              "mit torch.\n  Eine frische Umgebung nehmen: pip uninstall onnxruntime")
 
 
 def importe() -> list[str]:
@@ -189,25 +234,79 @@ def drittlizenzen(aus: Path) -> None:
                     "--aus", str(aus)], check=True)
 
 
+ZEITSTEMPEL = "http://time.certum.pl"
+
+
+def signtool_befehl() -> list[str]:
+    """signtool mit dem Certum-Zertifikat, SHA-256 und Zeitstempel. Ohne
+    Zeitstempel waere die Signatur mit dem Zertifikat abgelaufen."""
+    werkzeug = os.environ.get("MASCHERA_SIGNTOOL", "")
+    daumen = os.environ.get("MASCHERA_SIGNATUR", "")
+    if not werkzeug or not daumen:
+        raise SystemExit("MASCHERA_SIGNTOOL oder MASCHERA_SIGNATUR fehlt "
+                         "(tools/paket/certum_anmelden.ps1)")
+    return [werkzeug, "sign", "/fd", "SHA256", "/tr", ZEITSTEMPEL,
+            "/td", "SHA256", "/sha1", daumen,
+            "/d", "MASCHERA", "/du", "https://www.maschera.ch"]
+
+
+def pruefen(datei: Path) -> None:
+    """Signatur und Zeitstempel nachpruefen, nicht dem Rueckgabewert glauben."""
+    subprocess.run([os.environ["MASCHERA_SIGNTOOL"], "verify", "/pa", "/tw",
+                    str(datei)], check=True)
+
+
+def installer_bauen(zahl: str, signieren: bool) -> Path:
+    ziel = WURZEL / "dist"
+    befehl = [str(iscc()), f"/DFassung={zahl}",
+              f"/DQuelle={BAU / 'dist' / 'MASCHERA'}", f"/O{ziel}"]
+    if signieren:
+        # `$q` setzt Inno als Anfuehrungszeichen, `$f` als Datei (schon in
+        # Anfuehrungszeichen).
+        teile = signtool_befehl()
+        werkzeug = "$q" + teile[0] + "$q " + " ".join(
+            f"$q{t}$q" if " " in t else t for t in teile[1:]) + " $f"
+        befehl += ["/DSignieren", f"/Smaschera={werkzeug}"]
+    befehl.append(str(Path(__file__).with_name("maschera.iss")))
+    subprocess.run(befehl, check=True)
+    installer = ziel / f"MASCHERA-{zahl}-x64-setup.exe"
+    if not installer.is_file():
+        raise SystemExit(f"{installer.name} ist nicht entstanden")
+    return installer
+
+
+def signieren() -> int:
+    """Den fertigen Bau signieren und den Installer neu schnueren."""
+    zahl = fassung()
+    exe = BAU / "dist" / "MASCHERA" / "MASCHERA.exe"
+    if not exe.is_file():
+        raise SystemExit(f"{exe} fehlt: zuerst bauen")
+    subprocess.run([*signtool_befehl(), str(exe)], check=True)
+    pruefen(exe)
+    installer = installer_bauen(zahl, signieren=True)
+    pruefen(installer)
+    print(f"SIGNIERT: {exe.name}, {installer.name}")
+    return 0
+
+
 def main() -> int:
     if os.name != "nt":
         raise SystemExit("Dieses Skript baut unter Windows.")
+    if "--signieren" in sys.argv[1:]:
+        return signieren()
     zahl = fassung()
     print(f"MASCHERA {zahl}")
-    torch_pruefen()
+    quelle = onnx_quelle()
     windows_pakete_pruefen()
-    if not (WURZEL / "runs" / MODELL / "model.safetensors").is_file():
-        raise SystemExit(f"Das Modell fehlt unter runs/{MODELL}.")
 
     if BAU.exists():
         shutil.rmtree(BAU)
     BAU.mkdir(parents=True)
     liste = importe()
-    # Rechnet diese Fassung mit torch, gehoert onnxruntime nicht hinein: liegt
-    # es in der Bauumgebung, nahm `importe()` es ungefragt mit, samt seiner
-    # Telemetrie (Gegenpruefung 28.11.2026, Entscheid: abbrechen).
-    if "onnxruntime" in liste:
-        raise SystemExit(ONNX_FREMD)
+    # Der Laeufer muss in der Liste stehen, sonst friert PyInstaller ein
+    # Paket ein, das kein Modell rechnen kann.
+    if "onnxruntime" not in liste:
+        raise SystemExit("onnxruntime fehlt in der Importliste")
     (BAU / "_importe.py").write_text(
         "".join(f"import {n}\n" for n in liste), encoding="utf-8")
     print(f"   {len(liste)} Importe fuer die Analyse")
@@ -228,26 +327,20 @@ def main() -> int:
         "--workpath", str(BAU / "arbeit"),
         "--specpath", str(BAU),
     ]
-    for modul in AUSSCHLIESSEN:
+    for modul in (*AUSSCHLIESSEN, *ballast_module()):
         argumente += ["--exclude-module", modul]
     for teil in DATEN:
         argumente += ["--add-data",
                       f"{zwischen / teil}{trenner}maschera/{teil}"]
+    # Unter `onnx/<name>`, wo `core/modell.suche_onnx` es findet.
     modell = BAU / "modell" / MODELL
-    modell_zusammenstellen(modell)
+    onnx_zusammenstellen(quelle, modell)
     argumente += ["--add-data",
-                  f"{modell}{trenner}maschera/runs/{MODELL}"]
+                  f"{modell}{trenner}maschera/onnx/{MODELL}"]
     import PyInstaller.__main__
     PyInstaller.__main__.run(argumente)
 
-    ziel = WURZEL / "dist"
-    subprocess.run([str(iscc()), f"/DFassung={zahl}",
-                    f"/DQuelle={BAU / 'dist' / 'MASCHERA'}",
-                    f"/O{ziel}", str(Path(__file__).with_name("maschera.iss"))],
-                   check=True)
-    installer = ziel / f"MASCHERA-{zahl}-x64-setup.exe"
-    if not installer.is_file():
-        raise SystemExit(f"{installer.name} ist nicht entstanden")
+    installer = installer_bauen(zahl, signieren=False)
     print(f"FERTIG: {installer}  "
           f"({installer.stat().st_size / 1e9:.2f} GB)")
     return 0

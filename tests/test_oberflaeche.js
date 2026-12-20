@@ -58,6 +58,17 @@ const ATTRAPPE_OBERFLAECHE = (() => {
   for (const m of block.matchAll(/^  ([A-Z0-9_]+): ([a-z0-9_]+)$/gm)) farben[m[1]] = m[2];
   return { haeufig: h ? h[1].split(",").map((x) => x.trim()).filter(Boolean) : [], farben };
 })();
+// Die Abstaende stehen seit 3.0.0-test.41 als Stufen (`--abstand-4` …) im
+// Stilblatt. Pruefungen auf feste Werte lesen sie aufgeloest.
+const STUFEN_NAMEN = /var\(--(abstand-\d+|rand|spalt|knopf-spalt|karten-abstand|knopf-hoehe|knopf-innen)\)/g;
+function stufenAufgeloest(css) {
+  const st = {};
+  for (const m of css.matchAll(/\n  --(abstand-\d+|rand|spalt|knopf-spalt|karten-abstand|knopf-hoehe|knopf-innen): ([^;]+);/g)) {
+    st[m[1]] = m[2];
+  }
+  const los = (w) => w.replace(STUFEN_NAMEN, (ganz, n) => (st[n] ? los(st[n]) : ganz));
+  return los(css);
+}
 const HTML = fs.readFileSync(
   path.join(WURZEL, "app/static/index.html"), "utf8");
 
@@ -87,6 +98,10 @@ const knoten = {};
 let fokus = null;
 const entfernt = new Set();
 
+// Eltern ausserhalb der Knoten: ein Verweis darin machte sie zirkulaer, und
+// Punkt 101 gibt Knoten als JSON aus.
+const ELTERN = new WeakMap();
+
 function mach(id) {
   const o = {
     id, textContent: "", value: "", title: "", disabled: false, hidden: false,
@@ -109,12 +124,19 @@ function mach(id) {
     },
     setAttribute(k, v) { o._attr[k] = v; },
     getAttribute(k) { return o._attr[k] === undefined ? null : o._attr[k]; },
+    removeAttribute(k) { delete o._attr[k]; },
     addEventListener(ev, fn) { (o._h[ev] = o._h[ev] || []).push(fn); },
     // ⚠️ Angehaengte Knoten mitschreiben. Sonst waere jede Anzeige, die aus
     // erzeugten Elementen besteht, ungeprueft: Fundstellen, Legende, und vor
     // allem die Meldung ueber nicht zugeordnete Platzhalter.
     append(...kinder) {
-      for (const k of kinder) o._kinder.push(k);
+      for (const k of kinder) {
+        // Wie im Browser: ein Knoten, der schon haengt, wandert.
+        const alt = k && typeof k === "object" ? ELTERN.get(k) : null;
+        if (alt) alt._kinder = alt._kinder.filter((x) => x !== k);
+        if (k && typeof k === "object") ELTERN.set(k, o);
+        o._kinder.push(k);
+      }
       if (o.id === "offen05" || o.id === "gut05") {
         for (const k of kinder) angehaengt.push(text(k));
       }
@@ -126,6 +148,26 @@ function mach(id) {
     },
     appendChild(k) { o.append(k); },
     prepend(...kinder) { o._kinder.unshift(...kinder); },
+    // Umhaengen wie im Browser (seit 3.0.0-test.27, Reiter in 02): ein
+    // Knoten steht an EINER Stelle. Eine Attrappe, die nur anhaengt, haette
+    // das Vokabular an zwei Orten gefuehrt. `after` ohne Eltern wirft: der
+    // Browser tut dann nichts, und das waere ein stiller Fehler.
+    insertBefore(k, vor) {
+      const alt = ELTERN.get(k);
+      if (alt) alt._kinder = alt._kinder.filter((x) => x !== k);
+      const i = o._kinder.indexOf(vor);
+      if (i < 0) o._kinder.push(k); else o._kinder.splice(i, 0, k);
+      ELTERN.set(k, o);
+      return k;
+    },
+    after(k) {
+      const e = ELTERN.get(o);
+      if (!e) throw new Error("after() ohne Eltern: " + o.id);
+      const alt = ELTERN.get(k);
+      if (alt) alt._kinder = alt._kinder.filter((x) => x !== k);
+      e._kinder.splice(e._kinder.indexOf(o) + 1, 0, k);
+      ELTERN.set(k, e);
+    },
     // Der Fokus wird mitgeschrieben: Punkt 94 prueft den Tab-Weg.
     focus() { fokus = o; }, blur() {}, select() {},
     // ⚠️ Mitschreiben, nicht verschlucken: die gestapelte Ansicht springt
@@ -155,6 +197,9 @@ function mach(id) {
     // die Wirkung von CSS prueft der Browser, nicht diese Attrappe.
     getClientRects() { return o.hidden ? [] : [{}]; },
     closest() { return null; },
+    // Enthaelt nur sich selbst und mitgeschriebene Kinder; mehr weiss die
+    // Attrappe nicht, und mehr zu behaupten waere grosszuegig.
+    contains(k) { return k === o || o._kinder.includes(k); },
     querySelectorAll() { return []; },
   };
   return o;
@@ -168,7 +213,7 @@ global.document = {
   // ⚠️ Mit Attributen, seit Punkt 87 das Abbrechen prueft: es stellt die
   // Farbwahl wieder her, und `themaAnwenden()` setzt `data-thema` hier. Ohne
   // die beiden lief die Funktion in KEINER Pruefung je durch.
-  documentElement: { lang: "de", style: { setProperty() {} }, _attr: {},
+  documentElement: { lang: "de", style: { _p: {}, setProperty(n, v) { this._p[n] = String(v); }, getPropertyValue(n) { return this._p[n] || ""; } }, _attr: {},
     setAttribute(k, v) { this._attr[k] = String(v); },
     removeAttribute(k) { delete this._attr[k]; },
     getAttribute(k) { return k in this._attr ? this._attr[k] : null; } },
@@ -185,6 +230,9 @@ global.document = {
   // sich gegenseitig zudecken.
   scrollingElement: {
     scrollTop: 0,
+    // Seit 3.0.0-test.52 kappt `seitenEnde()` jeden eigenen Sprung: ohne
+    // Hoehe waere das Ende NaN. Hoch genug, dass kein bisheriger Sprung anstoesst.
+    scrollHeight: 100000,
     getBoundingClientRect() { return { top: -this.scrollTop, left: 0 }; },
   },
   body: {
@@ -193,15 +241,25 @@ global.document = {
     // Die gesetzten Klassen werden mitgeschrieben, nicht verworfen.
     _klassen: new Set(),
     classList: {
-      add(k) {
-        document.body._klassen.add(k);
-        if (k === "drei") spaltenOffen = true;
+      add(...ks) {
+        for (const k of ks) {
+          document.body._klassen.add(k);
+          if (k === "drei") spaltenOffen = true;
+        }
       },
-      remove(k) {
-        document.body._klassen.delete(k);
-        if (k === "drei") spaltenOffen = false;
+      remove(...ks) {
+        for (const k of ks) {
+          document.body._klassen.delete(k);
+          if (k === "drei") spaltenOffen = false;
+        }
       },
-      toggle() {},
+      // ⚠️ Bis 3.0.0-test.26 ein leeres `toggle() {}`: jede Klasse, die
+      // ueber `toggle` kam, fehlte still, und `remove` nahm nur die erste.
+      toggle(k, an) {
+        const soll = an === undefined ? !document.body._klassen.has(k) : !!an;
+        if (soll) document.body.classList.add(k); else document.body.classList.remove(k);
+        return soll;
+      },
       contains(k) { return document.body._klassen.has(k); },
     },
   },
@@ -235,7 +293,11 @@ global.document = {
   // Datei zu OEFFNEN.
   _h: {},
   addEventListener(ev, fn) {
-    (document._h[ev] = document._h[ev] || []).push(fn);
+    const h = (document._h[ev] = document._h[ev] || []);
+    if (!h.includes(fn)) h.push(fn);
+  },
+  removeEventListener(ev, fn) {
+    document._h[ev] = (document._h[ev] || []).filter((f) => f !== fn);
   },
 };
 let geoeffnet = null;
@@ -1333,13 +1395,24 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     const JS = OQ.text(WURZEL);
     const ohneKommentar = JS.replace(/\/\*[\s\S]*?\*\//g, "")
                             .replace(/^\s*\/\/.*$/gm, "");
-    pruefe(!/FormData[\s\S]{0,400}?\/api\/anonymisieren/.test(ohneKommentar),
-           "eine Datei geht noch an /api/anonymisieren");
+    // Seit 3.0.0 geht eine Word-Datei an die Kette, aber nur als
+    // `als=docx` aus `maskiereWord()`, und das ruft nur der Maskierknopf:
+    // Ablegen liest weiter nur (`ablegen()` maskiert nicht). Ein Formular
+    // je Endpunkt: lesen, Word maskieren, Word holen.
+    const zuKette = ohneKommentar.match(
+      /function (\w+)\([^)]*\) \{(?:(?!\nfunction |\nasync function )[\s\S])*?FormData[\s\S]{0,400}?\/api\/anonymisieren/g) || [];
+    pruefe(zuKette.length === 1 && /^function maskiereWord/.test(zuKette[0])
+           && /append\("als", "docx"\)/.test(zuKette[0]),
+           "eine Datei geht anders als ueber maskiereWord (als=docx) an /api/anonymisieren");
     const formulare = (ohneKommentar.match(/new FormData\(\)/g) || []).length;
-    pruefe(formulare === 1,
-           formulare + " Stellen bauen ein FormData, genau eine erwartet");
+    // Vier seit 3.0.0-test.24: dazu die Fehlermeldung der Teststufe.
+    pruefe(formulare === 4,
+           formulare + " Stellen bauen ein FormData, vier erwartet (lesen, Word maskieren, Word holen, Meldung)");
+    const ablegenK = (ohneKommentar.match(/async function ablegen\([\s\S]*?\n\}/) || [""])[0];
+    pruefe(ablegenK.length > 0 && !/maskiere/.test(ablegenK),
+           "ablegen() maskiert");
   }
-  if (!fehler) console.log("   OK   ein Dateiweg, nicht zwei");
+  if (!fehler) console.log("   OK   Ablegen liest nur, Word geht nur ueber den Maskierknopf an die Kette");
 
   console.log("32. Die Fassung bleibt sichtbar, und ohne Attrappe");
   // ⚠️ Die FASSUNGSNUMMER steht in der Oberflaeche. Sie ist das Einzige,
@@ -1350,7 +1423,9 @@ console.log("1. Alle Knoepfe sind verdrahtet");
       path.join(WURZEL, "app/static/index.html"), "utf8");
     pruefe(!/class="titelleiste"/.test(HTML2),
            "die nachgebaute Titelleiste ist zurueck");
-    pruefe(!/data-ansicht/.test(HTML2),
+    // Seit 3.0.0-test.57 traegt <html> die Ansicht «maske» von Anfang an;
+    // verboten bleibt der alte Umschalter mit «app» und «web».
+    pruefe(!/data-ansicht="(app|web)"/i.test(HTML2),
            "der APP/WEB-Umschalter ist zurueck — er blendete nur die "
            + "Attrappe ein und aus");
     const feld = document.getElementById("version");
@@ -1548,6 +1623,36 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     pruefe(M.restWort(125000) === "2 min", "restWort(125000) = "
            + M.restWort(125000));
 
+    // ⚠️ Die Restzeit waechst nie (seit 3.0.0-test.33, Meldung vom
+    // 17.12.2026: «manchmal waechst sie zwischendurch wieder»). Erst nach
+    // 2 Sekunden und zwei Schritten; danach das Kleinere aus Schaetzung und
+    // heruntergezaehlter alter Zahl; unter einer Sekunde faellt sie weg.
+    {
+      const uhrAlt = global.window.performance;
+      let uhr = 0;
+      global.window.performance = { now: () => uhr };
+      const st = { lRest: "noch etwa {}" };
+      const zR = (0, eval)("z");
+      zR.laufMessung = null;
+      const rest = (schritt) => M.restTeil({ schritt, von: 20 }, st);
+      rest(0);
+      uhr = 1000;
+      pruefe(rest(2) === "", "Restzeit vor 2 Sekunden: " + rest(2));
+      uhr = 4000;                     // 4 Schritte in 4 s: 16 Schritte = 16 s
+      const erste = rest(4);
+      pruefe(erste === " · noch etwa 16 s", "erste Restzeit: " + erste);
+      uhr = 6000;                     // langsamer Schritt: Schaetzung 18,75 s
+      const zweite = rest(5);
+      pruefe(zweite === " · noch etwa 14 s",
+             "die Restzeit ist gewachsen oder zaehlt nicht herunter: " + zweite);
+      uhr = 30000;                    // weit hinter der Zusage
+      pruefe(rest(6) === "", "Restzeit unter 1 s bleibt stehen: " + rest(6));
+      uhr = 31000;
+      pruefe(rest(19) === "", "weggefallene Restzeit kommt zurueck: " + rest(19));
+      zR.laufMessung = null;
+      global.window.performance = uhrAlt;
+    }
+
     // In der Maskierphase steht der Balken nicht voll, aber weiter als das
     // letzte Fenster — dort laeuft noch etwas.
     M.laufAnzeigen({ aktiv: true, schritt: 12, von: 12, phase: "maskieren" });
@@ -1639,8 +1744,10 @@ console.log("1. Alle Knoepfe sind verdrahtet");
       }
     }
 
-    pruefe(/\.imfeld\.bearbeiten\s*\{[^}]*background:/.test(CSS),
-           "«Bearbeiten» traegt keine eigene Farbe");
+    // Seit 3.0.0-test.20 (Rueckmeldung 13.12.2026) ist «Bearbeiten» grau wie
+    // seine Nachbarn; das Hellgruen traegt der Splitknopf (Punkt 106).
+    pruefe(!/\.imfeld\.bearbeiten\s*\{[^}]*background:/.test(CSS),
+           "«Bearbeiten» traegt wieder eine eigene Dauerfarbe");
     // ⚠️ GEDRUECKT voll gruen — und die Regel muss HINTER `.imfeld.aktiv`
     // stehen. Gleiche Spezifitaet, also gewinnt die spaetere; davor
     // stehend faerbte `aktiv` den Knopf grau, und er verloere seine Farbe
@@ -1651,14 +1758,6 @@ console.log("1. Alle Knoepfe sind verdrahtet");
              > CSS.indexOf(".imfeld.aktiv {"),
            "`.imfeld.bearbeiten.aktiv` steht vor `.imfeld.aktiv` — bei "
            + "gleicher Spezifitaet gewinnt dann das Grau");
-    // ⚠️ Beim Ueberfahren NICHT umgekehrt, anders als beim Leerknopf:
-    // dort ist die Umkehr eine Warnung, und Bearbeiten nimmt nichts weg.
-    const hov = /\.imfeld\.bearbeiten:hover:not\(:disabled\)\s*\{([^}]*)\}/
-      .exec(CSS);
-    pruefe(hov !== null, "«Bearbeiten» reagiert nicht auf das Ueberfahren");
-    pruefe(hov === null || !/#fff/.test(hov[1]),
-           "«Bearbeiten» kehrt beim Ueberfahren um wie der Leerknopf — "
-           + "das ist dort eine Warnung, und hier wird nichts geloescht");
   }
   if (!fehler) console.log("   OK   hellgrau, gruen fuers Kopieren, rot "
                            + "fuers Leeren, alle zugeordnet");
@@ -1812,13 +1911,14 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     // muesste wieder hinauf.
     const folge = ["b01", "b02", "bvok", "b03", "b04", "b05"];
     folge.forEach((k, i) => {
-      const m = CSS.match(new RegExp(`#${k}\\s*\\{\\s*order:\\s*(\\d+)`));
+      const m = CSS.match(new RegExp(`#${k}(?:, #unter0\\d)?\\s*\\{\\s*order:\\s*(\\d+)`));
       pruefe(m !== null && Number(m[1]) === i + 1,
              `${k} hat order ${m ? m[1] : "keine"}, ${i + 1} erwartet`);
     });
 
-    // Der Sprung darf NUR in der gestapelten Ansicht passieren.
-    const ziel = document.getElementById("b02");
+    // Der Sprung darf NUR in der gestapelten Ansicht passieren. Ziel von 02
+    // ist seit 3.0.0-test.28 die Reiterleiste darueber.
+    const ziel = document.getElementById("reiter02");
     const seite = document.scrollingElement;
     seite.scrollTop = 0;
     ziel._top = 600;
@@ -1904,9 +2004,10 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     pruefe(M.zustand.prompt === "", "der Prompt blieb stehen");
     pruefe(M.zustand.antwort04 === "", "die Antwort aus 04 blieb stehen");
     pruefe(M.zustand.final === null, "der finale Text blieb stehen");
-    // Aufgeklappte Tafeln zeigten nach «Neu» nur noch den Platzhaltersatz.
-    pruefe(M.zustand.hinausAuf === false,
-           "«Prompt & maskierter Text» blieb aufgeklappt");
+    // Seit 3.0.0-test.61 steht der Kasten ueberall offen im Fluss (keine
+    // Tafel mehr): nach «Neu» gilt die Vorgabe, offen.
+    pruefe(M.zustand.hinausAuf === true,
+           "«Prompt & maskierter Text» steht nach «Neu» nicht offen");
     pruefe(M.zustand.hinweiseAuf === false, "die Hinweistafel in 02 blieb offen");
     // Seit 2.2: auch Rubriken, Suchwoerter, Filter und die grosse Kachel.
     // Seit 25.11.2026 steht «Zuletzt verwendet» ebenfalls von Anfang an offen.
@@ -2000,7 +2101,8 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     const titel = String(
       document.getElementById("knopf-vorlage-sichern").getAttribute("title")
       || document.getElementById("knopf-vorlage-sichern").title || "");
-    pruefe(/Klartext/i.test(titel),
+    // Seit 3.0.0-test.57 heisst die Warnung «keine Personendaten».
+    pruefe(/Personendaten/i.test(titel),
            "die Warnung ist aus dem Tooltip verschwunden: " + titel);
     pruefe(titel.length > 20 && /speich/i.test(titel),
            "der Tooltip sagt nicht, was der Knopf tut: " + titel);
@@ -2103,31 +2205,46 @@ console.log("1. Alle Knoepfe sind verdrahtet");
   }
   if (!fehler) console.log("   OK   Schatten nur beim Rollen, und sichtbar");
 
-  console.log("45. Jeder Knopf mit Zeichen und Wort hat einen Tooltip");
+  console.log("45. Tooltip mit dem Wort nur, wenn das Wort versteckt ist");
   // ⚠️ Wird ein Fuss eng, blendet das CSS die Beschriftungen aus und nur
-  // die Zeichen bleiben. Ohne Tooltip waere der Knopf dann stumm — ein
-  // Bild, das nichts erklaert.
+  // die Zeichen bleiben. Ohne Tooltip waere der Knopf dann stumm. Steht das
+  // Wort da, sagt der Tooltip nichts Neues (Rueckmeldung 14.12.2026,
+  // Entscheid 16.12.2026): dann keiner.
   {
     M.knopfTitelSetzen();
-    const knoepfe = document.querySelectorAll("button");
+    const knoepfe = [...document.querySelectorAll("button")];
     pruefe(knoepfe.length > 5,
            `nur ${knoepfe.length} Knoepfe gefunden — die Attrappe liefert `
            + "wohl keine");
-    let ohne = [];
-    for (const k of knoepfe) {
-      const wort = String(k.textContent || "").trim();
-      if (!wort) continue;
-      if (!String(k.getAttribute("title") || "").trim()) ohne.push(k.id);
+    // Die Attrappe kennt keinen Knopftext; die Probe gibt einem Knopf ohne
+    // eigenen Titel ein Wort und prueft beide Richtungen.
+    const probe = knoepfe.find((k) => k.id === "knopf-neu");
+    pruefe(!!probe && !probe.getAttribute("title"), "knopf-neu fehlt oder hat einen eigenen Titel");
+    if (probe) {
+      probe.textContent = "Neu";
+      M.knopfTitelSetzen();
+      pruefe(probe.getAttribute("title") === null,
+             "das Wort steht da und wird trotzdem als Tooltip wiederholt");
+      probe.classList.add("kurz");
+      M.knopfTitelSetzen();
+      pruefe(probe.getAttribute("title") === "Neu" && probe.getAttribute("aria-label") === "Neu",
+             "ein gekuerzter Knopf hat keinen Tooltip");
+      probe.classList.remove("kurz");
+      M.knopfTitelSetzen();
+      pruefe(probe.getAttribute("title") === null && probe.getAttribute("aria-label") === null,
+             "der Tooltip bleibt, wenn das Wort wieder steht");
+      probe.textContent = "";
     }
-    pruefe(ohne.length === 0,
-           `${ohne.length} Knoepfe ohne Tooltip: ${ohne.slice(0, 4)}`);
+    const startJs = fs.readFileSync(path.join(WURZEL, "app/static/js/start.js"), "utf8");
+    pruefe(/if \(!fertig\) f\.classList\.add\("eng"\);\s*\}[\s\S]{0,900}knopfTitelSetzen\(\);/.test(startJs),
+           "fussEinpassen setzt die Tooltips nach dem Kuerzen nicht neu");
 
     const CSS = fs.readFileSync(
       path.join(WURZEL, "app/static/maschera.css"), "utf8");
     pruefe(/@container fuss \(max-width[^)]*\)/.test(CSS),
            "die Fuesse sind keine Behaelter — dann schrumpft nichts");
   }
-  if (!fehler) console.log("   OK   alle beschrifteten Knoepfe erklaeren sich");
+  if (!fehler) console.log("   OK   Tooltip nur bei verstecktem Wort, mit aria-label");
 
   console.log("46. Gedreht wird nur, was eine Richtung meint");
   // ⚠️ Gestapelt dreht die Regel fuer Richtungspfeile NUR diese. Ein
@@ -2156,10 +2273,11 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     // `class="richtung"`: ein Pfeil darf eine zweite Klasse tragen. Eine
     // Wache prueft die Eigenschaft, nicht die Schreibweise.
     const ausgezeichnet = (HTML6.match(/class="[^"]*\brichtung\b[^"]*"/g) || []).length;
-    // Vier seit 25.11.2026: der zweite «Übernahme in Prompt» unter dem
-    // Vokabular zeigt denselben Weg wie der erste.
-    pruefe(ausgezeichnet === 4,
-           `${ausgezeichnet} Zeichen als Richtung ausgezeichnet, 4 erwartet`);
+    // Drei seit 3.0.0-test.27: der zweite «Übernahme in Prompt» unter dem
+    // Vokabular ist weg; im Reiter «Vokabular» wandert der erste mit
+    // (Punkt 113).
+    pruefe(ausgezeichnet === 3,
+           `${ausgezeichnet} Zeichen als Richtung ausgezeichnet, 3 erwartet`);
 
     // ⚠️ Und der Menuepfeil ist KEINER davon.
     const i = HTML6.indexOf('id="knopf-dienstmenu"');
@@ -2976,6 +3094,20 @@ console.log("1. Alle Knoepfe sind verdrahtet");
                               .replace(/^\s*\/\/[^\n]*$/gm, "");
     pruefe(!/innerHTML/.test(ohneKommentar),
            "der Einseiter wird ueber innerHTML gebaut");
+    // Seit 3.0.0 kennt die Hilfe mehr Blockarten. Eine Art, die der Zeichner
+    // nicht kennt, faellt sonst STILL weg: kein Fehler, nur ein fehlender
+    // Abschnitt (Feedback 18.12.2026, Hilfe neu gestaltet).
+    const arten = new Set();
+    for (const welche of ["hilfe", "impressum"]) {
+      for (const spr of Object.keys(M.SEITEN[welche] || {})) {
+        for (const [art] of M.SEITEN[welche][spr]) arten.add(art);
+      }
+    }
+    const unbekannt = [...arten].filter(a => !teil.includes(`art === "${a}"`));
+    pruefe(unbekannt.length === 0,
+           "seiteZeigen() kennt diese Blockarten nicht: " + unbekannt.join(", "));
+    pruefe(["zwei", "merke", "inhalt"].every(a => arten.has(a)),
+           "die Hilfe hat ihre Karten, den Merkkasten oder das Inhaltsverzeichnis verloren");
 
     // Und er geht wirklich auf.
     const kasten = document.getElementById("seite");
@@ -3325,7 +3457,13 @@ console.log("1. Alle Knoepfe sind verdrahtet");
                          .replace(/^\s*\/\/.*$/gm, "");
     // Seit 2.1 springt eine Handlung ueber `handlungSprung()` (hebt den
     // angetippten Schritt auf); gezaehlt werden beide Wege.
-    const spruenge = (ohneK65.match(/(springeZu|handlungSprung)\(/g) || []).length;
+    // Seit 3.0.0-test.40 ganz nach unten (`true`), und nur bei einer Meldung
+    // in 01 zurueck dorthin: das ist kein Sprung hinter dem Ergebnis her.
+    const zurueck = /if \(!z\.antwort && \$\("fehler"\)\.childElementCount\) handlungSprung\("b01"\);/;
+    pruefe(zurueck.test(ohneK65), "nach einer Meldung springt laufen() nicht zurueck zu 01");
+    pruefe(/handlungSprung\("b02", true\)/.test(ohneK65.slice(0, ohneK65.indexOf("try {"))),
+           "laufen() springt vor dem Lauf nicht mehr ganz nach unten");
+    const spruenge = (ohneK65.replace(zurueck, "").match(/(springeZu|handlungSprung)\(/g) || []).length;
     pruefe(spruenge === 1,
            `laufen() springt ${spruenge}-mal statt genau einmal — der `
            + "Sprung gehoert VOR den Lauf, nicht dahinter");
@@ -4387,12 +4525,20 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     }
     const z83 = text(f);
     pruefe(z83.includes(M.I18N.de.drop_ohne_datei), `keine Meldung beim Ablegen ohne Datei: «${z83}»`);
-    pruefe(z83.includes("text/uri-list"), "die Typen der Quelle fehlen in der Meldung");
+    // Seit 3.0.0-test.26 (Meldung 15.12.2026): die Typen ins Protokoll, nicht
+    // in die Meldung; die Meldung nennt, welche Dateien gehen.
+    pruefe(!z83.includes("text/uri-list"), "die Meldung zeigt wieder die technischen Typen");
+    const quelle83 = fs.readFileSync(path.join(WURZEL, "app/static/js/verbinde.js"), "utf8");
+    pruefe(/protokoll\("ablage_ohne_datei", \{ typen \}\)/.test(quelle83),
+           "die Typen der Quelle stehen nicht im Protokoll");
     for (const sp of ["de", "fr", "it", "en"]) {
-      pruefe(typeof M.I18N[sp].drop_ohne_datei === "string" && M.I18N[sp].drop_ohne_datei.length > 20,
-             `drop_ohne_datei fehlt in ${sp}`);
+      const s83 = M.I18N[sp].drop_ohne_datei;
+      pruefe(typeof s83 === "string" && s83.length > 20, `drop_ohne_datei fehlt in ${sp}`);
+      pruefe(/PDF/.test(s83) && /Word/.test(s83) && /Excel/.test(s83) && /PowerPoint/.test(s83)
+             && /OpenDocument/.test(s83) && /MSG/.test(s83) && /PNG/.test(s83),
+             `drop_ohne_datei nennt in ${sp} nicht alle Dateiarten`);
     }
-    if (fehler === vorher) console.log("   OK   Meldung in vier Sprachen, mit den Typen der Quelle");
+    if (fehler === vorher) console.log("   OK   Meldung in vier Sprachen mit allen Dateiarten, Typen im Protokoll");
   }
 
   console.log("84. «Nach Updates suchen» fragt nur auf Klick und zeigt das Ergebnis im Fenster");
@@ -4505,14 +4651,23 @@ console.log("1. Alle Knoepfe sind verdrahtet");
   // Trennung, nicht mehr eine Linie.
   {
     const vorher = fehler;
-    const css86 = fs.readFileSync(path.join(WURZEL, "app/static/maschera.css"), "utf8")
+    const css86 = stufenAufgeloest(fs.readFileSync(path.join(WURZEL, "app/static/maschera.css"), "utf8"))
       .replace(/\/\*[\s\S]*?\*\//g, "");
-    const grund = css86.match(/main\.raster\s*\{[^}]*\bgap:\s*([\d.]+)rem/);
+    // Seit 3.0.0-test.40 stehen die Abstaende als Stufen in `:root`.
+    const stufe = (w) => {
+      const v = /^var\(--([\w-]+)\)$/.exec(w || "");
+      if (!v) return w && /^[\d.]+rem$/.test(w) ? w.replace("rem", "") : null;
+      const d = new RegExp("--" + v[1] + ":\\s*([\\d.]+)rem").exec(css86);
+      return d && d[1];
+    };
+    const gm = css86.match(/main\.raster\s*\{[^}]*\bgap:\s*([^;]+);/);
+    const grund = gm && [gm[0], stufe(gm[1].trim())];
     pruefe(grund && parseFloat(grund[1]) >= 0.75, `dreispaltig gap ${grund && grund[1]}rem statt >= 0.75rem`);
     pruefe(/\.bereich\s*\{[^}]*border-radius:\s*var\(--radius-karte\)/.test(css86)
-           && /--radius-karte:\s*12px/.test(css86), "die Kachel ist keine Karte mehr (Rundung)");
+           && /--radius-karte:\s*6px/.test(css86), "die Kachel ist keine Karte mehr (Rundung)");
     const stapel = css86.slice(css86.indexOf("@media (max-width: 81.24em)"));
-    const dick = stapel.match(/main\.raster\s*\{\s*gap:\s*([\d.]+)rem/);
+    const dm = stapel.match(/main\.raster\s*\{\s*gap:\s*([^;]+);/);
+    const dick = dm && [dm[0], stufe(dm[1].trim())];
     pruefe(dick && parseFloat(dick[1]) >= 0.5,
            `gestapelt zu wenig Abstand: ${dick && dick[0]}`);
     if (fehler === vorher) console.log(`   OK   ${grund[1]}rem dreispaltig, ${dick[1]}rem gestapelt, Karten gerundet`);
@@ -4628,7 +4783,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     }
   }
 
-  console.log("88. Die Schrittleiste folgt dem Ablauf und steht einspaltig auf einer Zeile");
+  console.log("88. Der Ring folgt dem Ablauf, zwei Ansichten statt fuenf Schritte (seit 3.0.0-test.37)");
   // Seit 2.0 (Entwurf des UX-Architekten). Einspaltig auf Wunsch des
   // Anwenders (18.10.2026): eine Zeile, der aktuelle Schritt mittig, die
   // Nachbarn angeschnitten zum Antippen — nicht drei Zeilen gestapelt.
@@ -4648,23 +4803,58 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     }
     M.zustand.antwort = { maskiert: "x" }; M.zustand.uebernommen = false;
     M.zustand.antwort04 = ""; M.zustand.final = null;
+    const wurzel88 = document.documentElement;
+    M.springeZu("b02");
     M.zeichneSchritte();
-    const knoepfe = document.getElementById("schritte")._kinder.filter((k) => /^schritt( |$)/.test(k.className));
-    pruefe(knoepfe.length === 5, `${knoepfe.length} Schritte statt 5`);
-    pruefe(knoepfe[1] && knoepfe[1].className.includes("jetzt") && knoepfe[1].getAttribute("aria-current") === "step",
-           "Schritt 2 ist nach dem Maskieren nicht der aktuelle");
-    pruefe(knoepfe[0] && knoepfe[0].className.includes("fertig"), "Schritt 1 ist nicht als fertig markiert");
+    pruefe(wurzel88.getAttribute("data-ansicht") === "maske"
+           && document.getElementById("ansicht-maske").getAttribute("aria-pressed") === "true",
+           "nach dem Sprung zu 02 steht nicht die Ansicht «Maskieren»");
+    // Ein Sprung waehlt die Ansicht der Kachel: 03 nach «In Prompt
+    // uebernehmen» die KI, 01 nach «Neu» die Maskierung.
+    M.springeZu("b03");
+    pruefe(wurzel88.getAttribute("data-ansicht") === "ki"
+           && document.getElementById("ansicht-ki").getAttribute("aria-pressed") === "true",
+           "ein Sprung zu 03 oeffnet die KI-Ansicht nicht");
+    M.springeZu("b01");
+    pruefe(wurzel88.getAttribute("data-ansicht") === "maske", "ein Sprung zu 01 fuehrt nicht zurueck");
     Object.assign(M.zustand, { antwort: war.a, uebernommen: war.u, antwort04: war.a4, final: war.f });
     const css88 = fs.readFileSync(path.join(WURZEL, "app/static/maschera.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-    // Seit dem Feedback vom 18.10.2026 in der GANZEN gestapelten Ansicht.
-    const handy = css88.slice(css88.search(/@media \(max-width: 81\.24em\), \(max-height: 44em\) \{\s*body \.schritte/));
-    pruefe(/flex-wrap:\s*nowrap/.test(handy) && /overflow-x:\s*auto/.test(handy)
-           && /padding-inline:\s*calc\(50%/.test(handy),
-           "einspaltig stapelt die Schrittleiste wieder oder kann nicht zentrieren");
-    const js88 = OQ.text(WURZEL);
-    pruefe(/z\.schrittMitte = i;\s*schrittZentrieren\(true\)/.test(js88),
-           "ein Tippen zentriert den angetippten Schritt nicht");
-    if (fehler === vorher) console.log("   OK   folgt dem Zustand, 5 Schritte, einspaltig eine Zeile mit Mitte");
+    // Je Ansicht fehlen die Kacheln der anderen, nebeneinander und untereinander.
+    for (const [ans, weg] of [["maske", ["#b03", "#b04", "#b05"]], ["ki", ["#b01", "#b02", "#bvok"]]]) {
+      for (const k of weg) {
+        const da = new RegExp('html\\[data-ansicht="' + ans + '"\\][^{]*' + k.replace("#", "#") + "\\b[^{]*\\{\\s*display: none").test(css88);
+        pruefe(da, `in der Ansicht «${ans}» steht ${k} weiter da (untereinander)`);
+      }
+    }
+    pruefe(!/schrittZentrieren|schritteEinpassen|schrittAnspringen/.test(OQ.text(WURZEL)),
+           "Reste der fuenf Schrittpillen sind zurueck");
+    // Zwei Schritte mit Kreis (Meldung 18.12.2026): erledigt der Haken.
+    M.zustand.antwort = { maskiert: "x" }; M.springeZu("b03");
+    pruefe(document.getElementById("ansicht-maske").classList.contains("fertig"),
+           "in der KI-Ansicht traegt «Maskieren» keinen Haken");
+    M.springeZu("b01");
+    pruefe(!document.getElementById("ansicht-maske").classList.contains("fertig"),
+           "der gezeigte Schritt traegt den Haken statt seines Kreises");
+    // Meldung 18.12.2026: «Zurueck» im Browser fuehrt aus der KI-Ansicht in
+    // die Maskierung, und ein Wechsel in der App baut den Eintrag wieder ab.
+    {
+      const a88 = fs.readFileSync(path.join(WURZEL, "app/static/js/ansicht.js"), "utf8");
+      const v88 = fs.readFileSync(path.join(WURZEL, "app/static/js/verbinde.js"), "utf8");
+      pruefe(/z\.ansicht === "ki" && !dort\) history\.pushState\(\{ ansicht: "ki" \}/.test(a88)
+             && /z\.ansicht !== "ki" && dort\) \{ verlaufZurueck = true; history\.back\(\); \}/.test(a88)
+             && /addEventListener\("popstate", verlaufGefolgt\)/.test(v88)
+             && (a88.match(/ansichtVerlauf\(\);/g) || []).length === 2,
+             "der Zurueck-Knopf des Browsers kennt die KI-Ansicht nicht");
+      const c88 = fs.readFileSync(path.join(WURZEL, "app/static/maschera.css"), "utf8");
+      // In der festen Hoehe der Kachel (4/5), nicht darueber hinaus.
+      pruefe(/#b03:not\(\.vorschau-zu\) \.drei-rumpf > \.teil \{ flex: 1 1 0; min-height: 0; \}/.test(c88)
+             && /#b03:not\(\.vorschau-zu\) \.drei-rumpf > \.teil:first-child \{ flex-basis: var\(--prompt-mehr\); \}/.test(c88)
+             && !/#b03\.bereich\.hinaus:not\(\.vorschau-zu\) \{ height: auto; \}/.test(c88),
+             "untereinander sind Prompt und Vorschau nicht gleich hoch, oder 03 waechst ueber 4/5");
+      pruefe(/matchMedia\("\(max-width: 81\.24em\), \(max-height: 44em\)"\)\s*\.addEventListener\("change", vorschauFolgt\)/.test(v88),
+             "die Vorschau folgt dem Wechsel zwischen schmal und breit nicht");
+    }
+    if (fehler === vorher) console.log("   OK   Ring nach Zustand, Spruenge waehlen die Ansicht, je Ansicht die richtigen Kacheln, Zurueck im Browser");
   }
 
   console.log("89. Suchfelder mit Lupe, ein Kreuz fuer alles, Tooltips je Sprache");
@@ -4725,7 +4915,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     // Einpflegen) hebt den angetippten Schritt auf; sonst blieb der Ring an
     // 02 haengen, wer vorher «Prüfen» angetippt hatte (Feedback 20.10.2026).
     for (const ziel of ["b01", "b02", "b03", "b04"]) {
-      pruefe(new RegExp('handlungSprung\\("' + ziel + '"\\)').test(ohneK89),
+      pruefe(new RegExp('handlungSprung\\("' + ziel + '"(, true)?\\)').test(ohneK89),
              "die Handlung nach " + ziel + " springt wieder ohne den Schritt aufzuheben");
     }
     pruefe(/z\.einpflegenLaeuft = true;\s*z\.schrittMitte = null;/.test(ohneK89),
@@ -4754,6 +4944,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     // Messwerte im Kopf von 02, die Zeile darunter ist weg; in 03 kein
     // Teiltitel «Prompt» mehr, die Vorlagen-Leiste liegt im Feld
     // (Feedback 21.10.2026).
+    // Die Reiterleiste steht seit 3.0.0-test.28 VOR der Karte, nicht darin.
     pruefe(/id="zahl-02"[\s\S]{0,80}id="hinweise-info"[\s\S]{0,1200}<\/div>\s*<div id="hinweise"><\/div>/.test(html89),
            "die Hinweise von 02 stehen nicht mehr gleich unter dem Kopf");
     // Seit 2.1 breit: kleiner Titel «Prompt» mit Vorlagen rechts,
@@ -4829,12 +5020,16 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     pruefe(/ablageGross\.addEventListener\("drop", abgelegt\)/.test(ohneK90),
            "die grosse Ablage nimmt keine Datei an");
 
-    // Der Willkommensschirm: vier Sprachen, je sechs Seiten, eigene Texte,
+    // Der Willkommensschirm: vier Sprachen, je sieben Seiten, eigene Texte,
     // keine Gedankenstriche, Bilder fuer jede Seite ausser dem Schluss.
     const W = M.SEITEN.willkommen || {};
     pruefe(Object.keys(W).join(",") === "de,fr,it,en", "Willkommen nicht in vier Sprachen");
     for (const [spr, seiten] of Object.entries(W)) {
-      pruefe(seiten.length === 6, "Willkommen " + spr + ": " + seiten.length + " statt 6 Seiten");
+      pruefe(seiten.length === 7, "Willkommen " + spr + ": " + seiten.length + " statt 7 Seiten");
+      // Seite 2 (seit 3.0.0): Text oder ganze Datei, mit allen Formaten.
+      pruefe(["Word", "PDF", "Excel", "PowerPoint", "OpenDocument"]
+               .every((f) => String(seiten[1] && seiten[1][1]).includes(f)),
+             "Willkommen " + spr + ": Seite 2 nennt nicht alle Dateiformate");
       pruefe(!/[—–]/.test(JSON.stringify(seiten)), "Willkommen " + spr + " traegt einen Gedankenstrich");
       if (spr !== "de") {
         pruefe(JSON.stringify(seiten) !== JSON.stringify(W.de), "Willkommen " + spr + " ist der deutsche Text");
@@ -4904,11 +5099,6 @@ console.log("1. Alle Knoepfe sind verdrahtet");
            "Spruch oder «100% lokal» fallen wieder mit der Stapelgrenze statt nach Platz");
     pruefe(/\.kopfzeile \.spruch \{[^}]*white-space: nowrap;/.test(css91),
            "der Spruch darf umbrechen; dann merkt die Messung nicht, dass er nicht passt");
-    pruefe(/body \.schritte\.rollt \{ padding-inline: calc\(50% - 2\.5rem\); \}/.test(css91)
-           && !/body \.schritte \{[^}]*padding-inline: calc\(50%/.test(css91),
-           "die Schrittleiste zentriert wieder, auch wenn sie passt");
-    pruefe(/function schrittZentrieren\(weich\) \{\s*schritteEinpassen\(\);/.test(ohneK91),
-           "schrittZentrieren() misst nicht mehr, ob die Leiste passt");
     // Die Ablage schliesst nach Ereignissen; die Uhr ist nur das Netz.
     pruefe(/const ZIEH_NETZ_MS = (\d+);/.test(ohneK91) && Number(RegExp.$1) >= 1500,
            "das Netz der Ablage ist kuerzer als 1.5 s; still gehaltene Dateien fallen wieder heraus");
@@ -4958,20 +5148,20 @@ console.log("1. Alle Knoepfe sind verdrahtet");
            "auf einem Server steht wieder «100% lokal»");
     pruefe((js92.match(/hundertS: "/g) || []).length === 4 && (js92.match(/hundertST: "/g) || []).length === 4,
            "«Speichert nichts» fehlt in einer Sprache");
-    // Seite 2 des Schirms: eigener Titel, Text und Bild auf dem Server.
+    // Seite 3 des Schirms («100% lokal»): eigener Titel, Text und Bild auf dem Server.
     for (const [spr, seiten] of Object.entries(M.SEITEN.willkommen || {})) {
-      const s2 = seiten[1] || [];
+      const s2 = seiten[2] || [];
       pruefe(s2.length === 4 && s2[2] && s2[3] && s2[2] !== s2[0] && s2[3] !== s2[1],
-             "Willkommen " + spr + ": Seite 2 hat keinen eigenen Titel und Text fuer den Server");
+             "Willkommen " + spr + ": Seite 3 hat keinen eigenen Titel und Text fuer den Server");
       pruefe(!/[—–]/.test(String(s2[2]) + String(s2[3])),
              "Willkommen " + spr + ": Servertext mit Gedankenstrich");
       for (const art of ["hell", "dunkel"]) {
-        pruefe(fs.existsSync(path.join(WURZEL, "app/static/willkommen", spr, "2s-" + art + ".webp")),
-               "Bild fehlt: willkommen/" + spr + "/2s-" + art + ".webp");
+        pruefe(fs.existsSync(path.join(WURZEL, "app/static/willkommen", spr, "3s-" + art + ".webp")),
+               "Bild fehlt: willkommen/" + spr + "/3s-" + art + ".webp");
       }
     }
     pruefe(/willkommenBild\(String\(i \+ 1\) \+ \(server \? "s" : ""\)\)/.test(ohneK92),
-           "Seite 2 zeigt auf dem Server das lokale Bild");
+           "Seite 3 zeigt auf dem Server das lokale Bild");
     if (fehler === vorher) console.log("   OK   Sprachwahl im Schirm, Serveranzeige mit Titel, Text und Bild");
   }
 
@@ -5127,7 +5317,10 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     }
     $("maskiert-feld").hidden = true;     // nicht im Bearbeiten
     $("knopf-neu-unten").hidden = true;   // nur gestapelt sichtbar
-    $("knopf-uebernahme-vok").hidden = true;   // ebenso
+    $("reiter-text").hidden = true;   // ebenso
+    $("reiter-vok").hidden = true;
+    // Die Schrittleiste oben steht vor 01 (Punkt 140), hier ohne sie.
+    for (const id of ["knopf-neu-oben", "ansicht-maske", "ansicht-ki"]) $(id).hidden = true;
     const tab = (von, shift) => {
       fokus = null;
       let verhindert = false;
@@ -5173,39 +5366,44 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     if (fehler === vorher) console.log("   OK   Arbeitsweg vor und zurueck, Deaktiviertes uebersprungen, Pfeile verdrahtet");
   }
 
-  console.log("95. Seit 25.11.2026: Vokabular natuerlich sortiert, «Neu» vor den Schritten (schmal nur unten)");
+  console.log("95. Seit 25.11.2026: Vokabular natuerlich sortiert, «Neu» direkt unter 01 (seit 3.0.0-test.37)");
   {
     const vorher = fehler;
     const liste = ["DATE_10", "DATE_2", "DATE_1", "CITY_1", "DATE_11"].sort(M.phVergleich);
     pruefe(liste.join(" ") === "CITY_1 DATE_1 DATE_2 DATE_10 DATE_11",
            "Vokabular nicht natuerlich sortiert: " + liste.join(" "));
-    // «Neu» steht in der Schrittleiste und ueberlebt deren Neuzeichnen.
-    pruefe(/<nav class="schritte" id="schritte"[^>]*><button[^>]*id="knopf-neu"/.test(HTML),
-           "«Neu» steht nicht vorne in der Schrittleiste");
+    // «Neu» steht direkt unter 01 (seit 3.0.0-test.37), nicht mehr in der
+    // Schrittleiste: neu anfangen gehoert zum Originaltext.
+    pruefe(/<div id="b01"[\s\S]*?<div class="neuleiste" id="neuleiste"><button[^>]*id="knopf-neu"[\s\S]*?<div id="b05"/.test(HTML),
+           "«Neu» steht nicht direkt unter 01");
     const q = OQ.text(WURZEL);
-    pruefe(/nav\.replaceChildren\(\.\.\.\(neu \? \[neu\] : \[\]\)\)/.test(q),
-           "zeichneSchritte wirft «Neu» beim Neuzeichnen weg");
-    // Untereinander nur der untere «Neu», und der ist gruen (Feedback 25.11.2026).
     const css = fs.readFileSync(path.join(__dirname, "..", "app", "static", "maschera.css"), "utf8");
     const gestapelt = css.split("@media (max-width: 81.24em), (max-height: 44em)").slice(1).join("");
-    pruefe(/\.schritte \.schritt-neu \{ display: none; \}/.test(gestapelt),
-           "untereinander steht «Neu» oben UND unten");
+    // Der untere «Neu» nur am Ende der KI-Ansicht; in der Maskierung steht
+    // der unter 01.
+    pruefe(/html\[data-ansicht="maske"\] :is\([^)]*#knopf-neu-unten/.test(gestapelt),
+           "untereinander steht «Neu» in der Maskierung zweimal");
+    // Untereinander ganz oben links, unter dem Logo, in der Zeile des
+    // Umschalters (Meldung 18.12.2026); der unter 01 tritt zurueck.
+    pruefe(/<nav class="schritte ansichtwahl" id="schritte"[^>]*>[\s\S]{0,120}<button class="tat neben neu-oben"\s+id="knopf-neu-oben"/.test(HTML),
+           "der obere «Neu» steht nicht zuerst in der Zeile des Umschalters");
+    // Seit 18.12.2026 auch breit oben links; der «Neu» unter 01 tritt zurueck.
+    pruefe(/^#neuleiste \{ display: none; \}/m.test(css)
+           && /^\.schritte > button\.tat\.neu-oben \{\s*display: inline-flex;/m.test(css),
+           "untereinander steht «Neu» zweimal oder nicht oben links");
+    pruefe(/\["knopf-neu", "knopf-neu-unten", "knopf-neu-oben", "knopf-marke"\]/.test(q),
+           "der obere «Neu» fragt nicht nach wie die anderen");
     pruefe(/class="tat haupt neu-unten" id="knopf-neu-unten"/.test(HTML),
            "der untere «Neu» ist kein Hauptknopf (nicht gruen)");
     // Die Keyframes der Bedienung: das Wort hat die Deckkraft in jedem Abschnitt.
     const mark = (css.match(/@keyframes anl-markiert \{[^@]*/) || [""])[0];
     pruefe(/0%, 26% \{[^}]*opacity: 1/.test(mark) && /28%, 58% \{[^}]*opacity: 1/.test(mark),
            "anl-markiert blendet das Wort aus, solange das Menue offen ist");
-    // Untereinander ein zweiter «Übernahme in Prompt» unter dem Vokabular,
-    // derselbe Weg wie der erste (Feedback 25.11.2026).
-    pruefe(/class="vokabular-fuss"[\s\S]*id="knopf-uebernahme-vok"[\s\S]*?<\/div>/.test(HTML),
-           "kein zweiter «Übernahme in Prompt» im Fuss des Vokabulars");
-    pruefe(/body \.vokabular-fuss button\.tat\.uebernahme-vok \{ display: inline-flex/.test(gestapelt),
-           "der zweite «Übernahme in Prompt» erscheint untereinander nicht");
-    pruefe(/\$\("knopf-uebernahme-vok"\)\.addEventListener\("click", uebernehmen\)/.test(q)
-           && /\$\("knopf-uebernahme"\)\.addEventListener\("click", uebernehmen\)/.test(q),
-           "die zwei «Übernahme»-Knoepfe gehen nicht denselben Weg");
-    if (fehler === vorher) console.log("   OK   DATE_2 vor DATE_10, «Neu» oben breit, unten schmal und gruen, Wort bleibt sichtbar, Übernahme auch im Vokabular");
+    // Kein zweiter «Übernahme in Prompt» mehr (seit 3.0.0-test.27): im
+    // Reiter «Vokabular» wandert der eine mit (Punkt 113).
+    pruefe(!/uebernahme-vok/.test(HTML + q + css),
+           "der zweite «Übernahme in Prompt» ist noch da");
+    if (fehler === vorher) console.log("   OK   DATE_2 vor DATE_10, «Neu» unter 01, unten nur in der KI-Ansicht, Wort bleibt sichtbar, ein «Übernahme»");
   }
 
   console.log("96. Seit 27.11.2026: Versionshinweise, Knopftipp oben, Vokabularfuss einzeilig, Kachelhoehe");
@@ -5234,6 +5432,23 @@ console.log("1. Alle Knoepfe sind verdrahtet");
       pruefe(/^\d+\.\d+\.\d+$/.test(e.fassung) && !/test/.test(e.fassung),
              "versionshinweise.json traegt eine Teststufe oder eine krumme Nummer: " + e.fassung);
     }
+    // Seit 2.10.0: eine Teststufe X.Y.Z-test.N bringt den Entwurf fuer X.Y.Z
+    // mit, damit der Anwender ihn in der App liest und korrigiert, bevor er auf
+    // GitHub geht. Ein Release traegt keinen Entwurf mehr (ausliefern.fish).
+    const fassungApp = (fs.readFileSync(path.join(WURZEL, "app/serve.py"), "utf8")
+      .match(/^VERSION = "([^"]+)"/m) || [])[1] || "";
+    const basis = fassungApp.replace(/-test\.\d+$/, "");
+    const eintrag = vh.find((e) => e.fassung === basis);
+    if (fassungApp !== basis) {
+      pruefe(eintrag && eintrag.entwurf === true,
+             `Teststufe ${fassungApp}: versionshinweise.json hat keinen Entwurf fuer ${basis} ` +
+             "(RELEASE-NOTES nachfuehren, dann mpy tools/versionshinweise.py --entwurf)");
+    } else {
+      pruefe(!vh.some((e) => e.entwurf),
+             `Release ${fassungApp}: versionshinweise.json traegt noch einen Entwurf`);
+    }
+    pruefe(/function versionenZeigen[\s\S]*?f\.entwurf[\s\S]*?versionenEntwurf/.test(q),
+           "versionenZeigen kennzeichnet einen Entwurf nicht");
     const zahl = (f) => f.split(".").map(Number);
     const sortiert = vh.every((e, i) => i === 0 || zahl(vh[i - 1].fassung)
       .reduce((d, x, j) => d || x - zahl(e.fassung)[j], 0) > 0);
@@ -5293,10 +5508,9 @@ console.log("1. Alle Knoepfe sind verdrahtet");
            "gebrochene Platzhalter eigener Regeln werden nicht repariert");
     pruefe(/adr\.includes\(":"\) && !adr\.startsWith\("\["\)/.test(q),
            "IPv6 ohne Klammern in der Portpruefung");
-    // Breit: Schritte mittig, «Neu» links (Feedback 28.11.2026).
-    pruefe(/\.schritte \{[^}]*justify-content: center;/.test(css)
-           && /\.schritte button\.tat\.schritt-neu \{[^}]*position: absolute; left: 1rem;/.test(css),
-           "breit stehen die Schritte nicht mittig oder «Neu» nicht links");
+    // Der Umschalter der Ansichten steht in der Mitte (seit 3.0.0-test.37).
+    pruefe(/\.schritte \{[^}]*justify-content: center;/.test(css),
+           "der Umschalter der Ansichten steht nicht in der Mitte");
     pruefe(/classList\.toggle\("dran", i === jetzt\)/.test(q),
            "die Kachel des aktuellen Schritts bekommt kein .dran");
     pruefe(/setProperty\("--schritthoehe"/.test(q), "die Schrittleiste wird nicht gemessen");
@@ -5435,7 +5649,9 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     // Seit 2.7.0: Kacheln untereinander hoechstens Hochformat 3 zu 5, und 01
     // zeigt nach dem Maskieren den gestrafften Text des Servers.
     const css99 = fs.readFileSync(path.join(__dirname, "..", "app", "static", "maschera.css"), "utf8");
-    pruefe(/height: min\(calc\(var\(--kachel-frei\) \* 0\.8\), calc\(\(100vw - 2rem\) \* 5 \/ 3\)\)/.test(css99),
+    // Seit 3.0.0-test.20 3rem: links 0,75rem, rechts 2,25rem fuer den eigenen
+    // Rollbalken; die Breite der Kachel ist 100vw - 3rem.
+    pruefe(/height: min\(calc\(var\(--kachel-frei\) \* 0\.8\), calc\(\(100vw - 3rem\) \* 5 \/ 3\)\)/.test(css99),
            "die Kachelhoehe ist nicht auf 3 zu 5 begrenzt");
     pruefe(/z\.antwort\.original !== z\.orig\)[\s\S]{0,80}z\.orig = z\.antwort\.original/.test(js99),
            "01 uebernimmt den gestrafften Text nicht");
@@ -5459,8 +5675,12 @@ console.log("1. Alle Knoepfe sind verdrahtet");
       const q = fs.readFileSync(p, "utf8");
       pruefe(/^\/\*[\s\S]*?\*\/\s*"use strict";/.test(q),
              `${path.basename(p)} beginnt nicht mit Kopf und "use strict"`);
-      pruefe(q.split("\n").length <= 1600,
-             `${path.basename(p)} hat ${q.split("\n").length} Zeilen; ueber 1600 ist es wieder ein Monolith`);
+      // Eine benannte Ausnahme (Entscheid 12.12.2026): texte.js traegt nur
+      // die Beschriftungen in vier Sprachen, keine Logik, und waechst mit
+      // jedem Format um vier Saetze. Fuer Logik bleibt es bei 1600.
+      const grenze = path.basename(p) === "texte.js" ? 2000 : 1600;
+      pruefe(q.split("\n").length <= grenze,
+             `${path.basename(p)} hat ${q.split("\n").length} Zeilen; ueber ${grenze} ist es wieder ein Monolith`);
     }
     // `ausliefern.fish` erkennt Oberflaechenaenderungen an einem Muster;
     // es nannte nach der Aufteilung noch `maschera\.js`, und eine Aenderung
@@ -5571,6 +5791,1366 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     Z.diensteFest = war.fest; Z.klartext = war.klartext;
     M.zeichneBurger(); M.zeichneDienstliste(); globalThis.zeichneVorgabeHinweis();
     if (fehler === vorher) console.log("   OK   Update-Suche weg, Pflicht-Tag gesperrt, auch fuer «Entfernen», feste Dienste gesperrt, Hinweis mit Verweis");
+  }
+
+  {
+    const vorher = fehler;
+    console.log("102. Seit 2.10.0: die Regeln der IT stehen ueber den eigenen (D9-D8)");
+    const box = document.getElementById("einst-regeln-zentral");
+    const ul = document.getElementById("einst-regeln-zentral-liste");
+    globalThis.zeichneRegelnZentral([
+      { id: "kunde", bezeichnung: "Kundennummer", platzhalter: "KUNDE" },
+      { id: "dossier", bezeichnung: "<b>Dossier</b>", platzhalter: "DOSSIER" }]);
+    pruefe(box.hidden === false && ul._kinder.length === 2,
+           "zwei Regeln der IT, aber der Kasten fehlt oder zeigt nicht beide");
+    pruefe(ul._kinder[0].textContent === "Kundennummer · [KUNDE]",
+           "Regel der IT ohne Bezeichnung und Platzhalter: " + (ul._kinder[0] || {}).textContent);
+    // Vom Server, also Text: das Zeichen «<» bleibt ein Zeichen.
+    pruefe(ul._kinder[1].textContent.startsWith("<b>Dossier</b>"),
+           "die Bezeichnung einer Regel der IT wird nicht als Text gesetzt");
+    globalThis.zeichneRegelnZentral([]);
+    pruefe(box.hidden === true && ul._kinder.length === 0,
+           "ohne Regeln der IT steht der Kasten trotzdem da");
+    globalThis.zeichneRegelnZentral(undefined);
+    pruefe(box.hidden === true, "eine Antwort ohne «zentral» zeigt einen leeren Kasten");
+    // Der echte Dialog liest `zentral` aus GET /api/regeln, auch wenn die eigene
+    // Datei an einer Regel der IT scheitert (dann mit `fehler`).
+    const echt102 = global.fetch;
+    global.fetch = async (url, opt) => {
+      if (String(url).endsWith("/api/regeln") && !(opt && opt.method)) {
+        return { ok: true, json: async () => ({ yaml: "rules: []", regeln: [],
+          fehler: "x", fehler_schluessel: "regeln_kennung_zentral",
+          fehler_werte: { kennung: "kunde" },
+          zentral: [{ id: "kunde", bezeichnung: "Kundennummer", platzhalter: "KUNDE" }] }) };
+      }
+      return echt102(url, opt);
+    };
+    try {
+      await globalThis.einstellungenOeffnen();
+    } finally {
+      global.fetch = echt102;
+      document.getElementById("einst").hidden = true;
+    }
+    pruefe(box.hidden === false && ul._kinder.length === 1,
+           "der Einstellungsdialog zeigt die Regeln der IT aus /api/regeln nicht");
+    const Z = M.zustand;
+    const warSprache = Z.sprache;
+    for (const sp of ["de", "fr", "it", "en"]) {
+      Z.sprache = sp;
+      globalThis.zeichneBeschriftung();
+      pruefe(document.getElementById("einst-regeln-zentral-titel").textContent
+             === M.I18N[sp].regelnZentral && M.I18N[sp].regelnZentral,
+             "Titel der Regeln der IT nicht in " + sp);
+    }
+    Z.sprache = warSprache;
+    globalThis.zeichneBeschriftung();
+    if (fehler === vorher) console.log("   OK   Kasten mit Bezeichnung und Platzhalter als Text, leer verborgen, Titel in vier Sprachen");
+  }
+
+  {
+    const vorher = fehler;
+    console.log("103. Seit 2.10.0: Meldungen unter 01 wechseln die Sprache mit");
+    // Vorher blieb «1 Tabellenblaetter, zeilenweise gelesen» deutsch, wenn man
+    // nach dem Lesen auf Franzoesisch umstellte; dasselbe bei Fehlern.
+    const Z = M.zustand;
+    const warSprache = Z.sprache;
+    const kasten = document.getElementById("fehler");
+    kasten.replaceChildren();
+    const h = { schluessel: "blaetter", werte: { anzahl: 2 }, text: "deutsch" };
+    const e = new Error("x"); e.schluessel = "buero_alt";
+    e.werte = { endung: ".xls", neu: ".xlsx" };
+    kasten.append(globalThis.meldungsZeile("hinweis", () => globalThis.hinweisText(h)));
+    kasten.append(globalThis.meldungsZeile("fehler-text", () => globalThis.fehlerText(e)));
+    // Seit 3.0.0-test.33 ein Banner: Zeichen, Satz, X. Der Satz steht im
+    // zweiten Kind.
+    const satz = (i) => kasten._kinder[i]._kinder[1];
+    for (const sp of ["fr", "it", "en", "de"]) {
+      Z.sprache = sp;
+      globalThis.zeichneBeschriftung();
+      const soll = M.I18N[sp].hinweise.blaetter.replace("{anzahl}", "2");
+      pruefe(satz(0).textContent === soll,
+             "Lesehinweis nach dem Wechsel auf " + sp + ": " + satz(0).textContent);
+      pruefe(satz(1).textContent.includes(".xlsx")
+             && satz(1).textContent
+                === M.I18N[sp].meldungen.buero_alt.replace("{endung}", ".xls").replace("{neu}", ".xlsx"),
+             "Fehler nach dem Wechsel auf " + sp + ": " + satz(1).textContent);
+      pruefe(kasten._kinder[1]._kinder[2].getAttribute("aria-label")
+             === M.I18N[sp].schliessen,
+             "X ohne Beschriftung in " + sp);
+    }
+    // Stufen: grau, orange fuer «NICHT gelesen», rot fuer Fehler; das X
+    // nimmt das Banner weg.
+    const stufe = (k) => (k.className.match(/banner-(info|warn|fehler)/) || [])[1];
+    const warn = globalThis.meldungsZeile("hinweis", () => "x",
+      globalThis.hinweisStufe({ schluessel: "nicht_gelesen_buero" }));
+    pruefe(stufe(kasten._kinder[0]) === "info" && stufe(kasten._kinder[1]) === "fehler"
+           && stufe(warn) === "warn"
+           && globalThis.hinweisStufe({ schluessel: "folien" }) === "info",
+           "Bannerstufen falsch: " + [stufe(kasten._kinder[0]),
+             stufe(kasten._kinder[1]), stufe(warn)]);
+    let weg103 = false;
+    warn.remove = () => { weg103 = true; };
+    warn._kinder[2]._h.click[0]();
+    pruefe(weg103, "das X schliesst das Banner nicht");
+    Z.sprache = warSprache;
+    globalThis.zeichneBeschriftung();
+    kasten.replaceChildren();
+    // Keine Stelle schreibt einen festen Satz in den Meldungsbereich.
+    const js103 = OQ.text(WURZEL);
+    pruefe(!/\$\("fehler"\)\.(append|replaceChildren)\(\s*el\(/.test(js103),
+           "eine Stelle schreibt einen festen Satz nach #fehler (meldungsZeile benutzen)");
+    if (fehler === vorher) console.log("   OK   Hinweis und Fehler in vier Sprachen nachgesetzt, keine feste Zeile");
+  }
+
+  {
+    const vorher = fehler;
+    console.log("104. Seit 2.10.0: Lesen zeigt den Laufbalken, Ablegen ausserhalb von 01 beginnt neu");
+    // Feedback 10.12.2026: eine grosse Word-Datei, und 2-3 s passierte
+    // sichtbar nichts. Und eine Datei, abgelegt auf 03, tat gar nichts.
+    const Z = M.zustand;
+    // Seit 3.0.0-test.19 der gemeinsame Ladedialog statt eines eigenen Balkens.
+    const lauf = document.getElementById("warten");
+    pruefe(lauf !== null && lauf.hidden === true, "#warten fehlt oder steht schon da");
+    const echt104 = global.fetch;
+    let waehrend = null, gelesen = 0;
+    global.fetch = async (url, opt) => {
+      if (String(url).includes("/api/lesen")) {
+        gelesen++; waehrend = lauf.hidden;
+        return { ok: true, json: async () => ({ original: "Gelesen 104" }) };
+      }
+      return echt104(url, opt);
+    };
+    bestaetigt = true; letzteFrage = null;
+    Z.prompt = "alter Prompt 104";
+    const ed = { preventDefault() {}, stopPropagation() {},
+                 dataTransfer: { types: ["Files"], files: [{ name: "gross.docx" }] } };
+    for (const f of (document._h["drop"] || [])) f(ed);
+    await new Promise((r) => setTimeout(r, 30));
+    global.fetch = echt104;
+    pruefe(gelesen === 1, "Ablegen neben 01 hat die Datei nicht gelesen (" + gelesen + "x)");
+    pruefe(letzteFrage !== null && String(letzteFrage).includes(M.I18N[Z.sprache].neuAlles.split("\n")[0]),
+           "keine Rueckfrage «neu beginnen» vor dem Ablegen: " + letzteFrage);
+    pruefe(Z.prompt === "", "Prompt nach dem Neubeginn nicht geleert: " + Z.prompt);
+    pruefe(document.getElementById("orig").value === "Gelesen 104", "01 traegt nicht die Datei");
+    pruefe(waehrend === false, "der Laufbalken stand waehrend des Lesens nicht da");
+    pruefe(lauf.hidden === true && !Z.laeuft, "Laufbalken oder Lauf bleibt nach dem Lesen stehen");
+    // Gegenrichtung: abgelehnte Rueckfrage aendert nichts.
+    Z.prompt = "bleibt 104"; bestaetigt = false; gelesen = 0;
+    global.fetch = async (url, opt) => {
+      if (String(url).includes("/api/lesen")) gelesen++;
+      return echt104(url, opt);
+    };
+    for (const f of (document._h["drop"] || [])) f(ed);
+    await new Promise((r) => setTimeout(r, 30));
+    global.fetch = echt104; bestaetigt = true;
+    pruefe(gelesen === 0 && Z.prompt === "bleibt 104", "nach «Nein» trotzdem gelesen oder geleert");
+    if (fehler === vorher) console.log("   OK   Balken beim Lesen, Ablegen auf 03 fragt, leert und liest; «Nein» laesst alles");
+  }
+
+  {
+    const vorher = fehler;
+    console.log("105. Seit 3.0.0: ferne Ablage so gross wie die in 01, Dialog beim Herunterladen");
+    // Feedback 12.12.2026: die Ablage «neu beginnen» war kleiner als die in
+    // 01, und nach dem Klick auf Word oder PDF kam sekundenlang nichts.
+    const Z = M.zustand;
+    const fern = document.getElementById("ablage-fern");
+    const zeile = document.getElementById("ablagezeile");
+    const rumpf = document.getElementById("rumpf01");
+    pruefe(rumpf !== null, "#rumpf01 fehlt im HTML");
+    const alt = [zeile._top, zeile._hoehe, rumpf._top, rumpf._hoehe, window.innerHeight, window.innerWidth];
+    zeile._top = 100; zeile._hoehe = 40; rumpf._top = 140; rumpf._hoehe = 300;
+    window.innerHeight = 900; window.innerWidth = 1200;
+    globalThis.ablageFernMass(fern);
+    pruefe(fern.style.height === "340px",
+           "ferne Ablage nicht so hoch wie Zeile und Textfeld von 01: " + fern.style.height);
+    window.innerHeight = 200;
+    globalThis.ablageFernMass(fern);
+    pruefe(fern.style.height === "170px", "ferne Ablage ragt aus einem niedrigen Fenster: " + fern.style.height);
+    [zeile._top, zeile._hoehe, rumpf._top, rumpf._hoehe, window.innerHeight, window.innerWidth] = alt;
+
+    const dialog = document.getElementById("warten");
+    pruefe(dialog !== null, "#warten fehlt im HTML");
+    dialog.hidden = true;
+    const vorZ = [Z.datei, Z.orig, Z.dateiText, Z.antwort];
+    Z.datei = { name: "brief.pdf" }; Z.orig = Z.dateiText = "Text 105";
+    Z.antwort = { maskiert: "x", woerterbuch: {} };
+    const echt105 = global.fetch, echtUrl = URL.createObjectURL;
+    URL.createObjectURL = () => "blob:105";
+    let waehrend = null, satz = null, gut = true;
+    global.fetch = async (url, opt) => {
+      if (String(url).includes("/api/dokument")) {
+        waehrend = dialog.hidden;
+        satz = document.getElementById("warten-text").textContent;
+        return gut ? { ok: true, blob: async () => ({}), headers: { get: () => null } }
+                   : { ok: false, status: 422, json: async () => ({ fehler: "pdf_nicht_geschrieben" }) };
+      }
+      return echt105(url, opt);
+    };
+    await feuer("knopf-herunter-dokument");
+    pruefe(waehrend === false, "kein Dialog, waehrend das PDF entsteht");
+    pruefe(satz === M.I18N[Z.sprache].erzPdf, "Dialog sagt nicht «PDF wird erstellt»: " + satz);
+    pruefe(dialog.hidden === true, "Dialog bleibt nach dem Herunterladen stehen");
+    Z.datei = { name: "brief.docx" }; gut = false; waehrend = null;
+    await feuer("knopf-herunter-dokument");
+    pruefe(waehrend === false && satz === M.I18N[Z.sprache].erzWord,
+           "Word: kein Dialog oder falscher Satz: " + satz);
+    // Seit 3.0.0-test.24 bleibt er nach einem Fehler STEHEN und meldet ihn
+    // (Rueckmeldung 14.12.2026: die Zeile in 01 sah niemand); «Schliessen»
+    // macht ihn zu.
+    pruefe(dialog.hidden === false && dialog.classList.contains("meldet")
+           && document.getElementById("warten-ab-text").textContent === M.I18N[Z.sprache].schliessen
+           && document.getElementById("lauf").hidden === true,
+           "der Dialog meldet den Fehler nicht, wo geklickt wurde");
+    await feuer("knopf-warten-ab");
+    pruefe(dialog.hidden === true && !dialog.classList.contains("meldet"),
+           "«Schliessen» macht den Fehlerdialog nicht zu");
+    // Bilder (FA-080): Knopf «Bild», Dialog «Bild wird erstellt», JPEG bleibt.
+    // Die Datei kommt ueber das Ablegen, nicht von Hand gesetzt: bis zur
+    // Browserprobe vom 12.12.2026 merkte sich das Einlesen nur .docx und .pdf,
+    // und der Knopf blieb bei einem Bild verborgen.
+    Z.datei = null;
+    global.fetch = async (url, opt) => {
+      if (String(url).includes("/api/lesen")) {
+        return { ok: true, json: async () => ({ original: "Ausweis 105" }) };
+      }
+      return echt105(url, opt);
+    };
+    bestaetigt = true;
+    for (const f of (document._h["drop"] || [])) {
+      f({ preventDefault() {}, stopPropagation() {},
+          dataTransfer: { types: ["Files"], files: [{ name: "ausweis.jpeg" }] } });
+    }
+    await new Promise((r) => setTimeout(r, 30));
+    pruefe(Z.datei !== null && Z.datei.name === "ausweis.jpeg",
+           "ein abgelegtes Bild wird nicht als Datei gemerkt");
+    Z.antwort = { maskiert: "x", woerterbuch: {} };
+    global.fetch = async (url, opt) => {
+      if (String(url).includes("/api/dokument")) {
+        waehrend = dialog.hidden;
+        satz = document.getElementById("warten-text").textContent;
+        // Der Name kommt seit test.22 vom Server, in UTF-8 ueber `filename*`.
+        return { ok: true, blob: async () => ({}), headers: { get: (k) =>
+          k === "Content-Disposition" ? "attachment; filename=\"Kundigung Muster_masc_and_tags.jpg\"; "
+            + "filename*=UTF-8''K%C3%BCndigung%20Muster_masc_and_tags.jpg" : null } };
+      }
+      return echt105(url, opt);
+    };
+    gut = true; waehrend = null;
+    let geladenAls = null;
+    const echtA = document.createElement;
+    document.createElement = (tag) => {
+      const e = echtA.call(document, tag);
+      if (tag === "a") e.click = () => { geladenAls = e.download; };
+      return e;
+    };
+    globalThis.zeichne();
+    pruefe(document.getElementById("dokgruppe").hidden === false
+           && document.getElementById("herunter-dokument-text").textContent === M.I18N[Z.sprache].dokMitTags.replace("{}", M.I18N[Z.sprache].bildKnopf),
+           "Bild: kein Knopf «Bild»");
+    await feuer("knopf-herunter-dokument");
+    document.createElement = echtA;
+    pruefe(waehrend === false && satz === M.I18N[Z.sprache].erzBild,
+           "Bild: kein Dialog oder falscher Satz: " + satz);
+    pruefe(geladenAls === "Kündigung Muster_masc_and_tags.jpg",
+           "der Name des Servers kommt nicht an (UTF-8): " + geladenAls);
+    // PowerPoint (FA-081): ueber dasselbe Ablegen gemerkt, eigener Knopf.
+    Z.datei = null;
+    global.fetch = async (url, opt) => {
+      if (String(url).includes("/api/lesen")) {
+        return { ok: true, json: async () => ({ original: "Folie 105" }) };
+      }
+      return echt105(url, opt);
+    };
+    for (const f of (document._h["drop"] || [])) {
+      f({ preventDefault() {}, stopPropagation() {},
+          dataTransfer: { types: ["Files"], files: [{ name: "folien.pptx" }] } });
+    }
+    await new Promise((r) => setTimeout(r, 30));
+    Z.antwort = { maskiert: "x", woerterbuch: {} };
+    globalThis.zeichne();
+    pruefe(Z.datei !== null && document.getElementById("herunter-dokument-text").textContent
+           === M.I18N[Z.sprache].dokMitTags.replace("{}", M.I18N[Z.sprache].pptxKnopf), "PowerPoint: nicht gemerkt oder kein Knopf");
+    // Excel und OpenDocument: derselbe Weg, eigene Beschriftung. Der Tooltip
+    // nennt nur das eine Format und bleibt kurz (Feedback 12.12.2026).
+    for (const [name, schluessel, art] of [["mappe.xlsx", "xlsxKnopf", "xlsx"],
+                                         ["brief.odt", "odfKnopf", "odf"],
+                                         ["folien.pptx", "pptxKnopf", "pptx"],
+                                         // Vorlagen gehoeren zu ihrem Programm (18.12.2026)
+                                         ["vorlage.potx", "pptxKnopf", "pptx"],
+                                         ["vorlage.xltx", "xlsxKnopf", "xlsx"],
+                                         ["vorlage.ott", "odfKnopf", "odf"]]) {
+      Z.datei = { name };
+      globalThis.zeichne();
+      pruefe(document.getElementById("herunter-dokument-text").textContent
+             === M.I18N[Z.sprache].dokMitTags.replace("{}", M.I18N[Z.sprache][schluessel]) && M.I18N[Z.sprache][schluessel],
+             name + ": falsche Beschriftung des Knopfs");
+      pruefe(document.getElementById("knopf-herunter-dokument").title
+             === M.I18N[Z.sprache].tippDokument[art], name + ": Tooltip passt nicht zum Format");
+    }
+    // Lage (Feedback 12.12.2026, Splitknopf seit 13.12.2026): gleich links
+    // von «In Prompt uebernehmen», seit 3.0.0-test.37 beide unter dem Kasten
+    // aus 02 und Vokabular, nicht bei den Feldknoepfen.
+    const html105 = fs.readFileSync(path.join(WURZEL, "app/static/index.html"), "utf8");
+    pruefe(/<div class="dokgruppe" id="dokgruppe" hidden>[\s\S]*?id="knopf-herunter-dokument"[\s\S]*?id="knopf-dokumentmenu"[\s\S]*?id="dokumentmenu"[^>]*><\/div>\s*(<!--[\s\S]*?-->\s*)?(<span class="dokpaar">[\s\S]*?<\/span>\s*<\/button>\s*<\/span>\s*)?<\/div>\s*<button class="tat hinaus-weg" id="knopf-uebernahme"/.test(html105)
+           && /<div class="weiterleiste" id="weiterleiste">\s*(<!--[\s\S]*?-->\s*)?<div class="dokgruppe"/.test(html105),
+           "der Splitknopf steht nicht links von «In Prompt uebernehmen» unter dem Kasten");
+    for (const [spr, s105] of Object.entries(M.I18N)) {
+      for (const [art, tipp] of Object.entries(s105.tippDokument || {})) {
+        pruefe(tipp.length <= 50, spr + "/" + art + ": Tooltip zu lang: " + tipp);
+      }
+      pruefe(Object.keys(s105.tippDokument || {}).length === 6, spr + ": tippDokument unvollstaendig");
+    }
+    global.fetch = echt105; URL.createObjectURL = echtUrl;
+    document.getElementById("fehler").replaceChildren();
+    [Z.datei, Z.orig, Z.dateiText, Z.antwort] = vorZ;
+    for (const sp of ["de", "fr", "it", "en"]) {
+      pruefe(!!M.I18N[sp].erzPdf && !!M.I18N[sp].erzWord && !!M.I18N[sp].erzBild
+             && !!M.I18N[sp].bildKnopf, "erzPdf/erzWord/erzBild/bildKnopf fehlt in " + sp);
+    }
+    if (fehler === vorher) console.log("   OK   ferne Ablage misst 01, Dialog auf und zu, auch bei Fehler");
+  }
+
+  {
+    const vorher = fehler;
+    console.log("106. Seit 3.0.0-test.19: Splitknopf «mit Tags» oder «geschwaerzt», gemerkt");
+    // Rueckmeldung 13.12.2026: statt des Haekchens ein Splitknopf. Links die
+    // Datei wie zuletzt gewaehlt, im Pfeil beide Wege; die Wahl wird gemerkt
+    // (Entscheid 12.12.2026) und laedt sofort.
+    const Z = M.zustand;
+    const html = fs.readFileSync(path.join(WURZEL, "app/static/index.html"), "utf8");
+    pruefe(!/tags-wahl|dokument-tags/.test(html), "das alte Haekchen steht noch im HTML");
+    for (const sp of ["de", "fr", "it", "en"]) {
+      const st = M.I18N[sp];
+      pruefe(!!st.tagsTipp && !st.tagsWahl, "tagsTipp fehlt oder tagsWahl steht noch in " + sp);
+      for (const k of ["dokMitTags", "dokGeschwaerzt"]) {
+        pruefe(typeof st[k] === "string" && st[k].includes("{}"), k + " fehlt oder ohne {} in " + sp);
+      }
+      pruefe(!!st.dokArt, "dokArt fehlt in " + sp);
+    }
+    pruefe(Z.dokumentTags === true, "Vorgabe ist nicht «mit Tags»");
+    const vorZ = [Z.datei, Z.orig, Z.dateiText, Z.antwort];
+    Z.datei = { name: "brief.docx" }; Z.orig = Z.dateiText = "Text 106";
+    Z.antwort = { maskiert: "x", woerterbuch: {}, word: true };
+    globalThis.zeichne();
+    const st = M.I18N[Z.sprache];
+    pruefe(document.getElementById("dokgruppe").hidden === false, "kein Splitknopf nach einer Word-Datei");
+    // Seit test.20 immer ausgeschrieben: «Word mit Tags», nie nur «Word».
+    pruefe(document.getElementById("herunter-dokument-text").textContent
+           === st.dokMitTags.replace("{}", st.wordKnopf), "mit Tags steht links nicht «Word mit Tags»");
+    // Die Nebenhandlung in 02 ist der Splitknopf, nicht «Bearbeiten».
+    const css106 = fs.readFileSync(path.join(WURZEL, "app/static/maschera.css"), "utf8")
+      .replace(/\/\*[\s\S]*?\*\//g, "");
+    // Einspaltig seit test.26 ZWEI Zeilen (Meldung 15.12.2026): oben die
+    // Feldknoepfe klein, unten Splitknopf und Uebernahme je halb, mit kurzem
+    // Text; der lange steht im Tooltip.
+    pruefe(/\.weiterleiste \.dokgruppe \.langtext \{ display: none; \}/.test(css106)
+           && /\.weiterleiste \.dokgruppe \.kurztext \{ display: inline; \}/.test(css106)
+           && /\.weiterleiste > #knopf-uebernahme \{ margin-left: auto; min-width: 0; justify-content: flex-end; text-align: right;/.test(css106)
+           && /^\.kurztext \{ display: none; \}/m.test(css106),
+           "einspaltig stehen Splitknopf und Uebernahme nicht nebeneinander mit kurzem Text");
+    pruefe(document.getElementById("herunter-dokument-kurz").textContent
+           === st.dokKurzTags.replace("{}", st.wordKnopf), "kurzer Text des Splitknopfs fehlt");
+    for (const sp of ["de", "fr", "it", "en"]) {
+      for (const k of ["uebernahmeKurz", "dokKurzTags", "dokKurzSchwarz"]) {
+        const v = M.I18N[sp][k];
+        pruefe(typeof v === "string" && v.length > 1 && v.length <= 16, `${sp}.${k} fehlt oder ist zu lang`);
+      }
+    }
+    // Seit 18.12.2026 voll: der Splitknopf gruen wie «Maskieren», «In Prompt»
+    // rot wie der Sendeknopf in 03.
+    pruefe(/\.dokgruppe button\.tat\.dokument\s*\{[^}]*background: var\(--haupt-flaeche\)/.test(css106)
+           && /button\.tat\.hinaus-weg \{[^}]*background: var\(--bx-flaeche\)/.test(css106)
+           && !/\.imfeld\.bearbeiten\s*\{[^}]*--gr-/.test(css106),
+           "Splitknopf nicht voll gruen, «In Prompt» nicht voll rot, oder «Bearbeiten» gruen");
+    // Das Quadrat rechts weiss wie beim Sendeknopf in 03 (Rueckmeldung 13.12.2026).
+    pruefe(/\.dokgruppe button\.tat\.dokument\.pfeil\s*\{[^}]*background:\s*var\(--papier\)/.test(css106)
+           && /\.dokgruppe button\.tat\.dokument\.pfeil:hover:not\(:disabled\)\s*\{[^}]*background:\s*var\(--papier\)/.test(css106),
+           "das Quadrat des Splitknopfs ist nicht weiss wie beim Sendeknopf");
+    const pfeil = document.getElementById("knopf-dokumentmenu");
+    pruefe(pfeil.title === st.tagsTipp && pfeil.getAttribute("aria-label") === st.dokArt,
+           "der Pfeil erklaert die Wahl nicht");
+    const menu = document.getElementById("dokumentmenu");
+    pruefe(menu._kinder.length === 2, "das Menue hat nicht genau zwei Wege: " + menu._kinder.length);
+    const echt106 = global.fetch, echtUrl = URL.createObjectURL;
+    URL.createObjectURL = () => "blob:106";
+    let gesendet = null;
+    global.fetch = async (url, opt) => {
+      if (String(url).includes("/api/dokument")) {
+        gesendet = opt.body.get("tags");
+        return { ok: true, blob: async () => ({}), headers: { get: () => null } };
+      }
+      return echt106(url, opt);
+    };
+    await feuer("knopf-herunter-dokument");
+    pruefe(gesendet === "1", "mit Tags wird nicht tags=1 geschickt: " + gesendet);
+    // Der zweite Weg im Menue: laedt sofort, geschwaerzt, und bleibt gemerkt.
+    gesendet = null;
+    await feuer("knopf-dokumentmenu");
+    pruefe(menu.hidden === false && pfeil.getAttribute("aria-expanded") === "true",
+           "der Pfeil oeffnet das Menue nicht");
+    menu._kinder[1]._h.click[0]({ stopPropagation() {} });
+    await new Promise((r) => setTimeout(r, 30));
+    pruefe(gesendet === "0", "«geschwaerzt» schickt nicht tags=0: " + gesendet);
+    pruefe(Z.dokumentTags === false && menu.hidden === true, "die Wahl wird nicht gemerkt oder das Menue bleibt offen");
+    pruefe(document.getElementById("herunter-dokument-text").textContent
+           === st.dokGeschwaerzt.replace("{}", st.wordKnopf), "links steht nicht die gemerkte Wahl");
+    pruefe(menu._kinder[1].classList.contains("aktiv") && !menu._kinder[0].classList.contains("aktiv"),
+           "im Menue ist nicht die gemerkte Wahl markiert");
+    await feuer("knopf-herunter-dokument");
+    pruefe(gesendet === "0", "links wird nach der Wahl nicht tags=0 geschickt: " + gesendet);
+    menu._kinder[0]._h.click[0]({ stopPropagation() {} });
+    await new Promise((r) => setTimeout(r, 30));
+    pruefe(gesendet === "1" && Z.dokumentTags === true, "zurueck auf «mit Tags» geht nicht");
+    global.fetch = echt106; URL.createObjectURL = echtUrl;
+    [Z.datei, Z.orig, Z.dateiText, Z.antwort] = vorZ;
+    globalThis.zeichne();
+    pruefe(document.getElementById("dokgruppe").hidden === true && menu.hidden === true,
+           "Splitknopf oder Menue bleiben ohne Datei stehen");
+    if (fehler === vorher) console.log("   OK   zwei Wege im Menue, vier Sprachen, tags=1 und tags=0, gemerkt");
+  }
+
+  {
+    const vorher = fehler;
+    console.log("107. Seit 3.0.0-test.19: ein Ladedialog fuer jede Wartezeit, Abbrechen, Zeitgrenze");
+    // Rueckmeldung 13.12.2026: jeder Fortschritt im selben kleinen Dialog,
+    // mittig; dreispaltig in der Kachel, die arbeitet. Er wartet nie endlos.
+    const Z = M.zustand;
+    const html = fs.readFileSync(path.join(WURZEL, "app/static/index.html"), "utf8");
+    pruefe(!/id="lesen-lauf"|id="erzeugen"/.test(html), "ein alter Balken steht noch im HTML");
+    pruefe((html.match(/class="lauf-balken"/g) || []).length === 1, "mehr als ein Laufbalken im HTML");
+    const css = fs.readFileSync(path.join(WURZEL, "app/static/maschera.css"), "utf8");
+    pruefe(/@starting-style\s*\{\s*\.warten\s*\{\s*opacity:\s*0/.test(css)
+           && /allow-discrete/.test(css), "der Dialog wird nicht ein- und ausgeblendet");
+    pruefe(/\.warten\.im-feld\s*\{[^}]*position:\s*absolute/.test(css), "dreispaltig nicht in der Kachel");
+    pruefe(/--kachel-frei:\s*calc\(100svh/.test(css), "die Kachelhoehe rechnet nicht mit svh");
+    // Abbrechen: die Anfrage bekommt ein Signal, und der Knopf bricht sie ab.
+    const echt107 = global.fetch;
+    let signal = null;
+    global.fetch = (url, opt) => {
+      if (String(url).includes("/api/anonymisieren")) {
+        signal = opt.signal;
+        return new Promise((_, nein) => opt.signal.addEventListener("abort", () => {
+          const e = new Error("abgebrochen"); e.name = "AbortError"; nein(e);
+        }));
+      }
+      return echt107(url, opt);
+    };
+    const vorOrig = Z.orig;
+    Z.orig = "Text 107"; document.getElementById("orig").value = "Text 107";
+    const lauf107 = M.laufen ? M.laufen() : globalThis.laufen();
+    await new Promise((r) => setTimeout(r, 10));
+    pruefe(signal !== null && document.getElementById("warten").hidden === false,
+           "Maskieren ohne Signal oder ohne Dialog");
+    pruefe(document.getElementById("warten-text").textContent === M.I18N[Z.sprache].wartenMaskieren,
+           "der Dialog sagt nicht, dass maskiert wird");
+    await feuer("knopf-warten-ab");
+    await lauf107;
+    pruefe(signal.aborted && document.getElementById("warten").hidden === true && !Z.laeuft,
+           "Abbrechen bricht nicht ab oder der Dialog bleibt stehen");
+    pruefe(text(document.getElementById("fehler")).includes(M.I18N[Z.sprache].wartenAbgebrochen),
+           "kein Satz «Abgebrochen»");
+    // Die Zeitgrenze: derselbe Weg, eigener Satz.
+    const echtUhr = globalThis.setTimeout;
+    let grenze = null;
+    globalThis.setTimeout = (f, ms) => { if (ms === 15 * 60 * 1000) { grenze = f; return 0; } return echtUhr(f, ms); };
+    const lauf107b = globalThis.laufen();
+    globalThis.setTimeout = echtUhr;
+    await new Promise((r) => setTimeout(r, 10));
+    pruefe(typeof grenze === "function", "keine Zeitgrenze von 15 Minuten gestellt");
+    if (grenze) grenze();
+    await lauf107b;
+    pruefe(text(document.getElementById("fehler")).includes(M.I18N[Z.sprache].wartenZeit),
+           "nach der Zeitgrenze kein eigener Satz");
+    global.fetch = echt107;
+    Z.orig = vorOrig; document.getElementById("orig").value = vorOrig || "";
+    document.getElementById("fehler").replaceChildren();
+    for (const sp of ["de", "fr", "it", "en"]) {
+      for (const k of ["wartenMaskieren", "wartenAb", "wartenAbgebrochen", "wartenZeit"]) {
+        pruefe(!!M.I18N[sp][k], k + " fehlt in " + sp);
+      }
+    }
+    // Seiten zaehlen ganz, nur die Fenster des Modells behalten 8 % zurueck.
+    Z.laeuft = true;
+    M.laufAnzeigen({ aktiv: true, schritt: 500, von: 1000, phase: "seiten" });
+    pruefe(document.getElementById("lauf-fuellung").style.width === "50%",
+           "Seiten zeigen nicht den gemessenen Anteil: " + document.getElementById("lauf-fuellung").style.width);
+    Z.laeuft = false;
+    M.laufAus();
+    if (fehler === vorher) console.log("   OK   ein Dialog, eingeblendet, Abbrechen und Zeitgrenze, Seiten, svh");
+  }
+
+  {
+    const vorher = fehler;
+    console.log("108. Seit 3.0.0-test.20: eigener Rollbalken der Seite, einspaltig");
+    // Rueckmeldung 13.12.2026: einspaltig standen der Balken der Seite und
+    // der von 02 nebeneinander, Maus und Finger erwischten den falschen.
+    const html = fs.readFileSync(path.join(WURZEL, "app/static/index.html"), "utf8");
+    const css = fs.readFileSync(path.join(WURZEL, "app/static/maschera.css"), "utf8")
+      .replace(/\/\*[\s\S]*?\*\//g, "");
+    const js = OQ.text(WURZEL).replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
+    pruefe(/<div class="rollschiene" id="rollschiene" aria-hidden="true" hidden>/.test(html),
+           "keine Schiene, oder sie ist fuer Vorleser sichtbar");
+    // Nur gestapelt, und dann ohne den Balken des Browsers fuer die Seite.
+    pruefe(/html\[data-schiene\]\s*\{\s*scrollbar-width:\s*none/.test(css)
+           && /html\[data-schiene\]::-webkit-scrollbar\s*\{\s*display:\s*none/.test(css),
+           "der Balken des Browsers bleibt neben dem eigenen stehen");
+    pruefe(/const an = gestapelt\(\);[\s\S]{0,160}setAttribute\("data-schiene"/.test(js),
+           "die Schiene haengt nicht an der gestapelten Ansicht");
+    // Ein eigener Rand, damit sie nie ueber einer Kachel und ihrem Balken liegt.
+    pruefe(/html\[data-schiene\] main\.raster\s*\{\s*padding-right:\s*3rem/.test(stufenAufgeloest(css))
+           && /\.rollschiene\s*\{[^}]*width:\s*3rem/.test(css),
+           "die Schiene hat keinen eigenen Rand oder ist schmaler als ihr Rand");
+    // Ohne Marken (Meldung 18.12.2026): keine Striche mehr auf der Schiene.
+    pruefe(!/rollmarke/.test(js) && !/rollmarke/.test(css),
+           "auf der Schiene stehen wieder Marken");
+    // Beim Ziehen gilt das Mass vom Anfassen (Meldung 18.12.2026: Firefox auf
+    // dem Handy flackerte, weil die Adressleiste die Fensterhoehe aendert).
+    const zug = (js.match(/griff\.addEventListener\("pointermove", \(e\) => \{([\s\S]*?)\n  \}\);/) || [])[1] || "";
+    // Seit 3.0.0-test.50 darf das ENDE neu gemessen werden (die Leiste
+    // laesst den Rollweg wachsen), das Verhaeltnis nicht.
+    pruefe(zug.includes("start.weg / start.lauf") && !/schieneMass\(\)(?!\.weg)/.test(zug),
+           "der Griff rechnet beim Ziehen sein Mass neu");
+    pruefe(/schieneEinrichten\(\);/.test(js), "die Schiene wird nie eingerichtet");
+    // Gekuerzt wird nur, was Platz bringt: in zwei Zeilen kuerzte die zweite
+    // auch die erste.
+    pruefe(/gekuerzt\.slice\(0, -1\)\.reverse\(\)[\s\S]{0,200}classList\.remove\("kurz"\)[\s\S]{0,80}if \(!passt\(f\)\)/.test(js),
+           "fussEinpassen gibt nicht zurueck, was nichts gebracht hat");
+    if (fehler === vorher) console.log("   OK   Schiene ohne Marken, eigener Rand, kein zweiter Balken, Kuerzen zurueck");
+  }
+
+  {
+    const vorher = fehler;
+    console.log("109. Seit 3.0.0-test.24: Fehler melden auf der Teststufe, Protokoll ohne Inhalt");
+    // Rueckmeldung 14.12.2026. Das Protokoll haelt fest, WAS geschah, nie
+    // WOMIT: kein Text, kein Wert, kein Dateiname.
+    const Z = M.zustand;
+    Z.zustand = { meldungen: false };
+    pruefe(M.meldungMoeglich() === false, "ohne Meldefach bietet die Oberflaeche das Formular an");
+    Z.zustand = { meldungen: true };
+    pruefe(M.meldungMoeglich() === true, "mit Meldefach fehlt das Formular");
+    Z.zustand = null;
+    // Ein Dateiname mit Namen und ein Text gehen als Endung und Laenge mit.
+    const fd = new FormData();
+    fd.append("datei", new File(["geheim"], "Kuendigung Hans Muster.docx"));
+    fd.append("text", "Hans Muster wohnt an der Gasse");
+    const k = M.protokollKoerper(fd);
+    pruefe(k === "datei=.docx:6 text:30", "Protokoll der Anfrage: " + k);
+    M.protokoll("probe", { a: "x", b: 2, c: { tief: "Hans" }, d: ["Hans"] });
+    const letzter = M.PROTOKOLL[M.PROTOKOLL.length - 1];
+    pruefe(!("c" in letzter) && !("d" in letzter) && letzter.b === 2,
+           "das Protokoll nimmt Objekte oder Listen auf: " + JSON.stringify(letzter));
+    Z.datei = { name: "Kuendigung Hans Muster.docx" };
+    const stand = JSON.stringify(M.protokollStand());
+    pruefe(!/Hans|Kuendigung|Gasse/.test(stand) && /"datei":"docx"/.test(stand),
+           "der Stand traegt einen Namen oder Text: " + stand.slice(0, 200));
+    Z.datei = null;
+    const quelle = fs.readFileSync(path.join(WURZEL, "app/static/js/meldung.js"), "utf8");
+    pruefe(/WERTE_ERLAUBT = \["platzhalter", "teil", "anzahl", "seiten", "status"\]/.test(quelle),
+           "die erlaubten Werte einer Fehlerantwort haben sich geaendert");
+    // Weder das Woerterbuch noch die Texte von 01 und 02 werden gelesen.
+    const code = quelle.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
+    pruefe(!/woerterbuch|z\.antwort\.|\$\("(eingabe|ausgabe|quelle)/.test(code),
+           "meldung.js liest Woerterbuch oder Feldinhalte ausserhalb des Formulars");
+    // Die Vorschau der Bilder ohne `blob:` und `data:`: die CSP sperrt beides
+    // in `img-src`, und das Vorschaubild blieb leer (14.12.2026).
+    pruefe(!/createObjectURL|el\("img"\)/.test(code) && /createImageBitmap\(datei\)/.test(code),
+           "die Bildvorschau im Meldeformular braucht eine CSP-Ausnahme");
+    const menue = fs.readFileSync(path.join(WURZEL, "app/static/js/menue.js"), "utf8");
+    pruefe(/if \(meldungMoeglich\(\)\) \{ testMeldungZeigen\(\); return; \}/.test(menue),
+           "«Fehler melden» oeffnet auf der Teststufe nicht das Formular");
+    if (fehler === vorher) console.log("   OK   nur mit Meldefach, Endung und Laenge statt Inhalt, flache Eintraege");
+  }
+
+  {
+    const vorher = fehler;
+    console.log("110. Seit 3.0.0-test.26: Datei immer geliefert, Warnung mit Ort und Haftung");
+    // «Nichts tun und nichts liefern ist keine Option» (Anwender, 15.12.2026):
+    // der Server liefert die Datei, der Kopf `X-Maschera-Rest` sagt, was
+    // stehen blieb. Hier: die Warnung nennt Platzhalter und Ort, nie einen
+    // Wert, und sagt in jeder Sprache, dass der Anwender selbst prueft.
+    const T = M.I18N;
+    for (const sp of ["de", "fr", "it", "en"]) {
+      for (const k of ["dokumentRest", "dokumentRestOhneOrt", "restOrtText", "restOrtAngaben"]) {
+        pruefe(typeof T[sp][k] === "string" && T[sp][k].length > 5, `${sp}.${k} fehlt`);
+      }
+      pruefe(/\{stellen\}/.test(T[sp].dokumentRest), `${sp}.dokumentRest ohne {stellen}`);
+    }
+    pruefe(/Haftung/.test(T.de.dokumentRest) && /responsabilit/.test(T.fr.dokumentRest)
+           && /responsabilit/.test(T.it.dokumentRest) && /liability/.test(T.en.dokumentRest),
+           "der Satz zur Haftung fehlt in einer Sprache");
+    const grund = fs.readFileSync(path.join(WURZEL, "app/static/js/grund.js"), "utf8");
+    const teil = grund.slice(grund.indexOf("function restSatz"), grund.indexOf("function restSatz") + 900);
+    pruefe(/w\.ort === "text" \? t\(\)\.restOrtText/.test(teil)
+           && /w\.ort === "angaben" \? t\(\)\.restOrtAngaben/.test(teil),
+           "restSatz nennt den Ort im PDF nicht");
+    pruefe(/headers\.get\("X-Maschera-Rest"\)/.test(grund), "holeDokument liest den Kopf nicht");
+    const ans = fs.readFileSync(path.join(WURZEL, "app/static/js/ansicht.js"), "utf8");
+    pruefe(/if \(antwort\.rest\.length\) melde = \(\) => restSatz\(antwort\.rest\);/.test(ans),
+           "nach dem Herunterladen erscheint keine Warnung");
+    // Word-Knopf (Meldung 15.12.2026): reinigt der Server das Original,
+    // muss `dateiText` mitziehen, sonst gilt die Datei nicht mehr als direkt.
+    pruefe(/const direkt = dokumentDirekt\(\);[\s\S]{0,1500}if \(direkt\) z\.dateiText = z\.orig;/.test(ans),
+           "der Word-Knopf verschwindet, wenn der Server das Original reinigt");
+    if (fehler === vorher) console.log("   OK   vier Sprachen, Ort statt Wert, Knopf bleibt");
+  }
+
+  {
+    const vorher = fehler;
+    console.log("111. Seit 3.0.0-test.26: nur eine Ablage, Schiene ueber der Fusszeile");
+    // Meldung 15.12.2026: 01 halb unter der Kopfzeile, dazu die ferne Ablage
+    // in der Mitte: zwei Ablagen. Und am Seitenende lag die eigene
+    // Rollschiene ueber der Fassungsnummer.
+    const b01 = document.getElementById("b01");
+    const gross = document.getElementById("ablage-gross");
+    const fern = document.getElementById("ablage-fern");
+    const altTop = b01._top;
+    b01._top = -5000;                     // 01 weit oben, nicht im Bild
+    gross.hidden = true;
+    const ev = { dataTransfer: { types: ["Files"] }, target: document.body,
+                 preventDefault() {}, stopPropagation() {} };
+    for (const f of (document._h["dragover"] || [])) f(ev);
+    pruefe(fern.hidden === false, "die ferne Ablage erscheint nicht");
+    pruefe(gross.hidden === true, "die grosse Ablage in 01 waechst trotzdem: zwei Ablagen");
+    pruefe(document.body.classList.contains("zieht-fern"),
+           "der Koerper traegt `zieht-fern` nicht, die kleine Ablage steht ueber der Kopfzeile");
+    for (const f of (document._h["dragend"] || [])) f(ev);
+    pruefe(!document.body.classList.contains("zieht-fern"), "`zieht-fern` bleibt nach dem Ziehen");
+    b01._top = altTop;
+    const CSS = fs.readFileSync(path.join(WURZEL, "app/static/maschera.css"), "utf8");
+    pruefe(/body\.zieht\.zieht-fern \.ablage \{ z-index: auto;/.test(CSS),
+           "keine Regel, die die kleine Ablage unter dem Schleier haelt");
+    pruefe(/\.rollschiene \{[^}]*bottom: calc\(var\(--fusshoehe, 0px\) \+ 0\.75rem\)/.test(CSS),
+           "die Rollschiene endet nicht ueber der Fusszeile");
+    const ans = fs.readFileSync(path.join(WURZEL, "app/static/js/ansicht.js"), "utf8");
+    pruefe(/const fussH = \(\(fuss && fuss\.offsetHeight\) \|\| 0\) \+ "px"/.test(ans),
+           "die Hoehe der Fusszeile wird nicht gemessen");
+    if (fehler === vorher) console.log("   OK   eine Ablage, Schiene endet ueber der Fusszeile");
+  }
+
+  {
+    const vorher = fehler;
+    console.log("112. Seit 3.0.0-test.26: Zeichen in der Ablage, Testdateien im Meldeformular");
+    // Meldung 16.12.2026: ein Zeichen in der gruenen Ablage, in der grossen
+    // dasselbe mit kleiner Bewegung. Meldung 15.12.2026: Testdateien melden.
+    const html = fs.readFileSync(path.join(WURZEL, "app/static/index.html"), "utf8");
+    for (const id of ["ablage", "ablage-gross", "ablage-fern"]) {
+      const i = html.indexOf(`id="${id}"`);
+      const stueck = html.slice(i, html.indexOf("</", html.indexOf(`id="${id}-text"`)));
+      pruefe(/<svg class="ablage-zeichen[^"]*"[\s\S]*class="ablage-pfeil"/.test(stueck),
+             `#${id} ohne das Zeichen der Ablage`);
+    }
+    const CSS = fs.readFileSync(path.join(WURZEL, "app/static/maschera.css"), "utf8");
+    pruefe(/\.ablage-zeichen \{ pointer-events: none;/.test(CSS),
+           "das Zeichen kann Ziel beim Ziehen sein (dragleave flackert)");
+    pruefe(/\.ablage-zeichen\.gross \.ablage-pfeil \{ animation: ablage-fallen/.test(CSS)
+           && /prefers-reduced-motion: reduce\) \{\s*\.ablage-zeichen\.gross \.ablage-pfeil \{ animation: none;/.test(CSS),
+           "keine Bewegung in der grossen Ablage, oder keine Ruhe bei weniger Bewegung");
+    pruefe(!/^\.ablage \.ablage-zeichen \{[^}]*animation/m.test(CSS), "die kleine Ablage bewegt sich");
+    const mq = fs.readFileSync(path.join(WURZEL, "app/static/js/meldung.js"), "utf8");
+    const code = mq.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
+    pruefe(/f\.append\("datei", d, d\.name \|\| "datei"\)/.test(code)
+           && /else dateien\.push\(f\)/.test(code),
+           "Testdateien gehen nicht mit");
+    pruefe(!/wahl\.accept = /.test(code), "die Dateiwahl laesst nur Bilder zu");
+    pruefe(/!bilder\.length && !dateien\.length/.test(code), "eine Meldung nur mit Datei gilt als leer");
+    pruefe(M.meldungGroesse === undefined
+           ? typeof globalThis.meldungGroesse === "function" && globalThis.meldungGroesse(2048) === "2 KB"
+             && globalThis.meldungGroesse(3 * 1048576) === "3.0 MB"
+           : M.meldungGroesse(2048) === "2 KB",
+           "die Groesse einer Testdatei wird falsch angezeigt");
+    for (const sp of ["de", "fr", "it", "en"]) {
+      pruefe(typeof M.I18N[sp].meldungen.meldung_dateien === "string",
+             `meldung_dateien fehlt in ${sp}`);
+    }
+    if (fehler === vorher) console.log("   OK   Zeichen dreimal, bewegt nur gross, Testdateien mit Name und Groesse");
+  }
+
+  {
+    const vorher = fehler;
+    console.log("113. Seit 3.0.0-test.28: Reiter «Maskiert | Vokabular», je die ganze Karte");
+    // Feedback 16.12.2026: untereinander 02 und Vokabular als Reiter. Seit
+    // test.28 (Meldung 16.12.2026) ist jeder Reiter die GANZE Karte mit
+    // eigenem Fuss; in test.27 stand das Vokabular in 02 und unter ihm
+    // «Bearbeiten» und «Text herunterladen».
+    const b02 = $("b02"), vok = $("bvok"), raster = $("raster");
+    const html = fs.readFileSync(path.join(WURZEL, "app/static/index.html"), "utf8");
+    const iLeiste = html.indexOf('id="reiter02"'), iB02 = html.indexOf('id="b02"');
+    pruefe(iLeiste > 0 && iLeiste < iB02, "die Reiterleiste steht nicht vor der Karte 02");
+    // Splitknopf und «In Prompt» wandern nicht mehr (seit 3.0.0-test.37):
+    // sie stehen unter beiden Karten in `#weiterleiste`.
+    const weiter = $("weiterleiste");
+    const dok = $("dokgruppe"), ueb = $("knopf-uebernahme");
+    const ans = fs.readFileSync(path.join(WURZEL, "app/static/js/ansicht.js"), "utf8");
+    pruefe(!/insertBefore\(vok|b02\.after\(vok/.test(ans), "das Vokabular wandert wieder in 02");
+    for (const f of $("reiter-vok")._h.click || []) f();
+    pruefe(raster.getAttribute("data-reiter") === "vok"
+           && $("reiter-vok").getAttribute("aria-selected") === "true"
+           && $("reiter-text").getAttribute("aria-selected") === "false",
+           "der Reiter «Vokabular» schaltet nicht um");
+    pruefe(b02.parentNode !== vok && !b02.contains(vok), "das Vokabular steht in 02");
+    const breiteVorher = window._breite;
+    pruefe(!!weiter && !!dok && !!ueb && !/\.append\(\$\("dokgruppe"\)/.test(OQ.text(WURZEL)),
+           "Splitknopf und «In Prompt» wandern wieder zwischen den Fuessen");
+    window._breite = 500;
+    pruefe(!M.schieneKacheln().includes("b02") && M.schieneKacheln().includes("bvok"),
+           "die Schiene zeigt die verdeckte Karte 02");
+    pruefe(M.anlSeiten().length === 4, "untereinander fehlt die Seite zu den Reitern in der Bedienung");
+    window._breite = 1400;
+    pruefe(M.anlSeiten().length === 3, "nebeneinander zeigt die Bedienung die Reiterseite");
+    pruefe(M.schieneKacheln().includes("b02") && M.schieneKacheln().includes("bvok"),
+           "nebeneinander fehlt eine Kachel");
+    window._breite = breiteVorher;
+    for (const f of $("reiter-vok")._h.click || []) f();
+    for (const f of $("reiter-text")._h.click || []) f();
+    pruefe(raster.getAttribute("data-reiter") === "text", "der Reiter «Maskiert» schaltet nicht zurueck");
+    // Ruhig umschalten (Meldung 16.12.2026): dieselbe Nummer, derselbe Ring,
+    // gleich hohe Koepfe, und der Umbruch im Fuss zaehlt keine eigene Zeile.
+    const cssR = fs.readFileSync(path.join(WURZEL, "app/static/maschera.css"), "utf8");
+    const gestR = cssR.split("@media (max-width: 81.24em), (max-height: 44em)").slice(1).join("");
+    // Seit 18.12.2026 ohne Nummern vor den Titeln.
+    pruefe(!/bereich-nr/.test(html) && !/bereich-nr|vok-nr/.test(cssR),
+           "vor den Kacheltiteln stehen wieder Nummern");
+    pruefe(/#b02 > \.bereich-kopf, #bvok > \.bereich-kopf \{ min-height:/.test(gestR),
+           "die Koepfe beider Reiter sind nicht gleich hoch");
+    const zR = (0, eval)("z");   // der Zustand der Oberflaeche, global
+    const mitteVorher = zR.schrittMitte;
+    zR.schrittMitte = 1;   // 02 ist gemeint
+    window._breite = 500; M.reiterZeigen();
+    pruefe($("b02").classList.contains("amzug") && $("bvok").classList.contains("amzug"),
+           "untereinander fehlt dem Vokabular der gruene Ring von 02");
+    // Seit 3.0.0-test.37 auch nebeneinander: 02 und Vokabular sind ein Kasten.
+    window._breite = 1400; M.reiterZeigen();
+    pruefe($("bvok").classList.contains("amzug"), "nebeneinander fehlt dem Vokabular der Ring des Kastens");
+    zR.schrittMitte = mitteVorher; M.reiterZeigen();
+    window._breite = breiteVorher;
+    pruefe(/<path d="M4 19\.5v-15A2\.5[^"]*"\/>\s*<path d="M12 6v7/.test(html)
+           && /<path d="M4 19\.5v-15A2\.5[^"]*"\/>\s*<path d="M12 13V6/.test(html),
+           "Herunter- und Hochladen des Vokabulars ohne Buch und Pfeil");
+    for (const sp of ["de", "fr", "it", "en"]) {
+      pruefe(!/\+/.test(M.I18N[sp].dokKurzTags), `«+» statt ausgeschrieben im Splitknopf (${sp})`);
+    }
+    for (const sp of ["de", "fr", "it", "en"]) {
+      const t = M.I18N[sp];
+      pruefe((t.anlSeiten || []).length === 4, `Bedienung in ${sp} ohne vierte Seite`);
+      pruefe(typeof t.textHerunter === "string", `«Text herunterladen» fehlt in ${sp}`);
+      // Fuenf verschiedene Tags im Beispiel, damit das Vokabular fuenf zeigt.
+      const werte = Object.keys(t.anlReiterWerte || {});
+      const satz = [...(t.anlReiterSatz || "").matchAll(/\{([A-Z_0-9]+)\}/g)].map((m) => m[1]);
+      pruefe(werte.length === 5 && new Set(werte.map((w) => w.replace(/_\d+$/, ""))).size === 5
+             && JSON.stringify(satz.sort()) === JSON.stringify([...werte].sort()),
+             `Beispiel der Reiterseite in ${sp} hat nicht fuenf verschiedene Tags`);
+    }
+    const CSS = fs.readFileSync(path.join(WURZEL, "app/static/maschera.css"), "utf8");
+    const gest = CSS.split("@media (max-width: 81.24em), (max-height: 44em)").slice(1).join("");
+    pruefe(/^\.reiter02 \{ display: none; \}/m.test(CSS), "die Reiterleiste steht auch nebeneinander");
+    pruefe(/main\.raster\[data-reiter="vok"\] > \.spalte > #b02 \{ display: none; \}/.test(gest)
+           && /main\.raster:not\(\[data-reiter="vok"\]\) > \.spalte > #bvok \{ display: none; \}/.test(gest),
+           "die Reiter blenden die andere Karte nicht aus");
+    pruefe(/#willkommen, #anleitung \{ align-items: safe center;/.test(CSS),
+           "Willkommen und Bedienung stehen nicht in der Mitte");
+    // Meldung 18.12.2026: unter der Karte eine Zeile, das Dokument links,
+    // «In Prompt» rechts, je so breit wie ihr Text.
+    pruefe(/\.weiterleiste \{\s*display: flex; justify-content: space-between;/.test(gest)
+           && !/\.weiterleiste \.dokgruppe \{[^}]*flex: 0 0 100%/.test(gest),
+           "untereinander stehen Dokument und «In Prompt» nicht in einer Zeile an den Raendern");
+    pruefe(/z\.laeuft = true;\s*\/\/[^\n]*\n\s*if \(z\.reiter !== "text"\) reiterWaehlen\("text"\);/.test(ans),
+           "nach dem Maskieren bleibt der Reiter «Vokabular» offen");
+    pruefe(/\$\("reiter-vok-zahl"\)\.textContent = String\(Object\.keys\(w\)\.length\)/.test(ans),
+           "der Reiter zaehlt die Eintraege nicht");
+    // Ausgeschrieben, und nur wenn es nicht passt, die Endung.
+    const kurz = $("herunter-dokument-kurz");
+    kurz.setAttribute("data-voll", "PowerPoint geschwärzt");
+    kurz.setAttribute("data-ersatz", "PPTX geschwärzt");
+    kurz.offsetWidth = 100; kurz.clientWidth = 100; kurz.scrollWidth = 140;
+    M.fussEinpassen();
+    pruefe(kurz.textContent === "PPTX geschwärzt", "zu langes Wort wird nicht durch die Endung ersetzt");
+    kurz.scrollWidth = 90;
+    M.fussEinpassen();
+    pruefe(kurz.textContent === "PowerPoint geschwärzt", "PowerPoint wird nicht ausgeschrieben, obwohl es passt");
+    kurz.removeAttribute("data-ersatz"); kurz.removeAttribute("data-voll");
+    kurz.offsetWidth = 0; kurz.clientWidth = 0; kurz.scrollWidth = 0;
+    if (fehler === vorher) console.log("   OK   Reiter je ganze Karte, Schiene, Bedienung mit fuenf Tags, Dialog mittig");
+  }
+
+  {
+    const vorher = fehler;
+    console.log("114. Seit 3.0.0-test.28: eigener breiter Balken in den Feldern");
+    // Meldung 16.12.2026: der Balken im Textfeld ist fuer aeltere Augen zu
+    // duenn. Firefox laesst ihn nicht breiter machen, deshalb ein eigener.
+    const m1 = M.feldSchieneMass(100, 400, 0, 100);
+    pruefe(m1.rollbar && m1.griff === 32 && m1.lage === 0, "Griff oben falsch: " + JSON.stringify(m1));
+    const m2 = M.feldSchieneMass(100, 400, 300, 100);
+    pruefe(m2.lage === 100 - m2.griff, "Griff unten nicht am Ende: " + JSON.stringify(m2));
+    const m3 = M.feldSchieneMass(200, 400, 100, 200);
+    pruefe(m3.griff === 100 && m3.lage === 50, "Griff in der Mitte falsch: " + JSON.stringify(m3));
+    pruefe(!M.feldSchieneMass(100, 100, 0, 100).rollbar, "ohne Ueberlauf steht eine Schiene da");
+    const CSS = fs.readFileSync(path.join(WURZEL, "app/static/maschera.css"), "utf8");
+    const breite = /\.feldschiene \{[^}]*width: ([\d.]+)rem;/.exec(CSS);
+    pruefe(breite && parseFloat(breite[1]) >= 1, "die Feldschiene ist nicht breit genug");
+    pruefe(/\.feldschiene\[hidden\] \{ display: none; \}/.test(CSS), "die Feldschiene hat keine Gegenregel zu hidden");
+    const fs1 = fs.readFileSync(path.join(WURZEL, "app/static/js/feldschiene.js"), "utf8");
+    const roller = /const FELD_ROLLER = ([^;]+);/.exec(fs1)[1].replace(/["+\s\n]/g, "");
+    const aus = /html\[data-feldschiene\] :is\(([^)]+)\) \{ scrollbar-width: none; \}/.exec(CSS.replace(/\n\s*/g, " "));
+    pruefe(aus && aus[1].replace(/\s/g, "") === roller,
+           "die Felder mit eigener Schiene und die ohne eingebauten Balken sind nicht dieselben");
+    pruefe(/feldSchienenEinrichten\(\);/.test(fs.readFileSync(path.join(WURZEL, "app/static/js/start.js"), "utf8")),
+           "die Feldschiene wird nicht eingerichtet");
+    pruefe(!/innerHTML/.test(fs1), "die Feldschiene nutzt innerHTML");
+    if (fehler === vorher) console.log("   OK   Griff, Lage, Breite, dieselben Felder, eingerichtet");
+  }
+
+  {
+    const vorher = fehler;
+    console.log("115. Seit 3.0.0-test.34: grosse Kachel fuellt das Fenster, Reiter wie ein Knopf");
+    // Meldung 17.12.2026: untereinander hat jede Kachel eine feste Hoehe;
+    // ohne `height: auto` schlug sie `inset`, die grosse Kachel endete
+    // mitten im Fenster. Und der geschlossene Reiter sah deaktiviert aus.
+    const CSS = fs.readFileSync(path.join(WURZEL, "app/static/maschera.css"), "utf8");
+    const gross = /main\.raster > \.spalte > \.bereich\.gross, \.bereich\.gross \{([^}]*)\}/.exec(CSS);
+    pruefe(gross && /inset: [^;]+;/.test(gross[1]) && /(^|[\s;])height: auto;/.test(gross[1]),
+           "die grosse Kachel hat kein height: auto und bleibt so hoch wie im Stapel");
+
+    // Keine Laschen, die in die Karte uebergehen (test.54: die Lasche bog
+    // sich mit dem Ring zur Schlaufe). Seit test.58 klassische Reiter auf
+    // einer Linie, der gewaehlte mit gruenem Balken (Meldung 19.12.2026:
+    // der Umschalter sah nicht mehr nach Reitern aus).
+    pruefe(!/\.reiter\[aria-selected="true"\]::(after|before)/.test(CSS) && !/\.anl-r[12]::(after|before)/.test(CSS),
+           "der Reiter traegt wieder Ohren, die in die Karte uebergehen");
+    pruefe(/main\.raster > \.spalte > \.reiter02 \{[^}]*margin-bottom: calc\(-1 \* var\(--karten-abstand/.test(CSS)
+           && /\n\.reiter \{[^}]*border-radius: var\(--radius-karte\) var\(--radius-karte\) 0 0;/.test(CSS)
+           && /\.reiter\[aria-selected="true"\] \{\s*margin-bottom: -0\.1875rem;/.test(CSS),
+           "die Reiter sind keine Laschen auf der Karte (oben rund, offene geht in die Karte ueber)");
+    // Feedback 18.12.2026: Meldungen ruhig. Schrift, Zeichen und Kreuz schwarz,
+    // nur die Flaeche farbig; Rundung wie Ablage und «Beispiel»; 0.5rem Abstand.
+    const ban = /\n\.banner \{([^}]*)\}/.exec(CSS);
+    pruefe(ban && /border-radius: var\(--radius-md\)/.test(ban[1]) && /color: var\(--color-text\)/.test(ban[1]),
+           "die Meldungen sind nicht schwarz beschriftet oder anders gerundet als die Ablage");
+    pruefe(/\.banner > svg \{[^}]*color: var\(--color-text\)/.test(CSS) &&
+           /\.banner-zu \{[^}]*color: var\(--color-text\)/.test(CSS),
+           "Zeichen oder Kreuz der Meldungen sind wieder farbig");
+    const CSSs = stufenAufgeloest(CSS);
+    pruefe(/#fehler \{ display: flex; flex-direction: column; gap: 0\.5rem; \}/.test(CSSs) &&
+           /#warnbereich, #fehler \{ flex: none; margin: 0\.25rem 1rem 0\.5rem; \}/.test(CSSs),
+           "die Abstaende um die Meldungen sind nicht mehr gleich");
+    if (fehler === vorher) console.log("   OK   height auto, weiss mit Rand, Ecken in App und Szene");
+  }
+
+  {
+    const vorher = fehler;
+    console.log("116. Seit 3.0.0-test.39: Pfeile sind gezeichnet, nie Schriftzeichen");
+    // Meldung 18.12.2026: zwischen «1 Maskieren» und «2 Mit KI
+    // weiterarbeiten» stand ein «→» als Text. Pfeile sind in MASCHERA immer
+    // Zeichnungen. Gesucht in allem, was die Oberflaeche zeigt; in der Hilfe
+    // macht `textMitMarken` aus einem «→» im Menuepfad eine Zeichnung.
+    const PFEILE = /[←→↑↓↗↘▸▾▴◂►▼▲◄⟶⟵]/;
+    const sichtbar = { "index.html": fs.readFileSync(path.join(WURZEL, "app/static/index.html"), "utf8")
+                         .replace(/<!--[\s\S]*?-->/g, ""),
+                       "texte.js": fs.readFileSync(path.join(WURZEL, "app/static/js/texte.js"), "utf8")
+                         .split("\n").filter((z) => !/^\s*(\/\/|\*|\/\*)/.test(z)).join("\n") };
+    for (const [datei, text] of Object.entries(sichtbar)) {
+      const m = PFEILE.exec(text);
+      pruefe(!m, datei + " zeigt einen Pfeil als Schriftzeichen: …"
+             + (m ? text.slice(Math.max(0, m.index - 30), m.index + 5) : ""));
+    }
+    const menue = fs.readFileSync(path.join(WURZEL, "app/static/js/menue.js"), "utf8");
+    pruefe(/PLATZHALTER_IM_TEXT = \/[^\n]*\|→\/g/.test(menue) && /zeichenSinnbild\("rechts", SEITENBILDER\)/.test(menue),
+           "die Hilfe zeichnet den Pfeil im Menuepfad nicht mehr");
+    const knoten = document.createElement("p");
+    globalThis.textHinein(knoten, ["a → b"]);
+    pruefe(!/→/.test(knoten.textContent), "in der Hilfe steht der Pfeil wieder als Text");
+    if (fehler === vorher) console.log("   OK   Umschalter, Meldungen und Hilfe ohne Textpfeil");
+  }
+
+  {
+    const vorher = fehler;
+    console.log("117. Seit 3.0.0-test.40: Abstaende nur aus Stufen, seit test.41 im ganzen Stilblatt");
+    // Meldung 18.12.2026: «die Raender und Abstaende nicht mehr im Griff».
+    // Rand, Spalt, Knopfabstand und Kartenabstand stehen in `:root`; die
+    // Regeln fuer Raster, Leisten und Knopfzeilen nehmen nur diese Stufen.
+    const CSS = fs.readFileSync(path.join(WURZEL, "app/static/maschera.css"), "utf8");
+    for (const [n, w] of [["rand", "1rem"], ["spalt", "1rem"], ["knopf-spalt", "0.5rem"],
+                          ["karten-abstand", "2.25rem"], ["knopf-hoehe", "1.9375rem"], ["knopf-innen", "1rem"]]) {
+      pruefe(new RegExp("\\n  --" + n + ": " + w.replace(".", "\\.") + ";").test(stufenAufgeloest(CSS)), "Stufe --" + n + " fehlt oder ist nicht " + w);
+    }
+    // Seit 3.0.0-test.41 das ganze Stilblatt: jeder Abstand eine Stufe der
+    // Skala. Ausgenommen, mit Grund: die Reiter, die auf der Karte aufliegen,
+    // ihre Szene in der Bedienung (samt Keyframes) und die Rollmarken; dort
+    // ist der Abstand Geometrie. Negativ darf eine Zahl stehen, aber nur auf
+    // der Skala.
+    const SKALA = new Set(["0.125", "0.25", "0.375", "0.5", "0.75", "1", "1.25", "1.5", "2", "2.25", "3"]);
+    const AUSNAHME = /reiter|anl-r1|anl-r2|^\s*\d+%/;
+    const ohneK = CSS.replace(/\/\*[\s\S]*?\*\//g, "");
+    const roh = [];
+    for (const r of ohneK.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
+      const sel = r[1].split(/\s+/).join(" ").trim();
+      if (AUSNAHME.test(sel)) continue;
+      for (const d of r[2].matchAll(/(?:^|[;{\s])((?:gap|row-gap|column-gap|padding|margin)(?:-[a-z]+)?):\s*([^;}]*)/g)) {
+        for (const z of d[2].replace(/var\([^)]*\)/g, "").matchAll(/(-?)(\d*\.?\d+)rem/g)) {
+          if (!z[1] || !SKALA.has(z[2])) roh.push(sel.slice(-40) + " " + d[1] + ": " + d[2].trim());
+        }
+      }
+    }
+    pruefe(roh.length === 0, roh.length + " Abstaende als Zahl statt Stufe: " + roh.slice(0, 4).join(" | "));
+    pruefe(/main\.raster \{\s*flex: 1 1 0; min-height: 0; display: flex; gap: var\(--spalt\);\s*padding: 0 var\(--rand\) var\(--rand\);/.test(CSS)
+           && /main\.raster \{ gap: var\(--karten-abstand\); padding: var\(--abstand-1\) var\(--rand\) var\(--rand\); \}/.test(CSS),
+           "das Raster nimmt Rand und Spalt nicht aus den Stufen, breit oder untereinander");
+    if (fehler === vorher) console.log("   OK   elf Stufen, kein Abstand als Zahl ausser der Geometrie der Reiter");
+  }
+
+  {
+    const vorher = fehler;
+    console.log("118. Seit 3.0.0-test.49: der Griff rollt nach dem Bildschirm, kein dauernder Wisch-Horcher");
+    // Meldung 19.12.2026 (Video, Firefox auf dem Handy): den Griff unten
+    // gehalten, sprang die Seite von selbst auf und ab. Die Adressleiste
+    // verschob das Fenster unter dem ruhenden Finger, `clientY` aenderte sich.
+    const ans = fs.readFileSync(path.join(WURZEL, "app/static/js/ansicht.js"), "utf8");
+    const zug = ans.slice(ans.indexOf('griff.addEventListener("pointerdown"'),
+                          ans.indexOf("const los = () =>"));
+    pruefe(zug.length > 0 && !/e\.clientY/.test(zug) && /e\.screenY - start\.y/.test(zug),
+           "der Griff rechnet mit `clientY`: haelt der Finger, rollt die Seite mit der Adressleiste");
+    // Kein dauernder `touchmove` mit `passive: false` auf dem Dokument: er
+    // laesst Firefox bei jeder Fingerbewegung auf die Seite warten.
+    const dauernd = (document._h["touchmove"] || []).length;
+    pruefe(dauernd === 0, "beim Start haengt ein `touchmove` am Dokument (" + dauernd + ")");
+    pruefe(typeof tagmenuWischAn === "function", "`tagmenuWischAn` fehlt");
+    tagmenuWischAn();
+    tagmenuWischAn();
+    pruefe((document._h["touchmove"] || []).length === 1, "der Wisch-Horcher haengt doppelt");
+    const menu = $("kontext");
+    const warZu = menu.hidden;
+    menu.hidden = true;
+    let verhindert = false;
+    tagmenuWisch({ target: menu, preventDefault() { verhindert = true; } });
+    pruefe(!verhindert, "bei zugem Menue verhindert der Finger das Rollen der Seite");
+    pruefe((document._h["touchmove"] || []).length === 0,
+           "der Wisch-Horcher nimmt sich nach dem Schliessen nicht weg");
+    menu.hidden = warZu;
+    // `--fusshoehe` nur bei einer Aenderung schreiben, nicht in jedem Bild.
+    pruefe(/getPropertyValue\("--fusshoehe"\) !== fussH/.test(ans),
+           "`--fusshoehe` wird bei jedem Bild des Rollens neu geschrieben");
+    // Die Messanzeige entsteht nur mit `?rolltest`.
+    pruefe(/\[\?&\]rolltest/.test(ans), "die Messanzeige `?rolltest` fehlt");
+    if (fehler === vorher) console.log("   OK   Bildschirmlage beim Ziehen, Wisch-Horcher nur bei offenem Menue");
+  }
+
+  {
+    const vorher = fehler;
+    console.log("119. Seit 3.0.0-test.51: das Ende des Rollwegs wird beim Ziehen neu gemessen, kein Rand fuer die Leiste");
+    // Meldung 19.12.2026 (Firefox auf dem Handy): mit eingeblendeter Leiste
+    // lagen Fusszeile und «In Prompt uebernehmen» unter ihr, die Seite
+    // rollte nicht weiter.
+    const ans = fs.readFileSync(path.join(WURZEL, "app/static/js/ansicht.js"), "utf8");
+    const CSS = fs.readFileSync(path.join(WURZEL, "app/static/maschera.css"), "utf8");
+    // Ein in JavaScript gemessener Rand (test.50) machte es schlimmer: er
+    // blieb auch bei ausgeblendeter Leiste stehen. Seit test.53 rechnet ihn
+    // das CSS selbst, nur in Firefox: `100lvh - 100dvh` ist null ohne Leiste.
+    pruefe(!/leisteUnten|--leiste-unten/.test(ans + CSS),
+           "der in JavaScript gemessene Rand ist zurueck (test.50, Meldung 19.12.2026)");
+    pruefe(/@supports \(-moz-appearance: none\) \{\s*html\[data-schiene\] body \{ padding-bottom: calc\(100lvh - 100dvh\); \}/.test(CSS),
+           "in Firefox fehlt der Platz fuer die eingeblendete Leiste unter der Seite");
+    // Das Ende des Rollwegs wird beim Ziehen neu gemessen, das Verhaeltnis nicht.
+    pruefe(/roh >= start\.weg \? ende/.test(ans) && /const ende = schieneMass\(\)\.weg;/.test(ans),
+           "der Griff haelt am Ende fest, das beim Anfassen galt");
+    if (fehler === vorher) console.log("   OK   Ende neu gemessen, kein Rand fuer die Leiste");
+  }
+
+  {
+    const vorher = fehler;
+    console.log("120. Seit 3.0.0-test.52: eigene Spruenge enden, wo Firefox die Seite enden laesst");
+    // Gemessen 19.12.2026 per USB am Handy (Firefox auf Android): Fenster 760
+    // mit Leiste, 864 ohne. Firefox laesst die Seite immer bei
+    // `scrollHeight - 864` enden. Wer bis `scrollHeight - 760` rollte, bekam
+    // oben 104 Punkte leere Flaeche ueber Kopfzeile und Schrittleiste.
+    const ans = fs.readFileSync(path.join(WURZEL, "app/static/js/ansicht.js"), "utf8");
+    const CSS = fs.readFileSync(path.join(WURZEL, "app/static/maschera.css"), "utf8");
+    pruefe(typeof seitenEnde === "function" && typeof grosseHoehe === "function",
+           "`seitenEnde` oder `grosseHoehe` fehlt");
+    const altH = window.innerHeight;
+    const altEl = global.el;
+    window.innerHeight = 760;
+    global.el = (tag, k) => { const e = altEl(tag, k); e.offsetHeight = 864; return e; };
+    const ende = seitenEnde({ scrollHeight: 1290 });
+    pruefe(ende === 426, "das Ende rechnet mit dem Fenster statt mit der grossen Hoehe: " + ende);
+    global.el = (tag, k) => { const e = altEl(tag, k); e.offsetHeight = 500; return e; };
+    pruefe(seitenEnde({ scrollHeight: 1290 }) === 530,
+           "ist die grosse Hoehe kleiner als das Fenster, gilt nicht das Fenster");
+    global.el = altEl; window.innerHeight = altH;
+    pruefe(/\.lvh-mass \{[^}]*height: 100lvh;/.test(CSS), "der Messkasten `100lvh` fehlt");
+    // Jeder eigene Weg auf der Wurzel laeuft ueber `seitenEnde`.
+    pruefe(/const weg = Math\.max\(1, seitenEnde\(wurzel\)\);/.test(ans),
+           "der Rollbalken rechnet sein Ende nicht mit `seitenEnde`");
+    pruefe(/const nach = rollen === wurzel \? Math\.min\(roh, seitenEnde\(wurzel\)\) : roh;/.test(ans),
+           "`springeZu` kappt den Sprung nicht bei `seitenEnde`");
+    pruefe(!/rollen\.scrollTop = rollen\.scrollHeight;/.test(ans),
+           "ein Sprung ans Ende rechnet mit `scrollHeight` statt mit `seitenEnde`");
+    if (fehler === vorher) console.log("   OK   Ende mit der grossen Hoehe, Schiene und Spruenge gekappt");
+  }
+
+  {
+    const vorher = fehler;
+    console.log("121. Seit 3.0.0-test.54: beim Lesen ein Banner nur, wo es etwas zu tun gibt; Schritt 2 erst nach dem Maskieren");
+    // Meldung 19.12.2026: nach einer PDF vier Banner, drei mit «NICHT», keiner
+    // sagte, was zu tun ist.
+    const ziel = $("fehler");
+    const alt = ziel._kinder.slice();
+    ziel._kinder = [];
+    leseHinweiseZeigen([
+      { schluessel: "pdf_bildtext", werte: { seiten: "1, 2, 3" } },
+      { schluessel: "pdf_links", werte: { anzahl: 68 } },
+      { schluessel: "pdf_metadaten", werte: { felder: "creator, title" } },
+      { schluessel: "pdf_seiten", werte: { anzahl: 4 } },
+    ]);
+    const saetze = ziel._kinder.map((b) => b.className);
+    pruefe(ziel._kinder.length === 2,
+           "aus vier Hinweisen werden " + ziel._kinder.length + " Banner statt zwei");
+    pruefe(/banner-warn/.test(saetze[0] || ""), "der Hinweis zur Texterkennung ist nicht hervorgehoben");
+    pruefe(/banner-info/.test(saetze[1] || ""), "die Sammelzeile ist nicht ruhig");
+    const sammel = ruhigSatz([{ schluessel: "pdf_links" }, { schluessel: "pdf_metadaten" },
+                              { schluessel: "nicht_gelesen", werte: { teile: ["t_kopfzeilen"] } }]);
+    pruefe(/Links, Angaben des Dokuments, Kopfzeilen/.test(sammel) && !/NICHT/.test(sammel),
+           "die Sammelzeile nennt die Teile nicht oder schreit: " + sammel);
+    pruefe(!istRuhig({ schluessel: "nicht_gelesen_buero" }),
+           "Excel, PowerPoint, OpenDocument: ungelesene Teile sind ruhig, obwohl ein Name dort stehen bleibt");
+    for (const sp of ["de", "fr", "it", "en"]) {
+      const h = I18N[sp].hinweise;
+      pruefe(["nicht_uebernommen", "r_links", "r_angaben", "r_anhaenge", "r_notizen"].every((k) => h[k]),
+             sp + ": ein Wort der Sammelzeile fehlt");
+      pruefe(!/NICHT|NON |NOT /.test(h.pdf_bildtext + h.nicht_gelesen_buero),
+             sp + ": ein Hinweis mit Handlung schreit noch");
+    }
+    ziel._kinder = alt;
+    // Schritt 2 ist ohne maskierten Text gesperrt, ein Tippen sagt warum.
+    const altAntwort = z.antwort, altAnsicht = z.ansicht;
+    z.antwort = null; z.ansicht = "maske";
+    ansichtZeigen();
+    pruefe($("ansicht-ki").getAttribute("aria-disabled") === "true",
+           "Schritt 2 ist ohne maskierten Text frei");
+    for (const fn of ($("ansicht-ki")._h.click || [])) fn({ preventDefault() {} });
+    pruefe(($("ansicht-ki")._h.click || []).length > 0, "Schritt 2 hat keinen Klick-Horcher");
+    pruefe(z.ansicht === "maske", "ein Tippen auf den gesperrten Schritt 2 wechselt doch die Ansicht");
+    pruefe($("ki-sperre").hidden === false && $("ki-sperre").textContent === t().kiZuerst,
+           "der gesperrte Schritt 2 sagt nicht, was zuerst kommt");
+    z.antwort = { maskiert: "x" };
+    ansichtZeigen();
+    pruefe($("ansicht-ki").getAttribute("aria-disabled") === "false" && $("ki-sperre").hidden,
+           "nach dem Maskieren bleibt Schritt 2 gesperrt");
+    z.antwort = altAntwort; z.ansicht = altAnsicht;
+    ansichtZeigen();
+    if (fehler === vorher) console.log("   OK   ein Banner zum Handeln, eine ruhige Sammelzeile; Schritt 2 gesperrt bis maskiert");
+  }
+
+  {
+    console.log("122. Seit 3.0.0-test.54: breit zwei Dokumentknoepfe statt Splitknopf, Schritte in der Mitte");
+    const vorher = fehler;
+    const CSS = fs.readFileSync(path.join(WURZEL, "app/static/maschera.css"), "utf8");
+    const html = fs.readFileSync(path.join(WURZEL, "app/static/index.html"), "utf8");
+    // Beide Wege als eigene Knoepfe im Splitknopf-Kasten (dessen `hidden`
+    // gilt so fuer beide), sichtbar erst ab 48em, dann ist der Splitknopf weg.
+    const iG = html.indexOf('id="dokgruppe"'), iP = html.indexOf('class="dokpaar"'),
+          iU = html.indexOf('id="knopf-uebernahme"');
+    pruefe(iG > 0 && iP > iG && iP < iU && /id="knopf-dok-tags"/.test(html) && /id="knopf-dok-schwarz"/.test(html),
+           "die zwei Dokumentknoepfe fehlen oder stehen nicht im Kasten des Splitknopfs");
+    pruefe(/\n\.dokpaar \{ display: none; \}/.test(CSS)
+           && /@media \(min-width: 48em\) \{\s*\.dokgruppe > \.dokpaar \{ display: flex;[^}]*\}\s*\.dokgruppe > button\.tat\.dokument, \.dokgruppe > \.dokumentmenu \{ display: none; \}/.test(CSS),
+           "breit stehen nicht die zwei Knoepfe statt des Splitknopfs");
+    const v = fs.readFileSync(path.join(WURZEL, "app/static/js/verbinde.js"), "utf8");
+    pruefe(/\[\["knopf-dok-tags", true\], \["knopf-dok-schwarz", false\]\]/.test(v) && /tagsMerken\(mitTags\);\s*zeichne\(\);\s*dokumentHerunter\(\);/.test(v),
+           "die zwei Knoepfe merken die Wahl nicht oder laden nichts herunter");
+    pruefe($("dok-tags-text").textContent.length > 0 && $("dok-schwarz-text").textContent.length > 0
+           && $("dok-tags-text").textContent !== $("dok-schwarz-text").textContent,
+           "die zwei Knoepfe sind nicht beschriftet");
+    // Die Schritte in der Mitte des Fensters: «Neu» breit ausserhalb des Flusses.
+    pruefe(/\.schritte > button\.tat\.neu-oben \{\s*position: absolute;/.test(CSS),
+           "breit schiebt «Neu» die Schritte aus der Mitte");
+    if (fehler === vorher) console.log("   OK   zwei gruene Knoepfe ab 48em, Splitknopf schmal, Schritte mittig");
+  }
+
+  {
+    console.log("123. Seit 3.0.0-test.54: jeder Hauptknopf unter seiner Karte, nicht in ihrem Fuss");
+    const vorher = fehler;
+    const html = fs.readFileSync(path.join(WURZEL, "app/static/index.html"), "utf8");
+    const CSS = fs.readFileSync(path.join(WURZEL, "app/static/maschera.css"), "utf8");
+    // Die Leiste folgt unmittelbar auf ihre Karte und traegt den Knopf; die
+    // Karte selbst nicht mehr.
+    for (const [karte, leiste, knopf] of [["b01", "unter01", "knopf-maskieren"],
+        ["b03", "unter03", "knopf-senden"], ["b04", "unter04", "knopf-einpflegen04"],
+        ["b05", "unter05", "knopf-final-kopieren"]]) {
+      const iK = html.indexOf(`id="${karte}"`), iL = html.indexOf(`id="${leiste}"`),
+            iB = html.indexOf(`id="${knopf}"`);
+      const rest = html.slice(iK + 10), t = rest.search(/<div id="b0\d"|<div id="bvok"/);
+      const naechsteKarte = t < 0 ? -1 : iK + 10 + t;
+      pruefe(iK > 0 && iL > iK && iB > iL && (naechsteKarte < 0 || naechsteKarte > iL),
+             `${knopf} steht nicht in der Leiste unter ${karte}`);
+      pruefe(new RegExp(`#${karte}, #${leiste} \\{ order: \\d; \\}`).test(CSS),
+             `${leiste} ist untereinander nicht an ${karte} gebunden`);
+    }
+    pruefe(/#unter03 \{ grid-area: 2 \/ 1; \}/.test(CSS) && /#unter04 \{ grid-area: 2 \/ 2; \}/.test(CSS),
+           "nebeneinander stehen die Leisten von 03 und 04 nicht unter ihren Karten");
+    if (fehler === vorher) console.log("   OK   Maskieren, Senden, Einpflegen, Kopieren je unter ihrer Karte");
+  }
+
+  {
+    console.log("124. Seit 3.0.0-test.56: Rot nur als Akzent in 03 und 04, Blitz ueber den ganzen Kasten");
+    const vorher = fehler;
+    const CSS = fs.readFileSync(path.join(WURZEL, "app/static/maschera.css"), "utf8");
+    const blk = /\n\.bereich\.hinaus \{([^}]*)\}/g;
+    let m, karte = "";
+    while ((m = blk.exec(CSS))) karte = m[1];   // der letzte Block gilt
+    for (const n of ["kante", "kante2", "kante-stark", "grund", "grund4", "schrift", "tief"]) {
+      pruefe(new RegExp(`--bx-${n}: var\\(--(color-neutral-\\d+|papier|color-text)\\)`).test(karte),
+             `--bx-${n} ist in der Karte nicht grau`);
+    }
+    pruefe(!/--bx-flaeche:/.test(karte), "der rote Akzent (Ring, Punkt) ist in der Karte weg");
+    pruefe(/\.bereich\.hinaus \.bereich-titel::before \{[^}]*background: var\(--bx-flaeche\)/.test(CSS),
+           "der rote Punkt vor dem Titel fehlt");
+    pruefe(/\.teil:has\(> #hinaus-klappe\.blitz\) \{[^}]*animation: teil-blitz/.test(CSS)
+           && /#hinaus-klappe\.blitz \{ animation: none; \}/.test(CSS),
+           "der Blitz nach der Uebernahme trifft nur den Kopf");
+    if (fehler === vorher) console.log("   OK   Karten grau, Punkt und Ring rot, ganzer Kasten leuchtet");
+  }
+
+  {
+    console.log("125. Seit 3.0.0-test.57: kein Flackern beim Laden, Einpflegen gruen");
+    const vorher = fehler;
+    const html = fs.readFileSync(path.join(WURZEL, "app/static/index.html"), "utf8");
+    const st = fs.readFileSync(path.join(WURZEL, "app/static/js/start.js"), "utf8");
+    const CSS = fs.readFileSync(path.join(WURZEL, "app/static/maschera.css"), "utf8");
+    // Vor dem ersten Skript steht schon eine Ansicht fest, sonst zeigt das
+    // CSS alle Karten beider Ansichten.
+    pruefe(/<html lang="de" data-ansicht="maske">/.test(html), "das HTML kommt ohne Ansicht");
+    // Der Startbildschirm geht erst nach dem ersten Zeichnen weg.
+    const iZ = st.indexOf("  await ladeAdressen();\n  zeichne();\n  startbildWeg();");
+    pruefe(iZ > 0 && (st.match(/\$\("startbild"\)\.hidden = true/g) || []).length === 1,
+           "der Startbildschirm geht vor dem ersten Zeichnen weg");
+    const ein = /\n\/\* Gruen seit 3\.0\.0-test\.57[\s\S]*?button\.tat\.einpflegen \{([^}]*)\}/.exec(CSS);
+    pruefe(ein && /background: var\(--haupt-flaeche\)/.test(ein[1]), "«Vokabular einpflegen» ist nicht gruen");
+    if (fehler === vorher) console.log("   OK   Ansicht im HTML, Startbild bis zum Zeichnen, Einpflegen gruen");
+  }
+
+  {
+    console.log("126. Seit 3.0.0-test.57: Tooltips kurz, kein Handbuch");
+    // Meldung 19.12.2026: der Tooltip der Ablage zaehlte 22 Dateitypen auf.
+    // Was nicht geht, meldet MASCHERA beim Ablegen; ein Tooltip sagt in
+    // einem Satz, was der Knopf tut. Grenze 70 Zeichen, in jeder Sprache.
+    const vorher = fehler;
+    const KURZ = ["dropT", "tagsTipp", "vokWeg", "hundertST", "onlineWarnung", "pflichtHinweis",
+                  "starrHinweis", "dienstWeg", "suchLeeren", "vokHerunter", "vokHoch", "tplWegT",
+                  "meldungBildWeg", "hinweiseInfo", "klartextStelle"];
+    for (const sp of Object.keys(M.I18N)) {
+      const st = M.I18N[sp];
+      for (const k of KURZ) {
+        pruefe(typeof st[k] === "string" && st[k].length <= 70, `Tooltip ${k} (${sp}) ist zu lang: ${st[k] && st[k].length}`);
+      }
+      for (const [k, v] of Object.entries(st.tippDokument || {})) {
+        pruefe(v.length <= 70, `Tooltip tippDokument.${k} (${sp}) ist zu lang`);
+      }
+    }
+    if (fehler === vorher) console.log("   OK   alle Tooltips hoechstens 70 Zeichen, in vier Sprachen");
+  }
+
+  {
+    console.log("127. Seit 3.0.0-test.57: jedes rote Kreuz kraeftig rot mit weissem Zeichen");
+    // Meldung 19.12.2026: im Vokabular blieb das Kreuz unter der Maus
+    // hellrot, weil die Regel fuer die Zeile (`tbody tr:hover`) mehr wog.
+    // Eine Stufe fuer alle: keine hellrote Zwischenflaeche mehr.
+    const vorher = fehler;
+    const CSS = fs.readFileSync(path.join(WURZEL, "app/static/maschera.css"), "utf8");
+    pruefe(!/--bx-loeschen\) 14%/.test(CSS), "es gibt wieder eine hellrote Zwischenstufe am Kreuz");
+    const voll = "background: var(--bx-loeschen); border-color: var(--bx-loeschen-kante); color: var(--auf-farbe);";
+    for (const sel of ["table.vokabular tbody tr:hover .imfeld.loeschen.vok-weg:not(:disabled),",
+                       ".mit-kreuz:hover .kreuz,", ".meldung-datei:hover .meldung-weg, .meldung-weg:hover {"]) {
+      const i = CSS.indexOf(sel);
+      const block = CSS.slice(i, CSS.indexOf("}", i)).replace(/\s+/g, "");
+      pruefe(i > 0 && block.includes(voll.replace(/\s+/g, "")), `Kreuz nicht voll rot: ${sel}`);
+    }
+    if (fehler === vorher) console.log("   OK   Vokabular, Menues, Dateien: Kreuz voll rot mit weissem Zeichen");
+  }
+
+  {
+    console.log("128. Seit 3.0.0-test.57: Text/Vokabular wechseln springt ans Ende wie das Maskieren");
+    const vorher = fehler;
+    const an = fs.readFileSync(path.join(WURZEL, "app/static/js/ansicht.js"), "utf8");
+    pruefe(/springeZu\(z\.reiter === "vok" \? "bvok" : "b02", true\)/.test(an),
+           "der Reiterwechsel springt auf den Reiter statt ans Ende");
+    pruefe(/handlungSprung\("b02", true\)/.test(an), "das Maskieren springt nicht mehr ans Ende");
+    if (fehler === vorher) console.log("   OK   beide Spruenge enden an derselben Stelle");
+  }
+
+  {
+    console.log("129. Seit 3.0.0-test.57: «Neu beginnen» links neben «Kopieren», 05 passt am Ende ganz");
+    const vorher = fehler;
+    const HTMLn = fs.readFileSync(path.join(WURZEL, "app/static/index.html"), "utf8");
+    const CSSn = fs.readFileSync(path.join(WURZEL, "app/static/maschera.css"), "utf8");
+    const u = HTMLn.slice(HTMLn.indexOf('id="unter05"'), HTMLn.indexOf("</div>", HTMLn.indexOf('id="unter05"')));
+    const iN = u.indexOf('id="knopf-neu-unten"'), iK = u.indexOf('id="knopf-final-kopieren"');
+    pruefe(iN > 0 && iK > iN, "«Neu beginnen» steht nicht links von «Kopieren» unter 05");
+    pruefe(/#unter05 > #knopf-neu-unten \{ margin-right: auto; \}/.test(CSSn), "«Neu beginnen» steht nicht links aussen");
+    pruefe(/html\[data-ansicht="ki"\] main\.raster > \.spalte > #b05 \{[^}]*calc\(var\(--kachel-frei\) - var\(--unter-der-karte\)\)/.test(CSSn),
+           "05 ist am Ende hoeher als der Platz unter der Schrittleiste");
+    if (fehler === vorher) console.log("   OK   eine Knopfzeile unter 05, Karte passt");
+  }
+
+  {
+    console.log("130. Seit 3.0.0-test.57: untereinander der Rollschatten unter der Schrittleiste");
+    const vorher = fehler;
+    const CSSs = fs.readFileSync(path.join(WURZEL, "app/static/maschera.css"), "utf8");
+    const vb = fs.readFileSync(path.join(WURZEL, "app/static/js/verbinde.js"), "utf8");
+    const gest = CSSs.split("@media (max-width: 81.24em), (max-height: 44em)").slice(1).join("");
+    pruefe(/\.kopfzeile\.gerollt \{ box-shadow: none; \}/.test(gest) && /\.schritte\.gerollt \{\s*box-shadow: 0/.test(gest),
+           "der Schatten steht untereinander nicht unter der Schrittleiste");
+    pruefe(/\$\("schritte"\)\.classList\.toggle\("gerollt", gerollt\)/.test(vb), "die Schrittleiste erfaehrt nicht, dass gerollt ist");
+    if (fehler === vorher) console.log("   OK   Schatten unter der Schrittleiste");
+  }
+
+  {
+    console.log("131. Seit 3.0.0-test.57: die grosse Ablage nie ueber Kopfzeile und Schrittleiste");
+    const vorher = fehler;
+    const me = fs.readFileSync(path.join(WURZEL, "app/static/js/menue.js"), "utf8");
+    const vb = fs.readFileSync(path.join(WURZEL, "app/static/js/verbinde.js"), "utf8");
+    pruefe(/const top = Math\.max\(start\.top, ablageOben\(\) \+ 8 - kachel\.top\);/.test(me),
+           "die grosse Ablage waechst ueber die Kopfzeile hinaus");
+    pruefe(/function erstesImBild\(\) \{[\s\S]{0,400}ablageOben\(\)[\s\S]{0,120}>= 160;/.test(vb),
+           "ob 01 im Bild ist, zaehlt nicht nur den sichtbaren Teil unter der Schrittleiste");
+    if (fehler === vorher) console.log("   OK   Ablage unter der Schrittleiste, sonst die ferne");
+  }
+
+  {
+    console.log("132. Seit 3.0.0-test.57: untereinander Luft zwischen Schrittleiste und erster Karte");
+    const vorher = fehler;
+    const CSSr = fs.readFileSync(path.join(WURZEL, "app/static/maschera.css"), "utf8");
+    const gest = CSSr.split("@media (max-width: 81.24em), (max-height: 44em)").slice(1).join("");
+    pruefe(/main\.raster \{ gap: var\(--karten-abstand\); padding: var\(--abstand-1\) var\(--rand\) var\(--rand\); \}/.test(gest),
+           "die Schrittleiste deckt den Ring der ersten Karte oben ab");
+    if (fehler === vorher) console.log("   OK   Ring der ersten Karte oben ganz sichtbar");
+  }
+
+  {
+    console.log("133. Seit 3.0.0-test.57: Tooltip «Vorlage speichern» ein klarer Satz");
+    const vorher = fehler;
+    for (const sp of Object.keys(M.I18N)) {
+      const w = M.I18N[sp].tplWarnung || "";
+      pruefe(w.length <= 80 && !/Platte|disque|disco|disk/.test(w), `tplWarnung (${sp}) nennt eine Platte oder ist zu lang`);
+    }
+    const ko = fs.readFileSync(path.join(WURZEL, "app/static/js/kontext.js"), "utf8");
+    pruefe(/\$\("knopf-vorlage-sichern"\)\.title = s\.tplWarnung;/.test(ko), "der Tooltip setzt «Speichern» noch davor");
+    if (fehler === vorher) console.log("   OK   «Speichert die Vorlage. Bitte hier keine Personendaten speichern.»");
+  }
+
+  {
+    console.log("134. Seit 3.0.0-test.58: nichts im Inhalt liegt ueber der Schrittleiste (4)");
+    // Meldung 19.12.2026: der aufgeklappte Kasten in 03 trug 5 und rollte
+    // untereinander ueber die Schrittleiste. Jeder z-index unter 10 in einer
+    // Regel, die nicht Kopfzeile oder Schrittleiste ist, bleibt unter 4.
+    const vorher = fehler;
+    const CSSz = fs.readFileSync(path.join(WURZEL, "app/static/maschera.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    const zu = [];
+    for (const m of CSSz.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const z = /z-index:\s*(\d+)/.exec(m[2]);
+      if (!z || +z[1] < 4 || +z[1] >= 10) continue;
+      const sel = m[1].trim();
+      if (/\.kopfzeile|\.schritte/.test(sel)) continue;
+      zu.push(sel.slice(-60) + " = " + z[1]);
+    }
+    pruefe(zu.length === 0, "ueber der Schrittleiste: " + zu.join(" | "));
+    if (fehler === vorher) console.log("   OK   Inhalt bleibt unter Kopfzeile und Schrittleiste");
+  }
+
+  {
+    console.log("135. Seit 3.0.0-test.58: Einpflegen springt sofort ans Ende, die Zeile passt mit 05 ins Bild");
+    const vorher = fehler;
+    const vb = fs.readFileSync(path.join(WURZEL, "app/static/js/verbinde.js"), "utf8");
+    const CSSe = fs.readFileSync(path.join(WURZEL, "app/static/maschera.css"), "utf8");
+    pruefe(/schrittMitteMarkieren\(\);\n[^\n]*\n[^\n]*\n  springeZu\("version"\);\n  blitzen\("bvok", EINPFLEGEN_VOK\);/.test(vb),
+           "das Einpflegen springt erst am Schluss ans Ende, die Animation laeuft ungesehen");
+    pruefe(/main\.raster:has\(#einpflegen-zeile\.an\) > \.spalte > #b05 \{\s*--unter-der-karte:[^}]*var\(--karten-abstand\)/.test(CSSe),
+           "05 wird nicht kuerzer, wenn die Zeile «eingepflegt» darueber steht");
+    if (fehler === vorher) console.log("   OK   Zeile, 05 und Knoepfe am Ende im Bild");
+  }
+
+  {
+    console.log("136. Seit 3.0.0-test.58: die ferne Ablage misst eine sichtbare Karte, wenn 01 ausgeblendet ist");
+    const vorher = fehler;
+    const me = fs.readFileSync(path.join(WURZEL, "app/static/js/menue.js"), "utf8");
+    pruefe(/if \(hoehe < 120\) \{[\s\S]{0,300}main\.raster \.bereich/.test(me),
+           "auf Seite 2 wird die ferne Ablage ein schmaler Streifen");
+    if (fehler === vorher) console.log("   OK   ferne Ablage so breit wie die Karten");
+  }
+
+  {
+    console.log("137. Seit 3.0.0-test.59: das Vorlagenmenue steht symmetrisch zur Karte");
+    const vorher = fehler;
+    const ei = fs.readFileSync(path.join(WURZEL, "app/static/js/einstellungen.js"), "utf8");
+    pruefe(/breite = Math\.min\(breite, kr\.width \+ 2 \* \(kr\.left - l0\)\);\s*festLinks = l0;/.test(ei)
+           && /const links = festLinks \?\? /.test(ei),
+           "das Vorlagenmenue laeuft rechts bis an den Fensterrand statt symmetrisch zur Karte");
+    if (fehler === vorher) console.log("   OK   links und rechts gleich weit ueber die Karte");
+  }
+
+  {
+    console.log("138. Seit 3.0.0-test.59: rote und gruene Ringe gleich dick");
+    const vorher = fehler;
+    const CSSg = fs.readFileSync(path.join(WURZEL, "app/static/maschera.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    pruefe(!/\.bereich\.hinaus::after \{[^}]*inset:/.test(CSSg), "der rote Ring sitzt anders als der gruene (eigenes inset)");
+    const breiten = [...CSSg.matchAll(/\.bereich(?:\.hinaus)?\.blitz::after, \.bereich(?:\.hinaus)?\.amzug::after \{[^}]*inset 0 0 0 ([\d.]+)px/g)].map((m) => m[1]);
+    pruefe(breiten.length >= 2 && breiten.every((b) => b === "4"), "Ringbreiten nicht alle 4px: " + breiten.join(", "));
+    if (fehler === vorher) console.log("   OK   alle Ringe 4px ab der Aussenkante");
+  }
+
+  {
+    console.log("139. Seit 3.0.0-test.61: «Prompt & maskierter Text» auch nebeneinander offen im Fluss");
+    const vorher = fehler;
+    const an = fs.readFileSync(path.join(WURZEL, "app/static/js/ansicht.js"), "utf8");
+    const cs = fs.readFileSync(path.join(WURZEL, "app/static/maschera.css"), "utf8");
+    pruefe(/function vorschauVorgabe\(\) \{\s*return !window\.matchMedia\("\(max-height: 30em\)"\)\.matches;/.test(an),
+           "nebeneinander ist der Kasten anfangs zu");
+    pruefe(/\n#b03:not\(\.vorschau-zu\) \.drei-rumpf \.teil \+ \.teil \.feldbox \{\s*position: static;/.test(cs),
+           "nebeneinander liegt der Kasten als Tafel statt im Fluss");
+    if (fehler === vorher) console.log("   OK   offen und im Fluss, wie einspaltig");
+  }
+
+  {
+    console.log("140. Seit 3.0.0-test.61: Tab in der sichtbaren Reihenfolge, Hauptknoepfe unter der Karte inbegriffen");
+    const vorher = fehler;
+    const an = fs.readFileSync(path.join(WURZEL, "app/static/js/ansicht.js"), "utf8");
+    pruefe(/const ARBEITSWEG = \[\s*"knopf-neu-oben", "ansicht-maske", "ansicht-ki",\s*"orig"/.test(an),
+           "oben «Neu» und die Schritte stehen nicht am Anfang des Tab-Wegs");
+    pruefe(/"final", "knopf-neu-unten", "knopf-final-kopieren"/.test(an),
+           "der untere «Neu» kommt nicht vor «Kopieren»");
+    pruefe(/const LEISTENRANG = \{ unter01: 1, weiterleiste: 2, unter03: 3, unter04: 4, unter05: 5 \};/.test(an)
+           && /if \(b\) return WEGRANG\[b\.id\] \|\| 0;\s*const l = k\.closest\(/.test(an),
+           "die Leisten unter den Karten haben keinen Rang: Tab springt von Nebenknoepfen ueber die Hauptknoepfe");
+    pruefe(/\$\("raster"\)\.contains\(ziel\) \|\| ARBEITSWEG\.includes\(ziel\.id\)/.test(an),
+           "von der Schrittleiste aus faellt Tab in die Reihenfolge des Quelltexts");
+    const cs = fs.readFileSync(path.join(WURZEL, "app/static/maschera.css"), "utf8");
+    pruefe(/\n:focus-visible \{ outline: 2px solid var\(--fokus\);/.test(cs)
+           && /\[data-tastatur\] #final:focus \{\s*outline: 2px solid var\(--fokus\);/.test(cs),
+           "der Fokusrahmen folgt nicht der Farbe der Spalte (gruen in der roten)");
+    pruefe(/main\.raster > \.spalte \{[^}]*overflow: hidden;[^}]*padding: var\(--fokus-luft\); margin: calc\(-1 \* var\(--fokus-luft\)\);/.test(cs),
+           "die Spalte schneidet den Fokusrahmen am Rand ab");
+    if (fehler === vorher) console.log("   OK   Reihenfolge wie sichtbar, Rahmen ganz und in der Farbe der Spalte");
+  }
+
+  {
+    console.log("141. Seit 3.0.0-test.62: Hilfe und Bedienung zeigen das Fenster, wie es ist");
+    const vorher = fehler;
+    const se = fs.readFileSync(path.join(WURZEL, "app/static/seiten.js"), "utf8");
+    const hilfe = se.slice(se.indexOf("const HILFE_DE"), se.indexOf("const IMPRESSUM_DE"));
+    // Die Karten tragen seit 3.0.0 keine Nummern mehr, die Zone ist ein roter Punkt.
+    const nummern = hilfe.match(/\b0[1-5] (Originaltext|Maskiert|Prompt|Antwort|Finaler|Texte|Masqué|Réponse|Testo|Mascherato|Risposta|Original|Masked|Answer|Final)/g);
+    pruefe(!nummern, "die Hilfe nennt Karten mit alten Nummern: " + (nummern || []).join(", "));
+    pruefe(!/gestrichelt|pointillés|tratteggiat|dashed orange/.test(hilfe),
+           "die Hilfe beschreibt noch die orange gestrichelte Zone");
+    pruefe(!/\b(Schritt|étape|passo|step) 0[1-5]\b|\b(aus|in) 0[1-5]\b/.test(hilfe),
+           "die Hilfe verweist auf einen nummerierten Schritt");
+    const tx = fs.readFileSync(path.join(WURZEL, "app/static/js/texte.js"), "utf8");
+    pruefe(!/hinausFolgt(Kurz|Knapp)?: "[^"]*\b02\b/.test(tx), "«Prompt & maskierter Text» verweist auf «02»");
+    const cs = fs.readFileSync(path.join(WURZEL, "app/static/maschera.css"), "utf8");
+    const a = cs.match(/@keyframes anl-reiter-a \{[\s\S]*?\n\}/);
+    pruefe(a && /border-width: 4px 4px 0/.test(a[0]) && /margin-bottom: 0;/.test(a[0]),
+           "die Reiter der Bedienung sind keine Laschen wie in der App");
+    pruefe(/\.anl-weiter \.anl-prompt \{[^}]*grid-column: 1 \/ -1;[^}]*white-space: nowrap;/.test(cs),
+           "«In Prompt übernehmen» in der Bedienung ist halb breit und schneidet ab");
+    if (fehler === vorher) console.log("   OK   Karten mit Namen, roter Punkt statt Zone, Laschen wie in der App");
   }
 
   console.log("");

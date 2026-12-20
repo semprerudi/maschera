@@ -30,7 +30,8 @@ from pathlib import Path
 WURZEL = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(WURZEL))
 
-from core.modell import PFLICHT, _pruefsumme                    # noqa: E402
+from core.modell import (PFLICHT, PFLICHT_ONNX, PRUEFSUMMEN_ONNX,  # noqa: E402
+                         _pruefsumme)
 
 # Die Adresse, unter der Hugging Face eine Datei eines Repositoriums
 # ausliefert. `{datei}` fuellt `core.modell.hole()` ein.
@@ -52,6 +53,12 @@ def main() -> int:
                     help="z. B. benutzer/maschera-ch-v71f")
     ap.add_argument("--rev", required=True,
                     help="Commit auf Hugging Face, 40 Hexzeichen (nicht main)")
+    ap.add_argument("--onnx", action="store_true",
+                    help="nur den ONNX-Teil eintragen (seit 3.0.0, S12); --aus ist "
+                         "dann ein Export von tools/build_release.py, der Rest des "
+                         "Manifests bleibt")
+    ap.add_argument("--unterordner", default="",
+                    help="Ordner im Repositorium, z. B. onnx")
     ap.add_argument("--trocken", action="store_true",
                     help="nur anzeigen, nichts schreiben")
     args = ap.parse_args()
@@ -61,6 +68,9 @@ def main() -> int:
     quelle = Path(args.aus).resolve()
     if not quelle.is_dir():
         raise SystemExit(f"{quelle} ist kein Verzeichnis.")
+
+    if args.onnx:
+        return onnx_teil(args, quelle)
 
     fehlend = [d for d in PFLICHT if not (quelle / d).is_file()]
     if fehlend:
@@ -97,6 +107,41 @@ def main() -> int:
     print("⚠️ GEMESSEN WURDE DAS VERZEICHNIS AUF DIESER MASCHINE.")
     print("   Ob unter der angegebenen Adresse dieselben Bytes liegen, sagt")
     print("   dieses Manifest NICHT. Das zeigt erst der erste echte Lauf.")
+    return 0
+
+
+def onnx_teil(args: argparse.Namespace, quelle: Path) -> int:
+    """Den `onnx`-Teil ins bestehende Manifest: jede Datei des Exports mit
+    Groesse und Pruefsumme, ausser den Pruefsummen selbst. Holt ein Paket
+    ohne torch (Flatpak, Arch), schreibt `core.modell.hole()` sie neu."""
+    fehlend = [d for d in PFLICHT_ONNX if not (quelle / d).is_file()]
+    if fehlend:
+        raise SystemExit(f"In {quelle} fehlen: {', '.join(fehlend)}")
+    ziel = WURZEL / "packs" / args.pack / "modell.json"
+    manifest = json.loads(ziel.read_text(encoding="utf-8"))
+    dateien = {}
+    print(f"── {quelle.name} (ONNX)")
+    for pfad in sorted(quelle.iterdir()):
+        if not pfad.is_file() or pfad.name == PRUEFSUMMEN_ONNX:
+            continue
+        dateien[pfad.name] = {"bytes": pfad.stat().st_size,
+                              "sha256": _pruefsumme(pfad)}
+        print(f"   {pfad.name:24} {dateien[pfad.name]['bytes'] / 1e6:9.1f} MB")
+    unter = args.unterordner.strip("/")
+    vorlage = VORLAGE.format(repo=args.repo, rev=args.rev)
+    if unter:
+        vorlage = vorlage.replace("{datei}", unter + "/{datei}")
+    manifest["onnx"] = {"quelle": vorlage,
+                        "bytes": sum(d["bytes"] for d in dateien.values()),
+                        "dateien": dateien}
+    if args.trocken:
+        print(f"\n(trocken — {ziel} bleibt, wie es ist)")
+        return 0
+    ziel.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
+                    encoding="utf-8")
+    print(f"\n{ziel}: ONNX-Teil, {manifest['onnx']['bytes'] / 1e9:.2f} GB")
+    print("⚠️ Ob unter der Adresse dieselben Bytes liegen, zeigt erst der "
+          "erste echte Lauf.")
     return 0
 
 

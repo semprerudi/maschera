@@ -7,43 +7,46 @@ Jede Prüfung mit ihren Punkten. Die Kennung `T-<DATEI>-<PUNKT>` ist stabil, sol
 | Prüfung | Punkte | Meldungen |
 |---|---:|---:|
 | `tests/test_alignment.py` | 9 | 21 |
-| `tests/test_api.py` | 52 | 362 |
+| `tests/test_api.py` | 66 | 496 |
 | `tests/test_app.py` | 26 | 120 |
 | `tests/test_befunde.py` | 7 | 8 |
-| `tests/test_browser.py` | 8 | 19 |
+| `tests/test_browser.py` | 8 | 20 |
 | `tests/test_ch_checksums.py` | 4 | 10 |
 | `tests/test_dist_frisch.py` | 4 | 4 |
-| `tests/test_dokumente_docx.py` | 19 | 77 |
+| `tests/test_dokumente_buero.py` | 22 | 140 |
+| `tests/test_dokumente_docx.py` | 20 | 81 |
 | `tests/test_evaluate.py` | 9 | 27 |
-| `tests/test_fenster.py` | 47 | 333 |
+| `tests/test_fenster.py` | 51 | 379 |
 | `tests/test_gold_berufe.py` | 3 | 14 |
 | `tests/test_gold_ersetzen.py` | 7 | 17 |
 | `tests/test_gold_markup.py` | 7 | 15 |
 | `tests/test_goldpfad.py` | 7 | 10 |
-| `tests/test_inference.py` | 20 | 74 |
+| `tests/test_groessen.py` | 1 | 2 |
+| `tests/test_inference.py` | 29 | 110 |
 | `tests/test_injector.py` | 10 | 18 |
 | `tests/test_jslint.py` | 2 | 3 |
 | `tests/test_labelvertrag_eingefroren.py` | 5 | 8 |
 | `tests/test_langes_dokument.py` | 4 | 8 |
-| `tests/test_mail.py` | 15 | 85 |
+| `tests/test_mail.py` | 15 | 88 |
 | `tests/test_masking.py` | 12 | 18 |
-| `tests/test_modell.py` | 18 | 67 |
-| `tests/test_oberflaeche.js` | 103 | 650 |
+| `tests/test_modell.py` | 20 | 90 |
+| `tests/test_oberflaeche.js` | 143 | 846 |
 | `tests/test_pack.py` | 4 | 12 |
 | `tests/test_patterns.py` | 13 | 26 |
 | `tests/test_rauschen.py` | 7 | 15 |
 | `tests/test_regressionen.py` | 1 | 14 |
-| `tests/test_scan_pdf.py` | 11 | 41 |
+| `tests/test_scan_pdf.py` | 13 | 56 |
+| `tests/test_schnittstelle.py` | 5 | 50 |
 | `tests/test_schreibweisen.py` | 1 | 0 |
 | `tests/test_schriften.py` | 6 | 15 |
-| `tests/test_specs.py` | 15 | 44 |
+| `tests/test_specs.py` | 16 | 48 |
 | `tests/test_streuung.py` | 4 | 12 |
 | `tests/test_typen.py` | 0 | 0 |
-| `tests/test_user_rules.py` | 13 | 57 |
+| `tests/test_user_rules.py` | 14 | 60 |
 | `tests/test_varianten.py` | 6 | 24 |
 | `tests/test_vertrauen.py` | 9 | 17 |
 | `tests/test_vorlieben.py` | 7 | 18 |
-| **Summe** | **495** | **2263** |
+| **Summe** | **597** | **2920** |
 
 ## `tests/test_alignment.py`
 
@@ -280,6 +283,8 @@ Die Endpunkte aus `specs/07_api.md`.
 - speichern …
 - Port nicht als Zahl uebernommen
 - Fensterschalter nicht gespeichert
+- Vorgabe fuer `dokument_tags` nicht True
+- `dokument_tags` nicht gespeichert
 - … durchgelassen
 - eine abgelehnte Einstellung hat die bestehende ueberschrieben
 - Schrifteinstellung nicht gespeichert
@@ -345,6 +350,10 @@ Die Endpunkte aus `specs/07_api.md`.
 - die Antwort nennt einen temporaeren Pfad: …
 - die Antwort traegt mehr als den eigenen Satz: …
 - kaputtes DOCX ohne eigenen Schluessel: …
+- kaputtes … ohne eigenen Schluessel: …
+- .xls ohne Hinweis auf .xlsx: …
+- .doc kam ohne Hinweis auf .docx zurueck: …
+- .odt kam nicht durch den Dienst: … …
 
 ### T-API-20: Der Einstellungsdialog schickt JEDES Feld zurueck
 
@@ -373,7 +382,7 @@ Die Endpunkte aus `specs/07_api.md`.
 ### T-API-21C: Die Anwendertexte siezen, in JEDER Sprache
 
 - …: nichts zu pruefen gefunden, ist der Anwendertext umgezogen?
-- Anwendertext duzt: …, entschieden ist durchgehend siezen (Sie, vous, Lei), und eine halb geduzte Oberflaeche liest sich wie aus zwei Haenden
+- Anwendertext duzt: …, entschieden ist durchgehend siezen (Sie, vous; italienisch Grundform, weder tu noch Lei), und eine halb geduzte Oberflaeche liest sich wie aus zwei Haenden
 
 ### T-API-22: Die Hilfe nennt keine Formate, die der Server ablehnt
 
@@ -580,6 +589,12 @@ Die Endpunkte aus `specs/07_api.md`.
 - eine Vorlage liegt im gemeinsamen Ordner
 - Sammelordner der Benutzer fuer andere Konten lesbar
 - Pfadtrick im Benutzernamen: …
+- UTF-8-Name … abgewiesen: …
+- «mirković» und «mirkovic» teilen sich einen Ordner
+- «mirković» findet die eigene Vorlage nicht
+- Latin-1-Name falsch gelesen
+- «nicolà» und «nicolÃ» teilen sich einen Ordner
+- Kelvin-«Kurt» teilt sich den Ordner von «kurt»
 - HEALTHCHECK im Dockerfile nicht gefunden
 - Gesundheitspruefung mit Benutzerkopf scheitert: …
 - fester Regelpfad mit Benutzern gestartet: …
@@ -602,6 +617,7 @@ Die Endpunkte aus `specs/07_api.md`.
 - GET /api/regeln nennt die Regeln der IT nicht: …
 - gespeicherte Kollision still uebergangen: …
 - Editor zeigt die Kollision nicht: …
+- Editor nennt bei der Kollision die Regeln der IT nicht: …
 - Dienste der IT nicht gemeldet: …
 - eigene Dienste trotz Vorgabe: …, …
 - feste Dienste in die eigenen Einstellungen geschrieben: …
@@ -618,6 +634,169 @@ Die Endpunkte aus `specs/07_api.md`.
 ### T-API-46: Die Referenzbriefe der Pakete stimmen mit diesem Stand (tests/referenz_mac)
 
 - Referenzbrief … weicht ab (tools/paket/referenz_pruefen.py --anlegen): soll … ist …
+
+### T-API-47: Kein Text in der Konsole, auch nicht bei einem Fehler (seit 2.10.0)
+
+- Lesen mit Ausnahme: …
+- Rueckwandeln mit Ausnahme: …, …
+- /v1/unmask mit Ausnahme: …
+- die Konsole nennt die Art des Fehlers nicht mehr
+- Text der Ausnahme in der Konsole: …
+- Flask schreibt einen ganzen Fehlerbericht in die Konsole
+- Text der Ausnahme in der Antwort
+- fehlerart erkennt ValueError nicht
+- fehlerart: MemoryError
+- fehlerart gibt Text weiter: …
+
+### T-API-48: Eigene Regeln ein und aus, ohne sie zu loeschen; Beispiel ohne Datei (seit 2.10.0)
+
+- ohne Datei: beispiel/an …/…
+- die zwei Beispiele stehen nicht im Feld
+- Beispiel ohne Datei angewendet: …
+- Einschalten: …
+- eingeschaltet nicht angewendet: …
+- Ausschalten: …
+- Datei nach dem Ausschalten
+- ausgeschaltet trotzdem angewendet: …
+- GET nach dem Ausschalten: …
+- `an: "nein"` angenommen
+- `active: nein` in der Datei angenommen
+
+### T-API-49: Word direkt maskieren: ein Lauf, ein Woerterbuch, Koerper wie beim Lesen
+
+- Word direkt: … …
+- Koerper weicht vom gelesenen Text ab: … / …
+- Name nicht im Woerterbuch oder nicht im Text: …
+- /api/dokument: … …
+- … steht noch in der Word-Datei
+- die Kopfzeile hat nicht denselben Platzhalter
+- der Platzhalter steht nicht schwarz im ersten, fetten Lauf
+- die Datei folgt den Aenderungen von Hand nicht
+- ein Woerterbuch, das keines ist, wurde angenommen
+- Text als Word angenommen: …
+
+### T-API-50: PDF direkt schwaerzen: Wert aus dem Inhalt entfernt, nicht nur verdeckt
+
+- E-Mail oder AHV nicht im Woerterbuch: …
+- /api/dokument PDF: … …
+- … steht noch in einem Strom der PDF-Datei
+- Lesezeichen, Angaben, Anhang, Notiz oder Link noch da
+- Platzhalter nicht auf beiden Seiten: …
+- Nachbartext beschaedigt: …
+- das PDF folgt den Aenderungen von Hand nicht: …
+- Text als Dokument angenommen: …
+
+### T-API-51: Gescannte Seite: Texterkennung beim Lesen, Balken im Bild beim Schwaerzen
+
+- Sprachdaten der Texterkennung fehlen oder sind veraendert
+- Scan nicht erkannt: …
+- Hinweis auf die Texterkennung fehlt: …
+- Scan nicht geschwaerzt: … …
+- … steht noch in der Datei (Textebene?)
+- … steht noch in den Bildpunkten: …
+- … ist im geschwaerzten Bild noch lesbar: …
+- Nachbartext oder Platzhalter fehlt: …
+- digitale Seite falsch geschwaerzt: …
+- eine Stelle mit falschem Wert wurde geschwaerzt
+- falscher Abbruch: …
+- ohne Sprachdaten wurde ein Scan geschwaerzt
+- ohne Sprachdaten falscher Abbruch: …
+
+### T-API-52: Bilder in Word: Text erkannt, im Bild geschwaerzt, Bild ohne Wert unberuehrt
+
+- AHV aus dem Bild nicht im Woerterbuch: … …
+- der Bildtext steht im Koerper statt dahinter
+- das Bild ohne Text wird nicht gemeldet: …
+- /api/dokument mit Bild: … …
+- das Bild mit Wert ist unveraendert oder kein PNG mehr
+- das geschwaerzte Bild hat eine andere Groesse
+- AHV im Bild noch lesbar oder Nachbartext weg: …
+- ein Bild ohne Wert wurde veraendert
+
+### T-API-53: Bild auf einer Textseite im PDF: gelesen, gemeldet, im Bild geschwaerzt
+
+- Bildtext nicht hinter dem Seitentext: …
+- Hinweis auf gelesene Bilder fehlt: …
+- Bild auf Textseite nicht geschwaerzt: … …
+- … im Bild noch lesbar: … / …
+- Seitentext oder Nachbarwort im Bild beschaedigt: … / …
+
+### T-API-54: Bilddateien: gelesen, im Bild geschwaerzt, als Bild zurueck (FA-080)
+
+- … nicht gelesen: … …
+- …: Hinweis bild_erkannt fehlt: …
+- … nicht geschwaerzt: … … …
+- …: Groesse …x… statt …x…
+- …: … im Bild noch lesbar: …
+- …: Nachbarwort beschaedigt: …
+- …: Angaben der Datei kommen mit
+- Bild ohne Text nicht als leerer Befund gemeldet: … …
+- WebP nicht mit bild_format abgewiesen: … …
+
+### T-API-55: PowerPoint, Excel, OpenDocument maskiert als Datei (FA-081)
+
+- PowerPoint nicht maskiert: … …
+- Folie nicht maskiert: …
+- … nicht maskiert: … …
+- …: nicht maskiert: …
+
+### T-API-56: Ohne Tags: Word mit Block, PDF mit leerem Balken, `tags` nur 0 oder 1
+
+- Word ohne Tags: … …
+- Word: Platzhalter lesbar: …
+- Word: kein schwarzer Block auf Schwarz
+- Word: ein Wert steht noch in der Datei
+- PDF ohne Tags: …
+- PDF ohne Tags: Platzhalter oder Wert im Text: …
+- PDF mit Tags: kein Platzhalter im Balken
+- `tags=ja` angenommen: …
+
+### T-API-57: Gegenpruefung 12.12.2026: Nebenstellen in Word, PDF gedreht, umbrochen, am Rand
+
+- Word mit Nebenstellen: … …
+- Word: Wert in …
+- Word: Inhaltssteuerelement nicht ersetzt
+- PDF senkrecht: Rest des Werts stehen geblieben: …
+- PDF: Name ueber den Zeilenumbruch stehen geblieben: …
+- PDF: Text ausserhalb der Seite steht noch in der Datei: …
+
+### T-API-58: Der Name der Datei, die zurueckgeht: wie die abgelegte, mit Endung (seit 3.0.0)
+
+- /api/dokument …: …
+- mit Tags: …
+- geschwaerzt: …
+
+### T-API-59: Fehler melden nur auf der Teststufe mit Meldefach (seit 3.0.0-test.24)
+
+- ohne Meldefach: …
+- zustand meldet ein Formular ohne Meldefach
+- eine Release-Fassung nimmt Meldungen an
+- Teststufe mit Fach nimmt nichts an
+- Release-Fassung: /api/meldung ist nicht 404
+- Nichtbild: … …
+- nach Abweisung liegt etwas im Fach
+- leere Meldung: …
+- kaputtes Protokoll: …
+- gueltige Meldung: … …
+- … Ordner im Fach statt einem
+- Inhalt der Meldung: …
+- Protokoll ohne Fassung oder Oberflaeche
+- der Bildname steht in der Meldung
+- Meldung nur mit Dateien: … …
+- … neue Ordner statt einem
+- Testdateien im Fach: …
+- Testdatei veraendert abgelegt
+- zu viele Dateien: …
+- zu viele Bilder: …
+
+### T-API-60: Bleibt ein Wert stehen, kommt die Datei trotzdem, mit Warnung (seit 3.0.0-test.26)
+
+- Rest haelt die Datei zurueck: … …
+- Kopf traegt den Wert: …
+- Kopf nennt Platzhalter und Teil nicht: …
+- Kopf ohne Rest gesetzt
+- direkter Aufruf bricht nicht mehr ab
+- falscher Abbruch: …
 
 ## `tests/test_app.py`
 
@@ -791,7 +970,7 @@ Auslieferung der Oberflaeche, C1.
 
 ### T-APP-22: Knoepfe, Kaesten und Fenster tragen EINE Rundung
 
-- `--radius-md` ist nicht 4px, die Rundung der Feldknoepfe
+- `--radius-…` ist nicht 6px wie die anderen Rundungen
 - `…`, eine eigene Rundung neben `--radius-md`
 
 ### T-APP-23: Die Maske traegt auf dunklem Grund, in der App und als Symbol
@@ -896,9 +1075,10 @@ Die Oberflaeche in einem echten Browser (seit 2.7.0, Gesamtanalyse G17).
 - dunkel gewuenscht, Hintergrund ist …
 - Konsole nach dem Sprachwechsel: …
 
-### T-BROWSER-8: Lage am Bildschirm: Einpflegen links, Sendehinweis ganz lesbar
+### T-BROWSER-8: Lage am Bildschirm: Einpflegen rechts, Sendehinweis ganz lesbar
 
-- «Vokabular einpflegen» steht nicht links: …
+- «Vokabular einpflegen» steht nicht rechts: …
+- Zeichen und Wort nicht 8 px auseinander: …
 - …, …: Sendehinweis nicht ganz lesbar: …
 
 ## `tests/test_ch_checksums.py`
@@ -946,6 +1126,216 @@ Ist `dist/` aelter als der Bauplan, der es erzeugt hat?.
 ### T-DIST-FRISCH-4: Vertragen die Werkzeuge, die dist/ durchgehen, den Inhalt?
 
 - Nomenklatur ohne meta/entries: … Traegt eine Datei den Vertrag nicht, gehoert sie nicht nach dist/ oder braucht einen Unterstrich.
+
+## `tests/test_dokumente_buero.py`
+
+Excel, PowerPoint und OpenDocument einlesen (seit 2.10.0, S14).
+
+### T-DOKUMENTE-BUERO-1: Endungen angemeldet, alte Formate und Passwortschutz abgewiesen
+
+- … fehlt in ALLE
+- .xls/.ppt in ALLE
+- … nicht abgewiesen
+- …: falsche Absage …
+- …: OLE2 (Passwortschutz) nicht erkannt
+
+### T-DOKUMENTE-BUERO-2: Excel: Zellen an ihrer Stelle, Datum als Datum, Lautschrift weg
+
+- Blattueberschrift fehlt: …
+- geteilter Text oder Lauf falsch: …
+- Lautschrift (rPh) mitgelesen
+- Datum nicht umgewandelt oder Spalte verschoben: …
+- eigenes Datumsformat/Zeit: …
+- Zahl, Wahrheitswert oder Text im Zahlformat falsch: …
+- ISO-Datum oder Formelwert: …
+- Zaehlung fehlt: …
+- Datumsbasis 1904 nicht beachtet: …
+- Strict Open XML nicht gelesen: …
+
+### T-DOKUMENTE-BUERO-3: Excel: Ausgeblendetes mitgelesen, Nebenteile gemeldet
+
+- Ausgeblendetes nicht gelesen: …
+- ausgeblendetes Blatt ohne Ueberschrift
+- Textfeld auf dem Blatt fehlt: …
+- Blatt, Zeile und Spaltenbereich nicht je einmal gezaehlt: …
+- … nicht gemeldet: …
+- Kopf- und Fusszeile nicht gelesen: … …
+- Steuercodes nicht entfernt: …
+- leere Mappe nicht als leer gemeldet: … …
+
+### T-DOKUMENTE-BUERO-4: PowerPoint: Reihenfolge der Praesentation, Tabellen, Notizen
+
+- Folientext weicht ab: … statt …
+- Folien nicht gezaehlt: …
+- ausgeblendete Folie nicht gezaehlt: …
+- … nicht gemeldet: …
+- Master gelesen und trotzdem gemeldet: …
+- Hinweis vorlagen_gelesen fehlt: …
+- Folienmaster nur mit Platzhaltern gelesen: … …
+
+### T-DOKUMENTE-BUERO-5: OpenDocument Text: Absatz, Leerzeichen, Fussnote, Aenderung, Tabelle
+
+- Text weicht ab: …
+- Kopfzeile nicht als gelesen gemeldet: …
+- … steht im Text
+- gelesene Kopfzeile noch gemeldet: …
+- … nicht gemeldet: …
+- Tabelle nicht gezaehlt: …
+
+### T-DOKUMENTE-BUERO-6: OpenDocument Tabelle und Praesentation, Wiederholungen ohne Ausrollen
+
+- leere Wiederholungen ausgerollt, Absage …
+- Tabelle weicht ab: …
+- eine Million leerer Zeilen ausgerollt: … s
+- ausgeblendetes Blatt und Zeile nicht gezaehlt: …
+- Kommentar an der Zelle nicht gemeldet
+- Praesentation weicht ab: …
+- ausgeblendete Folie nicht gezaehlt: …
+
+### T-DOKUMENTE-BUERO-7: Grenzen: doppelt, Bombe, DTD, Tiefe, kaputt, leer, verschluesselt
+
+- doppelter Teilname nicht abgewiesen
+- Teil ueber der Grenze gelesen
+- Summe der Teile ueber der Grenze gelesen
+- gefaelschte Groessenangabe nicht abgefangen
+- DTD gelesen
+- DTD in UTF-16 gelesen
+- 1000 Ebenen in einem Absatz gelesen
+- 1000 Ebenen Gruppen in einer Folie gelesen
+- kaputtes XML ohne eigene Absage
+- kein ZIP
+- ZIP ohne Mappe nicht abgewiesen
+- ZIP ohne Praesentation nicht abgewiesen
+- ZIP ohne content.xml nicht abgewiesen
+- verschluesseltes ODF nicht erkannt
+
+### T-DOKUMENTE-BUERO-8: Ueber den eigenen Leseprozess, wie im Dienst
+
+- Excel kam nicht durch den Leseprozess: …
+- odt: …
+- kaputte .pptx ohne Absage
+- Absage kam nicht aus dem Leseprozess: …
+
+### T-DOKUMENTE-BUERO-9: Tabellenblaetter mit Kopfzeile: «Bezeichnung: Wert»
+
+- Excel nicht als «Bezeichnung: Wert»: …
+- zweispaltiges Formular als Kopfzeile genommen: …
+- Zahlenzeile als Kopf: …
+- Kopfzeile ohne Daten verschwunden: …
+- .ods nicht als «Bezeichnung: Wert»: …
+- Tabelle in einem Text umgeformt: …
+
+### T-DOKUMENTE-BUERO-10: Bilder in Excel, PowerPoint, OpenDocument: Text erkannt, Fotos gemeldet
+
+- …: Bildtext fehlt: …
+- …: Hinweis bilder_gelesen fehlt: …
+- …: das leere Bild nicht als Foto gemeldet: …
+
+### T-DOKUMENTE-BUERO-11: PowerPoint maskiert als Datei, ueber das Woerterbuch (FA-081)
+
+- … steht noch in der Datei
+- Platzhalter nicht schwarz im ersten, fetten Lauf: …
+- Wortgrenze oder Alternativtext falsch: …
+- Firma im Folienmaster nicht ersetzt
+- Kommentarautor nicht ersetzt
+- Lesetext der neuen Datei: …
+- Bild nicht geschwaerzt: …
+- die Nachlese laesst eine unmaskierte Datei durch
+- falscher Abbruch: …
+
+### T-DOKUMENTE-BUERO-12: Excel maskiert als Datei (FA-081)
+
+- Werte in der Datei: …
+- Zahl oder Datum nicht zu Text: …
+- Formeln falsch (umbenannt, geteilte weg): …
+- Blatt oder Name nicht umbenannt
+- Berechnungskette oder Verweis darauf noch da
+- Platzhalter nicht im ersten, fetten Lauf
+- Autor oder Person nicht ersetzt
+- Lesetext: …
+
+### T-DOKUMENTE-BUERO-13: OpenDocument maskiert als Datei (FA-081)
+
+- Werte in der Datei: …
+- gemischter Inhalt falsch ersetzt: …
+- Zahl nicht zu Text: …
+- Blatt oder Formel nicht umbenannt: …
+- Kommentarautor ersetzt, Datum der Eigenschaften behalten
+- Einstellungen nicht umbenannt
+- Vorschau- oder Ersatzbild noch da
+- mimetype nicht mehr zuerst
+- die Nachlese laesst eine unmaskierte Datei durch
+- falscher Abbruch: …
+
+### T-DOKUMENTE-BUERO-14: Umbruch mitten im Wert, alte Formularfelder (VML)
+
+- Lesetext ohne Zelle mit Umbruch oder Formularfeld: …
+- Werte in der Datei: …
+- Formularfeld falsch maskiert: …
+- Zelle mit zwei Absaetzen: …
+
+### T-DOKUMENTE-BUERO-15: Ohne Tags: echt geschwaerzt, fester Block, schwarz auf Schwarz
+
+- der Schalter steht nach `ohne_tags` nicht wieder auf Tags
+- …: Platzhalter lesbar: …
+- …: kein Block in der Datei
+- …: Werte in der Datei: …
+- PowerPoint: der Block ist nicht schwarz auf Schwarz
+- OpenDocument: die Vorlage ist nicht schwarz auf Schwarz
+- Excel: das Blatt traegt nicht den Block als Namen
+
+### T-DOKUMENTE-BUERO-16: Werte in Nebenstellen: Attribute, Vorlage, Benutzerfeld; Nachlese unabhaengig
+
+- PowerPoint: Wert in Nebenstelle: …
+- PowerPoint: Folienname nicht ersetzt oder Programmversion verloren
+- OpenDocument: …
+- OpenDocument: Datum zerstoert (Wert «12» in einem Attribut ersetzt)
+- Nachlese sieht einen Wert in einem unbekannten Attribut nicht
+- Nachlese ohne Platzhalter und Teil: …
+- Nachlese traegt den Wert: …
+- Nachlese meldet zwei getrennte Elemente als einen Wert
+- Nachlese sieht einen Wert ueber zwei Laeufe nicht
+- Nachlese weist ein Datum in den Eigenschaften wegen einer Hausnummer ab
+
+### T-DOKUMENTE-BUERO-17: Bilder ohne Treffer: ohne EXIF, Text und Kommentar, Bildpunkte gleich
+
+- …: Angaben nicht entfernt oder Bild veraendert
+- kaputtes JPEG nicht unveraendert zurueck
+- PowerPoint: Bildangaben in der maskierten Datei
+- OpenDocument: Bildangaben in der maskierten Datei
+- Word: Bildangaben in der maskierten Datei
+
+### T-DOKUMENTE-BUERO-18: Eigenschaften bleiben gueltig: Zahlen, Ja/Nein und Daten nie leer
+
+- app.xml: … leer oder fehlt
+- app.xml: Zahl in HeadingPairs leer
+- core.xml: lastPrinted leer
+- custom.xml: Zahl, Ja/Nein oder Datum nicht neutral: …
+- Eigenschaften tragen noch einen Wert
+- meta.xml: typisierte Eigenschaft leer: …
+
+### T-DOKUMENTE-BUERO-19: Master, Kopf- und Fusszeilen: gelesen, also auch in der Datei ersetzt
+
+- nicht gelesen: … …
+- PowerPoint-Master nicht ersetzt: …
+- Excel-Kopfzeile nicht ersetzt oder Codes verloren: …
+
+### T-DOKUMENTE-BUERO-20: Vorlagen: gelesen wie ihr Format, maskiert als Vorlage
+
+- … wird nicht gelesen
+- Vorlage nicht gelesen: …
+- Vorlage nicht maskiert oder Teile veraendert
+
+### T-DOKUMENTE-BUERO-21: Logo als SVG mit PNG daneben: das geschwaerzte PNG wird gezeigt
+
+- SVG neben dem geschwaerzten Bild noch verknuepft: …
+- das SVG neben dem geschwaerzten Bild nicht geleert, oder das andere veraendert
+
+### T-DOKUMENTE-BUERO-22: Excel-Kopfzeile mit Farbcode; Text in einem SVG wird nachgelesen
+
+- Farbcode im Lesetext: …
+- Kopfzeile mit … nicht ersetzt: …
+- Wert im SVG nicht gemeldet: …
 
 ## `tests/test_dokumente_docx.py`
 
@@ -1036,6 +1426,7 @@ DOCX einlesen, ohne neue Abhaengigkeit, ohne Word, ohne Beispieldatei.
 - gefaelschte Groesse: … MB ausgepackt statt stueckweise
 - Text in <w:sdt> faellt still weg: …
 - Endnoten werden nicht gemeldet: …
+- leere Fussnoten, Endnoten oder Angaben werden gemeldet: …
 - ohne <w:body>: Hinweis ist kein Objekt: …
 
 ### T-DOKUMENTE-DOCX-14: Gegenpruefung 28.11.2026 (Schwerpunkt word)
@@ -1084,6 +1475,12 @@ DOCX einlesen, ohne neue Abhaengigkeit, ohne Word, ohne Beispieldatei.
 - Rumpf nicht gelesen: …
 - unlesbarer Teil nicht gemeldet: …
 - heile Datei falsch gemeldet: …
+
+### T-DOKUMENTE-DOCX-19: Word liest ueber den gemeinsamen Paketleser (S14, seit 3.0.0)
+
+- docx.py oeffnet wieder selbst ein ZIP
+- doppelte Kopfzeile nicht abgewiesen
+- falscher Schluessel: …
 
 ## `tests/test_evaluate.py`
 
@@ -1195,6 +1592,8 @@ Das eigene Fenster: Adresse, Port und dass die Wahl bleibt.
 
 ### T-FENSTER-8: Beide Bauwege sehen nach, dass torch die CPU-Fassung ist
 
+- appimage_bauen.fish exportiert nicht ueber onnx_bauen.fish oder sieht nicht nach, dass torch und transformers fehlen
+- Dockerfile sieht nicht nach, dass torch und transformers im Abbild fehlen
 - … sieht nicht nach, ob torch die CPU-Fassung ist, ein Fehlgriff waere unsichtbar, weil CUDA-torch laeuft und nur 2 GB schwerer ist
 - … liest `torch.__version__` nicht, dann prueft es etwas anderes als die eingebaute Fassung
 
@@ -1355,6 +1754,7 @@ Das eigene Fenster: Adresse, Port und dass die Wahl bleibt.
 
 ### T-FENSTER-22: Flatpak und Abbild fuehren dieselben Pakete
 
+- torch oder transformers wieder in requirements-flatpak.txt
 - andere Pakete: nur im Abbild …, nur im Flatpak …
 - …: Abbild …, Flatpak …
 - PyQt steht in requirements-flatpak.txt, es kommt aus dem BaseApp, ein zweites waeren 525 MB doppelt
@@ -1389,17 +1789,21 @@ Das eigene Fenster: Adresse, Port und dass die Wahl bleibt.
 ### T-FENSTER-25: Kein Paket nimmt Pickle-Dateien aus dem Modellordner mit
 
 - windows_bauen.MODELL_DRAUSSEN fuehrt nicht alle Endungen: …
-- Dockerfile setzt MASCHERA_MODELL nicht
-- Dockerfile kopiert nicht runs/…, setzt es aber als Modell
+- Dockerfile setzt MASCHERA_ONNX nicht
+- Dockerfile exportiert nicht runs/… oder nimmt onnx/… nicht ins Abbild
 - .dockerignore laesst runs/…/ nicht in den Bau-Kontext
 - .dockerignore laesst … im Modellordner nicht weg
 - appimage_bauen.fish loescht … im Modellordner nicht
-- der Windows-Modellordner enthaelt …
+- onnx_zusammenstellen bricht bei einem sauberen Export ab: …
+- der ONNX-Ordner im Paket enthaelt …
+- onnx_zusammenstellen baut weiter, obwohl eine Datei von pruefsummen.json abweicht
 
 ### T-FENSTER-28: Der Hilfsprozess der Standardbibliothek wird erkannt, fremder Code nicht
 
 - der Tracker-Aufruf wird nicht erkannt: …, …
 - ein fremder Aufruf wurde angenommen: …
+- eine fremde Art wurde nicht abgewiesen
+- nicht jede Art erreicht den Leser: …
 - windows_start.py fuehrt Text aus (exec/eval)
 
 ### T-FENSTER-27: Was das AppRun an fenster.py weitergibt, kennt fenster.py
@@ -1428,7 +1832,10 @@ Das eigene Fenster: Adresse, Port und dass die Wahl bleibt.
 - publiccode.yml: Pruefer fehlt oder kommentiert Pull Requests
 - publiccode.yml: checkout behaelt die Anmeldung
 - publiccode.yml: maintenance.contacts fehlt
-- publiccode.yml: intendedAudience.countries ohne ch
+- publiccode.yml: intendedAudience.countries ohne CH
+- publiccode.yml: description.….genericName (veraltet)
+- publiccode.yml: description.….shortDescription ueber 150
+- publiccode.yml: description.….features ueber 100
 - der Paket-Workflow startet nicht nur von Hand: …
 - release.yml startet nicht nur bei einem Tag: …
 - release.yml legt auch im Probelauf ein Release an
@@ -1441,9 +1848,13 @@ Das eigene Fenster: Adresse, Port und dass die Wahl bleibt.
 - release.yml: SHA256SUMS wird nicht signiert
 - release.yml: keine geprueften Herkunftsnachweise fuer alle Dateien
 - release.yml: keine SBOM fuer …
+- Flatpak: Ballast nicht entfernt
+- Flatpak-SBOM ohne onnxruntime oder pymupdf: …
+- release.yml: keine Liste fuer die Flatpak-SBOM
 - release.yml: kein Job tests aus tests.yml
 - release.yml: Job … baut ohne gruene Pruefungen
 - Dockerfile: Grundabbild nicht auf einen Digest festgelegt: …
+- release.yml: Container-Abbild nicht auf einen Digest festgelegt: …
 - release.yml: trivy fehlt, ohne feste Fassung, Pruefsumme oder Abbruch
 - release.yml baut das Abbild ohne `pull: true`
 - der Testlauf startet bei etwas anderem als Push, Pull Request und dem Release: …
@@ -1477,7 +1888,8 @@ Das eigene Fenster: Adresse, Port und dass die Wahl bleibt.
 - …: … statt … Installationen von requirements-pdf.txt mit --no-deps
 - Flatpak installiert mit Aufloesung: PyMuPDF holte die Zusatzpakete
 - Flatpak traegt nicht PyMuPDF 2.x
-- Flatpak traegt onnxruntime oder die Zusatzpakete von PyMuPDF
+- Flatpak traegt die Zusatzpakete von PyMuPDF
+- Flatpak: onnxruntime nicht genau einmal
 - …: Rueckgriff auf `import fitz` (nur `fitz` hatten Fassungen vor 1.24)
 - …: pywebview nicht auf >=6.2.1,<7 festgelegt (…)
 
@@ -1510,13 +1922,19 @@ Das eigene Fenster: Adresse, Port und dass die Wahl bleibt.
 - macho_pruefen uebersieht die Info.plist
 - macho_pruefen liest fette Dateien oder Java-Klassen falsch: …
 
-### T-FENSTER-34: Windows-Rauchtest haelt das Release an; kein fremdes onnxruntime im Bau
+### T-FENSTER-34: Windows-Rauchtest haelt das Release an; Windows und Mac bauen ohne torch
 
 - pakete.yml: Windows-Rauchtest haelt das Release nicht an (…)
 - pakete.yml: der Windows-Rauchtest vergleicht nicht mit der Referenz
 - release.yml ruft pakete.yml nicht auf
-- windows_bauen.py nimmt ein installiertes onnxruntime mit
-- macos_bauen.py nimmt fuer arm64 ein installiertes onnxruntime mit
+- windows_bauen.onnx_quelle bricht bei torch oder transformers nicht ab
+- windows_bauen.py oder macos_bauen.py ruft onnx_quelle nicht auf
+- …: baut weiter ohne onnxruntime in der Importliste
+- …: nennt torch noch ausserhalb der Abbruchpruefung
+- pakete.yml …: baut nicht aus dem ONNX-Export
+- pakete.yml …: installiert noch torch
+- pakete.yml …: Rauchtest prueft nicht, dass mit ONNX gerechnet wird
+- pakete.yml …: MCP wird nicht gemessen
 
 ### T-FENSTER-35: Gegenpruefung 28.11.2026 (gering): kein Zugriffsprotokoll, vier Schalter, pip weg
 
@@ -1538,7 +1956,8 @@ Das eigene Fenster: Adresse, Port und dass die Wahl bleibt.
 
 - pyproject.toml: ruff prueft nicht alle vereinbarten Klassen: …
 - pyproject.toml: unbegruendete Ausnahmen in ruff: …
-- tests.yml: kein Job ruff mit fester Fassung
+- tests.yml: kein Job ruff mit fester Fassung aus sperre/werkzeuge.txt
+- ausliefern.fish liest die ruff-Fassung nicht aus sperre/werkzeuge.txt
 
 ### T-FENSTER-38: AppImage: Update-Angabe im GitHub-Format, damit Paketmanager die Quelle kennen
 
@@ -1567,12 +1986,14 @@ Das eigene Fenster: Adresse, Port und dass die Wahl bleibt.
 - ballast.txt ist leer
 - das Dockerfile liest ballast.txt nicht
 - appimage_bauen.fish liest ballast.txt nicht
+- … importiert …, das ballast.txt aus dem Paket nimmt
 
 ### T-FENSTER-42: Eingefrorene Pakete lassen `kernels` draussen
 
 - AUSSCHLIESSEN nennt kernels nicht
-- windows_bauen.py gibt AUSSCHLIESSEN nicht an PyInstaller
-- macos_bauen.py gibt AUSSCHLIESSEN nicht an PyInstaller
+- windows_bauen.py gibt AUSSCHLIESSEN und ballast.txt nicht an PyInstaller
+- macos_bauen.py gibt AUSSCHLIESSEN und ballast.txt nicht an PyInstaller
+- ballast_module liest ballast.txt falsch: …
 - das Dockerfile laesst kernels drin
 - appimage_bauen.fish laesst kernels drin
 - das Flatpak bringt kernels mit
@@ -1612,6 +2033,7 @@ Das eigene Fenster: Adresse, Port und dass die Wahl bleibt.
 - tests.yml, Job neueste: haelt den Lauf an (continue-on-error fehlt)
 - tests.yml, Job neueste: laeuft auch im Release
 - tests.yml, Job neueste: installiert nicht die neuesten Fassungen
+- …: pip install ohne Pruefsumme: …
 
 ### T-FENSTER-46: Das Flatpak traegt dieselben Fassungen wie die Sperrlisten
 
@@ -1620,6 +2042,39 @@ Das eigene Fenster: Adresse, Port und dass die Wahl bleibt.
 - Flatpak: … steht in keiner Sperrliste
 - Flatpak: … … statt … wie in den Sperrlisten
 - flatpak_deps.py: ohne Vorgabe aus den Sperrlisten oder ohne WEGLASSEN
+
+### T-FENSTER-47: Das AUR-Paket bekommt Fassung und Pruefsumme, nie SKIP
+
+- aur_vorbereiten: Fassung, pkgrel oder Pruefsumme nicht ersetzt
+- aur_vorbereiten: PKGBUILD ohne sha256sums ging still durch
+
+### T-FENSTER-48: Windows wird im Release mit Certum signiert, das Geheimnis nur im Signier-Job
+
+- pakete.yml: kein Job windows-signieren in der Umgebung signatur nach dem Bau
+- pakete.yml: ein CERTUM-Geheimnis ausserhalb von windows-signieren
+- pakete.yml: windows-signieren meldet nicht an oder signiert nicht
+- release.yml signieren: …, Kapitel 12 sagt …
+- certum_anmelden.ps1: Installer ohne Pruefsumme oder Signaturpruefung
+- certum_anmelden.ps1: Geheimnis oder Code in der Ausgabe
+- Workflow: Inno Setup ohne feste Fassung
+- pakete.yml: ein Windows-Job holt Inno Setup nicht ueber inno_setup.ps1
+- inno_setup.ps1: ohne feste Fassung, Fassungspruefung oder Signaturpruefung
+- windows_bauen.py: Signatur ohne Zeitstempel oder ohne Nachpruefung
+- maschera.iss: Installer oder Deinstallierer unsigniert
+
+### T-FENSTER-49: Ausgeliefert wird, was geprueft ist: gemeinsame Pakete mit gleicher Fassung
+
+- sperre/…: anders als geprueft (Paket, Fassung, geprueft): …
+- sperren.fish: die ausgelieferten Listen sind nicht gegen die gepruefte gesperrt
+
+### T-FENSTER-50: Was release.yml nach dem Bau liest, raeumt der Bau nicht weg
+
+- release.yml liest dist/AppDir, baut aber ohne MASCHERA_APPDIR_BEHALTEN
+- appimage_bauen.fish raeumt AppDir auch mit MASCHERA_APPDIR_BEHALTEN weg
+- inno_setup.ps1: Fassung nur aus ProductVersion oder nur am Anfang verglichen
+- maschera.iss sucht das Modell unter …, windows_bauen.py legt es unter … ab
+- release.yml ruft pakete.yml mit signieren, aber ohne secrets: inherit
+- certum_anmelden.ps1: Zertifikat ohne @(...) zugewiesen, .Count scheitert unter StrictMode
 
 ## `tests/test_gold_berufe.py`
 
@@ -1765,6 +2220,15 @@ Wo die Golddokumente liegen, eine Stelle, allgemein, und laut, wenn leer.
 
 - core/pfade.py enthaelt …, ein Ort, den es nur auf einer bestimmten Maschine gibt
 
+## `tests/test_groessen.py`
+
+Die Oberflaeche in elf Bildschirmgroessen (seit 3.0.0-test.48).
+
+### T-GROESSEN-1: Elf Bildschirmgroessen, je beide Ansichten und vier Sprachen
+
+- …: Beispiel oder Maskieren nicht klickbar (…)
+- …, …, …: …
+
 ## `tests/test_inference.py`
 
 Test der Stufenzusammenfuehrung (SPEC §3, §4).
@@ -1902,6 +2366,69 @@ Test der Stufenzusammenfuehrung (SPEC §3, §4).
 - «…» mit ORG im Klartext lesbar: …
 - Firma nicht mehr ORG: …
 - Firma mit Personennamen geteilt: …
+
+### T-INFERENCE-Z15: Eine Kette fuer Dienst und Werkzeuge: core/kette.py (seit 2.10.0, O8-G2)
+
+- Aktionen falsch zusammengesetzt: ORG=… X_KUNDE=…
+- eigene Regel maskiert nicht
+- Kette strafft nicht: …
+- Positionen ausserhalb des gestrafften Texts
+- … setzt die Kette wieder selbst zusammen
+- … baut die Aktionen wieder selbst
+- vorhersage traegt den Namen nicht weiter: …
+- nur_merge rechnet nicht mehr den alten Weg ohne Propagation
+- … misst nicht ueber kette.vorhersage
+
+### T-INFERENCE-Z16: Sendungsnummern und auslaendische Mehrwertsteuernummern mit Etikett (seit 2.10.0)
+
+- nicht ganz als CASE_ID: … in …
+- MWST-Nummer ohne Etikett maskiert
+- naechstes Wort mitgenommen
+
+### T-INFERENCE-Z17: Ein Wochentag vor einem Datum ist selbst ein Datum, eigene Stelle (seit 2.10.0)
+
+- Wochentag nicht als eigenes Datum: …
+- Wochentag ohne Datum maskiert: …
+
+### T-INFERENCE-Z18: Ein Bindestrich zwischen Buchstaben haelt das Wort zusammen (seit 2.10.0)
+
+- Bindestrich-Wort nur teilweise: …
+- ueber freistehenden Strich ausgedehnt: …
+- ueber Ergaenzungsstrich ausgedehnt: …
+
+### T-INFERENCE-Z19: Ein Monat nach einem Zeitwort ist kein Name (seit 2.10.0, S8-B1)
+
+- Monat als … maskiert: … -> …
+- Vorname ohne Zeitwort verloren: …
+- Hinweiswort maskiert: …
+
+### T-INFERENCE-Z20: Orte und Vornamen, die das Modell halb trifft (seit 2.10.0, S8-B1)
+
+- Ort nach «und»: …
+- Ort nach «et»: …
+- kleines Wort nach «und» als Ort: …
+- Ort mit «an der»: …
+- Ort mit «près»: …
+- zwei Orte verschmolzen: …
+- zweiter Vorname offen: …
+- «und» als Vorname: …
+
+### T-INFERENCE-Z21: Bindewort und Zimmerzahl sind keine Personendaten (seit 2.10.0, S8-B1)
+
+- Bindewort als … maskiert: … -> …
+- Zimmerzahl als … maskiert: …
+- Personendatum verloren: … -> …
+
+### T-INFERENCE-Z22: Nachname mit Partikel bleibt Person, auch wenn das Modell ORG sagt (G18)
+
+- … nicht als Person: …
+- … noch unter ORG: …
+- Firma mit «von» geteilt: …
+
+### T-INFERENCE-Z23: Monat und Jahr ohne Tag sind ein Datum, auch wenn das Modell sie zerlegt (seit 3.0.0)
+
+- … nicht ganz als DATE: …
+- kein Datum, trotzdem DATE: … …
 
 ## `tests/test_injector.py`
 
@@ -2152,6 +2679,9 @@ Der Mail-Einleser: nur der Textinhalt, und nichts, was nur so aussieht.
 
 - unlesbare Weiterleitung ohne Hinweis: …
 - mbox weicht von mailbox ab (… statt …): …
+- Inhalt der falsch erklaerten HTML-Seite fehlt: …
+- HTML-Seite als text/plain bleibt roh: …
+- Klartext wurde entkleidet: …
 
 ## `tests/test_masking.py`
 
@@ -2335,6 +2865,35 @@ Das Nachladen des Modells, ohne Netz, ohne Fenster, ohne 1,2 GB.
 - …: geholt statt abgewiesen
 - …: falscher Grund …
 - trotz Abweisung etwas geschrieben
+
+### T-MODELL-17: Ein ONNX-Modell startet nur mit stimmenden Pruefsummen (seit 2.10.0, S12)
+
+- ohne Pruefsummen nicht abgelehnt: …
+- frisch geschrieben, trotzdem Schaden: …
+- ausgetauschte Gewichte nicht bemerkt
+- fehlende Datei nicht bemerkt
+- app/serve.py startet ONNX ungeprueft
+- app/serve.py laedt ONNX, bevor die kleinen Dateien gegen das Manifest geprueft sind
+- build_release.py schreibt keine Pruefsummen
+
+### T-MODELL-18: Ohne torch wird das ONNX-Modell geholt, daneben und geprueft (seit 3.0.0, S12)
+
+- mit torch trotzdem ONNX gewaehlt
+- ohne torch nicht ONNX: …
+- vor dem Holen schon gefunden
+- Groesse falsch
+- falscher Ort: …
+- nach dem Holen nicht gefunden: …
+- Pruefsummen nach dem Holen falsch: …
+- Probe falsch gebaut
+- getauschte Gewichte samt Liste nicht bemerkt: …
+- klein prueft die grosse Datei oder uebersieht die Liste
+- klein uebersieht einen getauschten Tokenizer
+- gross prueft mehr als die Gewichte
+- nach dem Zuruecklegen Schaden
+- mit torch das nachgeholte ONNX genommen
+- halber ONNX-Teil angenommen
+- app/fenster.py sucht ohne den ONNX-Weg
 
 ## `tests/test_oberflaeche.js`
 
@@ -2546,8 +3105,9 @@ Die Oberflaechenlogik gegen eine strenge DOM-Attrappe.
 
 ### T-OBERFLAECHE-31: Die Oberflaeche schickt keine Datei mehr an die Kette
 
-- eine Datei geht noch an /api/anonymisieren
-- Stellen bauen ein FormData, genau eine erwartet
+- eine Datei geht anders als ueber maskiereWord (als=docx) an /api/anonymisieren
+- Stellen bauen ein FormData, vier erwartet (lesen, Word maskieren, Word holen, Meldung)
+- ablegen() maskiert
 
 ### T-OBERFLAECHE-32: Die Fassung bleibt sichtbar, und ohne Attrappe
 
@@ -2608,10 +3168,8 @@ Die Oberflaechenlogik gegen eine strenge DOM-Attrappe.
 - … oeffnet das Feld, traegt aber nicht `bearbeiten`
 - … faerbt sich rot, leert aber nichts
 - … faerbt sich gruen, oeffnet aber nichts
-- «Bearbeiten» traegt keine eigene Farbe
+- «Bearbeiten» traegt wieder eine eigene Dauerfarbe
 - `.imfeld.bearbeiten.aktiv` steht vor `.imfeld.aktiv`, bei gleicher Spezifitaet gewinnt dann das Grau
-- «Bearbeiten» reagiert nicht auf das Ueberfahren
-- «Bearbeiten» kehrt beim Ueberfahren um wie der Leerknopf, das ist dort eine Warnung, und hier wird nichts geloescht
 
 ### T-OBERFLAECHE-38: Die dritte Spalte fuellt sich nicht von selbst
 
@@ -2655,7 +3213,7 @@ Die Oberflaechenlogik gegen eine strenge DOM-Attrappe.
 - der Prompt blieb stehen
 - die Antwort aus 04 blieb stehen
 - der finale Text blieb stehen
-- «Prompt & maskierter Text» blieb aufgeklappt
+- «Prompt & maskierter Text» steht nach «Neu» nicht offen
 - die Hinweistafel in 02 blieb offen
 - offene Rubriken im Rechtsklickmenue ueberleben «Neu»
 - Suchwort oder Filter ueberleben «Neu»
@@ -2690,16 +3248,19 @@ Die Oberflaechenlogik gegen eine strenge DOM-Attrappe.
 - gestapelt rollt weiterhin das Raster, der Fuss bleibt kleben
 - die Kopfzeile hat keinen Stapelkontext, der Schatten liegt dann unter dem Inhalt
 
-### T-OBERFLAECHE-45: Jeder Knopf mit Zeichen und Wort hat einen Tooltip
+### T-OBERFLAECHE-45: Tooltip mit dem Wort nur, wenn das Wort versteckt ist
 
 - nur … Knoepfe gefunden, die Attrappe liefert wohl keine
-- … Knoepfe ohne Tooltip: …
+- knopf-neu fehlt oder hat einen eigenen Titel
+- das Wort steht da und wird trotzdem als Tooltip wiederholt
+- ein gekuerzter Knopf hat keinen Tooltip
+- der Tooltip bleibt, wenn das Wort wieder steht
 
 ### T-OBERFLAECHE-46: Gedreht wird nur, was eine Richtung meint
 
 - es wird wieder JEDES Zeichen in einem `.tat`-Knopf gedreht
 - die Drehung haengt nicht an `.richtung`
-- … Zeichen als Richtung ausgezeichnet, 4 erwartet
+- … Zeichen als Richtung ausgezeichnet, 3 erwartet
 - der Pfeil des Ausklappmenues gilt wieder als Richtungspfeil
 
 ### T-OBERFLAECHE-47: Hinweise des Servers folgen der Sprache der Oberflaeche
@@ -2836,6 +3397,7 @@ Die Oberflaechenlogik gegen eine strenge DOM-Attrappe.
 - seiteZeigen() fehlt
 - Kopfstueck oder Zeichner stehen nicht mehr unter der Wache
 - der Einseiter wird ueber innerHTML gebaut
+- die Hilfe hat ihre Karten, den Merkkasten oder das Inhaltsverzeichnis verloren
 - die Hilfe geht nicht auf
 - die Hilfe hat keinen Titel
 - die Hilfe ist leer
@@ -2876,6 +3438,8 @@ Die Oberflaechenlogik gegen eine strenge DOM-Attrappe.
 - springeZu() unterscheidet die Rollwurzel nicht mehr
 - die Rollwurzel wird wieder wie ein rollendes Element gerechnet
 - laufen() nicht gefunden
+- nach einer Meldung springt laufen() nicht zurueck zu 01
+- laufen() springt vor dem Lauf nicht mehr ganz nach unten
 - laufen() springt …-mal statt genau einmal, der Sprung gehoert VOR den Lauf, nicht dahinter
 
 ### T-OBERFLAECHE-66: Der Speichern-Knopf kuerzt in zwei Stufen
@@ -3048,8 +3612,10 @@ Die Oberflaechenlogik gegen eine strenge DOM-Attrappe.
 ### T-OBERFLAECHE-83: Ein Ablegen ohne Datei (Apple Mail) meldet sich, statt zu schweigen
 
 - keine Meldung beim Ablegen ohne Datei: «…»
-- die Typen der Quelle fehlen in der Meldung
+- die Meldung zeigt wieder die technischen Typen
+- die Typen der Quelle stehen nicht im Protokoll
 - drop_ohne_datei fehlt in …
+- drop_ohne_datei nennt in … nicht alle Dateiarten
 
 ### T-OBERFLAECHE-84: «Nach Updates suchen» fragt nur auf Klick und zeigt das Ergebnis im Fenster
 
@@ -3102,13 +3668,18 @@ Die Oberflaechenlogik gegen eine strenge DOM-Attrappe.
 - nach dem Abbrechen fehlen die Dienste
 - die Markierung bleibt nach dem Abbrechen haengen
 
-### T-OBERFLAECHE-88: Die Schrittleiste folgt dem Ablauf und steht einspaltig auf einer Zeile
+### T-OBERFLAECHE-88: Der Ring folgt dem Ablauf, zwei Ansichten statt fuenf Schritte (seit 3.0.0-test.37)
 
 - Schritt … statt …
-- … Schritte statt 5
-- Schritt 2 ist nach dem Maskieren nicht der aktuelle
-- Schritt 1 ist nicht als fertig markiert
-- ein Tippen zentriert den angetippten Schritt nicht
+- nach dem Sprung zu 02 steht nicht die Ansicht «Maskieren»
+- ein Sprung zu 03 oeffnet die KI-Ansicht nicht
+- ein Sprung zu 01 fuehrt nicht zurueck
+- in der Ansicht «…» steht … weiter da (untereinander)
+- Reste der fuenf Schrittpillen sind zurueck
+- in der KI-Ansicht traegt «Maskieren» keinen Haken
+- der gezeigte Schritt traegt den Haken statt seines Kreises
+- untereinander sind Prompt und Vorschau nicht gleich hoch, oder 03 waechst ueber 4/5
+- die Vorschau folgt dem Wechsel zwischen schmal und breit nicht
 
 ### T-OBERFLAECHE-89: Suchfelder mit Lupe, ein Kreuz fuer alles, Tooltips je Sprache
 
@@ -3142,7 +3713,8 @@ Die Oberflaechenlogik gegen eine strenge DOM-Attrappe.
 - die grosse Ablage geht beim Ziehen nicht auf oder nicht zu
 - die grosse Ablage nimmt keine Datei an
 - Willkommen nicht in vier Sprachen
-- statt 6 Seiten
+- statt 7 Seiten
+- : Seite 2 nennt nicht alle Dateiformate
 - traegt einen Gedankenstrich
 - ist der deutsche Text
 - .webp
@@ -3172,10 +3744,10 @@ Die Oberflaechenlogik gegen eine strenge DOM-Attrappe.
 - der offene Willkommensschirm zeichnet sich bei einem Sprachwechsel nicht neu
 - auf einem Server steht wieder «100% lokal»
 - «Speichert nichts» fehlt in einer Sprache
-- : Seite 2 hat keinen eigenen Titel und Text fuer den Server
+- : Seite 3 hat keinen eigenen Titel und Text fuer den Server
 - : Servertext mit Gedankenstrich
 - .webp
-- Seite 2 zeigt auf dem Server das lokale Bild
+- Seite 3 zeigt auf dem Server das lokale Bild
 
 ### T-OBERFLAECHE-93: Seit 26.10.2026: Vorlagenmenue bleibt offen, auch auf dem Handy; Vokabular hochladen liest ein
 
@@ -3204,15 +3776,15 @@ Die Oberflaechenlogik gegen eine strenge DOM-Attrappe.
 - pfeilWeg haengt an keinem keydown
 - die Ablage hat keinen Tab-Halt fuer die Pfeilgruppe
 
-### T-OBERFLAECHE-95: Seit 25.11.2026: Vokabular natuerlich sortiert, «Neu» vor den Schritten (schmal nur unten)
+### T-OBERFLAECHE-95: Seit 25.11.2026: Vokabular natuerlich sortiert, «Neu» direkt unter 01 (seit 3.0.0-test.37)
 
-- «Neu» steht nicht vorne in der Schrittleiste
-- zeichneSchritte wirft «Neu» beim Neuzeichnen weg
-- untereinander steht «Neu» oben UND unten
+- «Neu» steht nicht direkt unter 01
+- untereinander steht «Neu» in der Maskierung zweimal
+- der obere «Neu» steht nicht zuerst in der Zeile des Umschalters
+- der obere «Neu» fragt nicht nach wie die anderen
 - der untere «Neu» ist kein Hauptknopf (nicht gruen)
 - anl-markiert blendet das Wort aus, solange das Menue offen ist
-- kein zweiter «Übernahme in Prompt» im Fuss des Vokabulars
-- die zwei «Übernahme»-Knoepfe gehen nicht denselben Weg
+- der zweite «Übernahme in Prompt» ist noch da
 
 ### T-OBERFLAECHE-96: Seit 27.11.2026: Versionshinweise, Knopftipp oben, Vokabularfuss einzeilig, Kachelhoehe
 
@@ -3220,6 +3792,9 @@ Die Oberflaechenlogik gegen eine strenge DOM-Attrappe.
 - der Menuepunkt oeffnet versionenZeigen nicht
 - versionshinweise.json hat weniger als 20 Fassungen
 - versionshinweise.json: … ohne …
+- Teststufe …: versionshinweise.json hat keinen Entwurf fuer … (RELEASE-NOTES nachfuehren, dann mpy tools/versionshinweise.py --entwurf)
+- Release …: versionshinweise.json traegt noch einen Entwurf
+- versionenZeigen kennzeichnet einen Entwurf nicht
 - versionshinweise.json steht nicht neueste zuerst
 - versionshinweise.json traegt Release-Beiwerk (Pruefsummen, Lizenz, Issues)
 - der Leser der Versionshinweise fehlt oder nutzt innerHTML
@@ -3233,7 +3808,7 @@ Die Oberflaechenlogik gegen eine strenge DOM-Attrappe.
 - Entfernen im Vokabular umgeht die Rueckfrage
 - «Neu» laesst das Bearbeitungsfeld von 02 stehen
 - IPv6 ohne Klammern in der Portpruefung
-- breit stehen die Schritte nicht mittig oder «Neu» nicht links
+- der Umschalter der Ansichten steht nicht in der Mitte
 - die Kachel des aktuellen Schritts bekommt kein .dran
 - die Flaeche der Bedienung ist zu niedrig fuer das Menue
 - ein breites Blatt zieht die anderen Blaetter mit
@@ -3277,7 +3852,7 @@ Die Oberflaechenlogik gegen eine strenge DOM-Attrappe.
 - index.html laedt …, unter js/ liegen …
 - maschera.js liegt wieder da: zwei Quellen fuer dieselbe Oberflaeche
 - … beginnt nicht mit Kopf und "use strict"
-- … hat … Zeilen; ueber 1600 ist es wieder ein Monolith
+- … hat … Zeilen; ueber … ist es wieder ein Monolith
 - ausliefern.fish: Muster ui_neu nicht gefunden
 - ausliefern.fish zaehlt … nicht als Oberflaeche
 - start() steht nicht am Ende des letzten Teils
@@ -3298,6 +3873,306 @@ Die Oberflaechenlogik gegen eine strenge DOM-Attrappe.
 - «Entfernen» hebt die Maske eines Pflicht-Tags auf
 - ein Pflicht-Platzhalter laesst sich in einen freien Tag umwandeln
 - «Entfernen» wirkt bei einem freien Tag nicht mehr
+
+### T-OBERFLAECHE-102: Seit 2.10.0: die Regeln der IT stehen ueber den eigenen (D9-D8)
+
+- zwei Regeln der IT, aber der Kasten fehlt oder zeigt nicht beide
+- die Bezeichnung einer Regel der IT wird nicht als Text gesetzt
+- ohne Regeln der IT steht der Kasten trotzdem da
+- eine Antwort ohne «zentral» zeigt einen leeren Kasten
+- der Einstellungsdialog zeigt die Regeln der IT aus /api/regeln nicht
+
+### T-OBERFLAECHE-103: Seit 2.10.0: Meldungen unter 01 wechseln die Sprache mit
+
+- das X schliesst das Banner nicht
+
+### T-OBERFLAECHE-104: Seit 2.10.0: Lesen zeigt den Laufbalken, Ablegen ausserhalb von 01 beginnt neu
+
+- #warten fehlt oder steht schon da
+- x)
+- 01 traegt nicht die Datei
+- der Laufbalken stand waehrend des Lesens nicht da
+- Laufbalken oder Lauf bleibt nach dem Lesen stehen
+- nach «Nein» trotzdem gelesen oder geleert
+
+### T-OBERFLAECHE-105: Seit 3.0.0: ferne Ablage so gross wie die in 01, Dialog beim Herunterladen
+
+- #rumpf01 fehlt im HTML
+- #warten fehlt im HTML
+- kein Dialog, waehrend das PDF entsteht
+- Dialog bleibt nach dem Herunterladen stehen
+- der Dialog meldet den Fehler nicht, wo geklickt wurde
+- «Schliessen» macht den Fehlerdialog nicht zu
+- ein abgelegtes Bild wird nicht als Datei gemerkt
+- Bild: kein Knopf «Bild»
+- PowerPoint: nicht gemerkt oder kein Knopf
+- : falsche Beschriftung des Knopfs
+- : Tooltip passt nicht zum Format
+- der Splitknopf steht nicht links von «In Prompt uebernehmen» unter dem Kasten
+- : tippDokument unvollstaendig
+
+### T-OBERFLAECHE-106: Seit 3.0.0-test.19: Splitknopf «mit Tags» oder «geschwaerzt», gemerkt
+
+- das alte Haekchen steht noch im HTML
+- Vorgabe ist nicht «mit Tags»
+- kein Splitknopf nach einer Word-Datei
+- mit Tags steht links nicht «Word mit Tags»
+- kurzer Text des Splitknopfs fehlt
+- ….… fehlt oder ist zu lang
+- Splitknopf nicht voll gruen, «In Prompt» nicht voll rot, oder «Bearbeiten» gruen
+- das Quadrat des Splitknopfs ist nicht weiss wie beim Sendeknopf
+- der Pfeil erklaert die Wahl nicht
+- der Pfeil oeffnet das Menue nicht
+- die Wahl wird nicht gemerkt oder das Menue bleibt offen
+- links steht nicht die gemerkte Wahl
+- im Menue ist nicht die gemerkte Wahl markiert
+- zurueck auf «mit Tags» geht nicht
+- Splitknopf oder Menue bleiben ohne Datei stehen
+
+### T-OBERFLAECHE-107: Seit 3.0.0-test.19: ein Ladedialog fuer jede Wartezeit, Abbrechen, Zeitgrenze
+
+- ein alter Balken steht noch im HTML
+- mehr als ein Laufbalken im HTML
+- dreispaltig nicht in der Kachel
+- Maskieren ohne Signal oder ohne Dialog
+- der Dialog sagt nicht, dass maskiert wird
+- Abbrechen bricht nicht ab oder der Dialog bleibt stehen
+- kein Satz «Abgebrochen»
+- keine Zeitgrenze von 15 Minuten gestellt
+- nach der Zeitgrenze kein eigener Satz
+
+### T-OBERFLAECHE-108: Seit 3.0.0-test.20: eigener Rollbalken der Seite, einspaltig
+
+- keine Schiene, oder sie ist fuer Vorleser sichtbar
+- auf der Schiene stehen wieder Marken
+- der Griff rechnet beim Ziehen sein Mass neu
+- die Schiene wird nie eingerichtet
+- fussEinpassen gibt nicht zurueck, was nichts gebracht hat
+
+### T-OBERFLAECHE-109: Seit 3.0.0-test.24: Fehler melden auf der Teststufe, Protokoll ohne Inhalt
+
+- ohne Meldefach bietet die Oberflaeche das Formular an
+- mit Meldefach fehlt das Formular
+- die erlaubten Werte einer Fehlerantwort haben sich geaendert
+- die Bildvorschau im Meldeformular braucht eine CSP-Ausnahme
+- «Fehler melden» oeffnet auf der Teststufe nicht das Formular
+
+### T-OBERFLAECHE-110: Seit 3.0.0-test.26: Datei immer geliefert, Warnung mit Ort und Haftung
+
+- ….… fehlt
+- ….dokumentRest ohne {stellen}
+- der Satz zur Haftung fehlt in einer Sprache
+- restSatz nennt den Ort im PDF nicht
+- holeDokument liest den Kopf nicht
+- nach dem Herunterladen erscheint keine Warnung
+- der Word-Knopf verschwindet, wenn der Server das Original reinigt
+
+### T-OBERFLAECHE-111: Seit 3.0.0-test.26: nur eine Ablage, Schiene ueber der Fusszeile
+
+- die ferne Ablage erscheint nicht
+- die grosse Ablage in 01 waechst trotzdem: zwei Ablagen
+- der Koerper traegt `zieht-fern` nicht, die kleine Ablage steht ueber der Kopfzeile
+- `zieht-fern` bleibt nach dem Ziehen
+- die Rollschiene endet nicht ueber der Fusszeile
+- die Hoehe der Fusszeile wird nicht gemessen
+
+### T-OBERFLAECHE-112: Seit 3.0.0-test.26: Zeichen in der Ablage, Testdateien im Meldeformular
+
+- ablage-zeichen[^
+- die kleine Ablage bewegt sich
+- Testdateien gehen nicht mit
+- die Dateiwahl laesst nur Bilder zu
+- eine Meldung nur mit Datei gilt als leer
+- die Groesse einer Testdatei wird falsch angezeigt
+- meldung_dateien fehlt in …
+
+### T-OBERFLAECHE-113: Seit 3.0.0-test.28: Reiter «Maskiert | Vokabular», je die ganze Karte
+
+- die Reiterleiste steht nicht vor der Karte 02
+- der Reiter «Vokabular» schaltet nicht um
+- das Vokabular steht in 02
+- Herunter- und Hochladen des Vokabulars ohne Buch und Pfeil
+- die Schiene zeigt die verdeckte Karte 02
+- untereinander fehlt die Seite zu den Reitern in der Bedienung
+- nebeneinander zeigt die Bedienung die Reiterseite
+- nebeneinander fehlt eine Kachel
+- der Reiter «Maskiert» schaltet nicht zurueck
+- vor den Kacheltiteln stehen wieder Nummern
+- M4 19\.5v-15A2\.5[^
+- untereinander fehlt dem Vokabular der gruene Ring von 02
+- nebeneinander fehlt dem Vokabular der Ring des Kastens
+- «+» statt ausgeschrieben im Splitknopf (…)
+- Bedienung in … ohne vierte Seite
+- «Text herunterladen» fehlt in …
+- Beispiel der Reiterseite in … hat nicht fuenf verschiedene Tags
+- die Reiterleiste steht auch nebeneinander
+- die Reiter blenden die andere Karte nicht aus
+- nach dem Maskieren bleibt der Reiter «Vokabular» offen
+- der Reiter zaehlt die Eintraege nicht
+- zu langes Wort wird nicht durch die Endung ersetzt
+- PowerPoint wird nicht ausgeschrieben, obwohl es passt
+
+### T-OBERFLAECHE-114: Seit 3.0.0-test.28: eigener breiter Balken in den Feldern
+
+- ohne Ueberlauf steht eine Schiene da
+- die Feldschiene ist nicht breit genug
+- die Feldschiene hat keine Gegenregel zu hidden
+- die Felder mit eigener Schiene und die ohne eingebauten Balken sind nicht dieselben
+- die Feldschiene wird nicht eingerichtet
+- die Feldschiene nutzt innerHTML
+
+### T-OBERFLAECHE-115: Seit 3.0.0-test.34: grosse Kachel fuellt das Fenster, Reiter wie ein Knopf
+
+- die grosse Kachel hat kein height: auto und bleibt so hoch wie im Stapel
+- der Reiter traegt wieder Ohren, die in die Karte uebergehen
+- die Meldungen sind nicht schwarz beschriftet oder anders gerundet als die Ablage
+- Zeichen oder Kreuz der Meldungen sind wieder farbig
+- die Abstaende um die Meldungen sind nicht mehr gleich
+
+### T-OBERFLAECHE-116: Seit 3.0.0-test.39: Pfeile sind gezeichnet, nie Schriftzeichen
+
+- die Hilfe zeichnet den Pfeil im Menuepfad nicht mehr
+- in der Hilfe steht der Pfeil wieder als Text
+
+### T-OBERFLAECHE-117: Seit 3.0.0-test.40: Abstaende nur aus Stufen, seit test.41 im ganzen Stilblatt
+
+
+### T-OBERFLAECHE-118: Seit 3.0.0-test.49: der Griff rollt nach dem Bildschirm, kein dauernder Wisch-Horcher
+
+- der Griff rechnet mit `clientY`: haelt der Finger, rollt die Seite mit der Adressleiste
+- )
+- `tagmenuWischAn` fehlt
+- der Wisch-Horcher haengt doppelt
+- bei zugem Menue verhindert der Finger das Rollen der Seite
+- der Wisch-Horcher nimmt sich nach dem Schliessen nicht weg
+- `--fusshoehe` wird bei jedem Bild des Rollens neu geschrieben
+- die Messanzeige `?rolltest` fehlt
+
+### T-OBERFLAECHE-119: Seit 3.0.0-test.51: das Ende des Rollwegs wird beim Ziehen neu gemessen, kein Rand fuer die Leiste
+
+- der in JavaScript gemessene Rand ist zurueck (test.50, Meldung 19.12.2026)
+- der Griff haelt am Ende fest, das beim Anfassen galt
+
+### T-OBERFLAECHE-120: Seit 3.0.0-test.52: eigene Spruenge enden, wo Firefox die Seite enden laesst
+
+- `seitenEnde` oder `grosseHoehe` fehlt
+- ist die grosse Hoehe kleiner als das Fenster, gilt nicht das Fenster
+- der Messkasten `100lvh` fehlt
+- der Rollbalken rechnet sein Ende nicht mit `seitenEnde`
+- `springeZu` kappt den Sprung nicht bei `seitenEnde`
+- ein Sprung ans Ende rechnet mit `scrollHeight` statt mit `seitenEnde`
+
+### T-OBERFLAECHE-121: Seit 3.0.0-test.54: beim Lesen ein Banner nur, wo es etwas zu tun gibt; Schritt 2 erst nach dem Maskieren
+
+- Banner statt zwei
+- der Hinweis zur Texterkennung ist nicht hervorgehoben
+- die Sammelzeile ist nicht ruhig
+- Excel, PowerPoint, OpenDocument: ungelesene Teile sind ruhig, obwohl ein Name dort stehen bleibt
+- : ein Wort der Sammelzeile fehlt
+- : ein Hinweis mit Handlung schreit noch
+- Schritt 2 ist ohne maskierten Text frei
+- Schritt 2 hat keinen Klick-Horcher
+- ein Tippen auf den gesperrten Schritt 2 wechselt doch die Ansicht
+- der gesperrte Schritt 2 sagt nicht, was zuerst kommt
+- nach dem Maskieren bleibt Schritt 2 gesperrt
+
+### T-OBERFLAECHE-122: Seit 3.0.0-test.54: breit zwei Dokumentknoepfe statt Splitknopf, Schritte in der Mitte
+
+- die zwei Dokumentknoepfe fehlen oder stehen nicht im Kasten des Splitknopfs
+- breit stehen nicht die zwei Knoepfe statt des Splitknopfs
+- die zwei Knoepfe merken die Wahl nicht oder laden nichts herunter
+- die zwei Knoepfe sind nicht beschriftet
+
+### T-OBERFLAECHE-123: Seit 3.0.0-test.54: jeder Hauptknopf unter seiner Karte, nicht in ihrem Fuss
+
+- … steht nicht in der Leiste unter …
+- … ist untereinander nicht an … gebunden
+- nebeneinander stehen die Leisten von 03 und 04 nicht unter ihren Karten
+
+### T-OBERFLAECHE-124: Seit 3.0.0-test.56: Rot nur als Akzent in 03 und 04, Blitz ueber den ganzen Kasten
+
+- --bx-… ist in der Karte nicht grau
+- der rote Akzent (Ring, Punkt) ist in der Karte weg
+- der rote Punkt vor dem Titel fehlt
+- der Blitz nach der Uebernahme trifft nur den Kopf
+
+### T-OBERFLAECHE-125: Seit 3.0.0-test.57: kein Flackern beim Laden, Einpflegen gruen
+
+- das HTML kommt ohne Ansicht
+- der Startbildschirm geht vor dem ersten Zeichnen weg
+- «Vokabular einpflegen» ist nicht gruen
+
+### T-OBERFLAECHE-126: Seit 3.0.0-test.57: Tooltips kurz, kein Handbuch
+
+- Tooltip … (…) ist zu lang: …
+- Tooltip tippDokument.… (…) ist zu lang
+
+### T-OBERFLAECHE-127: Seit 3.0.0-test.57: jedes rote Kreuz kraeftig rot mit weissem Zeichen
+
+- Kreuz nicht voll rot: …
+
+### T-OBERFLAECHE-128: Seit 3.0.0-test.57: Text/Vokabular wechseln springt ans Ende wie das Maskieren
+
+- der Reiterwechsel springt auf den Reiter statt ans Ende
+- das Maskieren springt nicht mehr ans Ende
+
+### T-OBERFLAECHE-129: Seit 3.0.0-test.57: «Neu beginnen» links neben «Kopieren», 05 passt am Ende ganz
+
+- «Neu beginnen» steht nicht links von «Kopieren» unter 05
+- «Neu beginnen» steht nicht links aussen
+- 05 ist am Ende hoeher als der Platz unter der Schrittleiste
+
+### T-OBERFLAECHE-130: Seit 3.0.0-test.57: untereinander der Rollschatten unter der Schrittleiste
+
+- die Schrittleiste erfaehrt nicht, dass gerollt ist
+
+### T-OBERFLAECHE-131: Seit 3.0.0-test.57: die grosse Ablage nie ueber Kopfzeile und Schrittleiste
+
+- die grosse Ablage waechst ueber die Kopfzeile hinaus
+
+### T-OBERFLAECHE-132: Seit 3.0.0-test.57: untereinander Luft zwischen Schrittleiste und erster Karte
+
+- die Schrittleiste deckt den Ring der ersten Karte oben ab
+
+### T-OBERFLAECHE-133: Seit 3.0.0-test.57: Tooltip «Vorlage speichern» ein klarer Satz
+
+- tplWarnung (…) nennt eine Platte oder ist zu lang
+- der Tooltip setzt «Speichern» noch davor
+
+### T-OBERFLAECHE-134: Seit 3.0.0-test.58: nichts im Inhalt liegt ueber der Schrittleiste (4)
+
+
+### T-OBERFLAECHE-135: Seit 3.0.0-test.58: Einpflegen springt sofort ans Ende, die Zeile passt mit 05 ins Bild
+
+- das Einpflegen springt erst am Schluss ans Ende, die Animation laeuft ungesehen
+- 05 wird nicht kuerzer, wenn die Zeile «eingepflegt» darueber steht
+
+### T-OBERFLAECHE-136: Seit 3.0.0-test.58: die ferne Ablage misst eine sichtbare Karte, wenn 01 ausgeblendet ist
+
+
+### T-OBERFLAECHE-137: Seit 3.0.0-test.59: das Vorlagenmenue steht symmetrisch zur Karte
+
+- das Vorlagenmenue laeuft rechts bis an den Fensterrand statt symmetrisch zur Karte
+
+### T-OBERFLAECHE-138: Seit 3.0.0-test.59: rote und gruene Ringe gleich dick
+
+- der rote Ring sitzt anders als der gruene (eigenes inset)
+
+### T-OBERFLAECHE-139: Seit 3.0.0-test.61: «Prompt & maskierter Text» auch nebeneinander offen im Fluss
+
+
+### T-OBERFLAECHE-140: Seit 3.0.0-test.61: Tab in der sichtbaren Reihenfolge, Hauptknoepfe unter der Karte inbegriffen
+
+- der untere «Neu» kommt nicht vor «Kopieren»
+- «In Prompt übernehmen» in der Bedienung ist halb breit und schneidet ab
+- von der Schrittleiste aus faellt Tab in die Reihenfolge des Quelltexts
+
+### T-OBERFLAECHE-141: Seit 3.0.0-test.62: Hilfe und Bedienung zeigen das Fenster, wie es ist
+
+- die Hilfe beschreibt noch die orange gestrichelte Zone
+- die Hilfe verweist auf einen nummerierten Schritt
+- [^
+- die Reiter der Bedienung sind keine Laschen wie in der App
 
 ## `tests/test_pack.py`
 
@@ -3535,6 +4410,96 @@ Ein gescanntes PDF ohne Textebene, der stille Nullbefund.
 - nicht erkannt: …
 - … fehlt: …
 
+### T-SCAN-PDF-12: Der Balken kennt die Seiten (seit 3.0.0-test.19)
+
+- nicht 2 x (1 + 4) Meldungen: …
+- nicht steigend von 0 bis 999: …
+- erster Durchgang endet nicht bei der Haelfte: …
+- nach dem Lauf wird die Anzeige nicht zurueckgesetzt
+- nach dem Lauf meldet noch jemand
+- /api/lesen meldet die Seiten nicht: … …
+- nach /api/lesen steht die Anzeige noch auf «laeuft»
+- /api/dokument meldet nicht drei Durchgaenge Seite um Seite: … …
+- nach /api/dokument steht die Anzeige noch auf «laeuft»
+
+### T-SCAN-PDF-13: Nach dem Schwaerzen bleibt der Rest der Zeile stehen (seit 3.0.0-test.48)
+
+- …: Wert steht noch im Text
+- …: «Frau» rueckt von … nach …
+- Rueckstrich, q/Q oder Kommentar falsch: …
+- Zerleger greift ins Bild oder laesst danach liegen: …
+- zwei Byte je Zeichen: …
+- unbekannte Codierung zerlegt: …
+
+## `tests/test_schnittstelle.py`
+
+Die Schnittstelle fuer andere Programme: `/v1` und die MCP-Bruecke (seit 2.10.0, S11).
+
+### T-SCHNITTSTELLE-1: /v1 antwortet in der Form, die /v1/openapi.json beschreibt
+
+- /v1/mask: … …
+- /v1/mask Felder … != OpenAPI
+- /v1/mask stats …
+- Fundstellen haben nicht die Felder von Entity
+- ein Wert blieb im maskierten Text: …
+- `text` einer Fundstelle passt nicht zu start/end
+- /v1/analyze Felder …
+- /v1/analyze gibt Woerterbuch oder Text mit
+- /v1/unmask Felder …
+- Rueckwandlung stimmt nicht
+- nicht_gefunden: …
+- /v1/status Felder …
+- /v1/status nennt nicht alle Typen
+- /v1/openapi.json fehlt oder unvollstaendig
+- Datei mit keep=PHONE: …
+- /v1 ohne Cache-Control: no-store
+
+### T-SCHNITTSTELLE-2: Fehler unter /v1 in einer Form, auch die der Wachen
+
+- …: … …
+- …: Form der Oberflaeche statt /v1
+
+### T-SCHNITTSTELLE-3: Im Fenster ist /v1 zu, bis der Anwender den Schalter einschaltet
+
+- Vorgabe ist nicht aus: …
+- der Sitzungsschluessel oeffnet /v1
+- Zustand meldet im Fenster keinen Schalter
+- Zustand meldet ohne Fenster einen Schalter
+- Einschalten ohne Sitzungsschluessel ging durch
+- Schluessel sieht falsch aus: …
+- mit Schluessel abgewiesen: …
+- mit Schluessel keine Maskierung
+- falscher Schluessel nicht mit 401 abgewiesen
+- ohne Schluessel bei eingeschaltetem Schalter
+- der Schluessel steht im Klartext in der Datei, oder kein Fingerabdruck
+- /api/einstellungen: an=… hash=…
+- ein PUT der Einstellungen schaltete die Schnittstelle aus
+- ein neuer Schluessel ersetzt den alten nicht
+- Ausschalten scheitert
+- nach dem Ausschalten gilt der Schluessel noch
+- ohne Fenster laesst sich der Schalter setzen
+- ohne Fenster ist /v1 nicht wie /api offen
+
+### T-SCHNITTSTELLE-4: MCP: zum Modell geht nur maskierter Text, nie ein Wert
+
+- initialize: …
+- Werkzeuge: …
+- mask_file: …
+- mask_text: …
+- unmask_to_file: …
+- Datei falsch zurueckgewandelt
+- Klartextdatei fuer andere lesbar: …
+- eine bestehende Datei wurde ueberschrieben
+- ein relativer Pfad wurde angenommen
+- unbekannte mask_id schrieb eine Datei
+- unbekannte Methode
+- ein Wert ging an das Modell: ……
+- Woerterbuch oder Original in einer Ausgabe der Bruecke
+
+### T-SCHNITTSTELLE-5: MCP spricht UTF-8, auch wenn die Pipe einen anderen Zeichensatz meint (Windows)
+
+- Umlaute verstuemmelt: …
+
 ## `tests/test_schreibweisen.py`
 
 Schreibweisen: einzelne Formen, die nicht durchrutschen duerfen, MIT Modell.
@@ -3672,6 +4637,13 @@ Der Anforderungskatalog in `specs/` bleibt wahr.
 - die acht Dokumente nennen verschiedene Fassungen: …
 - Datenblatt und Serveranleitung nennen …, VERSION ist weiter
 
+### T-SPECS-16: Paketgroessen und Windows-Signatur: ueberall dieselbe Angabe
+
+- Kapitel 12 uneinig: …
+- …: … … statt … wie in Kapitel 12
+- …: Windows-Installer noch als unsigniert beschrieben
+- …: Windows-Installer als signiert beschrieben, Kapitel 12 sagt nicht signiert
+
 ## `tests/test_streuung.py`
 
 Was `tools/streuung.py` zusagt, als Pruefung statt als Kommentar.
@@ -3803,6 +4775,12 @@ Eigene Regeln des Anwenders, Schritt 11.
 - Abbruch erst nach … s
 - gewoehnliche Regel trifft nicht mehr
 - anonymisieren faengt den Abbruch einer Regel nicht
+
+### T-USER-RULES-12: Beispiel und Anleitung in der Oberflaeche (seit 2.10.0)
+
+- Beispiel: …
+- Anleitung in … statt 4 Sprachen
+- Anleitung ohne Wertform …
 
 ## `tests/test_varianten.py`
 

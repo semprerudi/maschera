@@ -708,10 +708,10 @@ function zeichneKontext(x, y, lage, lageBehalten) {
   const menu = $("kontext");
   const st = t();
   menu.replaceChildren();
-  // Nur DIESES Menue bekommt den reservierten Rollbalkenstreifen — es rollt,
-  // sobald eine Rubrik aufgeht. Das Feldmenue teilt sich das Element und
-  // nimmt die Klasse gleich wieder weg.
+  // Nur DIESES Menue bekommt den Rollbalkenstreifen und den Wisch-Horcher
+  // (`verbinde.js`); das Feldmenue nimmt die Klasse gleich wieder weg.
   menu.classList.add("tagmenu");
+  tagmenuWischAn();
   z.kontext = lage;
 
   const kopf = el("div", "kopf");
@@ -1231,6 +1231,7 @@ function zeichneHinweise() {
 function zeichneBeschriftung() {
   const s = t();
   document.documentElement.lang = z.sprache;
+  meldungenNeuSetzen();
   $("titel-01").textContent = s.orig;
   $("titel-02").textContent = s.masked;
   $("titel-05").textContent = s.fertig;
@@ -1249,14 +1250,10 @@ function zeichneBeschriftung() {
   }
   $("vorlagen-filter").placeholder = s.tplSuchen;
   $("vorlage-sichern-text").textContent = s.spalteSichern;
-  // BEIDES im Tooltip, und die Reihenfolge ist Absicht.
-  //
-  // Wird die Spalte eng, verschwindet die Beschriftung und nur das Zeichen
-  // bleibt — dann ist der Tooltip das Einzige, was den Knopf erklaert. Hier
-  // steht aber schon ein WARNENDER: Vorlagen liegen dauerhaft im Klartext auf
-  // der Platte. Was der Knopf tut, erraet man am Zeichen; dass die Vorlage im
-  // Klartext landet, nicht.
-  $("knopf-vorlage-sichern").title = s.tplSichern + ". " + s.tplWarnung;
+  // Der Tooltip sagt, was der Knopf tut, und warnt: wird die Spalte eng,
+  // bleibt nur das Zeichen. Seit 3.0.0-test.57 (Meldung 19.12.2026) kurz:
+  // «auf der Platte» sagte nicht, welche, und «Speichern» stand doppelt.
+  $("knopf-vorlage-sichern").title = s.tplWarnung;
   $("spruch").textContent = s.spruch;
   // Auf einem Server waere «100% lokal» falsch: dort steht, was dort gilt
   // (Feedback 25.10.2026). `lokal` meldet `/api/zustand`.
@@ -1282,7 +1279,7 @@ function zeichneBeschriftung() {
     document.createTextNode(s.spruch2));
   $("knopf-einstellungen").title = s.einst;
   $("neu-text").textContent = s.neu;
-  $("neu-unten-text").textContent = s.neu;
+  $("neu-oben-text").textContent = s.neu; $("neu-unten-text").textContent = s.neuBeginnen;
   $("beispiel-text").textContent = s.beispiel;
   $("maskieren-text").textContent = z.laeuft ? s.laeuft : s.run;
   $("kopieren-text").textContent = s.kopieren;
@@ -1306,11 +1303,11 @@ function zeichneBeschriftung() {
        // Ende eines `inline-block` faellt weg, und es stand «MASCHERA
        // ·Verarbeitung» da (gesehen 20.10.2026).
        i < fussTeile.length - 1 ? teil + " ·\u00a0" : teil)));
-  $("uebernahme-text").textContent = s.uebernahme;
-  $("uebernahme-vok-text").textContent = s.uebernahme;
-  $("herunter-mask-text").textContent = s.herunterladen;
-  $("herunter-final-text").textContent = s.herunterladen;
-  $("einfuegen-antwort-text").textContent = s.einfuegen;
+  $("uebernahme-text").textContent = s.uebernahme; $("uebernahme-kurz").textContent = s.uebernahmeKurz;
+  $("herunter-mask-text").textContent = s.textHerunter; $("reiter-text-wort").textContent = s.reiterText;
+  $("reiter-vok-wort").textContent = s.vokabular;
+  $("titel-02-gestapelt").textContent = $("titel-vok-gestapelt").textContent = s.maskierterText;
+  $("herunter-final-text").textContent = s.herunterladen; $("einfuegen-antwort-text").textContent = s.einfuegen;
   // Seit 2.1 stehen diese Knoepfe im Fuss, oft nur als Zeichen. Der Tooltip
   // sagt deshalb genau, WAS kopiert, geleert oder heruntergeladen wird
   // (Feedback 20.10.2026). Nach `knopfTitelSetzen()`, damit er gewinnt.
@@ -1347,6 +1344,8 @@ function zeichneBeschriftung() {
   // zweiter Aufruf haengte ein zweites Zeichen an.
   for (const [kennung, bild] of [["knopf-regeln-speichern", "speichern"],
                                  ["knopf-dienst-neu", "hinzufuegen"],
+                                 ["knopf-schluessel-kopieren", "kopieren"],
+                                 ["knopf-schluessel-neu", "neustart"],
                                  ["knopf-dienste-vorgabe", "neustart"],
                                  ["knopf-seite-zu", "schliessen"],
                                  ["knopf-einst-abbrechen", "schliessen"]]) {
@@ -1362,7 +1361,7 @@ function zeichneBeschriftung() {
   // Wortstellung falsch — deshalb zwei Schluessel und nicht ein `split()`.
   $("einst-zu-rest").textContent = s.einstZuRest;
   $("einst-abbrechen-text").textContent = s.einstAbbrechen;
-  $("schritte").setAttribute("aria-label", s.ablauf);
+  $("schritte").setAttribute("aria-label", s.ablauf); $("ansicht-maske-text").textContent = s.ansichtMaske; $("ansicht-ki-text").textContent = s.ansichtKi;
   $("einst-darstellung-titel").textContent = s.darstellungT;
   $("einst-thema-hilfe").textContent = s.themaH;
   $("einst-thema-etikett").textContent = s.themaEtikett;
@@ -1412,12 +1411,9 @@ function zeichneBeschriftung() {
   $("fenster-wort").textContent = s.fensterWort;
   $("tray-wort").textContent = s.trayWort;
   $("widget-wort").textContent = s.widgetWort;
+  beschrifteSchnittstelle(s);
   $("einst-fenster-hilfe").textContent = s.fensterHilfe;
-  $("einst-klartext-titel").textContent = s.klartextT;
-  $("einst-klartext-hilfe").textContent = s.klartextH;
-  $("einst-regeln-titel").textContent = s.regelnT;
-  $("einst-regeln-hilfe").textContent = s.regelnH;
-  $("regeln-speichern-text").textContent = s.regelnSpeichern;
+  beschrifteRegeln(s);
   $("einpflegen04-text").textContent = s.einpflegen04;
   $("antwort04").placeholder = s.antwortPlatz;
   $("einst-dienste-fest").textContent = s.dienstFest;

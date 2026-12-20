@@ -591,6 +591,28 @@ for _roh_mb in (
 if len(failures) == _n_mb:
     print("   OK   fuenf Randfaelle byteweise wie mailbox.mbox")
 
+print("\nZZ. HTML-Seite, die sich als Klartext ausgibt (Meldung 19.12.2026)")
+_n_zz = len(failures)
+_zz_seite = ('<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01//EN">\n<html><head>'
+             '<meta http-equiv="Content-Type" content="text/plain; charset=utf-8">'
+             '<style>td { font-family: Arial; }</style><title>Bestellung</title></head>'
+             '<body leftmargin="0"><table><tr><td>Guten Tag Hans Muster</td></tr>'
+             '<tr><td><a href="mailto:hans@example.ch">Kontakt</a></td></tr></table></body></html>')
+_zz = (b"From: a@example.ch\r\nSubject: x\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n"
+       + _zz_seite.encode())
+_tz, _hz = mail_zu_text(message_from_bytes(_zz, policy=policy.default))
+check("Hans Muster" in _tz and "hans@example.ch" in _tz,
+      f"Inhalt der falsch erklaerten HTML-Seite fehlt: {_tz!r}")
+check("<td" not in _tz and "leftmargin" not in _tz and "font-family" not in _tz,
+      f"HTML-Seite als text/plain bleibt roh: {_tz!r}")
+# Ein echter Klartext mit spitzen Klammern bleibt, wie er ist.
+_zk = (b"From: a@example.ch\r\nSubject: x\r\nContent-Type: text/plain\r\n\r\n"
+       b"Hallo <hans@example.ch>, siehe <html> im Text.")
+_tk, _ = mail_zu_text(message_from_bytes(_zk, policy=policy.default))
+check("<hans@example.ch>" in _tk and "<html>" in _tk, f"Klartext wurde entkleidet: {_tk!r}")
+if len(failures) == _n_zz:
+    print("   OK   als Klartext erklaertes HTML wird entkleidet, echter Klartext bleibt")
+
 if uebersprungen:
     # ⚠️ `UEBERSPRUNGEN` am Zeilenanfang — `run_tests.py` erkennt den
     # Sprung an dieser Marke und nicht am Wort irgendwo im Text. Die

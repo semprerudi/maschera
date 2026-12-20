@@ -1,0 +1,1177 @@
+"""Excel, PowerPoint und OpenDocument einlesen (seit 2.10.0, S14).
+
+Die Probedateien entstehen hier im Test, wie bei Word: eine mitgelieferte
+Datei waere erfunden oder aus einem echten Dokument. Sie sind klein, aber
+echt aufgebaut (Beziehungen, Namensraeume, Stile), so wie Office und
+LibreOffice sie schreiben.
+
+⚠️ Die wichtigsten Faelle: Punkt 2 (ein Datum ist in Excel eine Zahl; ohne
+Umwandlung erkennt niemand ein Geburtsdatum), Punkt 3 (die Folien standen
+in der falschen Kennung, und alle fehlten) und Punkt 7 (die Grenzen, die
+der Word-Leser ueber ein Jahr gesammelt hat, gelten auch hier).
+"""
+import io
+import re
+import sys
+import time
+import zipfile
+from pathlib import Path
+
+WURZEL = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(WURZEL))
+
+from core.dokumente import (ALLE, lies_daten, odf_zu_text, pptx_zu_text,
+                            xlsx_zu_text)
+from core.dokumente import paket
+from core.dokumente.xlsx import kopf_zeilen as xlsx_kopf
+
+failures: list[str] = []
+
+
+def check(ok: bool, msg: str) -> None:
+    if not ok:
+        failures.append(msg)
+        print(f"   FEHL {msg}")
+
+
+def zipbau(teile: dict[str, str | bytes]) -> bytes:
+    puffer = io.BytesIO()
+    with zipfile.ZipFile(puffer, "w", zipfile.ZIP_DEFLATED) as z:
+        for n, inhalt in teile.items():
+            z.writestr(n, inhalt)
+    return puffer.getvalue()
+
+
+def absage(f, *args) -> str:  # type: ignore[no-untyped-def]
+    """Der Schluessel der Absage, oder '' wenn keine kam."""
+    try:
+        f(*args)
+    except SystemExit as e:
+        return getattr(e, "schluessel", "?")
+    return ""
+
+
+def schluessel(hinweise: list) -> dict:  # type: ignore[type-arg]
+    return {h["schluessel"]: h["werte"] for h in hinweise}
+
+
+# ---------------------------------------------------------------------------
+# Bausteine: Excel
+# ---------------------------------------------------------------------------
+S = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+PR = "http://schemas.openxmlformats.org/package/2006/relationships"
+RT = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+
+
+def rels(*eintraege: tuple[str, str, str], extern: str = "") -> str:
+    zeilen = "".join(f'<Relationship Id="{i}" Type="{RT}/{t}" Target="{z}"/>'
+                     for i, t, z in eintraege)
+    if extern:
+        zeilen += (f'<Relationship Id="rX" Type="{RT}/hyperlink" '
+                   f'Target="{extern}" TargetMode="External"/>')
+    return f'<Relationships xmlns="{PR}">{zeilen}</Relationships>'
+
+
+def mappe(blaetter: list[tuple[str, str, str]], geteilt: list[str],
+          ns: str = S, extra: dict[str, str] | None = None,
+          date1904: bool = False) -> bytes:
+    """blaetter: (Name, Zustand, sheetData-Inhalt samt Drumherum)."""
+    wb = "".join(f'<sheet name="{n}" sheetId="{i + 1}" state="{z}" r:id="rId{i + 1}"/>'
+                 for i, (n, z, _x) in enumerate(blaetter))
+    teile: dict[str, str | bytes] = {
+        "_rels/.rels": rels(("rId1", "officeDocument", "xl/workbook.xml")),
+        "xl/workbook.xml": (f'<workbook xmlns="{ns}" xmlns:r="{R}">'
+                            f'<workbookPr date1904="{int(date1904)}"/>'
+                            f'<sheets>{wb}</sheets></workbook>'),
+        "xl/_rels/workbook.xml.rels": rels(
+            *[(f"rId{i + 1}", "worksheet", f"worksheets/sheet{i + 1}.xml")
+              for i in range(len(blaetter))],
+            ("rS", "sharedStrings", "sharedStrings.xml"),
+            ("rT", "styles", "styles.xml")),
+        "xl/sharedStrings.xml": (f'<sst xmlns="{ns}">' + "".join(
+            f"<si>{s if s.startswith('<') else f'<t>{s}</t>'}</si>"
+            for s in geteilt) + "</sst>"),
+        "xl/styles.xml": (
+            f'<styleSheet xmlns="{ns}"><numFmts count="2">'
+            '<numFmt numFmtId="164" formatCode="dd/mm/yyyy"/>'
+            '<numFmt numFmtId="165" formatCode="&quot;Tag &quot;0"/>'
+            '</numFmts><cellXfs count="5">'
+            '<xf numFmtId="0"/><xf numFmtId="14"/><xf numFmtId="164"/>'
+            '<xf numFmtId="20"/><xf numFmtId="165"/></cellXfs></styleSheet>'),
+    }
+    for i, (_n, _z, inhalt) in enumerate(blaetter):
+        teile[f"xl/worksheets/sheet{i + 1}.xml"] = (
+            f'<worksheet xmlns="{ns}" xmlns:r="{R}">{inhalt}</worksheet>')
+    teile.update(extra or {})
+    return zipbau(teile)
+
+
+print("1. Endungen angemeldet, alte Formate und Passwortschutz abgewiesen")
+for e in (".xlsx", ".xlsm", ".pptx", ".odt", ".ods", ".odp"):
+    check(e in ALLE, f"{e} fehlt in ALLE")
+check(".xls" not in ALLE and ".ppt" not in ALLE, ".xls/.ppt in ALLE")
+for e, neu in ((".xls", ".xlsx"), (".ppt", ".pptx")):
+    try:
+        lies_daten(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\0" * 600, "a" + e)
+        check(False, f"{e} nicht abgewiesen")
+    except SystemExit as x:
+        check(getattr(x, "schluessel", "") == "buero_alt"
+              and x.werte.get("neu") == neu, f"{e}: falsche Absage {x!r}")  # type: ignore[attr-defined]
+ole = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\0" * 600
+for f in (xlsx_zu_text, pptx_zu_text, odf_zu_text):
+    check(absage(f, ole) == "buero_verschluesselt",
+          f"{f.__name__}: OLE2 (Passwortschutz) nicht erkannt")
+if not failures:
+    print("   OK   sechs Endungen, .xls/.ppt mit Hinweis aufs neue Format")
+
+print("2. Excel: Zellen an ihrer Stelle, Datum als Datum, Lautschrift weg")
+_v = len(failures)
+blatt1 = (
+    '<sheetData>'
+    '<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c></row>'
+    '<row r="3"><c r="A3" t="s"><v>2</v></c><c r="C3" s="1"><v>23454</v></c></row>'
+    '<row r="4"><c r="A4" t="inlineStr"><is><t>Eintritt</t></is></c>'
+    '<c r="B4" s="2"><v>45000.5</v></c><c r="D4" s="3"><v>0.75</v></c></row>'
+    '<row r="5"><c r="A5"><v>791234567</v></c><c r="B5"><v>0.1</v></c>'
+    '<c r="C5" t="b"><v>1</v></c><c r="D5" s="4"><v>12</v></c></row>'
+    '<row r="6"><c r="A6" t="d"><v>1980-12-01T00:00:00</v></c>'
+    '<c r="B6" t="str"><f>A1&amp;"x"</f><v>Namex</v></c></row>'
+    '</sheetData>')
+roh = mappe([("Personen", "visible", blatt1)],
+            ["Name", "<r><t>Hans </t></r><r><t>Muster</t></r><rPh><t>ハンス</t></rPh>",
+             "Geburtsdatum"])
+text, h = xlsx_zu_text(roh)
+zeilen = text.split("\n")
+check(zeilen[0] == "## Personen", f"Blattueberschrift fehlt: {zeilen[:1]}")
+check("Name\tHans Muster" in zeilen, f"geteilter Text oder Lauf falsch: {zeilen}")
+check("ハンス" not in text, "Lautschrift (rPh) mitgelesen")
+check("Geburtsdatum\t\t18.03.1964" in zeilen,
+      f"Datum nicht umgewandelt oder Spalte verschoben: {zeilen}")
+check("Eintritt\t15.03.2023\t\t18:00" in zeilen, f"eigenes Datumsformat/Zeit: {zeilen}")
+check("791234567\t0.1\tWAHR\t12" in zeilen,
+      f"Zahl, Wahrheitswert oder Text im Zahlformat falsch: {zeilen}")
+check("01.12.1980\tNamex" in zeilen, f"ISO-Datum oder Formelwert: {zeilen}")
+check(schluessel(h).get("blaetter", {}).get("anzahl") == 1, f"Zaehlung fehlt: {h}")
+# 1904: derselbe Tag ist 1462 Tage frueher gezaehlt.
+t1904, _ = xlsx_zu_text(mappe(
+    [("B", "visible", '<sheetData><row r="1"><c r="A1" s="1"><v>21992</v></c></row></sheetData>')],
+    [], date1904=True))
+check(t1904.endswith("18.03.1964"), f"Datumsbasis 1904 nicht beachtet: {t1904!r}")
+# Strict Open XML: anderer Namensraum, dieselben Elemente.
+tstrict, _ = xlsx_zu_text(mappe(
+    [("S", "visible", '<sheetData><row r="1"><c r="A1" t="s"><v>0</v></c></row></sheetData>')],
+    ["Anna Beispiel"], ns="http://purl.oclc.org/ooxml/spreadsheetml/main"))
+check("Anna Beispiel" in tstrict, f"Strict Open XML nicht gelesen: {tstrict!r}")
+if len(failures) == _v:
+    print("   OK   Spalten, Datum (auch 1904), Zeit, Zahl, Strict")
+
+print("3. Excel: Ausgeblendetes mitgelesen, Nebenteile gemeldet")
+_v = len(failures)
+sichtbar = ('<cols><col min="2" max="16384" hidden="1"/></cols><sheetData>'
+            '<row r="1" hidden="1"><c r="A1" t="s"><v>0</v></c></row></sheetData>'
+            '<headerFooter><oddHeader>&amp;C&amp;"Arial,Fett"&amp;12&amp;A</oddHeader>'
+            '<oddFooter>Vertraulich &amp;P</oddFooter></headerFooter>'
+            '<drawing r:id="rD"/>')
+versteckt = '<sheetData><row r="1"><c r="A1" t="s"><v>1</v></c></row></sheetData>'
+zeichnung = ('<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/'
+             'spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/'
+             '2006/main"><xdr:sp><xdr:txBody><a:p><a:r><a:t>Notiz: Peter Probe</a:t>'
+             '</a:r></a:p></xdr:txBody></xdr:sp></xdr:wsDr>')
+roh = mappe([("Offen", "visible", sichtbar), ("Geheim", "veryHidden", versteckt)],
+            ["Zeile versteckt", "Blatt versteckt"], extra={
+                "xl/worksheets/_rels/sheet1.xml.rels": rels(
+                    ("rD", "drawing", "../drawings/drawing1.xml"),
+                    extern="mailto:hans@example.ch"),
+                "xl/drawings/drawing1.xml": zeichnung,
+                "xl/comments1.xml": "<comments/>",
+                "xl/pivotCache/pivotCacheRecords1.xml": "<x/>",
+                "docProps/core.xml": "<x/>"})
+text, h = xlsx_zu_text(roh)
+k = schluessel(h)
+check("Zeile versteckt" in text and "Blatt versteckt" in text,
+      f"Ausgeblendetes nicht gelesen: {text!r}")
+check("## Geheim" in text, "ausgeblendetes Blatt ohne Ueberschrift")
+check("Notiz: Peter Probe" in text, f"Textfeld auf dem Blatt fehlt: {text!r}")
+check(k.get("versteckt_gelesen", {}).get("anzahl") == 3,
+      f"Blatt, Zeile und Spaltenbereich nicht je einmal gezaehlt: {h}")
+teile = k.get("nicht_gelesen_buero", {}).get("teile", [])
+for t in ("t_kommentare", "t_links", "t_pivot", "t_metadaten"):
+    check(t in teile, f"{t} nicht gemeldet: {teile}")
+# Seit 3.0.0-test.33 gelesen statt gemeldet, ohne Steuercodes; eine
+# Kopfzeile nur aus Codes bringt keine Zeile.
+check(text.endswith("\n\n## headerFooter\nVertraulich")
+      and "kopf_fuss_gelesen" in k
+      and "t_kopfzeilen" not in teile and "t_fusszeilen" not in teile,
+      f"Kopf- und Fusszeile nicht gelesen: {text!r} {teile}")
+check(xlsx_kopf('&L&"Arial,Fett"&12Amt Muster&CSeite &P von &N&RA && B')
+      == ["Amt Muster", "Seite von", "A & B"],
+      f"Steuercodes nicht entfernt: {xlsx_kopf('&LAmt&CSeite &P')}")
+leer, hl = xlsx_zu_text(mappe([("Leer", "visible", "<sheetData/>")], []))
+check(leer == "" and "docx_leer" in schluessel(hl),
+      f"leere Mappe nicht als leer gemeldet: {leer!r} {hl}")
+if len(failures) == _v:
+    print("   OK   Blatt, Zeile, Spalten mitgelesen; Kopfcodes still")
+
+# ---------------------------------------------------------------------------
+# Bausteine: PowerPoint
+# ---------------------------------------------------------------------------
+P = "http://schemas.openxmlformats.org/presentationml/2006/main"
+A = "http://schemas.openxmlformats.org/drawingml/2006/main"
+MC = "http://schemas.openxmlformats.org/markup-compatibility/2006"
+
+
+def form(text: str, ph: str = "") -> str:
+    platz = f'<p:nvPr><p:ph type="{ph}"/></p:nvPr>' if ph else "<p:nvPr/>"
+    return (f'<p:sp><p:nvSpPr><p:cNvPr id="2" name="x"/><p:cNvSpPr/>{platz}'
+            f'</p:nvSpPr><p:txBody><a:bodyPr/>' + "".join(
+                f"<a:p><a:r><a:t>{z}</a:t></a:r></a:p>" for z in text.split("|"))
+            + "</p:txBody></p:sp>")
+
+
+def folie(inhalt: str, show: str = "1") -> str:
+    return (f'<p:sld xmlns:p="{P}" xmlns:a="{A}" xmlns:r="{R}" xmlns:mc="{MC}" '
+            f'show="{show}"><p:cSld><p:spTree>{inhalt}</p:spTree></p:cSld></p:sld>')
+
+
+def praesentation(folien: dict[str, str], ordnung: list[str],
+                  extra: dict[str, str | bytes] | None = None) -> bytes:
+    ids = "".join(f'<p:sldId id="{256 + i}" r:id="{r}"/>' for i, r in enumerate(ordnung))
+    teile: dict[str, str | bytes] = {
+        "_rels/.rels": rels(("rId1", "officeDocument", "ppt/presentation.xml")),
+        "ppt/presentation.xml": (f'<p:presentation xmlns:p="{P}" xmlns:r="{R}">'
+                                 f'<p:sldIdLst>{ids}</p:sldIdLst></p:presentation>'),
+        "ppt/_rels/presentation.xml.rels": rels(
+            *[(r, "slide", f"slides/{n}") for r, n in
+              zip(sorted(folien), [folien[k] for k in sorted(folien)], strict=True)]),
+    }
+    teile.update(extra or {})
+    return zipbau(teile)
+
+
+print("4. PowerPoint: Reihenfolge der Praesentation, Tabellen, Notizen")
+_v = len(failures)
+tabelle = ('<p:graphicFrame><a:graphic><a:graphicData><a:tbl>'
+           '<a:tr><a:tc><a:txBody><a:p><a:r><a:t>Name</a:t></a:r></a:p></a:txBody></a:tc>'
+           '<a:tc><a:txBody><a:p><a:r><a:t>Anna</a:t></a:r></a:p><a:p><a:r><a:t>Beispiel'
+           '</a:t></a:r></a:p></a:txBody></a:tc></a:tr></a:tbl></a:graphicData>'
+           '</a:graphic></p:graphicFrame>')
+wechsel = (f'<mc:AlternateContent><mc:Choice Requires="p14">{form("Neu")}</mc:Choice>'
+           f'<mc:Fallback>{form("Alt doppelt")}</mc:Fallback></mc:AlternateContent>')
+notiz = (f'<p:notes xmlns:p="{P}" xmlns:a="{A}"><p:cSld><p:spTree>'
+         f'{form("7", ph="sldNum")}{form("Hans Muster anrufen|079 123 45 67", ph="body")}'
+         '</p:spTree></p:cSld></p:notes>')
+roh = praesentation(
+    {"r1": "slide1.xml", "r2": "slide2.xml"}, ["r2", "r1"],
+    extra={
+        "ppt/slides/slide1.xml": folie(form("Zweite Folie") + tabelle, show="0"),
+        "ppt/slides/slide2.xml": folie(form("Projekt Muster|Leitung: Hans Muster")
+                                       + wechsel),
+        "ppt/slides/_rels/slide2.xml.rels": rels(
+            ("rN", "notesSlide", "../notesSlides/notesSlide1.xml"),
+            extern="https://example.ch"),
+        "ppt/notesSlides/notesSlide1.xml": notiz,
+        "ppt/slideMasters/slideMaster1.xml": folie(
+            form("Titel hinzufuegen", ph="title") + form("Amt Muster|Abteilung Beispiel")
+            + form("Fachbereich Muster, intern", ph="ftr") + form("7", ph="sldNum")),
+        "ppt/slideLayouts/slideLayout1.xml": folie(
+            form("Muster AG, vertraulich") + form("Amt Muster")),
+        "ppt/comments/comment1.xml": "<x/>",
+    })
+text, h = pptx_zu_text(roh)
+k = schluessel(h)
+erwartet = ("## 1\nProjekt Muster\nLeitung: Hans Muster\nNeu\n\n"
+            "> Hans Muster anrufen\n> 079 123 45 67\n\n"
+            "## 2\nZweite Folie\nName\tAnna Beispiel\n\n"
+            "## slideMaster1.xml\nAmt Muster\nAbteilung Beispiel\n"
+            "Fachbereich Muster, intern\n\n"
+            "## slideLayout1.xml\nMuster AG, vertraulich")
+check(text == erwartet, f"Folientext weicht ab:\n{text!r}\nstatt\n{erwartet!r}")
+check(k.get("folien", {}).get("anzahl") == 2, f"Folien nicht gezaehlt: {h}")
+check(k.get("versteckt_gelesen", {}).get("anzahl") == 1,
+      f"ausgeblendete Folie nicht gezaehlt: {h}")
+teile = k.get("nicht_gelesen_buero", {}).get("teile", [])
+for t in ("t_kommentare", "t_links"):
+    check(t in teile, f"{t} nicht gemeldet: {teile}")
+# Seit 3.0.0-test.33 gelesen statt gemeldet: ein Amtsname nur im Master kam
+# sonst nie ins Woerterbuch und blieb in der maskierten Datei stehen.
+check("t_vorlagen" not in teile, f"Master gelesen und trotzdem gemeldet: {teile}")
+check("vorlagen_gelesen" in k, f"Hinweis vorlagen_gelesen fehlt: {h}")
+ohne_vorlagentext, h2 = pptx_zu_text(praesentation(
+    {"r1": "slide1.xml"}, ["r1"], extra={
+        "ppt/slides/slide1.xml": folie(form("Text")),
+        "ppt/slideMasters/slideMaster1.xml": folie(form("Titel hinzufuegen", ph="title"))}))
+check("t_vorlagen" not in str(h2) and "vorlagen_gelesen" not in str(h2)
+      and ohne_vorlagentext == "## 1\nText",
+      f"Folienmaster nur mit Platzhaltern gelesen: {ohne_vorlagentext!r} {h2}")
+if len(failures) == _v:
+    print("   OK   Reihenfolge, Tabelle, Notizen, Fallback einmal, Master nur mit Text")
+
+# ---------------------------------------------------------------------------
+# Bausteine: OpenDocument
+# ---------------------------------------------------------------------------
+ODF_NS = ('xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+          'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" '
+          'xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" '
+          'xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" '
+          'xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" '
+          'xmlns:presentation="urn:oasis:names:tc:opendocument:xmlns:presentation:1.0" '
+          'xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" '
+          'xmlns:xlink="http://www.w3.org/1999/xlink" '
+          'xmlns:dc="http://purl.org/dc/elements/1.1/"')
+
+
+def odf(art: str, koerper: str, stile: str = "",
+        extra: dict[str, str | bytes] | None = None) -> bytes:
+    teile: dict[str, str | bytes] = {
+        "mimetype": f"application/vnd.oasis.opendocument.{art}",
+        "content.xml": (f'<office:document-content {ODF_NS}><office:automatic-styles>'
+                        f'{stile}</office:automatic-styles><office:body>{koerper}'
+                        '</office:body></office:document-content>'),
+        "META-INF/manifest.xml": "<manifest/>",
+        "meta.xml": "<x/>",
+    }
+    teile.update(extra or {})
+    return zipbau(teile)
+
+
+print("5. OpenDocument Text: Absatz, Leerzeichen, Fussnote, Aenderung, Tabelle")
+_v = len(failures)
+koerper = (
+    '<office:text><text:tracked-changes><text:changed-region><text:deletion>'
+    '<text:p>Geloescht: Peter Probe</text:p></text:deletion></text:changed-region>'
+    '</text:tracked-changes>'
+    '<text:h>Verfuegung</text:h>'
+    '<text:p>Herr<text:s text:c="3"/>Hans<text:tab/>Muster<text:line-break/>Bern'
+    '<text:note><text:note-body><text:p>Fussnote Anna</text:p></text:note-body></text:note>'
+    '<office:annotation><text:p>Kommentar Eva</text:p></office:annotation>'
+    ', <text:a xlink:href="mailto:h@example.ch">Mail</text:a>.</text:p>'
+    '<text:p>Vor<draw:frame><draw:text-box><text:p>Im Feld</text:p></draw:text-box>'
+    '</draw:frame>nach</text:p>'
+    '<table:table><table:table-row><table:table-cell><text:p>Name</text:p>'
+    '</table:table-cell><table:table-cell><text:p>Anna Beispiel</text:p>'
+    '</table:table-cell></table:table-row></table:table></office:text>')
+stile_kopf = (f'<office:document-styles {ODF_NS}><office:master-styles>'
+              '<style:master-page><style:header><text:p>Muster AG</text:p></style:header>'
+              '</style:master-page></office:master-styles></office:document-styles>')
+text, h = odf_zu_text(odf("text", koerper, extra={"styles.xml": stile_kopf}))
+check(text == ("Verfuegung\nHerr   Hans\tMuster\nBern, Mail.\nVor\nIm Feld\nnach\n"
+               "Name\tAnna Beispiel\n\n## styles.xml\nMuster AG"),
+      f"Text weicht ab: {text!r}")
+check("kopf_fuss_gelesen" in schluessel(h), f"Kopfzeile nicht als gelesen gemeldet: {h}")
+for weg in ("Geloescht", "Fussnote", "Kommentar"):
+    check(weg not in text, f"{weg} steht im Text")
+teile = schluessel(h).get("nicht_gelesen_buero", {}).get("teile", [])
+check("t_kopfzeilen" not in str(h), f"gelesene Kopfzeile noch gemeldet: {h}")
+for t in ("t_fussnoten", "t_kommentare", "t_geloescht", "t_links",
+          "t_metadaten"):
+    check(t in teile, f"{t} nicht gemeldet: {teile}")
+check(schluessel(h).get("tabellen", {}).get("anzahl") == 1, f"Tabelle nicht gezaehlt: {h}")
+if len(failures) == _v:
+    print("   OK   Text wie sichtbar, Nebenteile gemeldet")
+
+print("6. OpenDocument Tabelle und Praesentation, Wiederholungen ohne Ausrollen")
+_v = len(failures)
+ods = (
+    '<office:spreadsheet>'
+    '<table:table table:name="Liste"><table:table-column table:number-columns-repeated="1024"/>'
+    '<table:table-row><table:table-cell><text:p>Name</text:p></table:table-cell>'
+    '<table:table-cell table:number-columns-repeated="2"><text:p>x</text:p></table:table-cell>'
+    '<table:table-cell><text:p>Hans Muster</text:p><office:annotation><text:p>Notiz Eva'
+    '</text:p></office:annotation></table:table-cell>'
+    '<table:table-cell table:number-columns-repeated="16380"/></table:table-row>'
+    '<table:table-row table:visibility="collapse"><table:table-cell><text:p>Zeile weg'
+    '</text:p></table:table-cell></table:table-row>'
+    '<table:table-row table:number-rows-repeated="1048570"><table:table-cell '
+    'table:number-columns-repeated="16384"/></table:table-row></table:table>'
+    '<table:table table:name="Geheim" table:style-name="ta2"><table:table-row>'
+    '<table:table-cell><text:p>Peter Probe</text:p></table:table-cell></table:table-row>'
+    '</table:table></office:spreadsheet>')
+stile = ('<style:style style:name="ta2" style:family="table">'
+         '<style:table-properties table:display="false"/></style:style>')
+start = time.monotonic()
+try:
+    text, h = odf_zu_text(odf("spreadsheet", ods, stile))
+except SystemExit as e:
+    # Wer die leeren Wiederholungen ausrollt, laeuft in die Groessengrenze.
+    text, h = "", []
+    check(False, f"leere Wiederholungen ausgerollt, Absage {e!r}")
+dauer = time.monotonic() - start
+check(text == "## Liste\nName\tx\tx\tHans Muster\nZeile weg\n\n## Geheim\nPeter Probe",
+      f"Tabelle weicht ab: {text!r}")
+check(dauer < 2, f"eine Million leerer Zeilen ausgerollt: {dauer:.1f} s")
+k = schluessel(h)
+check(k.get("versteckt_gelesen", {}).get("anzahl") == 2,
+      f"ausgeblendetes Blatt und Zeile nicht gezaehlt: {h}")
+check("t_kommentare" in k.get("nicht_gelesen_buero", {}).get("teile", []),
+      "Kommentar an der Zelle nicht gemeldet")
+odp = ('<office:presentation><draw:page draw:name="a"><draw:frame><draw:text-box>'
+       '<text:p>Projekt Muster</text:p></draw:text-box></draw:frame>'
+       '<presentation:notes><draw:frame><draw:text-box><text:p>Anna anrufen</text:p>'
+       '</draw:text-box></draw:frame></presentation:notes></draw:page>'
+       '<draw:page draw:name="b" draw:style-name="dp2"><draw:frame><draw:text-box>'
+       '<text:p>Geheim</text:p></draw:text-box></draw:frame></draw:page>'
+       '</office:presentation>')
+stile = ('<style:style style:name="dp2" style:family="drawing-page">'
+         '<style:drawing-page-properties presentation:visibility="hidden"/></style:style>')
+text, h = odf_zu_text(odf("presentation", odp, stile))
+check(text == "## 1\nProjekt Muster\n\n> Anna anrufen\n\n## 2\nGeheim",
+      f"Praesentation weicht ab: {text!r}")
+check(schluessel(h).get("versteckt_gelesen", {}).get("anzahl") == 1,
+      f"ausgeblendete Folie nicht gezaehlt: {h}")
+if len(failures) == _v:
+    print(f"   OK   Wiederholungen in {dauer:.2f} s, Ausgeblendetes gezaehlt, Notizen")
+
+print("7. Grenzen: doppelt, Bombe, DTD, Tiefe, kaputt, leer, verschluesselt")
+_v = len(failures)
+gut = mappe([("A", "visible", '<sheetData/>')], [])
+# Zwei Teile, deren Namen sich nur in der Schreibweise unterscheiden.
+_z = zipfile.ZipFile(io.BytesIO(gut))
+doppelt: dict[str, str | bytes] = {n: _z.read(n) for n in _z.namelist()}
+doppelt["XL/Workbook.xml"] = "<workbook/>"
+check(absage(xlsx_zu_text, zipbau(doppelt)) == "buero_kaputt",
+      "doppelter Teilname nicht abgewiesen")
+# Groessengrenze je Teil und fuer das ganze Paket, mit kleiner Grenze geprueft.
+alt = paket.HOECHSTENS
+try:
+    paket.HOECHSTENS = 5000
+    gross = mappe([("A", "visible", "<sheetData/>" + " " * 6000)], [])
+    check(absage(xlsx_zu_text, gross) == "buero_zu_gross", "Teil ueber der Grenze gelesen")
+    zwei = mappe([("A", "visible", "<sheetData/>" + " " * 2000),
+                  ("B", "visible", "<sheetData/>" + " " * 2000),
+                  ("C", "visible", "<sheetData/>" + " " * 2000)], [])
+    check(absage(xlsx_zu_text, zwei) == "buero_zu_gross",
+          "Summe der Teile ueber der Grenze gelesen")
+    # Ein ZIP, das weniger ankuendigt, als es enthaelt.
+    luege = bytearray(mappe([("A", "visible", "<sheetData/>" + " " * 9000)], []))
+    zentral = luege.rfind(b"PK\x01\x02", 0, len(luege))
+    while zentral != -1:
+        name_len = int.from_bytes(luege[zentral + 28:zentral + 30], "little")
+        if luege[zentral + 46:zentral + 46 + name_len] == b"xl/worksheets/sheet1.xml":
+            luege[zentral + 24:zentral + 28] = (100).to_bytes(4, "little")
+            break
+        zentral = luege.rfind(b"PK\x01\x02", 0, zentral)
+    check(absage(xlsx_zu_text, bytes(luege)) in ("buero_zu_gross", "buero_kaputt"),
+          "gefaelschte Groessenangabe nicht abgefangen")
+finally:
+    paket.HOECHSTENS = alt
+dtd = '<!DOCTYPE x [<!ENTITY a "aaaa">]><worksheet/>'
+check(absage(xlsx_zu_text, mappe([("A", "visible", "")], [], extra={
+    "xl/worksheets/sheet1.xml": dtd})) == "buero_dtd", "DTD gelesen")
+check(absage(xlsx_zu_text, mappe([("A", "visible", "")], [], extra={
+    "xl/worksheets/sheet1.xml": dtd.encode("utf-16")})) == "buero_dtd",
+      "DTD in UTF-16 gelesen")
+tief = "<text:span>" * 1000 + "x" + "</text:span>" * 1000
+check(absage(odf_zu_text, odf("text", f"<office:text><text:p>{tief}</text:p>"
+                                      "</office:text>")) == "buero_tief",
+      "1000 Ebenen in einem Absatz gelesen")
+tief = "<p:grpSp>" * 1000 + "</p:grpSp>" * 1000
+check(absage(pptx_zu_text, praesentation({"r1": "slide1.xml"}, ["r1"], extra={
+    "ppt/slides/slide1.xml": folie(tief)})) == "buero_tief",
+      "1000 Ebenen Gruppen in einer Folie gelesen")
+check(absage(xlsx_zu_text, mappe([("A", "visible", "")], [], extra={
+    "xl/worksheets/sheet1.xml": "<worksheet><kaputt></worksheet>"})) == "buero_xml",
+      "kaputtes XML ohne eigene Absage")
+check(absage(xlsx_zu_text, b"PK\x03\x04kaputt") == "buero_kaputt", "kein ZIP")
+check(absage(xlsx_zu_text, zipbau({"x.txt": "x"})) == "buero_ohne_inhalt",
+      "ZIP ohne Mappe nicht abgewiesen")
+check(absage(pptx_zu_text, zipbau({"x.txt": "x"})) == "buero_ohne_inhalt",
+      "ZIP ohne Praesentation nicht abgewiesen")
+check(absage(odf_zu_text, zipbau({"x.txt": "x"})) == "buero_ohne_inhalt",
+      "ZIP ohne content.xml nicht abgewiesen")
+check(absage(odf_zu_text, odf("text", "", extra={
+    "META-INF/manifest.xml": "<manifest><encryption-data/></manifest>"}))
+      == "buero_verschluesselt", "verschluesseltes ODF nicht erkannt")
+if len(failures) == _v:
+    print("   OK   jede Grenze mit eigener Absage")
+
+print("8. Ueber den eigenen Leseprozess, wie im Dienst")
+_v = len(failures)
+docs = lies_daten(mappe([("A", "visible", '<sheetData><row r="1"><c r="A1" t="s">'
+                                          '<v>0</v></c></row></sheetData>')],
+                        ["Hans Muster"]), "liste.xlsx")
+check(len(docs) == 1 and docs[0].format == "xlsx" and "Hans Muster" in docs[0].text,
+      f"Excel kam nicht durch den Leseprozess: {docs}")
+docs = lies_daten(odf("text", "<office:text><text:p>Anna</text:p></office:text>"), "b.odt")
+check(docs[0].format == "odt" and docs[0].text == "Anna", f"odt: {docs}")
+try:
+    lies_daten(b"PK\x03\x04kaputt", "x.pptx")
+    check(False, "kaputte .pptx ohne Absage")
+except SystemExit as e:
+    check(getattr(e, "schluessel", "") == "buero_kaputt",
+          f"Absage kam nicht aus dem Leseprozess: {e!r}")
+if len(failures) == _v:
+    print("   OK   xlsx, odt und eine Absage ueber den Leseprozess")
+
+print("9. Tabellenblaetter mit Kopfzeile: «Bezeichnung: Wert»")
+# Gemessen 9.12.2026: «Muster» und «Beispiel» blieben in der Tabellenform
+# stehen oder wurden Funktionstitel; als «Name: Muster» wurde alles maskiert.
+_v = len(failures)
+kopf = ('<sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c>'
+        '<c r="C1" t="s"><v>2</v></c></row>'
+        '<row r="2"><c r="A2" t="s"><v>3</v></c><c r="B2" t="s"><v>4</v></c>'
+        '<c r="C2" s="1"><v>23454</v></c><c r="D2"><v>7</v></c></row>'
+        '<row r="3"><c r="A3" t="s"><v>5</v></c><c r="C3" s="1"><v>29556</v></c></row>'
+        '</sheetData>')
+text, _h = xlsx_zu_text(mappe([("Personal", "visible", kopf)],
+                              ["Name", "Vorname", "Geburtsdatum", "Muster", "Hans",
+                               "Beispiel"]))
+check(text == ("## Personal\nName: Muster\tVorname: Hans\tGeburtsdatum: 18.03.1964\t7\n"
+               "Name: Beispiel\tGeburtsdatum: 01.12.1980"),
+      f"Excel nicht als «Bezeichnung: Wert»: {text!r}")
+# Zwei Spalten sind ein Formular, keine Kopfzeile.
+formular, _h = xlsx_zu_text(mappe([("F", "visible",
+    '<sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c></row>'
+    '<row r="2"><c r="A2" t="s"><v>2</v></c><c r="B2" s="1"><v>23454</v></c></row>'
+    '</sheetData>')], ["Name", "Hans Muster", "Geburtsdatum"]))
+check(formular == "## F\nName\tHans Muster\nGeburtsdatum\t18.03.1964",
+      f"zweispaltiges Formular als Kopfzeile genommen: {formular!r}")
+# Eine Zahl in der ersten Zeile: keine Kopfzeile.
+zahlen, _h = xlsx_zu_text(mappe([("Z", "visible",
+    '<sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c>'
+    '<c r="C1"><v>2024</v></c></row><row r="2"><c r="A2"><v>5</v></c><c r="B2"><v>6</v>'
+    '</c><c r="C2"><v>7</v></c></row></sheetData>')], ["Umsatz", "Kosten"]))
+check(zahlen == "## Z\nUmsatz\tKosten\t2024\n5\t6\t7", f"Zahlenzeile als Kopf: {zahlen!r}")
+nur_kopf, _h = xlsx_zu_text(mappe([("K", "visible",
+    '<sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c>'
+    '<c r="C1" t="s"><v>2</v></c></row></sheetData>')], ["Hans", "Anna", "Peter"]))
+check("Hans\tAnna\tPeter" in nur_kopf, f"Kopfzeile ohne Daten verschwunden: {nur_kopf!r}")
+ods_kopf = ('<office:spreadsheet><table:table table:name="P"><table:table-row>'
+            + "".join(f"<table:table-cell><text:p>{k}</text:p></table:table-cell>"
+                      for k in ("Name", "Vorname", "Ort"))
+            + '</table:table-row><table:table-row><table:table-cell><text:p>Muster</text:p>'
+            '</table:table-cell><table:table-cell table:number-columns-repeated="2">'
+            '<text:p>Bern</text:p></table:table-cell></table:table-row>'
+            '</table:table></office:spreadsheet>')
+text, _h = odf_zu_text(odf("spreadsheet", ods_kopf))
+check(text == "## P\nName: Muster\tVorname: Bern\tOrt: Bern",
+      f".ods nicht als «Bezeichnung: Wert»: {text!r}")
+odt_tab = ('<office:text><table:table><table:table-row>' + "".join(
+    f"<table:table-cell><text:p>{k}</text:p></table:table-cell>" for k in ("A", "B", "C"))
+    + '</table:table-row><table:table-row><table:table-cell><text:p>x</text:p>'
+    '</table:table-cell></table:table-row></table:table></office:text>')
+text, _h = odf_zu_text(odf("text", odt_tab))
+check(text == "A\tB\tC\nx", f"Tabelle in einem Text umgeformt: {text!r}")
+if len(failures) == _v:
+    print("   OK   Kopfzeile ab drei Spalten, Formular und Zahlen unberuehrt")
+
+print("10. Bilder in Excel, PowerPoint, OpenDocument: Text erkannt, Fotos gemeldet")
+# Seit 3.0.0. Die AHV-Nummer steht nur im Bild; sie muss im Text stehen, unter
+# dem Namen des Bilds, und gemeldet werden. Ein leeres Bild (ein Foto) bleibt
+# als nicht gelesen gemeldet. Ohne Sprachdaten wie vorher.
+_v = len(failures)
+from core.dokumente import ocr as _ocr10
+try:
+    import pymupdf as _pm10
+except ImportError:
+    _pm10 = None
+    print("   (ohne pymupdf: Bilder nicht geprueft)")
+if _pm10 is not None and _ocr10.verfuegbar():
+    _q10 = _pm10.open()
+    _s10 = _q10.new_page(width=300, height=80)
+    _s10.insert_text((10, 30), "Ausweis Hans Muster", fontsize=14)
+    _s10.insert_text((10, 60), "AHV 756.9217.0769.85", fontsize=14)
+    _bild10 = _s10.get_pixmap(dpi=200).tobytes("png")
+    _leer10 = _pm10.Pixmap(_pm10.csRGB, _pm10.IRect(0, 0, 60, 40), False)
+    _leer10.clear_with(255)
+    _leer10 = _leer10.tobytes("png")
+    _faelle10 = {
+        "Excel": lambda extra: xlsx_zu_text(mappe(
+            [("Blatt", "visible", '<sheetData><row r="1"><c r="A1" t="s"><v>0</v></c>'
+              '</row></sheetData>')], ["Kunde"], extra=extra)),
+        "PowerPoint": lambda extra: pptx_zu_text(praesentation(
+            {"rId2": "slide1.xml"}, ["rId2"],
+            extra=dict(extra, **{"ppt/slides/slide1.xml": folie(form("Folie"))}))),
+        "OpenDocument": lambda extra: odf_zu_text(odf(
+            "text", "<office:text><text:p>Brief</text:p></office:text>", extra=extra)),
+    }
+    _ordner10 = {"Excel": "xl/media/", "PowerPoint": "ppt/media/",
+                 "OpenDocument": "Pictures/"}
+    for _art10, _lies10 in _faelle10.items():
+        _o10 = _ordner10[_art10]
+        _t10, _h10 = _lies10({_o10 + "image1.png": _bild10, _o10 + "image2.png": _leer10})
+        _k10 = schluessel(_h10)
+        check("756.9217.0769.85" in _t10 and "## image1.png" in _t10,
+              f"{_art10}: Bildtext fehlt: {_t10!r}")
+        check(_k10.get("bilder_gelesen", {}).get("anzahl") == 1,
+              f"{_art10}: Hinweis bilder_gelesen fehlt: {_k10}")
+        _teile10 = _k10.get("nicht_gelesen_buero", {}).get("teile", [])
+        check("t_fotos" in _teile10 and "t_bilder" not in _teile10,
+              f"{_art10}: das leere Bild nicht als Foto gemeldet: {_teile10}")
+if len(failures) == _v:
+    print("   OK   Bildtext unter dem Namen des Bilds, gemeldet, Fotos als nicht gelesen")
+
+print("11. PowerPoint maskiert als Datei, ueber das Woerterbuch (FA-081)")
+# Seit 3.0.0. Ein Name, den PowerPoint auf zwei Laeufe verteilt hat, ein
+# Telefon in den Notizen, eine Firma nur im Folienmaster, ein Alternativtext,
+# ein Kommentar mit Autor, die Eigenschaften und ein Bild mit AHV-Nummer.
+_v = len(failures)
+from core.dokumente import buero_maske as _bm11
+_wb11 = {"[PERSON_1]": "Hans Muster", "[ORG_1]": "Muster AG",
+         "[TEL_1]": "079 123 45 67", "[AHV_1]": "756.9217.0769.85"}
+_lauf11 = ('<p:sp><p:nvSpPr><p:cNvPr id="3" name="Bild" descr="Foto von Hans Muster"/>'
+           '<p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:txBody><a:bodyPr/><a:p>'
+           '<a:r><a:rPr b="1"/><a:t>Leitung: Hans </a:t></a:r>'
+           '<a:r><a:t>Muster</a:t></a:r></a:p>'
+           '<a:p><a:r><a:t>Mustermann bleibt</a:t></a:r></a:p></p:txBody></p:sp>')
+_extra11 = {
+    "ppt/slides/slide1.xml": folie(_lauf11),
+    "ppt/slides/_rels/slide1.xml.rels": rels(
+        ("rN", "notesSlide", "../notesSlides/notesSlide1.xml")),
+    "ppt/notesSlides/notesSlide1.xml": (
+        f'<p:notes xmlns:p="{P}" xmlns:a="{A}"><p:cSld><p:spTree>'
+        f'{form("Anrufen: 079 123 45 67", ph="body")}</p:spTree></p:cSld></p:notes>'),
+    "ppt/slideMasters/slideMaster1.xml": folie(form("Muster AG, vertraulich")),
+    "ppt/commentAuthors.xml": (f'<p:cmAuthorLst xmlns:p="{P}"><p:cmAuthor id="1" '
+                               'name="Hans Muster" initials="HM" lastIdx="1" clrIdx="0"/>'
+                               '</p:cmAuthorLst>'),
+    "ppt/comments/comment1.xml": (f'<p:cmLst xmlns:p="{P}"><p:cm authorId="1" idx="1">'
+                                  '<p:text>Bitte Hans Muster fragen</p:text></p:cm></p:cmLst>'),
+    "docProps/core.xml": ('<cp:coreProperties xmlns:cp="urn:cp" xmlns:dc="urn:dc">'
+                          '<dc:creator>Hans Muster</dc:creator></cp:coreProperties>'),
+}
+_ocr_da11 = _pm10 is not None and _ocr10.verfuegbar()
+if _ocr_da11:
+    _extra11["ppt/media/image1.png"] = _bild10
+_roh11 = praesentation({"rId2": "slide1.xml"}, ["rId2"], extra=_extra11)
+_neu11 = _bm11.maskieren(_roh11, ".pptx", _wb11)
+_z11 = zipfile.ZipFile(io.BytesIO(_neu11))
+_alles11 = "\n".join(_z11.read(n).decode("utf-8", "replace") for n in _z11.namelist()
+                     if n.endswith((".xml", ".rels")))
+for _w11 in ("Hans Muster", "Muster AG", "079 123 45 67", '"HM"'):
+    check(_w11 not in _alles11, f"{_w11} steht noch in der Datei")
+_folie11 = _z11.read("ppt/slides/slide1.xml").decode()
+# Der Platzhalter steht in einem eigenen Lauf mit der Formatierung des
+# ersten Laufs, schwarz hinterlegt und weiss (seit 3.0.0, `schwarz.py`).
+check('<a:rPr b="1"/><a:t>Leitung: </a:t></a:r><a:r><a:rPr b="1"><a:solidFill>'
+      '<a:srgbClr val="FFFFFF"/></a:solidFill><a:highlight><a:srgbClr val="000000"/>'
+      '</a:highlight></a:rPr><a:t>[PERSON_1]</a:t></a:r>' in _folie11
+      and "<a:t></a:t>" in _folie11,
+      f"Platzhalter nicht schwarz im ersten, fetten Lauf: {_folie11}")
+check("Mustermann bleibt" in _folie11 and 'descr="Foto von [PERSON_1]"' in _folie11,
+      f"Wortgrenze oder Alternativtext falsch: {_folie11}")
+check(">[ORG_1]</a:t>" in _z11.read("ppt/slideMasters/slideMaster1.xml").decode()
+      and ", vertraulich" in _z11.read("ppt/slideMasters/slideMaster1.xml").decode(),
+      "Firma im Folienmaster nicht ersetzt")
+check('name="MASCHERA" initials="M"' in _z11.read("ppt/commentAuthors.xml").decode(),
+      "Kommentarautor nicht ersetzt")
+_t11, _ = pptx_zu_text(_neu11)
+check("[TEL_1]" in _t11 and "[PERSON_1]" in _t11, f"Lesetext der neuen Datei: {_t11!r}")
+if _ocr_da11:
+    _y11, _, _b11, _ = _ocr10.bild_lesen(_z11.read("ppt/media/image1.png"), "png")
+    _y11.close()
+    check("756.9217" not in _b11 and "Muster" not in _b11 and "Ausweis" in _b11,
+          f"Bild nicht geschwaerzt: {_b11!r}")
+# Ein Wert, den keine Regel ersetzt (hier ein Attribut ohne Maskierung), haelt
+# die Nachlese an: keine Datei.
+try:
+    _bm11._nachlese(_roh11, ".pptx", _wb11)
+    check(False, "die Nachlese laesst eine unmaskierte Datei durch")
+except SystemExit as _e11:
+    check(getattr(_e11, "schluessel", "") == "buero_nachlese", f"falscher Abbruch: {_e11}")
+if len(failures) == _v:
+    print("   OK   ueber Laeufe, Notizen, Master, Alternativtext, Kommentar, Eigenschaften, "
+          "Bild; Wortgrenze; Nachlese")
+
+def _alles(roh: bytes) -> str:
+    z = zipfile.ZipFile(io.BytesIO(roh))
+    return "\n".join(z.read(n).decode("utf-8", "replace") for n in z.namelist())
+
+
+def _reste(text: str, werte: tuple[str, ...]) -> list[str]:
+    return [w for w in werte if re.search(r"(?<![^\W_])" + re.escape(w) + r"(?![^\W_])",
+                                          text)]
+
+
+print("12. Excel maskiert als Datei (FA-081)")
+# Seit 3.0.0. Ein Name auf zwei Laeufe verteilt, eine Zahl und ein Datum als
+# Werte, ein Blattname, der ein Wert ist (samt Verweisen in Formeln und Namen),
+# eine geteilte Formel mit einem Wert, Kopfzeile, Kommentar mit Autor, Person,
+# Berechnungskette.
+_v = len(failures)
+_wb12 = {"[PERSON_1]": "Hans Muster", "[ORG_1]": "Muster AG", "[TEL_1]": "791234567",
+         "[DATE_1]": "18.03.1964"}
+_zellen12 = (
+    '<sheetData><row r="1">'
+    '<c r="A1" t="s"><v>0</v></c><c r="B1"><v>791234567</v></c>'
+    '<c r="C1" s="1"><v>23454</v></c>'
+    "<c r=\"D1\"><f>'Hans Muster'!B1+0</f><v>791234567</v></c>"
+    '<c r="E1" t="s"><v>1</v></c>'
+    "<c r=\"G1\" t=\"str\"><f>'Hans Muster'!E1</f><v>Mustermann bleibt</v></c>"
+    '<c r="H1"><f t="shared" ref="H1:H2" si="0">LEN("Hans Muster")</f><v>11</v></c>'
+    '</row><row r="2"><c r="H2"><f t="shared" si="0"/><v>11</v></c></row></sheetData>'
+    '<headerFooter><oddHeader>&amp;LMuster AG</oddHeader></headerFooter>')
+_wbteil12 = (f'<workbook xmlns="{S}" xmlns:r="{R}"><workbookPr/><sheets>'
+             '<sheet name="Hans Muster" sheetId="1" r:id="rId1"/></sheets>'
+             "<definedNames><definedName name=\"Kunde\">'Hans Muster'!$A$1</definedName>"
+             '</definedNames></workbook>')
+_roh12 = mappe([("Hans Muster", "visible", _zellen12)],
+               ["<r><rPr><b/></rPr><t>Hans </t></r><r><t>Muster</t></r>",
+                "Mustermann bleibt"], extra={
+    "xl/workbook.xml": _wbteil12,
+    "xl/_rels/workbook.xml.rels": rels(
+        ("rId1", "worksheet", "worksheets/sheet1.xml"),
+        ("rS", "sharedStrings", "sharedStrings.xml"), ("rT", "styles", "styles.xml"),
+        ("rC", "calcChain", "calcChain.xml")),
+    "xl/calcChain.xml": f'<calcChain xmlns="{S}"><c r="D1" i="1"/></calcChain>',
+    "[Content_Types].xml": ('<Types xmlns="http://schemas.openxmlformats.org/package/2006/'
+                            'content-types"><Override PartName="/xl/calcChain.xml" '
+                            'ContentType="x"/></Types>'),
+    "xl/comments1.xml": (f'<comments xmlns="{S}"><authors><author>Hans Muster</author>'
+                         '</authors><commentList><comment ref="A1" authorId="0"><text>'
+                         '<r><t>Bitte Hans </t></r><r><t>Muster fragen</t></r></text>'
+                         '</comment></commentList></comments>'),
+    "xl/persons/person.xml": ('<personList xmlns="x"><person displayName="Hans Muster" '
+                              'id="1" userId="hm" providerId="AD"/></personList>'),
+})
+from core.dokumente import buero_maske as _bm12
+_neu12 = _bm12.maskieren(_roh12, ".xlsx", _wb12)
+_a12 = _alles(_neu12)
+check(not _reste(_a12, ("Hans Muster", "Muster AG", "791234567", "23454", "Hans", "hm")),
+      f"Werte in der Datei: {_reste(_a12, ('Hans Muster', 'Muster AG', '791234567', '23454', 'Hans', 'hm'))}")
+_z12 = zipfile.ZipFile(io.BytesIO(_neu12))
+_b12 = _z12.read("xl/worksheets/sheet1.xml").decode()
+check('<c r="B1" t="inlineStr"><is><t xml:space="preserve">[TEL_1]</t></is></c>' in _b12
+      and '<t xml:space="preserve">[DATE_1]</t>' in _b12,
+      f"Zahl oder Datum nicht zu Text: {_b12}")
+check("<f>'PERSON_1'!E1</f>" in _b12 and "<f" not in _b12.split('r="H1"')[1],
+      f"Formeln falsch (umbenannt, geteilte weg): {_b12}")
+check("'PERSON_1'!$A$1" in _z12.read("xl/workbook.xml").decode()
+      and 'name="PERSON_1"' in _z12.read("xl/workbook.xml").decode(),
+      "Blatt oder Name nicht umbenannt")
+check("xl/calcChain.xml" not in _z12.namelist() and "calcChain" not in _a12,
+      "Berechnungskette oder Verweis darauf noch da")
+check("<b/></rPr><t>[PERSON_1]</t>" in _z12.read("xl/sharedStrings.xml").decode(),
+      "Platzhalter nicht im ersten, fetten Lauf")
+check("<author>MASCHERA</author>" in _a12 and 'displayName="MASCHERA"' in _a12,
+      "Autor oder Person nicht ersetzt")
+_t12, _ = xlsx_zu_text(_neu12)
+check("## PERSON_1" in _t12 and "Mustermann bleibt" in _t12, f"Lesetext: {_t12!r}")
+if len(failures) == _v:
+    print("   OK   Laeufe, Zahl, Datum, Blattname mit Verweisen, Formeln, Kopfzeile, "
+          "Kommentar, Person, Berechnungskette")
+
+print("13. OpenDocument maskiert als Datei (FA-081)")
+# Seit 3.0.0. Gemischter Inhalt (ein Name halb in einem span), ein Leerzeichen
+# als `text:s`, eine Zahl mit Wert im Attribut, ein Blattname mit Verweis in
+# einer Formel und den Einstellungen, ein Kommentar, Fusszeile, Eigenschaften,
+# Vorschau- und Ersatzbilder.
+_v = len(failures)
+_wb13 = {"[PERSON_1]": "Hans Muster", "[ORG_1]": "Muster AG", "[TEL_1]": "791234567",
+         "[TEL_2]": "079 123 45 67"}
+_ods13 = odf("spreadsheet", (
+    '<office:spreadsheet><table:table table:name="Hans Muster"><table:table-row>'
+    '<table:table-cell office:value-type="string"><text:p><text:span>Hans</text:span> '
+    'Muster</text:p><text:p>Tel 079<text:s/>123 45 67</text:p></table:table-cell>'
+    '<table:table-cell office:value-type="float" office:value="791234567">'
+    '<text:p>791234567</text:p></table:table-cell>'
+    '<table:table-cell office:value-type="string"><text:p>Mustermann bleibt</text:p>'
+    '<office:annotation><dc:creator>Hans Muster</dc:creator><text:p>frag Hans Muster'
+    '</text:p></office:annotation></table:table-cell>'
+    "<table:table-cell table:formula=\"of:=['Hans Muster'.C1]\" office:value-type="
+    '"string"><text:p>Mustermann bleibt</text:p></table:table-cell>'
+    '</table:table-row></table:table></office:spreadsheet>'), extra={
+    "styles.xml": (f'<office:document-styles {ODF_NS}><office:master-styles>'
+                   '<style:master-page><style:footer><text:p>Muster AG</text:p>'
+                   '</style:footer></style:master-page></office:master-styles>'
+                   '</office:document-styles>'),
+    "settings.xml": ('<s xmlns:config="urn:c"><config:config-item-map-entry '
+                     'config:name="Hans Muster"/><config:config-item config:name='
+                     '"ActiveTable">Hans Muster</config:config-item></s>'),
+    "meta.xml": ('<m xmlns:meta="urn:m" xmlns:dc="urn:d"><meta:initial-creator>Hans Muster'
+                 '</meta:initial-creator><dc:date>2026-01-01</dc:date></m>'),
+    "META-INF/manifest.xml": ('<manifest:manifest xmlns:manifest="urn:m"><manifest:file-entry '
+                              'manifest:full-path="Thumbnails/thumbnail.png"/>'
+                              '</manifest:manifest>'),
+    "Thumbnails/thumbnail.png": b"PNG",
+    "ObjectReplacements/Object 1": b"Hans Muster",
+})
+_neu13 = _bm12.maskieren(_ods13, ".ods", _wb13)
+_a13 = _alles(_neu13)
+check(not _reste(_a13, ("Hans Muster", "Muster AG", "791234567", "079", "Hans")),
+      f"Werte in der Datei: {_reste(_a13, ('Hans Muster', 'Muster AG', '791234567', '079', 'Hans'))}")
+_z13 = zipfile.ZipFile(io.BytesIO(_neu13))
+_c13 = _z13.read("content.xml").decode()
+_sw13 = '<text:span text:style-name="MASCHERA_schwarz">'
+check(f"<text:span>{_sw13}[PERSON_1]</text:span></text:span></text:p>" in _c13
+      and f"<text:p>Tel {_sw13}[TEL_2]</text:span></text:p>" in _c13
+      and 's:name="MASCHERA_schwarz" s:family="text"><s:text-properties '
+          'f:background-color="#000000"' in _c13,
+      f"gemischter Inhalt falsch ersetzt: {_c13}")
+check(f'office:value-type="string"><text:p>{_sw13}[TEL_1]' in _c13 and "office:value=" not in _c13,
+      f"Zahl nicht zu Text: {_c13}")
+check('table:name="PERSON_1"' in _c13 and "of:=[&apos;PERSON_1&apos;.C1]" in _c13,
+      f"Blatt oder Formel nicht umbenannt: {_c13}")
+check("<dc:creator>MASCHERA</dc:creator>" in _c13 and "2026-01-01" in _a13,
+      "Kommentarautor ersetzt, Datum der Eigenschaften behalten")
+check("ActiveTable\">PERSON_1<" in _a13 and 'config:name="PERSON_1"' in _a13,
+      "Einstellungen nicht umbenannt")
+check(not any(n.startswith(("Thumbnails/", "ObjectReplacements/")) for n in _z13.namelist())
+      and "Thumbnails" not in _z13.read("META-INF/manifest.xml").decode(),
+      "Vorschau- oder Ersatzbild noch da")
+check(_z13.namelist()[0] == "mimetype", "mimetype nicht mehr zuerst")
+# Die Nachlese haelt an, wenn etwas nicht ersetzt wurde.
+try:
+    _bm12._nachlese(_ods13, ".ods", _wb13)
+    check(False, "die Nachlese laesst eine unmaskierte Datei durch")
+except SystemExit as _e13:
+    check(getattr(_e13, "schluessel", "") == "buero_nachlese", f"falscher Abbruch: {_e13}")
+if len(failures) == _v:
+    print("   OK   gemischter Inhalt, text:s, Zahl samt Attribut, Blattname in Formel und "
+          "Einstellungen, Kommentar, Fusszeile, Eigenschaften, Vorschaubilder, Nachlese")
+
+print("14. Umbruch mitten im Wert, alte Formularfelder (VML)")
+# Seit 3.0.0. Der Lesetext zeigt einen Umbruch in einer Zelle als Leerzeichen;
+# in der Datei steht er als Zeilenumbruch, in OpenDocument als zweiter Absatz.
+# Ein Formularfeld in Excel (VML, mit `<br>` ohne Schluss wie in HTML) traegt
+# eigenen Text: gelesen, maskiert und in der Nachlese geprueft.
+_v = len(failures)
+_wb14 = {"[PERSON_1]": "Anna Beispiel", "[PERSON_2]": "Carla Probe"}
+_vml14 = ('<xml xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-'
+          'microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel">'
+          '<v:shape id="_x0000_s1025" alt="Carla Probe"><v:textbox><div style="text-align:left">'
+          '<font face="Tahoma">Carla<br>Probe</font><font> bitte</font></div></v:textbox>'
+          '<x:ClientData ObjectType="Checkbox"><x:Anchor>1, 15, 0, 2, 3, 15, 3, 16</x:Anchor>'
+          '</x:ClientData></v:shape></xml>')
+_roh14 = mappe([("Blatt", "visible",
+                 '<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Anna\nBeispiel</t>'
+                 '</is></c></row></sheetData><legacyDrawing r:id="rV"/>')], [], extra={
+    "xl/worksheets/_rels/sheet1.xml.rels": rels(
+        ("rV", "vmlDrawing", "../drawings/vmlDrawing1.vml")),
+    "xl/drawings/vmlDrawing1.vml": _vml14,
+})
+_t14, _ = xlsx_zu_text(_roh14)
+check("Anna Beispiel" in _t14 and "Carla Probe bitte" in _t14,
+      f"Lesetext ohne Zelle mit Umbruch oder Formularfeld: {_t14!r}")
+_neu14 = _bm12.maskieren(_roh14, ".xlsx", _wb14)
+_a14 = _alles(_neu14)
+check(not _reste(_a14, ("Anna", "Beispiel", "Carla", "Probe")),
+      f"Werte in der Datei: {_reste(_a14, ('Anna', 'Beispiel', 'Carla', 'Probe'))}")
+_z14 = zipfile.ZipFile(io.BytesIO(_neu14))
+_v14 = _z14.read("xl/drawings/vmlDrawing1.vml").decode()
+check("<font face=\"Tahoma\">[PERSON_2]</font><font> bitte</font>" in _v14
+      and 'alt="[PERSON_2]"' in _v14 and "1, 15, 0, 2, 3, 15, 3, 16" in _v14,
+      f"Formularfeld falsch maskiert: {_v14}")
+_ods14 = odf("spreadsheet", (
+    '<office:spreadsheet><table:table table:name="T"><table:table-row>'
+    '<table:table-cell office:value-type="string"><text:p>Anna</text:p>'
+    '<text:p>Beispiel</text:p></table:table-cell></table:table-row></table:table>'
+    '</office:spreadsheet>'))
+_a14o = _alles(_bm12.maskieren(_ods14, ".ods", _wb14))
+check(not _reste(_a14o, ("Anna", "Beispiel")) and "MASCHERA_schwarz\">[PERSON_1]</text:span></text:p>" in _a14o,
+      f"Zelle mit zwei Absaetzen: {_reste(_a14o, ('Anna', 'Beispiel'))}")
+if len(failures) == _v:
+    print("   OK   Umbruch in Excel-Zelle und ODS-Zelle, Formularfeld gelesen und maskiert")
+
+print("\n15. Ohne Tags: echt geschwaerzt, fester Block, schwarz auf Schwarz")
+# Seit 3.0.0 (Haekchen «Tags» in 02, `tags=0` an `/api/dokument`). Statt des
+# Platzhalters steht ein fester Block, gleich lang fuer jeden Wert; Schrift
+# schwarz statt weiss, damit er ein Balken ist. Kein Platzhalter bleibt
+# lesbar, sonst liesse sich die Datei doch zuordnen.
+_v = len(failures)
+from core.dokumente import schwarz as _sw15
+_PH15 = re.compile(r"\[[A-Z0-9_]+_\d+[a-z]*\]")
+with _sw15.ohne_tags():
+    _p15 = _alles(_bm11.maskieren(_roh11, ".pptx", _wb11))
+    _x15 = _alles(_bm12.maskieren(_roh12, ".xlsx", _wb12))
+    _o15 = _alles(_bm12.maskieren(_ods13, ".ods", _wb13))
+check(_sw15.tags(), "der Schalter steht nach `ohne_tags` nicht wieder auf Tags")
+for _n15, _a15, _w15 in (("PowerPoint", _p15, ("Hans Muster", "Muster AG")),
+                         ("Excel", _x15, ("Hans Muster",)),
+                         ("OpenDocument", _o15, ("Hans Muster", "Muster AG"))):
+    check(not _PH15.search(_a15), f"{_n15}: Platzhalter lesbar: {_PH15.findall(_a15)[:3]}")
+    check(_sw15.BLOCK in _a15, f"{_n15}: kein Block in der Datei")
+    check(not _reste(_a15, _w15), f"{_n15}: Werte in der Datei: {_reste(_a15, _w15)}")
+check('<a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:highlight>'
+      '<a:srgbClr val="000000"/></a:highlight></a:rPr><a:t>' + _sw15.BLOCK in _p15
+      and 'val="FFFFFF"' not in _p15,
+      "PowerPoint: der Block ist nicht schwarz auf Schwarz")
+check('f:background-color="#000000" f:color="#000000"' in _o15
+      and '#ffffff' not in _o15, "OpenDocument: die Vorlage ist nicht schwarz auf Schwarz")
+check(f'name="{_sw15.BLOCK}"' in _x15, "Excel: das Blatt traegt nicht den Block als Namen")
+if len(failures) == _v:
+    print("   OK   PowerPoint, Excel, OpenDocument: Block statt Platzhalter, kein Wert")
+
+print("\n16. Werte in Nebenstellen: Attribute, Vorlage, Benutzerfeld; Nachlese unabhaengig")
+# Gegenpruefung 12.12.2026 (G4): Folienname, Vorlage in den Eigenschaften und
+# Benutzerfeld in OpenDocument behielten den Wert, und die Nachlese sah es
+# nicht, weil sie denselben Maskierer noch einmal laufen liess.
+_v = len(failures)
+from core.dokumente import docx_maske as _dm16
+_wb16 = {"[FULLNAME_1]": "Lukas Brülhart", "[PHONE_1]": "079 412 88 31"}
+_p16 = praesentation({"rId2": "slide1.xml"}, ["rId2"], extra={
+    "ppt/slides/slide1.xml": folie(form("Bericht")).replace(
+        "<p:cSld>", '<p:cSld name="Folie Lukas Brülhart">'),
+    "docProps/app.xml": ('<Properties xmlns="urn:x"><Template>Vorlage Lukas Brülhart.potx'
+                         '</Template><AppVersion>16.0000</AppVersion></Properties>'),
+    "docProps/custom.xml": ('<Properties xmlns="urn:c"><property pid="2" '
+                            'name="Kunde Lukas Brülhart"><v>x</v></property></Properties>')})
+_a16 = _alles(_bm12.maskieren(_p16, ".pptx", _wb16))
+check(not _reste(_a16, ("Brülhart",)), f"PowerPoint: Wert in Nebenstelle: {_reste(_a16, ('Brülhart',))}")
+check('name="Folie [FULLNAME_1]"' in _a16 and "16.0000" in _a16,
+      "PowerPoint: Folienname nicht ersetzt oder Programmversion verloren")
+_o16 = odf("text", '<office:text><text:user-field-decls><text:user-field-decl '
+           'office:value-type="string" office:string-value="x" text:name="Kunde Lukas Brülhart"/>'
+           '</text:user-field-decls><text:p>Telefon 079 412 88 31, <text:date '
+           'text:date-value="2026-12-12T10:00:00">Freitag</text:date></text:p></office:text>',
+           extra={"meta.xml": ('<office:document-meta xmlns:office="urn:o" xmlns:meta="urn:m">'
+                               '<meta:user-defined meta:name="Lukas Brülhart">x</meta:user-defined>'
+                               '<meta:creation-date>2026-12-12T10:00:00</meta:creation-date>'
+                               '</office:document-meta>')})
+_ao16 = _alles(_bm12.maskieren(_o16, ".odt", {**_wb16, "[BUILDINGNUM_1]": "12"}))
+check(not _reste(_ao16, ("Brülhart", "412 88")), f"OpenDocument: {_reste(_ao16, ('Brülhart', '412 88'))}")
+check('text:date-value="2026-12-12T10:00:00"' in _ao16,
+      "OpenDocument: Datum zerstoert (Wert «12» in einem Attribut ersetzt)")
+# Die Nachlese allein: ein Wert in einem Attribut, das kein Maskierer kennt.
+_z16 = zipbau({"word/document.xml": '<w:x xmlns:w="urn:w" w:frei="an Lukas Brülhart"/>',
+               "docProps/core.xml": '<c xmlns:dc="urn:d"><dc:created>2026-12-12</dc:created></c>'})
+check(absage(_dm16.gesamtnachlese, _z16, _wb16, "x") == "x",
+      "Nachlese sieht einen Wert in einem unbekannten Attribut nicht")
+# Die Absage nennt Platzhalter und Teil, nie den Wert (seit 3.0.0-test.24,
+# Rueckmeldung 14.12.2026: ohne die Datei war nicht zu finden, was blieb).
+try:
+    _dm16.gesamtnachlese(_z16, _wb16, "x")
+    _w16: dict = {}  # type: ignore[type-arg]
+except SystemExit as _e16:
+    _w16 = getattr(_e16, "werte", {}) or {}
+check(_w16.get("teil") == "word/document.xml" and _w16.get("platzhalter") in
+      {k.strip("[]") for k in _wb16}, f"Nachlese ohne Platzhalter und Teil: {_w16}")
+check(not any(v in str(_w16) for v in _wb16.values()), f"Nachlese traegt den Wert: {_w16}")
+check(absage(_dm16.gesamtnachlese, zipbau({"a.xml": "<a><b>Lukas</b><b>Brülhart</b></a>"}),
+             _wb16, "x") == "",
+      "Nachlese meldet zwei getrennte Elemente als einen Wert")
+check(absage(_dm16.gesamtnachlese, zipbau({"w.xml": '<w:p xmlns:w="urn:w"><w:r><w:t>Lukas'
+                                                    '</w:t></w:r><w:r><w:t> Brülhart</w:t>'
+                                                    '</w:r></w:p>'}), _wb16, "x") == "x",
+      "Nachlese sieht einen Wert ueber zwei Laeufe nicht")
+check(absage(_dm16.gesamtnachlese, _z16, {"[N_1]": "12"}, "x",
+             _dm16._EIGENSCHAFT_BLEIBT) == "",
+      "Nachlese weist ein Datum in den Eigenschaften wegen einer Hausnummer ab")
+if len(failures) == _v:
+    print("   OK   Folienname, Vorlage, eigene Eigenschaft, Benutzerfeld; Nachlese ohne Maskierer")
+
+print("\n17. Bilder ohne Treffer: ohne EXIF, Text und Kommentar, Bildpunkte gleich")
+# Gegenpruefung 12.12.2026 (G5): ein Foto ohne erkannten Text kam mit Kamera,
+# Ort, Zeit und Urheber unveraendert in die maskierte Datei.
+_v = len(failures)
+import zlib as _zl17
+
+import pymupdf as _pm17
+_px17 = _pm17.Pixmap(_pm17.csRGB, _pm17.IRect(0, 0, 40, 30), False)
+_px17.set_rect(_px17.irect, (200, 100, 50))
+_j0, _g0 = _px17.tobytes("jpeg"), _px17.tobytes("png")
+_app1 = b"Exif\0\0Artist Lukas Bruelhart GPS 46.9"
+_kom = b"Lukas Bruelhart"
+_j17 = (_j0[:2] + b"\xff\xe1" + (len(_app1) + 2).to_bytes(2, "big") + _app1
+        + b"\xff\xfe" + (len(_kom) + 2).to_bytes(2, "big") + _kom + _j0[2:])
+_t17 = b"tEXtAuthor\0Lukas Bruelhart"
+_g17 = (_g0[:33] + (len(_t17) - 4).to_bytes(4, "big") + _t17
+        + _zl17.crc32(_t17).to_bytes(4, "big") + _g0[33:])
+for _n, _roh, _sauber in (("JPEG", _j17, _j0), ("PNG", _g17, _g0)):
+    _neu = _dm16.angaben_entfernen(_roh)
+    check(_neu == _sauber, f"{_n}: Angaben nicht entfernt oder Bild veraendert")
+check(_dm16.angaben_entfernen(b"\xff\xd8\xff\xe1\x00") == b"\xff\xd8\xff\xe1\x00",
+      "kaputtes JPEG nicht unveraendert zurueck")
+
+
+def _medien17(datei: bytes) -> bytes:
+    with zipfile.ZipFile(io.BytesIO(datei)) as z:
+        return b"".join(z.read(n) for n in z.namelist()
+                        if n.lower().endswith((".png", ".jpg", ".jpeg")))
+
+
+_pp17 = praesentation({"rId2": "slide1.xml"}, ["rId2"], extra={
+    "ppt/slides/slide1.xml": folie(form("Bericht")),
+    "ppt/media/image1.jpeg": _j17, "ppt/media/image2.png": _g17})
+_mp17 = _medien17(_bm12.maskieren(_pp17, ".pptx", _wb16))
+check(b"Bruelhart" not in _mp17 and _j0 in _mp17 and _g0 in _mp17,
+      "PowerPoint: Bildangaben in der maskierten Datei")
+_od17 = odf("text", "<office:text><text:p>Bericht</text:p></office:text>",
+            extra={"Pictures/foto.jpg": _j17})
+_mo17 = _medien17(_bm12.maskieren(_od17, ".odt", _wb16))
+check(b"Bruelhart" not in _mo17 and _j0 in _mo17, "OpenDocument: Bildangaben in der maskierten Datei")
+_wd17 = zipbau({"word/document.xml": ('<w:document xmlns:w="http://schemas.openxmlformats.org/'
+                                      'wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Bericht'
+                                      '</w:t></w:r></w:p></w:body></w:document>'),
+                "word/media/image1.jpeg": _j17, "word/media/image2.png": _g17})
+_mw17 = _medien17(_dm16.schreiben(_wd17, [], "x.docx", _wb16)[0])
+check(b"Bruelhart" not in _mw17 and _j0 in _mw17 and _g0 in _mw17,
+      "Word: Bildangaben in der maskierten Datei")
+if len(failures) == _v:
+    print("   OK   JPEG und PNG in Word, PowerPoint, OpenDocument ohne Angaben, Bildpunkte gleich")
+
+print("\n18. Eigenschaften bleiben gueltig: Zahlen, Ja/Nein und Daten nie leer")
+# Rueckmeldung 15.12.2026: eine maskierte PowerPoint-Vorlage liess sich nicht
+# mehr oeffnen. `Slides`, `Notes`, die `vt:i4` in `HeadingPairs` und
+# `lastPrinted` standen leer da, und ein leerer Zahlen- oder Datumswert ist
+# ungueltig. Word fiel nicht auf, weil seine Zaehler auf der Liste standen.
+_v = len(failures)
+_VT18 = "http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"
+_p18 = praesentation({"rId2": "slide1.xml"}, ["rId2"], extra={
+    "ppt/slides/slide1.xml": folie(form("Bericht Lukas Brülhart")),
+    "docProps/app.xml": (f'<Properties xmlns="urn:x" xmlns:vt="{_VT18}"><Slides>1</Slides>'
+                         '<Notes>0</Notes><HiddenSlides>0</HiddenSlides><MMClips>0</MMClips>'
+                         '<HeadingPairs><vt:vector size="2" baseType="variant"><vt:variant>'
+                         '<vt:lpstr>Folientitel</vt:lpstr></vt:variant><vt:variant><vt:i4>1'
+                         '</vt:i4></vt:variant></vt:vector></HeadingPairs><TitlesOfParts>'
+                         '<vt:vector size="1" baseType="lpstr"><vt:lpstr>Lukas Brülhart'
+                         '</vt:lpstr></vt:vector></TitlesOfParts></Properties>'),
+    "docProps/core.xml": ('<cp:coreProperties xmlns:cp="urn:cp" xmlns:dc="urn:dc">'
+                          '<dc:creator>Lukas Brülhart</dc:creator><cp:lastPrinted>'
+                          '2026-03-19T09:06:22Z</cp:lastPrinted></cp:coreProperties>'),
+    "docProps/custom.xml": (f'<Properties xmlns="urn:c" xmlns:vt="{_VT18}">'
+                            '<property pid="2" name="Nummer"><vt:i4>412</vt:i4></property>'
+                            '<property pid="3" name="Frei"><vt:bool>true</vt:bool></property>'
+                            '<property pid="4" name="Am"><vt:filetime>2026-03-19T09:06:22Z'
+                            '</vt:filetime></property><property pid="5" name="Wer"><vt:lpwstr>'
+                            'Lukas Brülhart</vt:lpwstr></property></Properties>')})
+for _tags18 in (True, False):
+    _sw15.tags_setzen(_tags18)
+    _z18 = zipfile.ZipFile(io.BytesIO(_bm12.maskieren(_p18, ".pptx", _wb16)))
+    _app18 = _z18.read("docProps/app.xml").decode()
+    _core18 = _z18.read("docProps/core.xml").decode()
+    _cust18 = _z18.read("docProps/custom.xml").decode()
+    for _n18 in ("Slides", "Notes", "HiddenSlides", "MMClips"):
+        check(re.search(rf"<{_n18}>\d+</{_n18}>", _app18), f"app.xml: {_n18} leer oder fehlt")
+    check("<vt:i4>1</vt:i4>" in _app18, "app.xml: Zahl in HeadingPairs leer")
+    check(re.search(r"<cp:lastPrinted>\d{4}-\d\d-\d\dT[^<]+</cp:lastPrinted>", _core18),
+          "core.xml: lastPrinted leer")
+    check("<vt:i4>0</vt:i4>" in _cust18 and "<vt:bool>false</vt:bool>" in _cust18
+          and "<vt:filetime>1970-01-01T00:00:00Z</vt:filetime>" in _cust18,
+          f"custom.xml: Zahl, Ja/Nein oder Datum nicht neutral: {_cust18[-400:]}")
+    check("412" not in _cust18 and "Brülhart" not in _app18 + _core18 + _cust18,
+          "Eigenschaften tragen noch einen Wert")
+_sw15.tags_setzen(True)
+# OpenDocument: eigene Eigenschaften mit Typ.
+_o18 = odf("text", "<office:text><text:p>Bericht</text:p></office:text>", extra={
+    "meta.xml": ('<office:document-meta xmlns:office="urn:o" xmlns:meta="urn:m">'
+                 '<office:meta><meta:user-defined meta:name="Nr" meta:value-type="float">'
+                 '412</meta:user-defined><meta:user-defined meta:name="Am" '
+                 'meta:value-type="date">2026-03-19</meta:user-defined></office:meta>'
+                 '</office:document-meta>')})
+_m18 = zipfile.ZipFile(io.BytesIO(_bm12.maskieren(_o18, ".odt", _wb16))).read("meta.xml").decode()
+check('meta:value-type="float">0<' in _m18 and 'meta:value-type="date">1970-01-01<' in _m18,
+      f"meta.xml: typisierte Eigenschaft leer: {_m18}")
+if len(failures) == _v:
+    print("   OK   Zaehler bleiben, eigene Zahlen, Ja/Nein und Daten neutral, kein Wert")
+
+print("19. Master, Kopf- und Fusszeilen: gelesen, also auch in der Datei ersetzt")
+_v = len(failures)
+# Bis 3.0.0-test.32 wurden sie nur gemeldet: ein Amtsname, der allein im
+# Folienmaster oder in der Kopfzeile stand, kam nie ins Woerterbuch und blieb
+# in der maskierten Datei stehen (Meldung vom 17.12.2026).
+_p19 = praesentation({"r1": "slide1.xml"}, ["r1"], extra={
+    "ppt/slides/slide1.xml": folie(form("Rueckblick")),
+    "ppt/slideMasters/slideMaster1.xml": folie(
+        form("Bundesamt Muster") + form("Fachbereich Beispiel, intern", ph="ftr"))})
+_t19, _ = pptx_zu_text(_p19)
+_x19 = mappe([("Blatt", "visible", '<sheetData/><headerFooter><oddHeader>'
+               '&amp;LBundesamt Muster&amp;R&amp;"Arial,Fett"Seite &amp;P'
+               '</oddHeader></headerFooter>')], [])
+_tx19, _ = xlsx_zu_text(_x19)
+_wb19 = {"[ORG_1]": "Bundesamt Muster", "[ORG_2]": "Fachbereich Beispiel"}
+check("Bundesamt Muster" in _t19 and "Fachbereich Beispiel, intern" in _t19
+      and "Bundesamt Muster" in _tx19, f"nicht gelesen: {_t19!r} {_tx19!r}")
+_np19 = _alles(_bm12.maskieren(_p19, ".pptx", _wb19))
+_nx19 = _alles(_bm12.maskieren(_x19, ".xlsx", _wb19))
+check(not _reste(_np19, ("Bundesamt Muster", "Fachbereich Beispiel"))
+      and ">[ORG_2]</a:t>" in _np19 and ", intern</a:t>" in _np19,
+      f"PowerPoint-Master nicht ersetzt: {_reste(_np19, ('Bundesamt Muster',))}")
+check("Bundesamt Muster" not in _nx19
+      and '&amp;L[ORG_1]&amp;R&amp;"Arial,Fett"Seite &amp;P' in _nx19,
+      f"Excel-Kopfzeile nicht ersetzt oder Codes verloren: {_nx19[-300:]}")
+if len(failures) == _v:
+    print("   OK   Folienmaster und Excel-Kopfzeile gelesen und in der Datei ersetzt")
+
+print("20. Vorlagen: gelesen wie ihr Format, maskiert als Vorlage")
+_v = len(failures)
+from core.dokumente import ALLE as _alle20
+for _e20 in (".dotx", ".xltx", ".xltm", ".potx", ".ott", ".ots", ".otp"):
+    check(_e20 in _alle20, f"{_e20} wird nicht gelesen")
+_vorlage20 = _p19
+_d20 = lies_daten(_vorlage20, "eingabe.potx")
+check(len(_d20) == 1 and "Bundesamt Muster" in _d20[0].text,
+      f"Vorlage nicht gelesen: {_d20}")
+_n20 = _bm12.maskieren(_vorlage20, ".potx", _wb19)
+check("Bundesamt Muster" not in _alles(_n20)
+      and sorted(zipfile.ZipFile(io.BytesIO(_n20)).namelist())
+      == sorted(zipfile.ZipFile(io.BytesIO(_vorlage20)).namelist()),
+      "Vorlage nicht maskiert oder Teile veraendert")
+if len(failures) == _v:
+    print("   OK   sieben Vorlagenendungen; POTX gelesen und als Vorlage maskiert")
+
+print("21. Logo als SVG mit PNG daneben: das geschwaerzte PNG wird gezeigt")
+# Meldung 18.12.2026: das Logo einer .potx blieb stehen. Office zeigt das SVG
+# und haelt das PNG nur als Ersatz; geschwaerzt wurde das PNG. Jetzt verliert
+# das SVG seinen Verweis und wird geleert. Ein Bild ohne Treffer behaelt sein
+# SVG.
+_v = len(failures)
+if _ocr_da11:
+    _SVG21 = "http://schemas.microsoft.com/office/drawing/2016/SVG/main"
+    _R21 = R
+
+    def _bild21(nr: int, png: str, svg: str) -> str:
+        return (f'<p:pic><p:nvPicPr><p:cNvPr id="{nr}" name="Logo{nr}"/><p:cNvPicPr/>'
+                f'<p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="{png}"><a:extLst>'
+                '<a:ext uri="{96DAC541-7B7A-43D3-8B79-37D633B846F1}">'
+                f'<asvg:svgBlip xmlns:asvg="{_SVG21}" r:embed="{svg}"/></a:ext>'
+                '</a:extLst></a:blip></p:blipFill></p:pic>')
+    _svg21 = (b'<svg xmlns="http://www.w3.org/2000/svg"><text x="1" y="9">'
+              b'Muster AG</text></svg>')
+    # Das zweite Bild ist ohne Treffer, also auch sein SVG: ein Wert darin
+    # gaebe seit 3.0.0 eine Warnung der Nachlese (Punkt 22).
+    _svg21b = b'<svg xmlns="http://www.w3.org/2000/svg"><text x="1" y="9">Logo</text></svg>'
+    _roh21 = praesentation({"rId2": "slide1.xml"}, ["rId2"], extra={
+        "ppt/slideMasters/slideMaster1.xml": folie(
+            _bild21(5, "rA", "rB") + _bild21(6, "rC", "rD")),
+        "ppt/slideMasters/_rels/slideMaster1.xml.rels": rels(
+            ("rA", "image", "../media/image1.png"), ("rB", "image", "../media/image2.svg"),
+            ("rC", "image", "../media/image3.png"), ("rD", "image", "../media/image4.svg")),
+        "ppt/slides/slide1.xml": folie(form("Folie")),
+        "ppt/media/image1.png": _bild10, "ppt/media/image2.svg": _svg21,
+        "ppt/media/image3.png": _leer10, "ppt/media/image4.svg": _svg21b})
+    _z21 = zipfile.ZipFile(io.BytesIO(_bm11.maskieren(_roh21, ".potx", _wb11)))
+    _m21 = _z21.read("ppt/slideMasters/slideMaster1.xml").decode()
+    check('r:embed="rB"' not in _m21 and 'r:embed="rD"' in _m21
+          and 'r:embed="rA"' in _m21,
+          f"SVG neben dem geschwaerzten Bild noch verknuepft: {_m21}")
+    check(b"Muster" not in _z21.read("ppt/media/image2.svg")
+          and _z21.read("ppt/media/image4.svg") == _svg21b,
+          "das SVG neben dem geschwaerzten Bild nicht geleert, oder das andere veraendert")
+    if len(failures) == _v:
+        print("   OK   SVG ausgeklinkt und geleert, Bild ohne Treffer unberuehrt")
+else:
+    print("   (ohne Texterkennung nicht geprueft)")
+
+print("22. Excel-Kopfzeile mit Farbcode; Text in einem SVG wird nachgelesen")
+# Gegenlese vor 3.0.0 (R1): `&KFF0000` und `&K01+000` wurden als `&K`
+# gelesen, die Ziffern klebten am Wert, und «FF0000Hans» blieb stehen, ohne
+# Warnung. (R3): ein SVG ohne geschwaerztes Ersatzbild wurde nie nachgelesen.
+_v = len(failures)
+from core.dokumente import nachlese as _nl22
+_wb22 = {"[FULLNAME_1]": "Hans Muster"}
+for _code22 in ("&amp;KFF0000", "&amp;K01+000", "&amp;K1F4e8C"):
+    _x22 = mappe([("Blatt", "visible", '<sheetData/><headerFooter><oddHeader>'
+                   f'&amp;L{_code22}Hans Muster</oddHeader></headerFooter>')], [])
+    _tx22, _ = xlsx_zu_text(_x22)
+    check("FF0000" not in _tx22 and "+000" not in _tx22 and "Hans Muster" in _tx22,
+          f"Farbcode im Lesetext: {_tx22[-60:]!r}")
+    _n22 = _alles(_bm12.maskieren(_x22, ".xlsx", _wb22))
+    check("Hans Muster" not in _n22 and f"&amp;L{_code22}[FULLNAME_1]" in _n22,
+          f"Kopfzeile mit {_code22} nicht ersetzt: {_n22[-200:]}")
+_svg22 = b'<svg xmlns="http://www.w3.org/2000/svg"><text>Brief an Hans Muster</text></svg>'
+_p22 = praesentation({"r1": "slide1.xml"}, ["r1"], extra={
+    "ppt/slides/slide1.xml": folie(form("Rueckblick")),
+    "ppt/media/image9.svg": _svg22})
+with _nl22.melden() as _rest22:
+    _bm12.maskieren(_p22, ".pptx", _wb22)
+check(any(r["werte"].get("teil") == "ppt/media/image9.svg" for r in _rest22),
+      f"Wert im SVG nicht gemeldet: {_rest22}")
+if len(failures) == _v:
+    print("   OK   drei Farbcodes ersetzt; Wert im SVG gemeldet")
+
+print()
+if failures:
+    print(f"FEHL  {len(failures)} Befund(e)")
+    sys.exit(1)
+print("OK    Bueroformate")

@@ -75,7 +75,7 @@ def main() -> int:
     if args.model:
         t0 = time.perf_counter()
         from evaluate_model import TorchScorer
-        from core.inference import filter_text
+        from core import kette
         from packs import load_pack
         pack = load_pack()
         scorer = TorchScorer(args.model, 512)
@@ -86,8 +86,8 @@ def main() -> int:
             zeiten = []
             for _ in range(3):
                 a = time.perf_counter()
-                filter_text(dok, pack, scorer, propagate=True,
-                            thresholds=pack.get_thresholds())
+                # Der Weg des Dienstes, samt Straffung (O8-G2).
+                kette.maskiere(dok, pack, scorer)
                 zeiten.append(time.perf_counter() - a)
             gut &= zeile(kennung, f"{len(dok)} Zeichen",
                          statistics.median(zeiten), "s")

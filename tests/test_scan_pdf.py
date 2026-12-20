@@ -530,6 +530,10 @@ _bef9 = _d9._leser_befehl("pdf", Path("x.pdf"))
 check("-I" not in _bef9 and "-E" not in _bef9,
       f"der Leser ignoriert PYTHONPATH: {_bef9}")
 # Der echte Weg: ein anderer Prozess, und was er nicht liest, sagt er.
+# Seit 3.0.0 liest die Texterkennung gescannte Seiten; gemeldet werden sie
+# weiter, nur mit einem anderen Hinweis. Ohne Sprachdaten wie bisher.
+from core.dokumente import ocr as _ocr9
+_SCAN = "pdf_erkannt" if _ocr9.verfuegbar() else "pdf_bildseiten"
 _d9b = pymupdf.open()
 _d9b.new_page().insert_text((50, 50), "Text auf Seite eins")
 _pix = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 20, 20))
@@ -545,7 +549,7 @@ with tempfile.TemporaryDirectory() as _o9:
     _t9, _h9 = _d9.pdf_zu_text(_p9)
 _k9 = {h["schluessel"] for h in _h9}
 check("Text auf Seite eins" in _t9, f"Text fehlt: {_t9!r}")
-for _s in ("pdf_bildseiten", "pdf_notizen", "pdf_anhaenge", "pdf_metadaten"):
+for _s in (_SCAN, "pdf_notizen", "pdf_anhaenge", "pdf_metadaten"):
     check(_s in _k9, f"Hinweis {_s} fehlt: {sorted(_k9)}")
 check("Erfundene Autorin" not in _t9, "Metadaten landen im Text")
 print("   OK   Zeitlimit, Absturz, gescannte Seite, Notiz, Anhang, Metadaten")
@@ -571,7 +575,7 @@ with tempfile.TemporaryDirectory() as _o10:
     _p10.write_bytes(_d10.tobytes())
     _t10, _h10 = _d9.pdf_zu_text(_p10)
 _k10 = {h["schluessel"] for h in _h10}
-for _s in ("pdf_bildseiten", "pdf_links", "pdf_metadaten"):
+for _s in (_SCAN, "pdf_links", "pdf_metadaten"):
     check(_s in _k10, f"{_s} fehlt: {sorted(_k10)}")
 print("   OK   vier Umgehungen erkannt; Scan mit Seitenzahl, Mail-Link, XMP gemeldet")
 
@@ -597,9 +601,123 @@ with tempfile.TemporaryDirectory() as _o11:
     _p11.write_bytes(_d11.tobytes())
     _t11, _h11 = _d9.pdf_zu_text(_p11)
 _k11 = {h["schluessel"] for h in _h11}
-for _s in ("pdf_bildseiten", "pdf_links", "pdf_metadaten"):
+for _s in (_SCAN, "pdf_links", "pdf_metadaten"):
     check(_s in _k11, f"{_s} fehlt: {sorted(_k11)}")
 print("   OK   fuenf Umgehungen erkannt; Scan mit Briefkopf, tel:-Link, Lesezeichen gemeldet")
+
+print("12. Der Balken kennt die Seiten (seit 3.0.0-test.19)")
+# Rueckmeldung 13.12.2026: bei grossen PDF lief der Balken lange ohne
+# Aussage. Lesen meldet jede Seite; ohne `lauf()` meldet niemand etwas.
+from core import fortschritt as _fs
+_d12 = pymupdf.open()
+for _i in range(4):
+    _d12.new_page().insert_text((72, 72), f"Seite {_i + 1} erfunden, Musterweg {_i}")
+_g12: list[tuple[int, int, str]] = []
+with tempfile.TemporaryDirectory() as _o12:
+    _p12 = Path(_o12) / "vier.pdf"
+    _p12.write_bytes(_d12.tobytes())
+    _d9.pdf_zu_text(_p12)  # ohne lauf(): still
+    _aus12: list[int] = []
+    with _fs.lauf(lambda a, b, c: _g12.append((a, b, c)), lambda: _aus12.append(1), 2):
+        _d9.pdf_zu_text(_p12)
+        _d9.pdf_zu_text(_p12)
+_werte12 = [a for a, _, _ in _g12]
+check(len(_g12) == 10, f"nicht 2 x (1 + 4) Meldungen: {len(_g12)}")
+check(_werte12 == sorted(_werte12) and _werte12[0] == 0 and _werte12[-1] == 999,
+      f"nicht steigend von 0 bis 999: {_werte12}")
+check(_werte12[4] == 500 and all(b == 1000 and c == "seiten" for _, b, c in _g12),
+      f"erster Durchgang endet nicht bei der Haelfte: {_g12[:5]}")
+check(_aus12 == [1], "nach dem Lauf wird die Anzeige nicht zurueckgesetzt")
+check(getattr(_fs._lokal, "lauf", None) is None and _fs.bruecke() is None,
+      "nach dem Lauf meldet noch jemand")
+# Und ueber die Endpunkte: Lesen ein Durchgang, Schwaerzen drei (lesen,
+# Karte, Nachlese). Gemessen am Melder des Dienstes, nicht an einer Attrappe.
+_m12: list[tuple[int, int, str]] = []
+_echt12 = z.melde
+z.melde = lambda a, b, c: (_m12.append((a, b, c)), _echt12(a, b, c))  # type: ignore[method-assign]
+_roh12 = _d12.tobytes()
+r = c.post("/api/lesen", data={"datei": (io.BytesIO(_roh12), "vier.pdf")},
+           content_type="multipart/form-data")
+check(r.status_code == 200 and [a for a, _, c3 in _m12 if c3 == "seiten"][-1:] == [999],
+      f"/api/lesen meldet die Seiten nicht: {r.status_code} {_m12[-3:]}")
+check(not z.stand()["aktiv"], "nach /api/lesen steht die Anzeige noch auf «laeuft»")
+_m12.clear()
+r = c.post("/api/dokument", data={"datei": (io.BytesIO(_roh12), "vier.pdf"),
+                                   "woerterbuch": "{}", "tags": "1"},
+           content_type="multipart/form-data")
+_s12 = [a for a, _, c3 in _m12 if c3 == "seiten"]
+# Vier Seiten lesen, vier Seiten Karte, eine Nachlese ohne Scanseiten: jede
+# Seite einzeln, kein Durchgang still.
+check(r.status_code == 200 and _s12 == [0, 83, 166, 250, 333, 333, 416, 500, 583, 666,
+                                        666, 999],
+      f"/api/dokument meldet nicht drei Durchgaenge Seite um Seite: {r.status_code} {_s12}")
+check(not z.stand()["aktiv"], "nach /api/dokument steht die Anzeige noch auf «laeuft»")
+z.melde = _echt12  # type: ignore[method-assign]
+print(f"   OK   {len(_g12)} Meldungen, 0 bis 999 in zwei Durchgaengen, danach still; "
+      "Endpunkte melden 1 und 3 Durchgaenge")
+
+print("13. Nach dem Schwaerzen bleibt der Rest der Zeile stehen (seit 3.0.0-test.48)")
+# PyMuPDF ab 2.0 rueckte den Rest der Zeile um das erste entfernte Zeichen
+# nach links, unter den Balken («█at Frau»). `pdf_zeichen.py` zerlegt die
+# Zeichenketten vorher. Gemessen an drei Arten: Tj mit einfacher Schrift,
+# Identity-H mit eingebetteter Schrift, TJ mit Abstaenden wie LibreOffice.
+import glob as _glob13
+
+from core.dokumente import pdf_maske as _pm13
+from core.dokumente import pdf_zeichen as _pz13
+
+
+def _probe13(art: str, roh: bytes) -> None:
+    d = pymupdf.open(stream=roh, filetype="pdf")
+    lt, _ = _pm13.straffen_mit_karte(_pm13._karte(d)[0])
+    a = lt.index("14.03.2026")
+    def lage(dok):
+        return [round(c["bbox"][0], 1) for b in dok[0].get_text("rawdict")["blocks"]
+                for z_ in b.get("lines", []) for sp in z_["spans"] for c in sp["chars"]
+                if c["c"] == "F"]
+    vor = lage(d)
+    aus = pymupdf.open(stream=_pm13.schwaerzen(roh, [(a, a + 10, "[DATE_1]", "14.03.2026")]),
+                       filetype="pdf")
+    check("14.03.2026" not in aus[0].get_text(), f"{art}: Wert steht noch im Text")
+    check(lage(aus) == vor, f"{art}: «Frau» rueckt von {vor} nach {lage(aus)}")
+
+
+_d13 = pymupdf.open()
+_d13.new_page().insert_text((72, 100), "am 14.03.2026 hat Frau Andrea", fontname="helv",
+                            fontsize=11)
+_probe13("Tj", _d13.tobytes())
+_ttf13 = (_glob13.glob("/usr/share/fonts/**/DejaVuSans.ttf", recursive=True)
+          + _glob13.glob("/usr/share/fonts/**/LiberationSans-Regular.ttf", recursive=True))
+if _ttf13:
+    _d13 = pymupdf.open()
+    _s13 = _d13.new_page()
+    _s13.insert_font(fontname="F0", fontfile=_ttf13[0])
+    _s13.insert_text((72, 100), "am 14.03.2026 hat Frau Andrea", fontname="F0", fontsize=11)
+    _probe13("Identity-H", _d13.tobytes())
+else:
+    print("   (keine TrueType-Schrift im System: Identity-H uebersprungen)")
+_d13 = pymupdf.open()
+_s13 = _d13.new_page()
+_s13.insert_text((72, 100), "x", fontname="helv", fontsize=11)
+_f13 = [f[4] for f in _s13.get_fonts(full=True)][0]
+_d13.update_stream(_s13.get_contents()[0],
+                   f"BT /{_f13} 11 Tf 72 692 Td [(am 14.)-20<30332e32>3(026 hat Frau)] TJ ET"
+                   .encode())
+_probe13("TJ", _d13.tobytes())
+# Der Zerleger selbst: Bild im Strom, Rueckstriche, q/Q, Kommentar.
+_aus13, _ = _pz13.zerlegen(
+    b"q /A 9 Tf (a\\(b) Tj Q (cd) Tj % (ef) Tj\n/A 9 Tf BI /W 1 ID \x00(xy)Tj EI (gh) Tj",
+    {"A": 1})
+check(b"q /A 9 Tf [<61><28><62>]TJ Q (cd) Tj % (ef) Tj" in _aus13,
+      f"Rueckstrich, q/Q oder Kommentar falsch: {_aus13!r}")
+check(b"ID \x00(xy)Tj EI [<67><68>]TJ" in _aus13,
+      f"Zerleger greift ins Bild oder laesst danach liegen: {_aus13!r}")
+_aus13, _ = _pz13.zerlegen(b"/B 9 Tf <00410042> Tj", {"B": 2})
+check(_aus13 == b"/B 9 Tf [<0041><0042>]TJ", f"zwei Byte je Zeichen: {_aus13!r}")
+_aus13, _ = _pz13.zerlegen(b"/C 9 Tf <00410042> Tj", {"C": None})
+check(_aus13 == b"/C 9 Tf <00410042> Tj", f"unbekannte Codierung zerlegt: {_aus13!r}")
+print("   OK   Tj, Identity-H und TJ: «Frau» bleibt stehen; der Zerleger laesst Bild, "
+      "Kommentar und Unbekanntes")
 
 print()
 if failures:

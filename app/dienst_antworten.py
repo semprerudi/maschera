@@ -35,6 +35,16 @@ def merke(schluessel: str, e: BaseException) -> None:
                         "art": type(e).__name__})
 
 
+def konsole(zeile: str) -> None:
+    """Eine Zeile fuer die Konsole des Dienstes.
+
+    Die einzige Stelle, an der der Dienst waehrend der Arbeit etwas
+    ausgibt. Die Zeile nennt nie einen Wert aus der Anfrage: kein Text der
+    Ausnahme, kein Dateiname, kein Pfad aus der Adresse.
+    """
+    print(zeile, file=sys.stderr, flush=True)
+
+
 def ereignisse() -> list[dict[str, str]]:
     """Die festgehaltenen Fehler, der aelteste zuerst."""
     return list(_EREIGNISSE)
@@ -52,18 +62,22 @@ def begruendet(e: BaseException, vorsatz: str, *, schluessel: str) -> ResponseRe
 
     ⚠️ Bis 1.0.1 blieb dieser Text in `fehler` («fuer die Kommandozeile und
     die API»). Bei der Docker-Fassung im Netz verriet das Serverpfade an
-    jeden Aufrufer; CodeQL meldete es (`py/stack-trace-exposure`). Jetzt
-    steht er im Protokoll des Servers (Standardfehlerausgabe) und nicht
-    mehr in der Antwort. Nur `Abbruch` mit eigenem Schluessel traegt
-    seinen Satz weiter — der ist von uns geschrieben.
+    jeden Aufrufer; CodeQL meldete es (`py/stack-trace-exposure`). Nur
+    `Abbruch` mit eigenem Schluessel traegt seinen Satz weiter, der ist von
+    uns geschrieben.
+
+    ⚠️ Auch die Konsole bekommt den Text NICHT (seit 2.10.0). Bis dahin stand
+    er dort, und im Serverbetrieb sammelt Docker die Konsole auf der Platte.
+    Die Meldung einer Bibliothek kann einen Dateinamen oder ein Stueck des
+    gelesenen Textes tragen. In die Konsole gehen nur Vorsatz, Schluessel und
+    Art der Ausnahme, wie in `merke` (T-API-47).
     """
     eigener = getattr(e, "schluessel", None)
     eigener_satz = getattr(e, "text", None)
     if eigener and isinstance(eigener_satz, str):
         return fehler(f"{vorsatz}: {eigener_satz}", schluessel=eigener,
                       **getattr(e, "werte", {}))
-    print(f"{vorsatz}: {type(e).__name__}: {e}", file=sys.stderr,
-          flush=True)
+    konsole(f"{vorsatz} ({schluessel}): {type(e).__name__}")
     merke(schluessel, e)
     return fehler(vorsatz, schluessel=schluessel)
 
@@ -113,7 +127,7 @@ def abgelehnt(e: Abgelehnt, code: int = 400) -> ResponseReturnValue:
     # `werte` traegt nie `hinweise`; mypy kennt die Schluessel nicht.
     return fehler(e.text, code, schluessel=e.schluessel, **e.werte)  # type: ignore[arg-type]
 
-def warnung(*, schluessel: str, text: str, **werte: object) -> dict:
+def warnung(*, schluessel: str, text: str, **werte: object) -> dict[str, Any]:
     """Der Warnungsteil einer Antwort, zum Auffalten mit `**`.
 
     Eine Warnung steht NEBEN einem Fehler, nicht an seiner Stelle:
@@ -124,7 +138,7 @@ def warnung(*, schluessel: str, text: str, **werte: object) -> dict:
             "warnung_werte": werte}
 
 
-def json_objekt() -> dict:
+def json_objekt() -> dict[str, Any]:
     """Der JSON-Koerper, wenn er ein Objekt ist, sonst ein leeres.
 
     `get_json() or {}` liess eine Liste `[1]` durch, und `.get()` darauf

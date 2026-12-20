@@ -266,6 +266,11 @@ def main() -> int:
     for teil in sorted(out.glob("model.fp32.onnx*")):
         teil.unlink()
 
+    # Pruefsummen zuletzt, ueber das, was liegen bleibt: `app/serve.py`
+    # startet ein ONNX-Modell nur mit ihnen (seit 2.10.0, S12).
+    from core import modell as _modell
+    _modell.schreibe_pruefsummen_onnx(out, herkunft=ckpt.name)
+
     print(f"\nFertig: {out}")
     print("Anwenderseitig genuegt:  pip install onnxruntime tokenizers")
     return 0

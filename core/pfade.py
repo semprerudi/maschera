@@ -74,6 +74,24 @@ def benutzer_zurueck(marke: Token[str | None]) -> None:
     _BENUTZER.reset(marke)
 
 
+def kopf_name(roh: str) -> str:
+    """Den Benutzernamen aus einer Kopfzeile, wie der Proxy ihn meinte.
+
+    WSGI (PEP 3333) reicht Kopfzeilen als Latin-1 durch. Ein Proxy, der
+    UTF-8 schickt (LDAP-Namen hinter Authelia oder Authentik), kam deshalb
+    als Mojibake an: «mirković» wurde zu einem Steuerzeichen und mit 403
+    abgewiesen, von «nicolà» schnitt `strip()` die Haelfte ab (K9-B6).
+    Ergeben die Bytes kein UTF-8, war der Wert schon Latin-1 gemeint und
+    bleibt, wie er ist. Bewusst ohne Unicode-Normalisierung: NFC und NFKC
+    machen aus dem Kelvinzeichen ein ASCII-K, und zwei verschiedene Namen
+    teilten sich wieder einen Ordner.
+    """
+    try:
+        return roh.encode("latin-1").decode("utf-8")
+    except (UnicodeEncodeError, UnicodeDecodeError):
+        return roh
+
+
 def ordnername(name: str) -> str:
     """Der Ordnername eines Benutzers: lesbar, wenn sicher, sonst Pruefsumme.
 
@@ -81,10 +99,14 @@ def ordnername(name: str) -> str:
     schreiben (`Anna.Muster@firma.ch`). Alles andere, auch `..`, ein
     Schraegstrich oder ein Steuerzeichen, wird zu `_` und 40 Hexziffern:
     kein Name kann aus seinem Ordner hinausfuehren.
+
+    Lesbar nur, wenn der Name schon VOR `lower()` ASCII war: `lower()`
+    faltet das Kelvinzeichen (U+212A) zu `k`, und «Kurt» mit Kelvinzeichen
+    teilte sich sonst den Ordner von «kurt» (K9-B6).
     """
     import hashlib
     klein = name.strip().lower()
-    if _LESBAR.fullmatch(klein) and ".." not in klein:
+    if name.strip().isascii() and _LESBAR.fullmatch(klein) and ".." not in klein:
         return klein
     return "_" + hashlib.sha256(klein.encode("utf-8")).hexdigest()[:40]
 

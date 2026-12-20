@@ -129,10 +129,11 @@ bezeichnet, ist in einem Fehlerbericht wertlos.
 Rückmelderunden laufen als `X.Y.Z-test.N` auf einer eigenen Testinstanz. Nur ein
 fertiger Stand wird Release.
 
-### EN-012 Ausgeliefert wird die torch-Kette
+### EN-012 Ausgeliefert wird die torch-Kette (bis 2.9, abgelöst durch EN-039)
 
 Der ONNX-Läufer int8 ist viel kleiner, leckte im Vergleich am selben Testset aber
-mehr. Übermaskierung ist kein Leck, ein Leck schon. Deshalb fährt torch mit.
+mehr. Übermaskierung ist kein Leck, ein Leck schon. Deshalb fuhr torch mit. Der Grund galt
+für int8; ONNX FP32 rechnet dieselben Zahlen wie torch ([EN-039](#en-039-appimage-und-docker-abbild-rechnen-mit-onnx-fp32-seit-2100)).
 
 ### EN-013 `ch-v63b` bleibt das Arbeitsmodell (bis 2.4, abgelöst durch EN-038)
 
@@ -349,7 +350,7 @@ Vertrauenswert kippt an einer Schwelle. INT8 schied aus, weil 7 % der Token ein 
 Label bekamen. Der Export entsteht im Workflow und wird dort streng gegen torch geprüft
 (`tools/onnx_vergleich.py`). Gebaut wird auf `macos-15-intel`, dem letzten x86_64-Runner von
 GitHub, bis etwa August 2027. Danach endet der Intel-Bau, sofern sich kein anderer Weg
-findet. Apple-Chips bleiben bei torch.
+findet. Apple-Chips blieben bis 2.9 bei torch, seit 3.0.0 rechnen sie gleich ([EN-039](#en-039-appimage-und-docker-abbild-rechnen-mit-onnx-fp32-seit-2100)).
 
 Seit 2.9.0 angekündigt (Strategiebericht S18), in beiden README: Das letzte Release vor
 dem Ende der Intel-Runner ist das letzte für Intel-Macs, bleibt herunterladbar und bekommt
@@ -367,3 +368,23 @@ Dokument stehen dafür zwei kleine neue Teilstücke statt einer Kennung. Der
 Anwender hat das als Ausnahme angenommen (25.11.2026), weil Namen in
 Protokollköpfen sonst als Organisation offen blieben (Prüfset `protokoll`: 6
 offene Namen statt 28 beim Vorläufer `ch-v70`). EN-014 gilt für Läufe von vorn; das Weiterlernen braucht 2 Epochen.
+
+### EN-039 AppImage und Docker-Abbild rechnen mit ONNX FP32 (seit 3.0.0)
+
+Dieselben Gewichte wie [EN-037](#en-037-intel-macs-rechnen-mit-onnx-fp32), als ONNX FP32 mit
+onnxruntime 1.23.2 statt mit torch (Strategiebericht S12, Schritt 2). Gemessen mit
+`ch-v71f` auf derselben Maschine: Golddokumente und 2000 synthetische Fälle mit genau
+denselben Zahlen wie torch, 1157 Spannen gleich, grösste Wertdifferenz 1.1e-05, kein
+Vertrauenswert kippt an einer Schwelle. Die AppImage wird dadurch 1429 statt 1629 MB
+gross, torch, transformers und ihre Abhängigkeiten fallen weg; sympy, mpmath,
+huggingface_hub und hf_xet kommen mit onnxruntime und tokenizers, werden nie geladen und
+gehen als Ballast hinaus (`tools/paket/ballast.txt`).
+Exportiert wird bei jedem Bau aus den Sperrlisten (`tools/paket/onnx_bauen.fish`, im
+Dockerfile die Stufe `onnx`): Gewichte gegen das Manifest, Export, Prüfsummen für jede
+Datei, dann streng gegen torch. Ohne `pruefsummen.json` oder mit einer abweichenden Datei
+startet der Dienst nicht. Seit 3.0.0-test.5 (Schritt 3) rechnen auch Windows und Mac arm64
+so, aus demselben Export wie das Intel-Paket (Job `onnx-export` in `pakete.yml`). Die Bauten
+nehmen den ganzen ONNX-Ordner mit und prüfen ihn gleich gegen `pruefsummen.json`, damit der
+Bau abbricht und nicht der Start; der Rauchtest prüft, dass das Paket mit ONNX rechnet.
+Flatpak und Arch folgten, als die ONNX-Fassung auf Hugging Face lag, weil sie das Modell
+beim ersten Start dort holen (seit 3.0.0-test.9).

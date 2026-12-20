@@ -617,6 +617,13 @@ check(r.status_code == 200, f"speichern {r.status_code}")
 check(r.get_json()["port"] == 9000, "Port nicht als Zahl uebernommen")
 check(c.get("/api/einstellungen").get_json()["eigenes_fenster"] is False,
       "Fensterschalter nicht gespeichert")
+# Mit oder ohne Tags in der Datei (seit 3.0.0): Vorgabe mit, gemerkt wie
+# die uebrigen Schalter.
+check(r.get_json().get("dokument_tags") is True, "Vorgabe fuer `dokument_tags` nicht True")
+check(c.put("/api/einstellungen", json={**gut, "dokument_tags": False}).status_code == 200
+      and c.get("/api/einstellungen").get_json().get("dokument_tags") is False,
+      "`dokument_tags` nicht gespeichert")
+c.put("/api/einstellungen", json=gut)
 
 # ⚠️ Die Adresse landet in `window.open`. `javascript:` liefe dort im
 # Zusammenhang der eigenen Seite — mit Zugriff auf Woerterbuch und
@@ -636,6 +643,7 @@ for schlecht, was in [
         ({**gut, "port": 70000}, "Port 70000"),
         ({**gut, "adresse": "  "}, "leere Adresse"),
         ({**gut, "eigenes_fenster": "ja"}, "Schalter als Text"),
+        ({**gut, "dokument_tags": "nein"}, "Tags-Schalter als Text"),
         ({**gut, "schriftgroesse": 117}, "Schriftgroesse dazwischen"),
         ({**gut, "schriftart": "comic"}, "unbekannte Schriftart"),
         ("kein Objekt", "Zeichenkette statt Objekt")]:
@@ -837,6 +845,11 @@ benutzt = set()
 for datei in QUELLEN:
     benutzt |= set(re.findall(r'hinweis\(\s*"([a-z_]+)"', datei.read_text()))
 # Die Teilnamen aus `nicht_gelesen` reisen als Werte, nicht als Aufruf.
+# Seit 3.0.0-test.54 setzt die Oberflaeche selbst Saetze zusammen: die
+# Sammelzeile `nicht_uebernommen` und ihre Woerter `r_…` (`grund.js`).
+_grund = (WURZEL / "app" / "static" / "js" / "grund.js").read_text()
+benutzt |= set(re.findall(r'"(r_[a-z]+)"', _grund))
+benutzt |= set(re.findall(r'tab\.([a-z_]+) \|\|', _grund))
 benutzt |= set(re.findall(r'"(t_[a-z]+)":',
                           "".join(d.read_text() for d in DOKUMENTLESER)))
 check(len(benutzt) >= 15, f"zu wenige Schluessel gefunden: {sorted(benutzt)}")
@@ -957,6 +970,42 @@ r = c.post("/api/lesen", data={"datei": (_io.BytesIO(b"PK\x03\x04kaputt"), "x.do
 d = r.get_json()
 check(d.get("fehler_schluessel") == "docx_kaputt",
       f"kaputtes DOCX ohne eigenen Schluessel: {d}")
+# Seit 2.10.0 (S14): die Bueroformate mit eigenem Schluessel und Format.
+for _endung, _format in ((".xlsx", "Excel"), (".pptx", "PowerPoint"),
+                         (".ods", "OpenDocument")):
+    r = c.post("/api/lesen", data={"datei": (_io.BytesIO(b"PK\x03\x04kaputt"),
+                                             "x" + _endung)},
+               content_type="multipart/form-data")
+    d = r.get_json()
+    check(d.get("fehler_schluessel") == "buero_kaputt"
+          and d.get("fehler_werte", {}).get("format") == _format,
+          f"kaputtes {_endung} ohne eigenen Schluessel: {d}")
+r = c.post("/api/lesen", data={"datei": (_io.BytesIO(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
+                                                     + b"\0" * 600), "alt.xls")},
+           content_type="multipart/form-data")
+d = r.get_json()
+check(d.get("fehler_schluessel") == "buero_alt"
+      and d.get("fehler_werte", {}).get("neu") == ".xlsx",
+      f".xls ohne Hinweis auf .xlsx: {d}")
+r = c.post("/api/lesen", data={"datei": (_io.BytesIO(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
+                                                     + b"\0" * 600), "alt.doc")},
+           content_type="multipart/form-data")
+check(r.get_json().get("fehler_schluessel") == "word_alt",
+      f".doc kam ohne Hinweis auf .docx zurueck: {r.get_json()}")
+import zipfile as _zf_api
+_puffer = _io.BytesIO()
+with _zf_api.ZipFile(_puffer, "w") as _z:
+    _z.writestr("content.xml",
+                '<office:document-content xmlns:office="urn:oasis:names:tc:'
+                'opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:'
+                'opendocument:xmlns:text:1.0"><office:body><office:text><text:p>'
+                'Anna Beispiel</text:p></office:text></office:body>'
+                '</office:document-content>')
+r = c.post("/api/lesen", data={"datei": (_io.BytesIO(_puffer.getvalue()), "brief.odt")},
+           content_type="multipart/form-data")
+d = r.get_json()
+check(r.status_code == 200 and "Anna Beispiel" in str(d.get("text", d)),
+      f".odt kam nicht durch den Dienst: {r.status_code} {d}")
 
 if not failures:
     print(f"   OK   {len(gesetzt)} Schluessel, vier Tabellen, "
@@ -972,7 +1021,11 @@ print("\n20. Der Einstellungsdialog schickt JEDES Feld zurueck")
 #
 # Deshalb steht die Pruefung gegen `VORGABE` und nicht gegen einzelne
 # Namen: so faengt sie den NAECHSTEN neuen Schluessel mit.
-from core.einstellungen import VORGABE as _VORG
+from core.einstellungen import EIGENER_WEG as _EIGEN, VORGABE as _VORG
+# Die Schnittstellenfelder (seit 2.10.0) gehen ueber `/api/schnittstelle`
+# und ueberleben jedes PUT von selbst; das prueft `test_schnittstelle.py`
+# Punkt 3. Sie stehen in EINER benannten Liste, nicht hier abgeschrieben.
+_VORG = {_k: _v for _k, _v in _VORG.items() if _k not in _EIGEN}
 
 _m_s = _re.search(r"async function sichereEinstellungen\(\) \{(.*?)\n  \}\);",
                   _js, _re.S)
@@ -998,7 +1051,7 @@ _abweichend = {"adresse": "127.0.0.2", "port": 9001, "eigenes_fenster": False,
                "dienst": "eigen", "schriftgroesse": 125, "schriftart": "serif",
                "sprache": "it", "tray": False,
                "fenstermodus": "voll", "thema": "dunkel",
-               "marken": ["beispiel", "willkommen"],
+               "marken": ["beispiel", "willkommen"], "dokument_tags": False,
                "dienste": [{"id": "eigen", "name": "Eigene KI",
                             "url": "https://ki.example.ch"}]}
 check(set(_abweichend) == set(_VORG),
@@ -1138,8 +1191,11 @@ if not failures and _bau:
     print(f"   OK   4 Sprachen, je {_a} Abs\u00e4tze und {_u} \u00dcberschriften")
 
 print("21c. Die Anwendertexte siezen — in JEDER Sprache")
-# ⚠️⚠️ DIE OBERFLAECHE SIEZT, IN JEDER SPRACHE: de «Sie», fr «vous»,
-# it «Lei» (Englisch kennt den Unterschied nicht). Entscheid vom
+# ⚠️⚠️ DIE OBERFLAECHE SIEZT: de «Sie», fr «vous» (Englisch kennt den
+# Unterschied nicht). ITALIENISCH WEDER «tu» NOCH «Lei» (Anwender
+# 18.12.2026: «so redet niemand», «einfach nicht duzen»): Aufforderungen
+# in der Grundform («Incollare il testo»), sonst unpersoenlich («si
+# copia», «il dispositivo»). Entscheid vom
 # 6.12.2026, specs/14_regeln.md; bis 2.7.0 galt das Gegenteil, und diese
 # Wache verlangte die Du-Form.
 #
@@ -1165,6 +1221,13 @@ _DUFORM = {
     # Die Mehrzahl-Hoeflichkeit gilt nicht: bis 1.0.0 stand im Impressum
     # der App «i vostri documenti … spetta a voi», unbemerkt.
     "it-voi": _r5.compile(r"\b(voi|vostr[aeio])\b", _r5.I),
+    # Die Hoeflichkeitsform mit grossem Anfangsbuchstaben und die
+    # Befehlsformen, die bis test.46 in texte.js, seiten.js und im
+    # Startfenster standen. Kleingeschrieben «sua» (ihr/sein) bleibt frei.
+    "it-lei": _r5.compile(
+        r"\b(Lei|Suo|Sua|Suoi|Sue)\b|\b(?:[Ii]ncolli|[Tt]rascini|[Ss]celga|[Cc]licchi|"
+        r"[Cc]ontrolli|[Vv]erifichi|[Rr]iprovi|[Ii]nserisca|[Ss]alvi|[Ss]carichi|"
+        r"[Dd]escriva|[Mm]ascheri|[Rr]iavvii|[Rr]ilegga|[Rr]inomini|[Pp]rovi|[Ll]egga)\b"),
 }
 _ZEICHENKETTE = _r5.compile(r'"((?:[^"\\\n]|\\.)*)"')
 
@@ -1233,7 +1296,16 @@ _IMPERATIV_IT = _r5.compile(
     r'^(Aggiungi|Annulla|Applica|Apri|Carica|Cerca|Chiudi|Conferma|Continua|'
     r'Copia|Elimina|Incolla|Ingrandisci|Modifica|Prova|Riduci|Rimuovi|'
     r'Riprendi|Ripristina|Salva|Scarica|Segnala|Svuota|Taglia|Togli|'
-    r'Verifica|Maschera|Riprova|Riavvia|Scegli|Usa|Trascina)\b')
+    r'Verifica|Maschera|Riprova|Riavvia|Scegli|Usa|Trascina|Attiva|Disattiva)\b')
+# Seit 2.10.0 auch mitten im Satz: nach «e» («Salvare e chiudi») und mit
+# angehaengtem Pronomen («Aprilo … salvalo»). Beide standen unbemerkt in
+# texte.js, weil das Muster oben nur den Anfang einer Zeichenkette sah.
+_STAMM_IT = (r'(?:aggiungi|annulla|applica|apri|attiva|carica|cerca|chiudi|conferma|'
+             r'controlla|copia|disattiva|elimina|incolla|modifica|prova|rimuovi|'
+             r'riprova|riavvia|salva|scarica|scegli|svuota|togli|usa|trascina)')
+_IMPERATIV_IT_INNEN = _r5.compile(
+    rf'\b(?:e|poi|quindi) {_STAMM_IT}\b(?! con nome)|\b{_STAMM_IT}(?:lo|la|li|le|ne)\b',
+    _r5.IGNORECASE)
 for _d in ("app/static/js/texte.js", "app/fenster_start.py"):
     _roh = (WURZEL / _d).read_text(encoding="utf-8")
     _sprache = None
@@ -1247,9 +1319,11 @@ for _d in ("app/static/js/texte.js", "app/fenster_start.py"):
             for _t in [_m.group(1)] + _r5.findall(r"«([^»]+)»", _m.group(1)):
                 if _IMPERATIV_IT.match(_t) and not _t.startswith("Salva con nome"):
                     _geduzt.append(f"{_d}:{_nr} [it-Befehl] {_t[:30]!r}")
+                for _mi in _IMPERATIV_IT_INNEN.finditer(_t):
+                    _geduzt.append(f"{_d}:{_nr} [it-Befehl] {_mi.group(0)!r}")
 check(not _geduzt,
       f"Anwendertext duzt: {'; '.join(_geduzt[:8])} — entschieden ist "
-      f"durchgehend siezen (Sie, vous, Lei), und eine halb geduzte "
+      f"durchgehend siezen (Sie, vous; italienisch Grundform, weder tu noch Lei), und eine halb geduzte "
       f"Oberflaeche liest sich wie aus zwei Haenden")
 if not failures:
     print(f"   OK   {_geprueft} Zeichenketten, keine Du-Form "
@@ -1307,7 +1381,11 @@ check(not _zuviel,
 for _weg, _vertreter in [("Text", {"txt", "md", "csv", "json"}),
                          ("Mail", {"eml", "msg", "mbox"}),
                          ("PDF", {"pdf"}),
-                         ("DOCX", {"docx"})]:
+                         ("DOCX", {"docx"}),
+                         # Seit 3.0.0: Bilder und die uebrigen Bueroformate.
+                         ("Bild", {"png", "jpg", "jpeg"}),
+                         ("Buero", {"xlsx", "pptx", "odt"}),
+                         ("Vorlage", {"dotx", "potx", "xltx", "ott"})]:
     check(_vertreter & _genannt,
           f"die Hilfe verschweigt den Leseweg «{_weg}» ganz")
 
@@ -1319,7 +1397,7 @@ check(all(x == _pro_sprache[0] for x in _pro_sprache),
       f"die Sprachfassungen nennen verschiedene Formate: {_pro_sprache}")
 if not failures:
     print(f"   OK   {len(_genannt)} Formate, {len(_zeilen)} Sprachen, "
-          "vier Lesewege")
+          "alle Lesewege")
 
 
 print("\n23. Nach Updates suchen: eine feste Adresse, nur die Nummer, nur auf POST")
@@ -1882,9 +1960,11 @@ if _os2.name != "nt":
               "nach dem Fehler liegt eine Ersatzdatei herum")
         # Ein fremder Ordner (eigener Pfad fuer --regeln) bleibt, wie er ist.
         _fremd = Path(_t39) / "anderswo"
-        _fremd.mkdir(mode=0o755)
+        _fremd.mkdir()
+        _fremd.chmod(0o755)   # ausdruecklich: mkdir folgt der umask (Qwen D-1)
+        _vor39 = _st39.S_IMODE(_fremd.stat().st_mode)
         _pf39.schreibe_privat(_fremd / "r.yaml", "x\n")
-        check(_st39.S_IMODE(_fremd.stat().st_mode) == 0o755,
+        check(_vor39 == 0o755 and _st39.S_IMODE(_fremd.stat().st_mode) == _vor39,
               "ein fremder Ordner wurde umgestellt")
     if len(failures) == _n39b:
         print("   OK   vier Dateien 0600, eigener Ordner 0700, fremder Ordner unberuehrt")
@@ -2161,6 +2241,32 @@ try:
               for p in _alle44) and len(_alle44) == 2,
           f"Pfadtrick im Benutzernamen: {_alle44}")
 
+    # K9-B6: ein Proxy schickt UTF-8, WSGI liest Latin-1. So, wie der Wert
+    # im Dienst ankommt: die UTF-8-Bytes als Latin-1-Zeichen.
+    from core import pfade
+
+    def _utf44(wer: str) -> dict[str, str]:
+        return _als44(wer.encode("utf-8").decode("latin-1"))
+    for _n44 in ("mirković", "šimić", "nicolà", "jérôme"):
+        _r44 = _c44.get("/api/vorlagen", headers=_utf44(_n44))
+        check(_r44.status_code == 200, f"UTF-8-Name {_n44!r} abgewiesen: {_r44.status_code}")
+    _c44.put("/api/vorlagen", headers=_utf44("mirković"),
+             json={"vorlagen": [{"name": "M", "text": "m"}]})
+    # `or {}`: ohne Korrektur antwortet der Dienst 403, und ein KeyError
+    # braeche den Lauf ab, bevor die Pruefungen darunter laufen.
+    check((_c44.get("/api/vorlagen", headers=_als44("mirkovic")).get_json() or {})
+          .get("vorlagen") == [], "«mirković» und «mirkovic» teilen sich einen Ordner")
+    check(len((_c44.get("/api/vorlagen", headers=_utf44("mirković")).get_json() or {})
+              .get("vorlagen") or []) == 1, "«mirković» findet die eigene Vorlage nicht")
+    # Ein Proxy, der wirklich Latin-1 schickt, bleibt lesbar wie gemeint.
+    check(pfade.kopf_name("m\xfcller") == "müller", "Latin-1-Name falsch gelesen")
+    # «nicolà» verlor sein halbes «à» an strip() und landete bei «nicolÃ».
+    check(pfade.ordnername(pfade.kopf_name("nicolà".encode().decode("latin-1")))
+          != pfade.ordnername("nicolÃ"), "«nicolà» und «nicolÃ» teilen sich einen Ordner")
+    # lower() faltet das Kelvinzeichen zu k: kein lesbarer Ordner von «kurt».
+    check(pfade.ordnername("Kurt") != pfade.ordnername("kurt"),
+          "Kelvin-«Kurt» teilt sich den Ordner von «kurt»")
+
     # Die Gesundheitspruefung des Abbilds, genau so, wie sie im Dockerfile
     # steht, als eigener Prozess gegen einen echten Server: ohne Kopfzeile
     # stand der Container nie auf healthy (B1).
@@ -2345,6 +2451,9 @@ try:
     _r45 = _c45.get("/api/regeln").get_json()
     check(_r45.get("fehler_schluessel") == "regeln_kennung_zentral",
           f"Editor zeigt die Kollision nicht: {_r45.get('fehler_schluessel')}")
+    # Und er nennt dabei die Regel der IT, an der es scheitert (D9-D8).
+    check(_r45.get("zentral") == _z45,
+          f"Editor nennt bei der Kollision die Regeln der IT nicht: {_r45.get('zentral')}")
     _pfad45.unlink()
 
     # Dienste: fest, auch wenn der Benutzer andere schickt; der Rest speichert.
@@ -2496,6 +2605,849 @@ finally:
     _ord46.cleanup()
 if len(failures) == _n46:
     print("   OK   vier Briefe wie die Referenz, die der Rauchtest der Pakete erwartet")
+
+print("47. Kein Text in der Konsole, auch nicht bei einem Fehler (seit 2.10.0)")
+# Im Serverbetrieb sammelt Docker die Konsole auf der Platte. Bis 2.10.0 kam
+# die Meldung einer Ausnahme dorthin: beim Lesen wörtlich, beim Rückwandeln
+# und Maskieren als ganzer Fehlerbericht von Flask, aus dem Leseprozess die
+# letzten 500 Zeichen. Die Meldung einer Bibliothek kann ein Stück des Textes
+# tragen. Hier trägt jede eingeschleuste Ausnahme ein Geheimnis, und es darf
+# weder in der Konsole noch in der Antwort ankommen.
+_n47 = len(failures)
+import contextlib as _ctx47
+import app.dienst_maskieren as _dm47
+from core.dokumente.leser import fehlerart as _art47
+_GEHEIM47 = "Keller-4711-Zug"
+
+
+def _wirft47(*_a, **_k):
+    raise ValueError(f"kaputt bei {_GEHEIM47}")
+
+
+_alt47 = (_dm47.lies_daten, _dm47.restore)
+_puffer47 = io.StringIO()
+try:
+    _dm47.lies_daten = _wirft47
+    _dm47.restore = _wirft47
+    with _ctx47.redirect_stderr(_puffer47):
+        _r47a = c.post("/api/lesen",
+                       data={"datei": (io.BytesIO(b"PK"), "brief.docx")},
+                       content_type="multipart/form-data")
+        _r47b = c.post("/api/zurueckwandeln",
+                       json={"text": "[CITY_1]", "woerterbuch": {"[CITY_1]": "Zug"}})
+        _r47c = c.post("/v1/unmask",
+                       json={"text": "[CITY_1]", "mapping": {"[CITY_1]": "Zug"}})
+finally:
+    _dm47.lies_daten, _dm47.restore = _alt47
+_konsole47 = _puffer47.getvalue()
+check(_r47a.status_code == 400 and (_r47a.get_json() or {}).get("fehler_schluessel")
+      == "datei_unlesbar", f"Lesen mit Ausnahme: {_r47a.status_code}")
+check(_r47b.status_code == 500 and (_r47b.get_json() or {}).get("fehler_schluessel")
+      == "intern", f"Rueckwandeln mit Ausnahme: {_r47b.status_code}, "
+      f"{_r47b.get_data(as_text=True)[:80]!r}")
+check(_r47c.status_code == 500 and (_r47c.get_json() or {}).get("error", {})
+      .get("code") == "intern", f"/v1/unmask mit Ausnahme: {_r47c.status_code}")
+check("ValueError" in _konsole47,
+      "die Konsole nennt die Art des Fehlers nicht mehr")
+check(_GEHEIM47 not in _konsole47,
+      f"Text der Ausnahme in der Konsole: {_konsole47.strip()[:160]!r}")
+check("Traceback" not in _konsole47,
+      "Flask schreibt einen ganzen Fehlerbericht in die Konsole")
+for _r47 in (_r47a, _r47b, _r47c):
+    check(_GEHEIM47 not in _r47.get_data(as_text=True),
+          "Text der Ausnahme in der Antwort")
+# Der Leseprozess: aus seiner Fehlerausgabe nur der Name der Ausnahme.
+check(_art47(f"Traceback (most recent call last):\n  ...\nValueError: {_GEHEIM47}")
+      == "ValueError", "fehlerart erkennt ValueError nicht")
+check(_art47("MemoryError") == "MemoryError", "fehlerart: MemoryError")
+for _zeile47 in (_GEHEIM47, f"Keller: {_GEHEIM47}", "Anna Keller", ""):
+    check(_art47(_zeile47) == "unbekannt",
+          f"fehlerart gibt Text weiter: {_art47(_zeile47)!r}")
+if len(failures) == _n47:
+    print("   OK   Konsole nennt nur die Art des Fehlers, Antwort ohne Text")
+
+print("48. Eigene Regeln ein und aus, ohne sie zu loeschen; Beispiel ohne Datei (seit 2.10.0)")
+_n48 = len(failures)
+_R48 = Path(ORDNER.name) / "regeln48.yaml"
+_c48 = baue(Zustand("ch", regeln_pfad=str(_R48))).test_client()
+_T48 = {"text": "Dossier-Nr. 2024.118, Personen-Nr. P48213."}
+# Ohne Datei: zwei Beispiele im Feld, ausgeschaltet, nichts angewendet.
+_g48 = _c48.get("/api/regeln").get_json()
+check(_g48.get("beispiel") is True and _g48.get("an") is False,
+      f"ohne Datei: beispiel/an {_g48.get('beispiel')}/{_g48.get('an')}")
+check("Dossier-Nr." in _g48.get("yaml", "") and "Personen-Nr." in _g48.get("yaml", ""),
+      "die zwei Beispiele stehen nicht im Feld")
+_m48 = _c48.post("/api/anonymisieren", json=_T48).get_json()["maskiert"]
+check("[Dossier_" not in _m48 and "P48213" in _m48, f"Beispiel ohne Datei angewendet: {_m48}")
+# Einschalten speichert und wendet an; der Satzpunkt bleibt draussen.
+_p48 = _c48.put("/api/regeln", json={"yaml": _g48["yaml"], "an": True})
+check(_p48.status_code == 200 and _p48.get_json().get("an") is True, f"Einschalten: {_p48.status_code}")
+_m48 = _c48.post("/api/anonymisieren", json=_T48).get_json()["maskiert"]
+check("[Dossier_1]" in _m48 and "[PersNr_1]." in _m48, f"eingeschaltet nicht angewendet: {_m48}")
+# Ausschalten: Datei bleibt, Regeln gelten nicht, auch nicht ueber /v1.
+_p48 = _c48.put("/api/regeln", json={"yaml": _g48["yaml"], "an": False})
+check(_p48.get_json().get("warnung_schluessel") == "regeln_aus" and _p48.get_json().get("an") is False,
+      f"Ausschalten: {_p48.get_json()}")
+check(_R48.read_text(encoding="utf-8").startswith("active: false\n")
+      and "Dossier-Nr." in _R48.read_text(encoding="utf-8"), "Datei nach dem Ausschalten")
+_m48 = _c48.post("/api/anonymisieren", json=_T48).get_json()["maskiert"]
+check("[Dossier_" not in _m48 and "P48213" in _m48, f"ausgeschaltet trotzdem angewendet: {_m48}")
+_g48 = _c48.get("/api/regeln").get_json()
+check(_g48.get("an") is False and _g48.get("beispiel") is False
+      and "active" not in _g48.get("yaml", ""), f"GET nach dem Ausschalten: {_g48.get('an')}")
+# Ohne `an` bleibt der Stand aus dem Text; ein falscher Typ ist eine Absage.
+check(_c48.put("/api/regeln", json={"yaml": "rules: []", "an": "nein"}).status_code == 400,
+      "`an: \"nein\"` angenommen")
+check(_c48.put("/api/regeln", json={"yaml": "active: nein\nrules: []"}).status_code == 400,
+      "`active: nein` in der Datei angenommen")
+if len(failures) == _n48:
+    print("   OK   Beispiel aus, Schalter speichert als `active:`, aus heisst nicht angewendet, Text bleibt")
+
+print("\n49. Word direkt maskieren: ein Lauf, ein Woerterbuch, Koerper wie beim Lesen")
+# Seit 3.0.0 (P30-2). Die Adresse steht im Text (ueber zwei Laeufe), in der
+# Kopfzeile und im geloeschten Text; die Autorin der Aenderung in Kommentar und Eigenschaften.
+# Nach dem Maskieren darf keiner der Werte mehr irgendwo in der Datei stehen,
+# und derselbe Name hat ueberall denselben Platzhalter.
+import zipfile as _zf49
+_n49 = len(failures)
+_NS49 = ('xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+         'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" '
+         'xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" mc:Ignorable="w14"')
+_DOC49 = (f'<?xml version="1.0" encoding="UTF-8"?><w:document {_NS49}><w:body>'
+          '<w:p><w:r><w:t xml:space="preserve">Sehr geehrter Herr </w:t></w:r>'
+          '<w:r><w:t>Muster, Mail </w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t>hans.mu</w:t></w:r>'
+          '<w:r><w:t>ster@beispiel.ch</w:t></w:r>'
+          '<w:r><w:t>, Ihre AHV-Nummer lautet 756.9217.0769.85.</w:t></w:r></w:p>'
+          '<w:tbl><w:tr><w:tc><w:p><w:r><w:t>Adresse</w:t></w:r></w:p></w:tc>'
+          '<w:tc><w:p><w:r><w:t>Postfach, 3011 Bern</w:t></w:r></w:p></w:tc></w:tr></w:tbl>'
+          '<w:p><w:del w:author="Petra Keller" w:id="1"><w:r><w:delText>alt: hans.muster@beispiel.ch'
+          '</w:delText></w:r></w:del></w:p></w:body></w:document>')
+_HDR49 = (f'<?xml version="1.0"?><w:hdr {_NS49}><w:p><w:r><w:t>Betrifft: hans.muster@beispiel.ch, '
+          '756.9217.0769.85</w:t></w:r></w:p></w:hdr>')
+_CORE49 = ('<?xml version="1.0"?><cp:coreProperties xmlns:cp="http://schemas.'
+           'openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://'
+           'purl.org/dc/elements/1.1/"><dc:creator>Petra Keller</dc:creator>'
+           '</cp:coreProperties>')
+_b = io.BytesIO()
+with _zf49.ZipFile(_b, "w", _zf49.ZIP_DEFLATED) as _z:
+    _z.writestr("word/document.xml", _DOC49)
+    _z.writestr("word/header1.xml", _HDR49)
+    _z.writestr("docProps/core.xml", _CORE49)
+_ROH49 = _b.getvalue()
+_l49 = c.post("/api/lesen", data={"datei": (io.BytesIO(_ROH49), "brief.docx")},
+              content_type="multipart/form-data").get_json()
+_r49 = c.post("/api/anonymisieren", data={"datei": (io.BytesIO(_ROH49), "brief.docx"),
+                                          "als": "docx"},
+              content_type="multipart/form-data")
+_a49 = _r49.get_json() or {}
+check(_r49.status_code == 200 and _a49.get("word") is True,
+      f"Word direkt: {_r49.status_code} {_a49.get('fehler_schluessel')}")
+check(_a49.get("original") == _l49.get("original"),
+      f"Koerper weicht vom gelesenen Text ab: {_a49.get('original')!r} / {_l49.get('original')!r}")
+_wb49 = _a49.get("woerterbuch", {})
+_ph49 = next((k for k, v in _wb49.items() if v == "hans.muster@beispiel.ch"), None)
+check(_ph49 is not None and _ph49 in _a49.get("maskiert", ""),
+      f"Name nicht im Woerterbuch oder nicht im Text: {_wb49}")
+
+def _word49(wb):
+    r = c.post("/api/dokument", data={"datei": (io.BytesIO(_ROH49), "brief.docx"),
+                                      "woerterbuch": _json49.dumps(wb)},
+               content_type="multipart/form-data")
+    check(r.status_code == 200, f"/api/dokument: {r.status_code} {r.get_json(silent=True)}")
+    return _zf49.ZipFile(io.BytesIO(r.data))
+
+
+import json as _json49
+_z49 = _word49(_wb49)
+_alles49 = "".join(_z49.read(n).decode() for n in _z49.namelist())
+for _wert49 in ("hans.mu", "ster@", "beispiel.ch", "756.9217", "3011", "Petra", "Keller"):
+    check(_wert49 not in _alles49, f"{_wert49} steht noch in der Word-Datei")
+check(_ph49 is not None and _z49.read("word/header1.xml").decode().count(_ph49) == 1,
+      "die Kopfzeile hat nicht denselben Platzhalter")
+# Eigener Lauf mit der Formatierung des ersten Laufs, schwarz hinterlegt und
+# weiss beschriftet (seit 3.0.0, `schwarz.py`).
+check('<w:b/><w:color w:val="FFFFFF"/><w:highlight w:val="black"/></w:rPr>'
+      '<w:t xml:space="preserve">' + str(_ph49) in _z49.read("word/document.xml").decode(),
+      "der Platzhalter steht nicht schwarz im ersten, fetten Lauf")
+# Von Hand geaendert: eine Maske weg (die AHV-Nummer bleibt stehen), eine
+# dazu (Postfach). Die Datei folgt dem Woerterbuch, nicht dem ersten Lauf.
+_wb49b = {k: v for k, v in _wb49.items() if not v.startswith("756.")}
+_wb49b["[ORG_9]"] = "Postfach"
+_d49 = _word49(_wb49b).read("word/document.xml").decode()
+check("756.9217.0769.85" in _d49 and "Postfach" not in _d49 and "[ORG_9]" in _d49,
+      "die Datei folgt den Aenderungen von Hand nicht")
+check(c.post("/api/dokument", data={"datei": (io.BytesIO(_ROH49), "brief.docx"),
+                                    "woerterbuch": "[]"},
+             content_type="multipart/form-data").status_code == 400,
+      "ein Woerterbuch, das keines ist, wurde angenommen")
+_r49 = c.post("/api/anonymisieren", data={"datei": (io.BytesIO(b"Hans"), "brief.txt"),
+                                          "als": "docx"},
+              content_type="multipart/form-data")
+check(_r49.status_code == 400 and (_r49.get_json() or {}).get("fehler_schluessel") == "als_nur_docx",
+      f"Text als Word angenommen: {_r49.status_code}")
+if len(failures) == _n49:
+    print("   OK   Koerper gleich, ein Platzhalter ueberall, keine Werte und Autoren mehr in der Datei")
+
+print("\n50. PDF direkt schwaerzen: Wert aus dem Inhalt entfernt, nicht nur verdeckt")
+# Seit 3.0.0 (P30-3). Der Wert steht im Fliesstext, auf Seite 2 und in einer
+# Zeile mit Leerzeilen davor (der Dienst strafft sie, die Spannen muessen
+# trotzdem treffen). Dazu Angaben, Lesezeichen, Notiz, Link und Anhang mit
+# dem Namen. Gegenprobe gegen «nur ein Kasten darueber»: kein Datenstrom der
+# fertigen Datei enthaelt den Wert noch, ausgepackt.
+_n50 = len(failures)
+try:
+    import pymupdf as _pm50
+except ImportError:
+    _pm50 = None
+    print("   (ohne pymupdf: PDF nicht geprueft)")
+if _pm50 is not None:
+    _d50 = _pm50.open()
+    _s50 = _d50.new_page()
+    _s50.insert_text((72, 72), "Mail an hans.muster@beispiel.ch, AHV 756.9217.0769.85.")
+    _s50.insert_text((72, 90), "   ")
+    _s50.insert_text((72, 108), "   ")
+    _s50.insert_text((72, 126), "Zweite Zeile: Postfach 12, Bern")
+    _s50.add_text_annot((300, 300), "Notiz: hans.muster@beispiel.ch")
+    _s50.insert_link({"kind": _pm50.LINK_URI, "from": _pm50.Rect(300, 500, 400, 520),
+                      "uri": "mailto:hans.muster@beispiel.ch"})
+    _d50.new_page().insert_text((72, 72), "Seite 2: hans.muster@beispiel.ch")
+    _d50.set_metadata({"author": "hans.muster@beispiel.ch", "title": "Brief"})
+    _d50.set_toc([[1, "hans.muster@beispiel.ch", 1]])
+    _d50.embfile_add("anhang.txt", b"hans.muster@beispiel.ch")
+    _ROH50 = _d50.tobytes()
+    _l50 = c.post("/api/lesen", data={"datei": (io.BytesIO(_ROH50), "brief.pdf")},
+                  content_type="multipart/form-data").get_json()
+    _a50 = c.post("/api/anonymisieren", json={"text": _l50["original"]}).get_json()
+    _wb50 = _a50["woerterbuch"]
+    check("hans.muster@beispiel.ch" in _wb50.values() and "756.9217.0769.85" in _wb50.values(),
+          f"E-Mail oder AHV nicht im Woerterbuch: {_wb50}")
+
+    def _pdf50(wb, name="brief.pdf", roh=_ROH50):
+        return c.post("/api/dokument", data={"datei": (io.BytesIO(roh), name),
+                                             "woerterbuch": _json49.dumps(wb)},
+                      content_type="multipart/form-data")
+
+    def _stroeme50(roh):
+        with _pm50.open(stream=roh, filetype="pdf") as d:
+            teile = [d.xref_object(x) for x in range(1, d.xref_length())]
+            teile += [(d.xref_stream(x) or b"").decode("latin-1")
+                      for x in range(1, d.xref_length()) if d.xref_is_stream(x)]
+        return "\n".join(teile)
+
+    _r50 = _pdf50(_wb50)
+    check(_r50.status_code == 200 and _r50.mimetype == "application/pdf",
+          f"/api/dokument PDF: {_r50.status_code} {_r50.get_json(silent=True)}")
+    if _r50.status_code == 200:
+        _roh50 = _r50.data
+        _alles50 = _stroeme50(_roh50)
+        for _w50 in ("hans.muster", "beispiel.ch", "756.9217"):
+            check(_w50 not in _alles50, f"{_w50} steht noch in einem Strom der PDF-Datei")
+        with _pm50.open(stream=_roh50, filetype="pdf") as _x50:
+            _t50 = "".join(s.get_text() for s in _x50)
+            check(not _x50.get_toc() and not (_x50.metadata or {}).get("author")
+                  and not _x50.embfile_count()
+                  and not any(list(s.annots() or ()) or s.get_links() for s in _x50),
+                  "Lesezeichen, Angaben, Anhang, Notiz oder Link noch da")
+        _ph50 = next(k for k, v in _wb50.items() if v == "hans.muster@beispiel.ch")
+        check(_t50.count(_ph50) == 2, f"Platzhalter nicht auf beiden Seiten: {_t50!r}")
+        check("Zweite Zeile" in _t50 and "Postfach 12" in _t50 and "Seite 2:" in _t50,
+              f"Nachbartext beschaedigt: {_t50!r}")
+    # Von Hand: AHV-Maske weg, Postfach dazu. Das PDF folgt dem Woerterbuch.
+    _wb50b = {k: v for k, v in _wb50.items() if not v.startswith("756.")}
+    _wb50b["[ORG_9]"] = "Postfach"
+    _r50 = _pdf50(_wb50b)
+    if _r50.status_code == 200:
+        with _pm50.open(stream=_r50.data, filetype="pdf") as _x50:
+            _t50 = "".join(s.get_text() for s in _x50)
+        check("756.9217.0769.85" in _t50 and "Postfach" not in _t50 and "[ORG_9]" in _t50,
+              f"das PDF folgt den Aenderungen von Hand nicht: {_t50!r}")
+    _r50 = _pdf50(_wb50, name="brief.txt", roh=b"Hans")
+    check(_r50.status_code == 400
+          and (_r50.get_json() or {}).get("fehler_schluessel") == "dokument_format",
+          f"Text als Dokument angenommen: {_r50.status_code}")
+if len(failures) == _n50:
+    print("   OK   Wert in keinem Strom mehr, Platzhalter auf jeder Seite, Angaben/Lesezeichen/Notiz/Link/Anhang weg")
+
+print("\n51. Gescannte Seite: Texterkennung beim Lesen, Balken im Bild beim Schwaerzen")
+# Seit 3.0.0. Seite 1 ist ein Bild des Briefs (keine Textebene), darueber
+# eine verschobene unsichtbare Textebene wie von einem Scanner; Seite 2 ist
+# digital. Lesen liefert den erkannten Text und meldet die Seite; das
+# Schwaerzen leert die Bildpunkte unter den Werten, nimmt die unsichtbare
+# Ebene ganz weg, und eine neue Texterkennung des fertigen PDF findet keinen
+# Wert mehr. Ohne Sprachdaten wird nichts geschwaerzt, sondern abgewiesen.
+_n51 = len(failures)
+if _pm50 is not None:
+    from core.dokumente import ocr as _ocr51
+    from core.dokumente import pdf_maske as _pdfm51
+    _q51 = _pm50.open()
+    _s51 = _q51.new_page()
+    for _i51, _z51 in enumerate(("Sehr geehrter Herr Hans Muster", "Mail hans.muster@beispiel.ch, "
+                                 "AHV 756.9217.0769.85.", "Freundliche Gruesse aus Bern")):
+        _s51.insert_text((72, 90 + 20 * _i51), _z51, fontsize=12, fontname="tiro")
+    _bild51 = _s51.get_pixmap(dpi=200, colorspace=_pm50.csGRAY).tobytes("png")
+    _d51 = _pm50.open()
+    _p51 = _d51.new_page()
+    _p51.insert_image(_p51.rect, stream=_bild51)
+    _p51.insert_text((90, 400), "Hans Muster 756.9217.0769.85", render_mode=3)
+    _d51.new_page().insert_text((72, 72), "Digital: Hans Muster, Bern")
+    _ROH51 = _d51.tobytes()
+    _r51 = c.post("/api/lesen", data={"datei": (io.BytesIO(_ROH51), "scan.pdf")},
+                  content_type="multipart/form-data")
+    _l51 = _r51.get_json() or {}
+    _orig51 = _l51.get("original", "")
+    check(_ocr51.verfuegbar(), "Sprachdaten der Texterkennung fehlen oder sind veraendert")
+    check("hans.muster@beispiel.ch" in _orig51 and "756.9217.0769.85" in _orig51
+          and "Hans Muster" in _orig51, f"Scan nicht erkannt: {_orig51!r}")
+    check(any(h.get("schluessel") == "pdf_erkannt" for h in _l51.get("hinweise", [])),
+          f"Hinweis auf die Texterkennung fehlt: {_l51.get('hinweise')}")
+    _wb51 = {"[PERSON_1]": "Hans Muster", "[EMAIL_1]": "hans.muster@beispiel.ch",
+             "[AHV_1]": "756.9217.0769.85"}
+    _r51 = _pdf50(_wb51, name="scan.pdf", roh=_ROH51)
+    check(_r51.status_code == 200, f"Scan nicht geschwaerzt: {_r51.status_code} "
+                                   f"{_r51.get_json(silent=True)}")
+    if _r51.status_code == 200:
+        _alles51 = _stroeme50(_r51.data)
+        for _w51 in ("Muster", "beispiel.ch", "756.9217"):
+            check(_w51 not in _alles51, f"{_w51} steht noch in der Datei (Textebene?)")
+        with _pm50.open(stream=_r51.data, filetype="pdf") as _x51:
+            _e51 = _x51[0]
+            _neu51 = _e51.get_text(textpage=_ocr51.textseite(_e51))
+            _dig51 = _x51[1].get_text()
+            # Das Bild allein, ohne die Balken darueber: ein schwarzer Kasten
+            # ueber stehen gebliebenen Bildpunkten ist das klassische Leck.
+            for _bx51 in _e51.get_images(full=True):
+                _pix51 = _pm50.Pixmap(_x51, _bx51[0])
+                _y51, _, _bt51, _ = _ocr51.bild_lesen(_pix51.tobytes("png"), "png")
+                _y51.close()
+                for _w51 in ("Muster", "beispiel", "756.9217"):
+                    check(_w51 not in _bt51, f"{_w51} steht noch in den Bildpunkten: {_bt51!r}")
+        for _w51 in ("Muster", "beispiel", "756.9217"):
+            check(_w51 not in _neu51, f"{_w51} ist im geschwaerzten Bild noch lesbar: {_neu51!r}")
+        check("Bern" in _neu51 and "geehrter" in _neu51 and "[AHV_1]" in _alles51,
+              f"Nachbartext oder Platzhalter fehlt: {_neu51!r}")
+        check("Digital:" in _dig51 and "Bern" in _dig51 and "Muster" not in _dig51,
+              f"digitale Seite falsch geschwaerzt: {_dig51!r}")
+    # Eine Stelle, die nicht zum Text passt (eine andere Texterkennung als
+    # beim Lesen), bricht ab, statt daneben zu schwaerzen.
+    try:
+        _pdfm51.schwaerzen(_ROH51, [(0, 4, "[X_1]", "Nein")])
+        check(False, "eine Stelle mit falschem Wert wurde geschwaerzt")
+    except (Exception, SystemExit) as _e51x:  # noqa: BLE001
+        check(getattr(_e51x, "schluessel", None) == "pdf_karte", f"falscher Abbruch: {_e51x!r}")
+    # Ohne Sprachdaten: abgewiesen, nicht geschwaerzt.
+    _alt51 = _ocr51.ORDNER
+    try:
+        _ocr51.ORDNER = _alt51 / "fehlt"
+        _ocr51.verfuegbar.cache_clear()
+        _pdfm51.schwaerzen(_ROH51, [])
+        check(False, "ohne Sprachdaten wurde ein Scan geschwaerzt")
+    except (Exception, SystemExit) as _e51x:  # noqa: BLE001
+        check(getattr(_e51x, "schluessel", None) == "pdf_scan_nicht",
+              f"ohne Sprachdaten falscher Abbruch: {_e51x!r}")
+    finally:
+        _ocr51.ORDNER = _alt51
+        _ocr51.verfuegbar.cache_clear()
+if len(failures) == _n51:
+    print("   OK   Scan gelesen und gemeldet, Bildpunkte und unsichtbare Ebene weg, Nachlese leer")
+
+print("\n52. Bilder in Word: Text erkannt, im Bild geschwaerzt, Bild ohne Wert unberuehrt")
+# Seit 3.0.0. Die AHV-Nummer steht NUR im Bild: sie muss trotzdem ins
+# Woerterbuch, und im fertigen Bild darf die Texterkennung sie nicht mehr
+# finden. Ein Bild ohne Text bleibt Byte fuer Byte; es wird gemeldet.
+_n52 = len(failures)
+if _pm50 is not None:
+    _q52 = _pm50.open()
+    _s52 = _q52.new_page(width=420, height=110)
+    _s52.insert_text((20, 40), "Ausweis von Hans Muster", fontsize=14)
+    _s52.insert_text((20, 72), "AHV 756.9217.0769.85", fontsize=14)
+    _bild52 = _s52.get_pixmap(dpi=150).tobytes("png")
+    _leer52 = _pm50.Pixmap(_pm50.csRGB, _pm50.IRect(0, 0, 60, 40), False)
+    _leer52.clear_with(255)
+    _leer52 = _leer52.tobytes("png")
+    _b52 = io.BytesIO()
+    with _zf49.ZipFile(_b52, "w", _zf49.ZIP_DEFLATED) as _z:
+        _z.writestr("word/document.xml", _DOC49.replace("Postfach, 3011 Bern", "siehe Bild"))
+        _z.writestr("word/media/image1.png", _bild52)
+        _z.writestr("word/media/image2.png", _leer52)
+    _ROH52 = _b52.getvalue()
+    _r52 = c.post("/api/anonymisieren", data={"datei": (io.BytesIO(_ROH52), "brief.docx"),
+                                              "als": "docx"},
+                  content_type="multipart/form-data")
+    _a52 = _r52.get_json() or {}
+    _wb52 = _a52.get("woerterbuch", {})
+    check(_r52.status_code == 200 and "756.9217.0769.85" in _wb52.values(),
+          f"AHV aus dem Bild nicht im Woerterbuch: {_r52.status_code} {_wb52}")
+    check("Ausweis" not in _a52.get("original", ""),
+          "der Bildtext steht im Koerper statt dahinter")
+    check(any("t_fotos" in (h.get("werte") or {}).get("teile", [])
+              for h in _a52.get("hinweise", [])),
+          f"das Bild ohne Text wird nicht gemeldet: {_a52.get('hinweise')}")
+    _r52 = c.post("/api/dokument", data={"datei": (io.BytesIO(_ROH52), "brief.docx"),
+                                         "woerterbuch": _json49.dumps(_wb52)},
+                  content_type="multipart/form-data")
+    check(_r52.status_code == 200, f"/api/dokument mit Bild: {_r52.status_code} "
+                                   f"{_r52.get_json(silent=True)}")
+    if _r52.status_code == 200:
+        _z52 = _zf49.ZipFile(io.BytesIO(_r52.data))
+        _neu52 = _z52.read("word/media/image1.png")
+        check(_neu52 != _bild52 and _neu52.startswith(b"\x89PNG"),
+              "das Bild mit Wert ist unveraendert oder kein PNG mehr")
+        check(_pm50.Pixmap(_neu52).width == _pm50.Pixmap(_bild52).width,
+              "das geschwaerzte Bild hat eine andere Groesse")
+        _x52, _, _t52, _ = _ocr51.bild_lesen(_neu52, "png")
+        _x52.close()
+        check("756.9217" not in _t52 and "Ausweis" in _t52,
+              f"AHV im Bild noch lesbar oder Nachbartext weg: {_t52!r}")
+        check(_z52.read("word/media/image2.png") == _leer52,
+              "ein Bild ohne Wert wurde veraendert")
+if len(failures) == _n52:
+    print("   OK   Wert nur im Bild im Woerterbuch, im Bild geschwaerzt, leeres Bild unberuehrt")
+
+print("\n53. Bild auf einer Textseite im PDF: gelesen, gemeldet, im Bild geschwaerzt")
+# Seit 3.0.0. Ein Brief mit Text und einem eingefuegten Ausweis. Die AHV-Nummer
+# steht nur im Bild: sie muss in den Lesetext (hinter den Text der Seite),
+# und nach dem Schwaerzen darf sie weder im Bild allein noch auf der
+# gerenderten Seite stehen. Der Text der Seite bleibt Text.
+_n53 = len(failures)
+if _pm50 is not None:
+    _q53 = _pm50.open()
+    _s53 = _q53.new_page(width=300, height=80)
+    _s53.insert_text((10, 30), "Ausweis Hans Muster", fontsize=14)
+    _s53.insert_text((10, 60), "AHV 756.9217.0769.85", fontsize=14)
+    _d53 = _pm50.open()
+    _p53 = _d53.new_page()
+    _p53.insert_text((72, 72), "Sehr geehrte Frau Keller, anbei der Ausweis.")
+    _p53.insert_image(_pm50.Rect(72, 100, 372, 180),
+                      stream=_s53.get_pixmap(dpi=200).tobytes("png"))
+    _p53.insert_text((72, 220), "Freundliche Gruesse aus Bern")
+    _ROH53 = _d53.tobytes()
+    _l53 = c.post("/api/lesen", data={"datei": (io.BytesIO(_ROH53), "brief.pdf")},
+                  content_type="multipart/form-data").get_json() or {}
+    _o53 = _l53.get("original", "")
+    check("756.9217.0769.85" in _o53 and _o53.startswith("Sehr geehrte"),
+          f"Bildtext nicht hinter dem Seitentext: {_o53!r}")
+    check(any(h.get("schluessel") == "pdf_bildtext" for h in _l53.get("hinweise", [])),
+          f"Hinweis auf gelesene Bilder fehlt: {_l53.get('hinweise')}")
+    _r53 = _pdf50({"[AHV_1]": "756.9217.0769.85", "[PERSON_1]": "Hans Muster"},
+                  name="brief.pdf", roh=_ROH53)
+    check(_r53.status_code == 200, f"Bild auf Textseite nicht geschwaerzt: "
+                                   f"{_r53.status_code} {_r53.get_json(silent=True)}")
+    if _r53.status_code == 200:
+        with _pm50.open(stream=_r53.data, filetype="pdf") as _x53:
+            _e53 = _x53[0]
+            _t53 = _e53.get_text()
+            _g53 = _e53.get_text(textpage=_ocr51.textseite(_e53))
+            _b53 = ""
+            for _bx53 in _e53.get_images(full=True):
+                _y53, _, _bt53, _ = _ocr51.bild_lesen(
+                    _pm50.Pixmap(_x53, _bx53[0]).tobytes("png"), "png")
+                _y53.close()
+                _b53 += _bt53
+        for _w53 in ("756.9217", "Muster"):
+            check(_w53 not in _g53 and _w53 not in _b53,
+                  f"{_w53} im Bild noch lesbar: {_g53!r} / {_b53!r}")
+        check("Sehr geehrte Frau Keller" in _t53 and "Bern" in _t53 and "Ausweis" in _b53,
+              f"Seitentext oder Nachbarwort im Bild beschaedigt: {_t53!r} / {_b53!r}")
+if len(failures) == _n53:
+    print("   OK   Bildtext gelesen und gemeldet, im Bild geschwaerzt, Seitentext unberuehrt")
+
+print("\n54. Bilddateien: gelesen, im Bild geschwaerzt, als Bild zurueck (FA-080)")
+# Seit 3.0.0. Ein PNG und ein JPEG mit Namen und AHV-Nummer. Zurueck kommt
+# dasselbe Format in derselben Groesse, der Wert ist auch fuer eine neue
+# Texterkennung weg, das Nachbarwort bleibt. Das JPEG traegt eine EXIF-Angabe
+# mit einem Namen: sie darf nicht mitkommen.
+_n54 = len(failures)
+if _pm50 is not None:
+    _q54 = _pm50.open()
+    _s54 = _q54.new_page(width=300, height=80)
+    _s54.insert_text((10, 30), "Ausweis Hans Muster", fontsize=14)
+    _s54.insert_text((10, 60), "AHV 756.9217.0769.85", fontsize=14)
+    _pix54 = _s54.get_pixmap(dpi=200)
+    _png54 = _pix54.tobytes("png")
+    _jpg54 = _pix54.tobytes("jpeg", jpg_quality=95)
+    # Ein APP1-Abschnitt (EXIF) gleich hinter SOI, mit einem Namen darin.
+    _exif54 = b"Exif\x00\x00Kamera von Hans Muster"
+    _jpg54 = (_jpg54[:2] + b"\xff\xe1" + (len(_exif54) + 2).to_bytes(2, "big")
+              + _exif54 + _jpg54[2:])
+    _wb54 = {"[AHV_1]": "756.9217.0769.85", "[PERSON_1]": "Hans Muster"}
+    for _name54, _roh54, _art54 in (("ausweis.png", _png54, "image/png"),
+                                    ("ausweis.jpeg", _jpg54, "image/jpeg")):
+        _l54 = c.post("/api/lesen", data={"datei": (io.BytesIO(_roh54), _name54)},
+                      content_type="multipart/form-data")
+        _j54 = _l54.get_json() or {}
+        check(_l54.status_code == 200 and "756.9217.0769.85" in _j54.get("original", ""),
+              f"{_name54} nicht gelesen: {_l54.status_code} {_j54!r}")
+        check(any(h.get("schluessel") == "bild_erkannt" for h in _j54.get("hinweise", [])),
+              f"{_name54}: Hinweis bild_erkannt fehlt: {_j54.get('hinweise')}")
+        _r54 = _pdf50(_wb54, name=_name54, roh=_roh54)
+        check(_r54.status_code == 200 and _r54.mimetype == _art54,
+              f"{_name54} nicht geschwaerzt: {_r54.status_code} {_r54.mimetype} "
+              f"{_r54.get_json(silent=True)}")
+        if _r54.status_code == 200:
+            _x54 = _pm50.Pixmap(_r54.data)
+            check((_x54.width, _x54.height) == (_pix54.width, _pix54.height),
+                  f"{_name54}: Groesse {_x54.width}x{_x54.height} statt "
+                  f"{_pix54.width}x{_pix54.height}")
+            _y54, _, _t54, _ = _ocr51.bild_lesen(_r54.data, _art54.split("/")[1])
+            _y54.close()
+            for _w54 in ("756.9217", "Muster"):
+                check(_w54 not in _t54, f"{_name54}: {_w54} im Bild noch lesbar: {_t54!r}")
+            check("Ausweis" in _t54, f"{_name54}: Nachbarwort beschaedigt: {_t54!r}")
+            check(b"Exif" not in _r54.data and b"Muster" not in _r54.data,
+                  f"{_name54}: Angaben der Datei kommen mit")
+    # Ein Bild ohne Text ist ein leerer Befund, keine Entwarnung.
+    _leer54 = _pm50.Pixmap(_pm50.csRGB, _pm50.IRect(0, 0, 200, 100), False)
+    _leer54.clear_with(255)
+    _l54 = c.post("/api/lesen", data={"datei": (io.BytesIO(_leer54.tobytes("png")),
+                                                "foto.png")},
+                  content_type="multipart/form-data")
+    check(_l54.status_code == 400 and "bild_ohne_text" in _l54.get_data(as_text=True),
+          f"Bild ohne Text nicht als leerer Befund gemeldet: {_l54.status_code} "
+          f"{_l54.get_data(as_text=True)[:200]}")
+    # WebP oeffnet PyMuPDF nicht: abweisen mit Ausweg, nicht als Binaerdatei.
+    _l54 = c.post("/api/lesen", data={"datei": (io.BytesIO(b"RIFF\x00\x00\x00\x00WEBP"),
+                                                "foto.webp")},
+                  content_type="multipart/form-data")
+    check(_l54.status_code == 400 and "bild_format" in _l54.get_data(as_text=True),
+          f"WebP nicht mit bild_format abgewiesen: {_l54.status_code} "
+          f"{_l54.get_data(as_text=True)[:200]}")
+if len(failures) == _n54:
+    print("   OK   PNG und JPEG gelesen, im Bild geschwaerzt, gleiche Groesse, ohne EXIF; "
+          "leeres Bild und WebP abgewiesen")
+
+print("\n55. PowerPoint, Excel, OpenDocument maskiert als Datei (FA-081)")
+# Seit 3.0.0. Ueber den Dienst und den Leseprozess: dieselbe Datei kommt als
+# .pptx zurueck, der Wert ist in keinem Teil mehr, das Nachbarwort bleibt.
+_n55 = len(failures)
+_P55 = "http://schemas.openxmlformats.org/presentationml/2006/main"
+_A55 = "http://schemas.openxmlformats.org/drawingml/2006/main"
+_R55 = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+_PR55 = "http://schemas.openxmlformats.org/package/2006/relationships"
+_b55 = io.BytesIO()
+with _zf_api.ZipFile(_b55, "w") as _z55:
+    _z55.writestr("_rels/.rels", f'<Relationships xmlns="{_PR55}"><Relationship Id="r1" '
+                  f'Type="{_R55}/officeDocument" Target="ppt/presentation.xml"/></Relationships>')
+    _z55.writestr("ppt/presentation.xml", f'<p:presentation xmlns:p="{_P55}" xmlns:r="{_R55}">'
+                  '<p:sldIdLst><p:sldId id="256" r:id="r2"/></p:sldIdLst></p:presentation>')
+    _z55.writestr("ppt/_rels/presentation.xml.rels", f'<Relationships xmlns="{_PR55}">'
+                  f'<Relationship Id="r2" Type="{_R55}/slide" Target="slides/slide1.xml"/>'
+                  '</Relationships>')
+    _z55.writestr("ppt/slides/slide1.xml", f'<p:sld xmlns:p="{_P55}" xmlns:a="{_A55}">'
+                  '<p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>Projekt mit Hans Muster'
+                  '</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>')
+_r55 = c.post("/api/dokument", data={"datei": (io.BytesIO(_b55.getvalue()), "folien.pptx"),
+                                     "woerterbuch": _json49.dumps({"[PERSON_1]": "Hans Muster"})},
+              content_type="multipart/form-data")
+check(_r55.status_code == 200 and _r55.mimetype.endswith("presentationml.presentation"),
+      f"PowerPoint nicht maskiert: {_r55.status_code} {_r55.get_json(silent=True)}")
+if _r55.status_code == 200:
+    _f55 = _zf_api.ZipFile(io.BytesIO(_r55.data)).read("ppt/slides/slide1.xml").decode()
+    check("Projekt mit </a:t>" in _f55 and "<a:highlight><a:srgbClr val=\"000000\"/>"
+          "</a:highlight></a:rPr><a:t>[PERSON_1]</a:t>" in _f55 and "Muster" not in _f55,
+          f"Folie nicht maskiert: {_f55}")
+# Excel und OpenDocument ueber denselben Weg (Endung und Dateityp).
+_xb55 = io.BytesIO()
+_S55 = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+with _zf_api.ZipFile(_xb55, "w") as _z55:
+    _z55.writestr("_rels/.rels", f'<Relationships xmlns="{_PR55}"><Relationship Id="r1" '
+                  f'Type="{_R55}/officeDocument" Target="xl/workbook.xml"/></Relationships>')
+    _z55.writestr("xl/workbook.xml", f'<workbook xmlns="{_S55}" xmlns:r="{_R55}"><sheets>'
+                  '<sheet name="Blatt" sheetId="1" r:id="r2"/></sheets></workbook>')
+    _z55.writestr("xl/_rels/workbook.xml.rels", f'<Relationships xmlns="{_PR55}">'
+                  f'<Relationship Id="r2" Type="{_R55}/worksheet" '
+                  'Target="worksheets/sheet1.xml"/></Relationships>')
+    _z55.writestr("xl/worksheets/sheet1.xml", f'<worksheet xmlns="{_S55}"><sheetData><row r="1">'
+                  '<c r="A1" t="inlineStr"><is><t>Hans Muster</t></is></c>'
+                  '<c r="B1"><v>791234567</v></c></row></sheetData></worksheet>')
+_ob55 = io.BytesIO()
+with _zf_api.ZipFile(_ob55, "w") as _z55:
+    _z55.writestr("mimetype", "application/vnd.oasis.opendocument.text")
+    _z55.writestr("content.xml", '<office:document-content xmlns:office="urn:oasis:names:tc:'
+                  'opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:'
+                  'xmlns:text:1.0"><office:body><office:text><text:p>Brief an Hans Muster'
+                  '</text:p></office:text></office:body></office:document-content>')
+for _e55, _b55x, _teil55, _mime55 in (
+        (".xlsx", _xb55, "xl/worksheets/sheet1.xml", "spreadsheetml.sheet"),
+        (".odt", _ob55, "content.xml", "opendocument.text")):
+    _r55 = c.post("/api/dokument", data={
+        "datei": (io.BytesIO(_b55x.getvalue()), "datei" + _e55),
+        "woerterbuch": _json49.dumps({"[PERSON_1]": "Hans Muster", "[TEL_1]": "791234567"})},
+        content_type="multipart/form-data")
+    check(_r55.status_code == 200 and _r55.mimetype.endswith(_mime55),
+          f"{_e55} nicht maskiert: {_r55.status_code} {_r55.get_json(silent=True)}")
+    if _r55.status_code == 200:
+        _f55 = _zf_api.ZipFile(io.BytesIO(_r55.data)).read(_teil55).decode()
+        check("[PERSON_1]" in _f55 and "Muster" not in _f55 and "791234567" not in _f55,
+              f"{_e55}: nicht maskiert: {_f55}")
+if len(failures) == _n55:
+    print("   OK   .pptx, .xlsx, .odt zurueck, Wert ersetzt, Nachbarwort bleibt")
+
+print("\n56. Ohne Tags: Word mit Block, PDF mit leerem Balken, `tags` nur 0 oder 1")
+# Seit 3.0.0 (Haekchen «Tags» in 02). Ueber den Leseprozess, der den Schalter
+# aus der Kopfzeile setzt: ohne Tags steht kein Platzhalter in der Datei.
+_n56 = len(failures)
+_PH56 = re.compile(r"\[[A-Z0-9_]+_\d+[a-z]*\]")
+_BLOCK56 = "\u2588" * 6
+_r56 = c.post("/api/dokument", data={"datei": (io.BytesIO(_ROH49), "brief.docx"),
+                                     "woerterbuch": _json49.dumps(_wb49), "tags": "0"},
+              content_type="multipart/form-data")
+check(_r56.status_code == 200, f"Word ohne Tags: {_r56.status_code} {_r56.get_json(silent=True)}")
+if _r56.status_code == 200:
+    _z56 = _zf49.ZipFile(io.BytesIO(_r56.data))
+    _a56 = "".join(_z56.read(n).decode() for n in _z56.namelist())
+    _d56 = _z56.read("word/document.xml").decode()
+    check(not _PH56.search(_a56), f"Word: Platzhalter lesbar: {_PH56.findall(_a56)[:3]}")
+    check('<w:color w:val="000000"/><w:highlight w:val="black"/></w:rPr>'
+          '<w:t xml:space="preserve">' + _BLOCK56 in _d56,
+          "Word: kein schwarzer Block auf Schwarz")
+    check("hans.muster@beispiel.ch" not in _a56 and "756.9217" not in _a56,
+          "Word: ein Wert steht noch in der Datei")
+if _pm50 is not None:
+    _r56 = c.post("/api/dokument", data={"datei": (io.BytesIO(_ROH50), "brief.pdf"),
+                                         "woerterbuch": _json49.dumps(_wb50), "tags": "0"},
+                  content_type="multipart/form-data")
+    check(_r56.status_code == 200, f"PDF ohne Tags: {_r56.status_code}")
+    if _r56.status_code == 200:
+        with _pm50.open(stream=_r56.data, filetype="pdf") as _p56:
+            _t56 = "".join(s.get_text() for s in _p56)
+        check(not _PH56.search(_t56) and "hans.muster" not in _t56,
+              f"PDF ohne Tags: Platzhalter oder Wert im Text: {_t56!r}")
+    # Mit Tags (Vorgabe) steht der Platzhalter weiss im Balken.
+    with _pm50.open(stream=_pdf50(_wb50).data, filetype="pdf") as _p56:
+        check(_PH56.search(_p56[0].get_text()) is not None,
+              "PDF mit Tags: kein Platzhalter im Balken")
+_r56 = c.post("/api/dokument", data={"datei": (io.BytesIO(_ROH49), "brief.docx"),
+                                     "woerterbuch": _json49.dumps(_wb49), "tags": "ja"},
+              content_type="multipart/form-data")
+check(_r56.status_code == 400 and (_r56.get_json() or {}).get("fehler_schluessel") == "feld_tags",
+      f"`tags=ja` angenommen: {_r56.status_code}")
+if len(failures) == _n56:
+    print("   OK   Word mit Block, PDF ohne Schrift im Balken, Vorgabe mit Tags, 400 bei Unsinn")
+
+print("\n57. Gegenpruefung 12.12.2026: Nebenstellen in Word, PDF gedreht, umbrochen, am Rand")
+# G3 und Qwen 1a-2: Formularfeld, Inhaltssteuerelement, Vorlage, eigene
+# Eigenschaft, eigener customXml-Teil, Alternativtext. G1: senkrechter Text.
+# G2: Name ueber einen Zeilenumbruch. Qwen 1a-1: Text ausserhalb der Seite.
+_n57 = len(failures)
+_W57 = "Lukas Brülhart"
+_wb57 = {"[FULLNAME_1]": _W57, "[PHONE_1]": "079 412 88 31"}
+_D57 = (f'<w:document {_NS49} xmlns:wp="urn:wp"><w:body>'
+        f'<w:p><w:r><w:t>Brief an {_W57}.</w:t></w:r></w:p>'
+        '<w:p><w:r><w:fldChar w:fldCharType="begin"><w:ffData><w:name w:val="Kunde"/>'
+        f'<w:textInput><w:default w:val="{_W57}"/></w:textInput></w:ffData></w:fldChar></w:r></w:p>'
+        f'<w:sdt><w:sdtPr><w:alias w:val="Kunde {_W57}"/><w:tag w:val="079 412 88 31"/></w:sdtPr>'
+        '<w:sdtContent><w:p><w:r><w:t>Inhalt</w:t></w:r></w:p></w:sdtContent></w:sdt>'
+        f'<w:p><w:r><wp:docPr id="1" name="Bild" altTxt="{_W57}"/></w:r></w:p>'
+        '<w:p><w:r><w:t>Unterschrift: Lukas</w:t></w:r></w:p><w:p><w:r><w:t>Brülhart</w:t>'
+        '</w:r></w:p><w:sectPr/></w:body></w:document>')
+_b57 = io.BytesIO()
+with _zf49.ZipFile(_b57, "w") as _z:
+    _z.writestr("word/document.xml", _D57)
+    _z.writestr("docProps/app.xml", f'<Properties xmlns="urn:a"><Template>Vorlage {_W57}.dotx'
+                '</Template><AppVersion>16.0000</AppVersion></Properties>')
+    _z.writestr("docProps/custom.xml", f'<Properties xmlns="urn:c"><property pid="2" '
+                f'name="Kunde {_W57}"><v>x</v></property></Properties>')
+    _z.writestr("customXml/extraData.xml", f"<kunde>{_W57}</kunde>")
+_r57 = c.post("/api/dokument", data={"datei": (io.BytesIO(_b57.getvalue()), "brief.docx"),
+                                     "woerterbuch": _json49.dumps(_wb57)},
+              content_type="multipart/form-data")
+check(_r57.status_code == 200, f"Word mit Nebenstellen: {_r57.status_code} {_r57.get_json(silent=True)}")
+if _r57.status_code == 200:
+    _z57 = _zf49.ZipFile(io.BytesIO(_r57.data))
+    _a57 = {n: _z57.read(n).decode() for n in _z57.namelist()}
+    _rest57 = [n for n, t in _a57.items() if "Brülhart" in t or "412 88" in t]
+    check(not _rest57, f"Word: Wert in {_rest57}")
+    check('w:tag w:val="[PHONE_1]"' in _a57["word/document.xml"],
+          "Word: Inhaltssteuerelement nicht ersetzt")
+if _pm50 is not None:
+    def _pdf57(seite_bauen):
+        d = _pm50.open()
+        seite_bauen(d.new_page())
+        r = c.post("/api/dokument", data={"datei": (io.BytesIO(d.tobytes()), "x.pdf"),
+                                          "woerterbuch": _json49.dumps(_wb57)},
+                   content_type="multipart/form-data")
+        if r.status_code != 200:
+            return f"HTTP {r.status_code}"
+        with _pm50.open(stream=r.data, filetype="pdf") as p:
+            return "".join(s.get_text(clip=_pm50.INFINITE_RECT()) for s in p)
+    _g1 = _pdf57(lambda s: s.insert_text((300, 500), "Randvermerk: Lukas Brülhart 079 412 88 31",
+                                         rotate=90))
+    _g1rest = re.sub(r"\[[A-Z_0-9]+\]|Randvermerk:", "", _g1)
+    check(not any(ch.isalnum() for ch in _g1rest),
+          f"PDF senkrecht: Rest des Werts stehen geblieben: {_g1!r}")
+    _g2 = _pdf57(lambda s: (s.insert_text((72, 72), "Unterschrift: Lukas"),
+                            s.insert_text((72, 90), "Brülhart")))
+    check("Lukas" not in _g2 and "Brülhart" not in _g2,
+          f"PDF: Name ueber den Zeilenumbruch stehen geblieben: {_g2!r}")
+    # Ab x=540 reicht die Zeile ueber den Rand (595): gelesen wird nur der
+    # Anfang, der Rest stand unsichtbar in der Datei.
+    _q1 = _pdf57(lambda s: (s.insert_text((72, 72), "Zeile auf der Seite."),
+                            s.insert_text((540, 100), "Herr Lukas Brülhart, 17.03.1974")))
+    check("1974" not in _q1 and "lhart" not in _q1 and "Zeile auf der Seite." in _q1,
+          f"PDF: Text ausserhalb der Seite steht noch in der Datei: {_q1!r}")
+if len(failures) == _n57:
+    print("   OK   Word ohne Wert in Nebenstellen; PDF senkrecht, umbrochen, am Rand sauber")
+
+print("\n58. Der Name der Datei, die zurueckgeht: wie die abgelegte, mit Endung (seit 3.0.0)")
+# Entscheid 13.12.2026: der Name bleibt genau wie er ist, dazu
+# `_masc_and_tags` oder `_black_no_tags`. Maskiert («ORG_DATE_tags») half er
+# niemandem.
+_n58 = len(failures)
+
+
+def _name58(name, tags):
+    r = c.post("/api/dokument", data={"datei": (io.BytesIO(_ROH49), name),
+                                      "woerterbuch": _json49.dumps({}), "tags": tags},
+               content_type="multipart/form-data")
+    check(r.status_code == 200, f"/api/dokument {name}: {r.status_code}")
+    kopf = r.headers.get("Content-Disposition", "")
+    m = re.search(r"filename\*=UTF-8''([^;]+)", kopf) or re.search(r'filename="?([^";]+)', kopf)
+    from urllib.parse import unquote
+    return unquote(m.group(1)) if m else ""
+
+
+_k58 = _name58("Kündigung Hans Muster.docx", "1")
+check(_k58 == "Kündigung Hans Muster_masc_and_tags.docx", f"mit Tags: {_k58!r}")
+_s58 = _name58("Kündigung Hans Muster.docx", "0")
+check(_s58 == "Kündigung Hans Muster_black_no_tags.docx", f"geschwaerzt: {_s58!r}")
+if len(failures) == _n58:
+    print("   OK   Originalname, _masc_and_tags und _black_no_tags")
+
+print("\n59. Fehler melden nur auf der Teststufe mit Meldefach (seit 3.0.0-test.24)")
+# Die Ausnahme von «Nichts wird geschrieben» ist doppelt eng: `-test` in der
+# Fassung UND ein Meldefach aus dem Betrieb. Fehlt eines, ist es ein 404
+# wie `/api/senden`, und /api/zustand bietet das Formular nicht an.
+_n59 = len(failures)
+import json as _json59
+import os as _os59
+from app import dienst_meldung as _dm
+_PNG59 = b"\x89PNG\r\n\x1a\n" + b"\x00" * 40
+
+
+def _melde59(cl, **felder):
+    daten = {"text": felder.get("text", "Knopf steht schief"),
+             "protokoll": felder.get("protokoll", _json59.dumps({"eintraege": []}))}
+    if "bild" in felder:
+        daten["bild"] = felder["bild"]
+    if "datei" in felder:
+        daten["datei"] = felder["datei"]
+    return cl.post("/api/meldung", data=daten, content_type="multipart/form-data")
+
+
+_alt59 = _os59.environ.pop("MASCHERA_MELDUNGEN", None)
+with tempfile.TemporaryDirectory() as _fach59:
+    # Ohne Meldefach: 404, auch auf einer Teststufe.
+    r = _melde59(c)
+    check(r.status_code == 404, f"ohne Meldefach: {r.status_code}")
+    check(c.get("/api/zustand").get_json().get("meldungen") is False,
+          "zustand meldet ein Formular ohne Meldefach")
+    _os59.environ["MASCHERA_MELDUNGEN"] = _fach59
+    # Mit Meldefach, aber Fassung ohne «-test»: 404.
+    _ta = _dm.fach("9.9.9")
+    check(_ta is None, "eine Release-Fassung nimmt Meldungen an")
+    check(_dm.fach("9.9.9-test.1") is not None, "Teststufe mit Fach nimmt nichts an")
+    _app59 = __import__("flask").Flask("probe59")
+    _dm.registriere(_app59, z, "9.9.9")
+    check(_app59.test_client().post("/api/meldung", data={"text": "x"}).status_code == 404,
+          "Release-Fassung: /api/meldung ist nicht 404")
+    _app59t = __import__("flask").Flask("probe59t")
+    _dm.registriere(_app59t, z, "9.9.9-test.1")
+    _ct = _app59t.test_client()
+    # Ein Bild, das keines ist, wird abgewiesen, und nichts liegt danach.
+    r = _melde59(_ct, bild=[(io.BytesIO(b"<svg></svg>"), "a.png")])
+    check(r.status_code == 400 and r.get_json().get("fehler_schluessel") == "meldung_bildart",
+          f"Nichtbild: {r.status_code} {r.get_json()}")
+    check(not any(Path(_fach59).iterdir()), "nach Abweisung liegt etwas im Fach")
+    r = _melde59(_ct, text=" ", protokoll="[]")
+    check(r.status_code == 400 and r.get_json().get("fehler_schluessel") == "meldung_leer",
+          f"leere Meldung: {r.status_code}")
+    r = _melde59(_ct, protokoll="{kein json")
+    check(r.status_code == 400, f"kaputtes Protokoll: {r.status_code}")
+    # Gueltig: Text, zwei Bilder, Protokoll.
+    r = _melde59(_ct, bild=[(io.BytesIO(_PNG59), "eins.png"),
+                            (io.BytesIO(b"\xff\xd8\xff\xe0" + b"\x00" * 20), "zwei.jpg")])
+    check(r.status_code == 200 and r.get_json().get("bilder") == 2,
+          f"gueltige Meldung: {r.status_code} {r.get_data(as_text=True)[:200]}")
+    _ordner59 = [p for p in Path(_fach59).iterdir()]
+    check(len(_ordner59) == 1, f"{len(_ordner59)} Ordner im Fach statt einem")
+    if _ordner59:
+        _namen59 = sorted(p.name for p in _ordner59[0].iterdir())
+        check(_namen59 == ["bild-01.png", "bild-02.jpg", "protokoll.json", "text.md"],
+              f"Inhalt der Meldung: {_namen59}")
+        _pr59 = _json59.loads((_ordner59[0] / "protokoll.json").read_text())
+        check(_pr59.get("fassung") == "9.9.9-test.1" and "oberflaeche" in _pr59,
+              "Protokoll ohne Fassung oder Oberflaeche")
+        # Der Dateiname des Bildes geht NICHT mit: er kann einen Namen tragen.
+        check("eins" not in (_ordner59[0] / "protokoll.json").read_text(),
+              "der Bildname steht in der Meldung")
+    # Testdateien (seit 3.0.0-test.26, Meldung 15.12.2026): beliebige Art,
+    # unter eigener Nummer, ohne Pfadteil und ohne Punkt am Anfang.
+    r = _melde59(_ct, text="", datei=[(io.BytesIO(b"PK\x03\x04 pptx"), "../../Vorlage 1.pptx"),
+                                      (io.BytesIO(b"hallo"), ".versteckt"),
+                                      (io.BytesIO(b"x"), "")])
+    check(r.status_code == 200 and r.get_json().get("dateien") == 3,
+          f"Meldung nur mit Dateien: {r.status_code} {r.get_data(as_text=True)[:200]}")
+    _neu59 = [p for p in Path(_fach59).iterdir() if p not in _ordner59]
+    check(len(_neu59) == 1, f"{len(_neu59)} neue Ordner statt einem")
+    if _neu59:
+        _d59 = sorted(p.name for p in _neu59[0].iterdir())
+        check(_d59 == ["datei-01-Vorlage_1.pptx", "datei-02-versteckt", "datei-03-ohne-name",
+                       "protokoll.json", "text.md"], f"Testdateien im Fach: {_d59}")
+        check((_neu59[0] / "datei-01-Vorlage_1.pptx").read_bytes() == b"PK\x03\x04 pptx",
+              "Testdatei veraendert abgelegt")
+    r = _melde59(_ct, datei=[(io.BytesIO(b"x"), f"{i}.txt")
+                             for i in range(_dm.DATEIEN_HOECHSTENS + 1)])
+    check(r.status_code == 400 and r.get_json().get("fehler_schluessel") == "meldung_dateien",
+          f"zu viele Dateien: {r.status_code}")
+    # Zu viele Bilder.
+    r = _melde59(_ct, bild=[(io.BytesIO(_PNG59), f"{i}.png")
+                            for i in range(_dm.BILDER_HOECHSTENS + 1)])
+    check(r.status_code == 400 and r.get_json().get("fehler_schluessel") == "meldung_bilder",
+          f"zu viele Bilder: {r.status_code}")
+    _os59.environ.pop("MASCHERA_MELDUNGEN", None)
+if _alt59 is not None:
+    _os59.environ["MASCHERA_MELDUNGEN"] = _alt59
+if len(failures) == _n59:
+    print("   OK   404 ohne Fach oder als Release, Bilder geprueft, Testdateien, Meldung abgelegt")
+
+print("\n60. Bleibt ein Wert stehen, kommt die Datei trotzdem, mit Warnung (seit 3.0.0-test.26)")
+# Entscheid 15.12.2026: «Nichts tun und nichts liefern ist keine Option.»
+# Die Datei geht hinaus; `X-Maschera-Rest` nennt Platzhalter und Teil, nie
+# den Wert. Ein Wert in einem Attribut, das kein Maskierer kennt, bleibt
+# stehen und ist genau so ein Fall.
+_n60 = len(failures)
+_b60 = io.BytesIO()
+with _zf49.ZipFile(_b60, "w") as _z:
+    _z.writestr("word/document.xml", _D57)
+    # Ein Teil ausserhalb von `word/`, den kein Maskierer kennt.
+    _z.writestr("fremd/notiz.xml", f"<notiz>Rueckruf {_W57}</notiz>")
+for _tags60 in ("1", "0"):
+    _r60 = c.post("/api/dokument", data={"datei": (io.BytesIO(_b60.getvalue()), "brief.docx"),
+                                         "woerterbuch": _json49.dumps(_wb57), "tags": _tags60},
+                  content_type="multipart/form-data")
+    check(_r60.status_code == 200, f"Rest haelt die Datei zurueck: {_r60.status_code} "
+                                   f"{_r60.get_json(silent=True)}")
+    _k60 = _r60.headers.get("X-Maschera-Rest", "")
+    check(_k60.isascii() and _W57 not in _k60 and "Br" not in _k60, f"Kopf traegt den Wert: {_k60}")
+    _l60 = _json49.loads(_k60 or "[]")
+    check(any(e.get("schluessel") == "docx_nachlese"
+              and e.get("werte", {}).get("platzhalter") == "FULLNAME_1"
+              and e.get("werte", {}).get("teil") == "fremd/notiz.xml" for e in _l60),
+          f"Kopf nennt Platzhalter und Teil nicht: {_l60}")
+# Ohne Rest kein Kopf.
+_r60b = c.post("/api/dokument", data={"datei": (io.BytesIO(_b57.getvalue()), "brief.docx"),
+                                      "woerterbuch": _json49.dumps(_wb57)},
+               content_type="multipart/form-data")
+check("X-Maschera-Rest" not in _r60b.headers, "Kopf ohne Rest gesetzt")
+# Ausserhalb der Oberflaeche bricht die Nachlese weiter ab.
+from core.dokumente import docx_maske as _dm60
+try:
+    _dm60.gesamtnachlese(_b60.getvalue(), _wb57, "docx_nachlese")
+    check(False, "direkter Aufruf bricht nicht mehr ab")
+except SystemExit as _e60:
+    check(getattr(_e60, "schluessel", "") == "docx_nachlese", f"falscher Abbruch: {_e60}")
+if len(failures) == _n60:
+    print("   OK   Datei mit Kopf (Platzhalter, Teil), ohne Rest kein Kopf, direkt weiter Abbruch")
 
 print()
 if failures:

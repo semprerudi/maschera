@@ -7,6 +7,8 @@ Alle Elemente mit Kennung aus `app/static/index.html`, in der Reihenfolge der Da
 | Kennung | Element | Klassen |
 |---|---|---|
 | `ziehschleier` | `div` | ziehschleier |
+| `ablage-fern` | `div` | ablage-fern |
+| `ablage-fern-text` | `span` |  |
 | `startbild` | `div` | startbild |
 | `start-spruch` | `p` | spruch |
 | `start-lage` | `span` |  |
@@ -22,9 +24,14 @@ Alle Elemente mit Kennung aus `app/static/index.html`, in der Reihenfolge der Da
 | `knopf-einstellungen` | `button` | zahnrad |
 | `knopf-burger` | `button` | zahnrad |
 | `burgermenu` | `div` | burgermenu |
-| `schritte` | `nav` | schritte |
-| `knopf-neu` | `button` | tat haupt schritt-neu |
-| `neu-text` | `span` |  |
+| `schritte` | `nav` | schritte ansichtwahl |
+| `knopf-neu-oben` | `button` | tat neben neu-oben |
+| `neu-oben-text` | `span` |  |
+| `ansicht-maske` | `button` | schritt |
+| `ansicht-maske-text` | `span` |  |
+| `ansicht-ki` | `button` | schritt aussen |
+| `ansicht-ki-text` | `span` |  |
+| `ki-sperre` | `span` | schritt-tipp |
 | `raster` | `main` | raster |
 | `b01` | `div` | bereich |
 | `titel-01` | `span` | bereich-titel |
@@ -40,14 +47,19 @@ Alle Elemente mit Kennung aus `app/static/index.html`, in der Reihenfolge der Da
 | `vorgabe-hinweis` | `div` | vorgabe-hinweis |
 | `warnbereich` | `div` |  |
 | `fehler` | `div` |  |
+| `rumpf01` | `div` | rumpf |
 | `orig` | `textarea` |  |
 | `fuss-01` | `div` | fuss |
 | `knopf-leeren-orig` | `button` | imfeld loeschen |
 | `leeren-orig-text` | `span` |  |
 | `knopf-kopieren-orig` | `button` | imfeld kopieren |
 | `kopieren-orig-text` | `span` |  |
+| `unter01` | `div` | unterleiste |
 | `knopf-maskieren` | `button` | tat haupt weit |
 | `maskieren-text` | `span` |  |
+| `neuleiste` | `div` | neuleiste |
+| `knopf-neu` | `button` | tat neben |
+| `neu-text` | `span` |  |
 | `b05` | `div` | bereich fertig |
 | `titel-05` | `span` | bereich-titel |
 | `gut05` | `span` | gutzeile |
@@ -59,30 +71,35 @@ Alle Elemente mit Kennung aus `app/static/index.html`, in der Reihenfolge der Da
 | `leeren-final-text` | `span` |  |
 | `knopf-herunter-final` | `button` | imfeld |
 | `herunter-final-text` | `span` |  |
-| `knopf-final-kopieren` | `button` | tat haupt breit |
-| `final-kopieren-text` | `span` |  |
+| `unter05` | `div` | unterleiste |
 | `knopf-neu-unten` | `button` | tat haupt neu-unten |
 | `neu-unten-text` | `span` |  |
+| `knopf-final-kopieren` | `button` | tat haupt breit |
+| `final-kopieren-text` | `span` |  |
+| `reiter02` | `div` | reiter02 |
+| `reiter-text` | `button` | reiter |
+| `reiter-text-wort` | `span` |  |
+| `reiter-vok` | `button` | reiter |
+| `reiter-vok-wort` | `span` |  |
+| `reiter-vok-zahl` | `b` | reiter-zahl |
 | `b02` | `div` | bereich |
 | `titel-02` | `span` | bereich-titel |
+| `titel-02-gestapelt` | `span` | bereich-titel titel-gestapelt |
 | `zahl-02` | `span` | bereich-zahl |
 | `hinweise-info` | `button` | info-knopf |
 | `hinweise` | `div` |  |
-| `lauf` | `div` | lauf |
-| `lauf-fuellung` | `i` |  |
-| `lauf-wort` | `div` | lauf-wort |
 | `maskiert` | `div` |  |
 | `maskiert-feld` | `textarea` |  |
+| `fuss02` | `div` | fuss fuss-02 |
 | `knopf-bearbeiten` | `button` | imfeld bearbeiten |
 | `bearbeiten-text` | `span` |  |
 | `knopf-herunter-mask` | `button` | imfeld |
 | `herunter-mask-text` | `span` |  |
 | `knopf-kopieren` | `button` | imfeld kopieren |
 | `kopieren-text` | `span` |  |
-| `knopf-uebernahme` | `button` | tat haupt weit |
-| `uebernahme-text` | `span` |  |
 | `bvok` | `div` | bereich vokabular |
 | `titel-vokabular` | `span` | bereich-titel |
+| `titel-vok-gestapelt` | `span` | bereich-titel titel-gestapelt |
 | `meldung-vok` | `span` | kopfmeldung |
 | `vok-anwenden` | `span` | anwenden |
 | `vok-anwenden-text` | `span` |  |
@@ -90,13 +107,26 @@ Alle Elemente mit Kennung aus `app/static/index.html`, in der Reihenfolge der Da
 | `vok-suche` | `input` | vok-suche suchfeld suchweg |
 | `legende` | `div` | legende |
 | `vokabular-inhalt` | `div` |  |
+| `vokfuss` | `div` | vokabular-fuss |
 | `knopf-vok-herunter` | `button` | ghostknopf bleibt-hier |
 | `vok-herunter-text` | `span` |  |
 | `knopf-vok-hoch` | `button` | ghostknopf bleibt-hier |
 | `vok-hoch-text` | `span` |  |
 | `vok-datei` | `input` |  |
-| `knopf-uebernahme-vok` | `button` | tat haupt weit uebernahme-vok |
-| `uebernahme-vok-text` | `span` |  |
+| `weiterleiste` | `div` | weiterleiste |
+| `dokgruppe` | `div` | dokgruppe |
+| `knopf-herunter-dokument` | `button` | tat neben dokument |
+| `herunter-dokument-text` | `span` | langtext |
+| `herunter-dokument-kurz` | `span` | kurztext |
+| `knopf-dokumentmenu` | `button` | tat neben dokument pfeil |
+| `dokumentmenu` | `div` | dokumentmenu |
+| `knopf-dok-tags` | `button` | tat dokwahl |
+| `dok-tags-text` | `span` |  |
+| `knopf-dok-schwarz` | `button` | tat dokwahl |
+| `dok-schwarz-text` | `span` |  |
+| `knopf-uebernahme` | `button` | tat hinaus-weg |
+| `uebernahme-text` | `span` | langtext |
+| `uebernahme-kurz` | `span` | kurztext |
 | `b03` | `div` | bereich hinaus |
 | `titel-03` | `span` | bereich-titel |
 | `meldung-03` | `span` | kopfmeldung |
@@ -118,6 +148,7 @@ Alle Elemente mit Kennung aus `app/static/index.html`, in der Reihenfolge der Da
 | `titel-hinaus` | `span` | teil-titel |
 | `hinaus-unter` | `span` | teil-unter |
 | `hinaus` | `div` |  |
+| `unter03` | `div` | unterleiste |
 | `onlinewarnung` | `p` | onlinewarnung |
 | `onlinewarnung-text` | `span` |  |
 | `knopf-senden` | `button` | tat senden |
@@ -128,17 +159,29 @@ Alle Elemente mit Kennung aus `app/static/index.html`, in der Reihenfolge der Da
 | `titel-04` | `span` | bereich-titel |
 | `meldung-04` | `span` | kopfmeldung |
 | `antwort04` | `textarea` |  |
-| `knopf-einpflegen04` | `button` | tat einpflegen weit |
-| `einpflegen04-text` | `span` |  |
 | `knopf-leeren-antwort` | `button` | imfeld loeschen |
 | `leeren-antwort-text` | `span` |  |
 | `knopf-einfuegen-antwort` | `button` | imfeld |
 | `einfuegen-antwort-text` | `span` |  |
+| `unter04` | `div` | unterleiste |
+| `knopf-einpflegen04` | `button` | tat einpflegen weit |
+| `einpflegen04-text` | `span` |  |
 | `einpflegen-zeile` | `p` | einpflegen-zeile |
 | `einpflegen-zeile-text` | `span` |  |
+| `fusszeile` | `footer` |  |
 | `fuss-links` | `span` |  |
 | `fuss-status` | `span` |  |
 | `version` | `span` |  |
+| `rollschiene` | `div` | rollschiene |
+| `rollgriff` | `div` | rollgriff |
+| `rollwort` | `div` | rollwort |
+| `warten` | `div` | warten |
+| `warten-text` | `p` |  |
+| `lauf` | `div` | lauf unbestimmt |
+| `lauf-fuellung` | `i` |  |
+| `lauf-wort` | `div` | lauf-wort |
+| `knopf-warten-ab` | `button` | tat neben warten-ab |
+| `warten-ab-text` | `span` |  |
 | `seite` | `div` | einst-hintergrund |
 | `seite-titel` | `h2` |  |
 | `knopf-seite-zu` | `button` | tat haupt |
@@ -218,6 +261,20 @@ Alle Elemente mit Kennung aus `app/static/index.html`, in der Reihenfolge der Da
 | `knopf-pruefen` | `button` | tat |
 | `pruefen-text` | `span` |  |
 | `einst-befund` | `p` | einst-befund |
+| `teil-schnittstelle` | `section` | einst-teil |
+| `einst-schnittstelle-titel` | `h3` |  |
+| `einst-schnittstelle-hilfe` | `p` | einst-hilfe |
+| `zeile-schnittstelle` | `label` | einst-schalterzeile |
+| `schalter-schnittstelle` | `button` | schalter |
+| `schnittstelle-wort` | `span` |  |
+| `schnittstelle-schluesselzeile` | `div` | einst-zeile schluesselzeile |
+| `schnittstelle-schluessel` | `code` | schluessel |
+| `knopf-schluessel-kopieren` | `button` | tat |
+| `schluessel-kopieren-text` | `span` |  |
+| `schnittstelle-einmal` | `p` | einst-hilfe einst-einmal |
+| `knopf-schluessel-neu` | `button` | tat |
+| `schluessel-neu-text` | `span` |  |
+| `schnittstelle-befund` | `p` | einst-befund |
 | `einst-dienste-titel` | `h3` |  |
 | `einst-dienste-hilfe` | `p` | einst-hilfe |
 | `einst-dienste-fest` | `p` | einst-hilfe einst-fest |
@@ -236,10 +293,18 @@ Alle Elemente mit Kennung aus `app/static/index.html`, in der Reihenfolge der Da
 | `einst-tags-befund` | `p` | einst-befund |
 | `einst-regeln-titel` | `h3` |  |
 | `einst-regeln-hilfe` | `p` | einst-hilfe |
+| `einst-regeln-zentral` | `div` | einst-zentral |
+| `einst-regeln-zentral-titel` | `p` | einst-hilfe |
+| `einst-regeln-zentral-liste` | `ul` | einst-zentral-liste |
 | `einst-regeln` | `textarea` | einst-yaml |
+| `zeile-regeln` | `label` | einst-schalterzeile |
+| `schalter-regeln` | `button` | schalter |
+| `regeln-wort` | `span` |  |
 | `knopf-regeln-speichern` | `button` | tat |
 | `regeln-speichern-text` | `span` |  |
-| `einst-regeln-befund` | `span` | einst-befund |
+| `einst-regeln-befund` | `p` | einst-befund |
+| `regeln-anleitung-titel` | `summary` |  |
+| `regeln-anleitung-liste` | `dl` |  |
 | `einst-fuss-befund` | `p` | einst-befund |
 | `knopf-einst-abbrechen` | `button` | tat |
 | `einst-abbrechen-text` | `span` |  |

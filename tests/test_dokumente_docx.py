@@ -325,9 +325,22 @@ _t13, _h13 = docx_zu_text(baue("sdt.docx", p("Normal.")
 check("Im Formularfeld Hans Muster" in _t13,
       f"Text in <w:sdt> faellt still weg: {_t13!r}")
 _t13, _h13 = docx_zu_text(baue("endnoten.docx", p("A"),
-                               {"word/endnotes.xml": "<w:endnotes/>"}))
+                               {"word/endnotes.xml": "<w:endnotes><w:endnote><w:p><w:r>"
+                                "<w:t>Endnote Hans Muster</w:t></w:r></w:p></w:endnote></w:endnotes>"}))
 check(any("t_endnoten" in str(h.get("werte")) for h in _h13),
       f"Endnoten werden nicht gemeldet: {_h13}")
+# Seit 3.0.0-test.54 (Meldung 19.12.2026): Word legt Fuss- und Endnoten in
+# jedem Dokument an, nur mit Trennlinien, und `core.xml` mit leeren Feldern.
+# Das ist kein ungelesener Text und wird nicht gemeldet.
+_t13, _h13 = docx_zu_text(baue("trennlinien.docx", p("A"),
+    {"word/endnotes.xml": "<w:endnotes><w:endnote><w:p><w:r><w:separator/></w:r></w:p></w:endnote></w:endnotes>",
+     "word/footnotes.xml": "<w:footnotes><w:footnote><w:p><w:r><w:separator/></w:r></w:p></w:footnote></w:footnotes>",
+     "docProps/core.xml": "<cp:coreProperties><dc:creator></dc:creator></cp:coreProperties>",
+     "docProps/app.xml": "<Properties><Application>Microsoft Office Word</Application></Properties>",
+     "word/_rels/document.xml.rels": '<Relationships><Relationship Type="http://x/relationships/footnotes"'
+                                     ' Target="footnotes.xml"/></Relationships>'}))
+check(not any(h["schluessel"] == "nicht_gelesen" for h in _h13),
+      f"leere Fussnoten, Endnoten oder Angaben werden gemeldet: {_h13}")
 _ohne = TMP / "ohne_body.docx"
 with zipfile.ZipFile(_ohne, "w") as z:
     z.writestr("word/document.xml", f"<w:document {NS}/>")
@@ -400,7 +413,7 @@ except Exception as e:  # noqa: BLE001
     check(False, f"kaputter Deflate-Strom stuerzt ab: {type(e).__name__}")
 _t14, _h14 = docx_zu_text(baue("teile.docx",
     "<w:p><w:del><w:r><w:delText>Geloescht</w:delText></w:r></w:del><w:r><w:t>Sichtbar</w:t></w:r></w:p>",
-    {"docProps/core.xml": "<x/>", "word/embeddings/a.xlsx": "x", "word/Header1.xml": "<x/>",
+    {"docProps/core.xml": "<cp:coreProperties><dc:creator>Hans</dc:creator></cp:coreProperties>", "word/embeddings/a.xlsx": "x", "word/Header1.xml": "<x/>",
      "word/media/scan.png": "x", "word/charts/c.xml": "<x/>", "word/Comments.xml": "<x/>"}))
 _teile14 = next((h["werte"]["teile"] for h in _h14 if h["schluessel"] == "nicht_gelesen"), [])
 for _s in ("t_kopfzeilen", "t_kommentare", "t_metadaten", "t_einbettungen", "t_bilder",
@@ -521,6 +534,29 @@ with zipfile.ZipFile(_heil, "w", zipfile.ZIP_STORED) as z:
 _t = [t for x in docx_zu_text(_heil)[1] if x["schluessel"] == "nicht_gelesen" for t in x["werte"].get("teile", [])]
 check(_t == ["t_kopfzeilen"], f"heile Datei falsch gemeldet: {_t}")
 print("   OK   kaputte Beziehungen gemeldet, heile still")
+
+print("19. Word liest ueber den gemeinsamen Paketleser (S14, seit 3.0.0)")
+# Eine Stelle fuer die ZIP-Grenzen: `docx.py` oeffnet kein ZIP mehr selbst.
+# Strenger als vorher: ein doppelter Teilname bricht auch ausserhalb von
+# `word/document.xml` ab, mit dem Word-Schluessel.
+import warnings as _w19
+_q19 = (Path(__file__).resolve().parent.parent / "core" / "dokumente" / "docx.py").read_text()
+check("zipfile.ZipFile" not in _q19 and "import zipfile" not in _q19,
+      "docx.py oeffnet wieder selbst ein ZIP")
+_d19 = _io13.BytesIO()
+with _w19.catch_warnings():
+    _w19.simplefilter("ignore")
+    with zipfile.ZipFile(_d19, "w") as z:
+        z.writestr("word/document.xml", f"<w:document {NS}><w:body>{p('Hallo')}</w:body></w:document>")
+        z.writestr("word/header1.xml", "<x/>")
+        z.writestr("word/Header1.xml", "<y/>")
+try:
+    docx_zu_text(_d19.getvalue())
+    check(False, "doppelte Kopfzeile nicht abgewiesen")
+except SystemExit as _e19:
+    check(getattr(_e19, "schluessel", None) == "docx_kaputt",
+          f"falscher Schluessel: {getattr(_e19, 'schluessel', None)}")
+print("   OK   kein eigenes ZIP mehr, doppelter Teil abgewiesen mit docx_kaputt")
 
 print()
 if failures:

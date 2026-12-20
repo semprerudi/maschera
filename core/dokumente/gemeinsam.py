@@ -25,11 +25,18 @@ TEIL_NAMEN = {
     "t_einbettungen": "eingebettete Dateien",
     "t_diagramme": "Diagramme und SmartArt",
     "t_bilder": "Bilder (Scans?)",
+    # Seit 3.0.0 beim direkten Maskieren von Word: was die Texterkennung
+    # nicht las (Fotos, Unterschriften, andere Formate als PNG und JPEG).
+    "t_fotos": "Bilder ohne erkannten Text (Fotos, Unterschriften?)",
     "t_geloescht": "geloeschter Text der Aenderungsverfolgung",
     "t_feldbefehle": "Feldbefehle (etwa Links)",
     "t_autoren": "Autoren der Aenderungsverfolgung",
     "t_alttexte": "Alternativtexte von Bildern",
     "t_unlesbar": "Teile, die sich nicht entpacken liessen",
+    # Seit 2.10.0 fuer Excel, PowerPoint und OpenDocument (S14).
+    "t_links": "Link-Adressen und Verknuepfungen",
+    "t_pivot": "Zwischenspeicher von Pivot-Tabellen",
+    "t_vorlagen": "Folienmaster und Layouts",
 }
 
 # Koepfe, an denen eine Binaerdatei zu erkennen ist: OLE2 (.doc, .msg, .xls),
@@ -45,8 +52,22 @@ MAILENDUNGEN = {".eml", ".msg"}
 # die Endung — eine Datei mit falschem Namen bleibt, was sie ist.
 OLE2 = bytes.fromhex("d0cf11e0a1b11ae1")
 PDFENDUNGEN = {".pdf"}
-DOCXENDUNGEN = {".docx"}
+# Vorlagen (seit 3.0.0-test.33) sind innen dasselbe Format mit einer anderen
+# Typangabe; sie werden gelesen und als Vorlage desselben Typs maskiert.
+DOCXENDUNGEN = {".docx", ".dotx"}
+# Seit 2.10.0 (S14). `.xlsm` ist eine Excel-Mappe mit Makros, innen gleich;
+# die Makros selbst werden nicht gelesen.
+XLSXENDUNGEN = {".xlsx", ".xlsm", ".xltx", ".xltm"}
+PPTXENDUNGEN = {".pptx", ".potx"}
+ODFENDUNGEN = {".odt", ".ods", ".odp", ".ott", ".ots", ".otp"}
 SAMMELENDUNGEN = {".mbox"}
+# Bilder (seit 3.0.0): gelesen mit Texterkennung, maskiert als Bild zurueck.
+# Was PyMuPDF ohne weitere Bibliothek oeffnet; PNG und JPEG behalten ihr
+# Format, die anderen kommen als PNG zurueck (`bild.py`).
+BILDENDUNGEN = {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".gif"}
+# Bekannte Bildformate, die PyMuPDF nicht oeffnet: mit Begruendung abweisen,
+# statt sie als Binaerdatei ohne Text zu melden. Gemessen 12.12.2026.
+FREMDE_BILDENDUNGEN = {".webp", ".heic", ".heif", ".avif"}
 
 # ⚠️ `.doc` ist das alte binaere Word-Format und steht NICHT in `ALLE`. Ohne
 # diesen Eintrag fiele es in die Textendungen — `entschluessle` faende
@@ -54,9 +75,12 @@ SAMMELENDUNGEN = {".mbox"}
 # der Filter arbeitete auf Binaermuell. Ein leerer Befund saehe dann aus wie
 # «nichts gefunden» und hiesse «nichts gelesen».
 ALTE_WORDENDUNGEN = {".doc", ".dot"}
+# Dasselbe fuer Excel und PowerPoint: Endung -> das neue Format.
+ALTE_BUEROENDUNGEN = {".xls": ".xlsx", ".ppt": ".pptx"}
 
 ALLE = (TEXTENDUNGEN | MAILENDUNGEN | PDFENDUNGEN | DOCXENDUNGEN
-        | SAMMELENDUNGEN)
+        | SAMMELENDUNGEN | XLSXENDUNGEN | PPTXENDUNGEN | ODFENDUNGEN
+        | BILDENDUNGEN)
 
 # Reihenfolge zaehlt: utf-8-sig vor utf-8, sonst bleibt die Byte-Order-Mark als
 # unsichtbares Zeichen am Textanfang stehen und verschiebt alle Offsets um eins.
@@ -67,7 +91,7 @@ KODIERUNGEN = ("utf-8-sig", "utf-8", "cp1252", "iso-8859-1")
 class Dokument:
     text: str
     kennung: str          # eindeutiger Name, auch bei Mails aus einer mbox
-    format: str           # text | eml | pdf | mbox
+    format: str           # text | eml | msg | pdf | mbox | docx | xlsx | xlsm | pptx | odt | ods | odp | bild
     hinweise: list[Hinweis]  # was beim Lesen aufgefallen ist, s. `core.hinweise`
 
 

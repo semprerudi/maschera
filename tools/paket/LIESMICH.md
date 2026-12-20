@@ -296,7 +296,7 @@ Aus `tools/` geht seit 2.7.0 **nichts** mit: Dokumentleser, Mitschreiber und
 fish tools/paket/appimage_bauen.fish
 ```
 
-Ergebnis: `dist/MASCHERA-<fassung>-x86_64.AppImage`, **rund 1,7 GB**.
+Ergebnis: `dist/MASCHERA-<fassung>-x86_64.AppImage`, **rund 1,4 GB**.
 Eine Datei, kein root, kein Paketmanager, läuft auf Arch wie auf Ubuntu.
 
 Braucht `appimagetool` und `uv`, und das Modell unter `runs/ch-v71f`

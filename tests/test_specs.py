@@ -329,6 +329,48 @@ if _ver15 and _fass15:
           f"Datenblatt und Serveranleitung nennen {sorted(_fass15)}, VERSION ist weiter")
 print(f"   acht Dokumente, Fassung {sorted(_fass15)}")
 
+print("\n16. Paketgroessen und Windows-Signatur: ueberall dieselbe Angabe")
+# Gegenpruefung Gemini 12.12.2026 (G23): README, Datenblaetter und Kapitel 12
+# nannten nach dem Wechsel auf ONNX noch die alten Groessen und einen
+# unsignierten Windows-Installer. Kapitel 12 ist die Quelle.
+_k16 = (WURZEL / "specs/12_pakete_release.md").read_text(encoding="utf-8")
+
+
+def _gb16(text: str, zeile: str) -> set[str]:
+    return {m.replace(".", ",") for m in re.findall(
+        rf"{zeile}[^\n]*?(?:rund|about|circa|environ) (\d+[.,]\d) (?:GB|Go)", text)}
+
+
+_soll16 = {art: _gb16(_k16, rf"\| (?:\*\*)?{art}") for art in ("AppImage", "Docker")}
+check(all(len(v) == 1 for v in _soll16.values()), f"Kapitel 12 uneinig: {_soll16}")
+for _d16, _zeilen in (("README.md", {"AppImage": r"\| \*\*AppImage", "Docker": r"\| \*\*Docker"}),
+                      ("README.de.md", {"AppImage": r"\| \*\*AppImage", "Docker": r"\| \*\*Docker"}),
+                      ("docs/DATASHEET.md", {"Docker": r"\| Size"}),
+                      ("docs/DATENBLATT.md", {"Docker": r"\| Grösse"}),
+                      ("docs/SCHEDA_TECNICA.md", {"Docker": r"\| Dimensione"}),
+                      ("docs/FICHE_TECHNIQUE.md", {"Docker": r"\| Taille"})):
+    _t16 = (WURZEL / _d16).read_text(encoding="utf-8")
+    for _art, _z in _zeilen.items():
+        check(_gb16(_t16, _z) == _soll16[_art],
+              f"{_d16}: {_art} {_gb16(_t16, _z)} statt {_soll16[_art]} wie in Kapitel 12")
+if "seit 3.0.0 signiert" in _k16:
+    for _d16 in ("README.md", "README.de.md", "docs/THREAT_MODEL.md", "tools/paket/RELEASE-NOTES.md"):
+        _t16 = (WURZEL / _d16).read_text(encoding="utf-8")
+        check(not re.search(r"(?i)(Windows[- ]installer|installer)[^.]{0,40}(is not|ist|sind weiter)\s+"
+                            r"(nicht )?(not )?signed|Windows-Installer[^.]{0,30}nicht signiert", _t16),
+              f"{_d16}: Windows-Installer noch als unsigniert beschrieben")
+else:
+    # Umgekehrt (3.0.0): solange Kapitel 12 «nicht signiert» sagt, behauptet
+    # kein Text fuer Leser das Gegenteil.
+    for _d16 in ("README.md", "README.de.md", "docs/THREAT_MODEL.md", "tools/paket/RELEASE-NOTES.md",
+                 "tools/paket/RELEASE-NOTES.fr.md", "tools/paket/RELEASE-NOTES.it.md"):
+        _t16 = (WURZEL / _d16).read_text(encoding="utf-8")
+        check(not re.search(r"(?i)(installer|installateur|installazione)[^.]{0,40}"
+                            r"(is signed|ist signiert|sind[^.]{0,20}signiert|est signé|è firmato)"
+                            r"|signed with a Certum|mit einem Certum-Zertifikat signiert", _t16),
+              f"{_d16}: Windows-Installer als signiert beschrieben, Kapitel 12 sagt nicht signiert")
+print("   AppImage und Docker gleich gross, Windows-Signatur ueberall gleich beschrieben")
+
 print()
 if failures:
     print(f"{len(failures)} FEHLER")

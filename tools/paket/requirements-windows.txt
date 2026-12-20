@@ -1,10 +1,10 @@
 # Bau des Windows-Pakets auf GitHub (pakete.yml, Job `windows`).
 #
 # Die Laufzeit aus `requirements-paket.txt`, dazu das Fenster und der Bau.
-# torch kommt einzeln vom CPU-Index (WINDOWS.md Abschnitt 3); die Sperrliste
-# `sperre/windows.txt` fuehrt es deshalb nicht, `sperre/windows-torch.txt`
-# allein. Installiert wird nur aus den Sperrlisten (seit 2.8.0, G8);
-# erzeugt von `tools/paket/sperren.fish`.
+# Seit 2.10.0 (S12 Schritt 3) ohne torch: das Modell rechnet als ONNX FP32 mit
+# onnxruntime, wie in AppImage, Docker und beiden Macs. Installiert wird nur
+# aus der Sperrliste `sperre/windows.txt` (seit 2.8.0, G8); erzeugt von
+# `tools/paket/sperren.fish`.
 
 -r requirements-paket.txt
 pywebview>=6.2.1,<7       # festgelegt, siehe requirements-appimage.txt

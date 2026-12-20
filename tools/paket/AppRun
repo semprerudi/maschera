@@ -29,7 +29,9 @@ if [ -n "$WAYLAND_DISPLAY" ]; then
     export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-wayland;xcb}"
 fi
 
-MODELL="$HERE/usr/lib/maschera/runs/ch-v71f"
+# Kein `--model`: das Modell liegt seit 2.10.0 als ONNX unter
+# `usr/lib/maschera/onnx/ch-v71f`, und `fenster.py` findet es dort selbst
+# (`core/modell.suche_onnx`), samt Pruefsummen beim Start.
 # ⚠️ Kein fester Port hier. `fenster.py` liest ihn aus den
 # gespeicherten Einstellungen und fragt bei Konflikt nach. Ein Wert an
 # dieser Stelle waere ein zehnter Verwalter fuer eine Zahl, die genau
@@ -49,5 +51,5 @@ MODELL="$HERE/usr/lib/maschera/runs/ch-v71f"
 # Der Umweg ueber den Browser bleibt erreichbar — `--im-browser` —, aber er
 # ist nicht die Vorgabe und faellt nicht still ein.
 exec "$HERE/usr/python/bin/python3" \
-    "$HERE/usr/lib/maschera/app/fenster.py" --model "$MODELL" \
+    "$HERE/usr/lib/maschera/app/fenster.py" \
     "$@"

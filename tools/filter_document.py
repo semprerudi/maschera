@@ -45,7 +45,7 @@ HIER = Path(__file__).resolve().parent
 sys.path.insert(0, str(HIER.parent))
 sys.path.insert(0, str(HIER))
 
-from core.inference import filter_text  # noqa: E402
+from core import kette  # noqa: E402
 from core import vorlieben  # noqa: E402
 from dokumente import ALLE, lies, sammle  # noqa: E402
 from packs import load_pack  # noqa: E402
@@ -171,14 +171,13 @@ def restverdacht(text: str, abgedeckt: bytearray) -> list[tuple[str, int, int, s
 def verarbeite(dok, pack, scorer, args) -> dict:
     """Ein Dokument durch die Kette schicken und berichten."""
     text = dok.text
-    # Benutzerregeln muessen HIER genauso eingemischt werden wie in `mask()`
-    # — sonst zeigt der Bericht ihre Treffer als «nicht maskiert» an, obwohl
-    # sie es sind, und die Deckungsrechnung unterschlaegt sie.
+    # Benutzerregeln und `--ohne` muessen HIER genauso eingemischt werden wie
+    # im Dienst, sonst zeigt die Deckungsrechnung eine andere Kette. Bis 2.10.0
+    # fehlte `--ohne`, und Tags im Klartext zaehlten als maskiert (O8-G2).
     stufen = {t.tag: t.stage for t in pack.get_tags()}
     stufen.update({r.tag: r.recognizer.stage for r in args.regelsatz})
     schwellen = args.schwellen
-    actions = dict(pack.get_actions())
-    actions.update({r.tag: "mask" for r in args.regelsatz})
+    actions = kette.aktionen(pack, args.regelsatz, args.ohne)
 
     print("=" * 74)
     print(f"DOKUMENT  {dok.kennung}   [{dok.format}, {len(text)} Zeichen]")
@@ -197,12 +196,12 @@ def verarbeite(dok, pack, scorer, args) -> dict:
 
     if scorer is not None:
         scorer.werte.clear()
-    ergebnis = filter_text(text, pack, scorer,
-                           propagate=not args.keine_propagation,
-                           thresholds=args.schwellen,
-                           excluded=set(args.ohne),
-                           mapping_enabled=not args.ohne_woerterbuch,
-                           rules=args.regelsatz)
+    # Dieselbe Kette wie der Dienst, samt Straffung der Leerzeilen; ab hier
+    # bezieht sich jede Position auf den gestrafften Text.
+    text, ergebnis = kette.maskiere(
+        text, pack, scorer, ohne=args.ohne, regelsatz=args.regelsatz,
+        woerterbuch=not args.ohne_woerterbuch,
+        propagation=not args.keine_propagation, schwellen=args.schwellen)
 
     # --- 1. Der maskierte Text --------------------------------------------
     print("--- MASKIERTER TEXT " + "-" * 54)

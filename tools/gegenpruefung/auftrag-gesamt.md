@@ -5,6 +5,12 @@ Bereiche, sondern **das ganze Projekt**: Code, Architektur, Tests,
 Dokumentation, Bau- und Release-Ablauf, die Auslieferung nach GitHub und
 Hugging Face, und den Entwicklungsprozess selbst.
 
+Steht im Kopf des Berichts `Kandidat`, prüfst du den **Stand vor einem
+Release**: er ist noch nicht veröffentlicht. GitHub, Hugging Face und die
+Webseite zeigen dann noch die letzte Fassung; dass sie vom Kandidaten
+abweichen, ist kein Befund. Abschnitt 1a nennt, was in diesem Release neu ist
+und deshalb zuerst geprüft wird.
+
 Deine Aufgabe ist, Fehler und Verbesserungen zu **finden, zu belegen und zu
 gewichten**. Du behebst nichts.
 
@@ -42,14 +48,15 @@ gefahrlos in einen KI-Dienst kopieren und die Antwort zurückverwandeln.
 |---|---|
 | `app/serve.py` | Flask-Server, alle Endpunkte |
 | `app/static/` | Oberfläche: `index.html`, `maschera.css`, `app/static/js/` |
-| `core/` | Erkennung, Maskierung, Regeln, Einstellungen, Modell laden |
-| `packs/ch/` | Schweizer Paket: Muster, Prüfziffern, Taxonomie, Generatoren |
-| `tools/` | Dokumente lesen (`dokumente.py`), Messungen, Bau, Training |
+| `core/` | Erkennung, Maskierung, Regeln, Einstellungen, Modell laden (Gewichte oder ONNX) |
+| `core/dokumente/` | Dateien lesen und maskiert zurückgeben: Word, PDF, PowerPoint, Excel, OpenDocument, Bilder, E-Mail; Texterkennung mit mitgelieferten Sprachdaten (`tessdata/`); eigener Leseprozess (`leser.py`) |
+| `packs/ch/` | Schweizer Paket: Muster, Prüfziffern, Taxonomie, Generatoren, `modell.json` |
+| `tools/` | Messungen, Bau, Training, Veröffentlichung (`oeffentlich_paket.py`) |
 | `tools/paket/` | Pakete: AppImage, Flatpak, Windows, macOS, Docker |
 | `.github/workflows/` | Tests, Pakete, Release, Signatur |
 | `tests/` | rund 35 Prüfdateien, Start mit `tools/run_tests.py` |
 | `specs/` | Anforderungskatalog, Kapitel 01 bis 16, gilt als Spezifikation |
-| `README.md`, `README.de.md`, `SECURITY.md`, `CHANGELOG.md`, `docs/` | öffentliche Dokumentation |
+| `README.md`, `README.de.md`, `SECURITY.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `docs/` | öffentliche Dokumentation; `CONTRIBUTING.md` nennt die Codierregeln des Projekts |
 | `train.py`, `tools/generate_dataset.py` | Training auf synthetischen Daten |
 
 Öffentlich:
@@ -58,10 +65,43 @@ gefahrlos in einen KI-Dienst kopieren und die Antwort zurückverwandeln.
 - Modell: <https://huggingface.co/semprerudi/maschera-ch-v71f>
 - Webseite: <https://www.maschera.ch/en/>
 
+## 1a. Neu in 3.0.0: zuerst prüfen
+
+Seit der letzten Fassung (2.9.2) sind rund 60 Commits dazugekommen. Das
+meiste davon ist neue Angriffsfläche, die noch keine Gegenprüfung gesehen
+hat. Der oberste Abschnitt in `CHANGELOG.md` listet alles.
+
+| Neu | Wo | Was zu prüfen ist |
+|---|---|---|
+| Datei maskiert zurück | `core/dokumente/docx_maske.py`, `pdf_maske.py`, `buero_maske.py`, `bild.py`; `POST /api/dokument` | Bleibt ein Wert irgendwo in der Datei stehen (andere Teile, Attribute, Metadaten, Bilder, Formeln, Blattnamen, alte Formularfelder)? Hält die Nachlese, was sie verspricht? |
+| PDF schwärzen | `pdf_maske.py` | Ist der Text wirklich entfernt oder nur verdeckt? Schriften ohne Breiten, gedrehter Text, Formulare, Anhänge |
+| Texterkennung | `core/dokumente/ocr.py`, `tessdata/` | Herkunft und Prüfsummen der Sprachdaten, Bildpunkte unter dem Balken, Bilder auf Textseiten |
+| ONNX statt PyTorch in Paketen | `core/inference.py`, `core/modell.py` (`zum_holen`), `packs/ch/modell.json` (Teil `onnx`) | Prüfsummen beim Holen und beim Start; was passiert bei einer vertauschten oder halben Datei |
+| Windows-Signatur | `.github/workflows/pakete.yml` (Job zum Signieren), `tools/paket/certum_anmelden.ps1` | Nur lesen: Geheimnisse, Rechte, wer den Job auslösen kann, was ins Protokoll gelangt |
+| Arch und Flatpak ohne PyTorch | `tools/paket/PKGBUILD`, `tools/paket/ch.maschera.Maschera.yml` | Abhängigkeiten, Herkunft, gepinnt oder nicht |
+
+**Leckproben mit Dateien (Pflicht):** Baue mit fiktiven Daten je ein
+Dokument in Word, PDF (mit Text und mit einer gescannten Seite), PowerPoint,
+Excel (Zahl, Datum, Formel, Blattname mit Namen), OpenDocument und ein Bild.
+Lies es über den Server ein, maskiere, lade die Datei über `/api/dokument`
+und suche **jeden** Wert des Wörterbuchs in der fertigen Datei: in jedem
+Teil des ZIP, in Attributen, in den Metadaten, im Text des PDF (`pymupdf`),
+in den Bildern (Texterkennung). Jeder gefundene Wert ist ein Befund der
+Schwere «hoch» oder «kritisch».
+
+Baue die Proben **nicht minimal**, sondern so, wie echte Dateien aussehen:
+gedrehter und umbrochener Text im PDF, Text am Seitenrand, Formularfelder
+und Inhaltssteuerelemente in Word, Namen von Folien, Feldern und Tabellen,
+die Vorlage und eigene Eigenschaften, Fotos mit EXIF ohne Text, ein Name
+mit Partikel («von Gunten»). Die festen Prüfungen in `tests/` decken die
+Fälle der Runde vom 12.12.2026 ab (`T-API-57`, `T-DOKUMENTE-BUERO-16`, `-17`);
+suche das, was dort noch nicht steht.
+
 ## 2. Arbeitsordner und Grenzen
 
-- Der Code liegt in `maschera/`, ein frischer Klon des Release-Tags, der im
-  Kopf des Berichts steht. Du darfst dort Tests laufen lassen und
+- Der Code liegt in `maschera/`: beim Kandidaten das öffentliche Paket des
+  Commits aus dem Kopf (genau die Dateien, die nach GitHub gehen), sonst ein
+  frischer Klon des Release-Tags. Du darfst dort Tests laufen lassen und
   Probedateien anlegen.
 - Python: `venv/bin/python` (alle Abhängigkeiten installiert). Node: `node`.
 - Das Modell liegt in `maschera/runs/`. Proben mit Erkennung laufen **mit**
@@ -110,14 +150,15 @@ gefahrlos in einen KI-Dienst kopieren und die Antwort zurückverwandeln.
 3. Den Server starten (`../venv/bin/python app/serve.py --model runs/ch-v71f`,
    Adresse steht in
    der Ausgabe), gezielt bedienen, danach wieder beenden.
-4. Die Teile A bis I unten nacheinander abarbeiten. **Nach jedem Teil den
+4. Abschnitt 1a (Neues und Leckproben mit Dateien), dann die Teile A bis I
+   unten nacheinander abarbeiten. **Nach jedem Teil den
    Zwischenstand in den Bericht schreiben**, damit bei einem Abbruch nichts
    verloren ist.
 5. Zum Schluss die Zusammenfassung, die Rangliste und die Bewertungstabelle
    (Abschnitt 5) schreiben.
 
 Arbeite alles in einem Zug ab, ohne Rückfrage. Reicht dein Kontext nicht für
-alles, arbeite die Teile in der Reihenfolge A, C, B, D, H, I, E, F, G ab und
+alles, arbeite in der Reihenfolge 1a, C, A, B, D, I, E, H, F, G ab und
 nenne die ausgelassenen.
 
 ## 4. Die Teile
@@ -143,7 +184,13 @@ nenne die ausgelassenen.
 
 Miss gegen gängige Praxis für Python (PEP 8, PEP 257, Typannotationen,
 Fehlerbehandlung) und JavaScript (moderne Sprachmittel, keine globalen
-Seiteneffekte, Barrierefreiheit).
+Seiteneffekte, Barrierefreiheit), **und gegen die eigenen Regeln** in
+`CONTRIBUTING.md` und `specs/`: Hält sich der Code an das, was das Projekt
+von sich selbst verlangt?
+
+- Linter und Typprüfung, soweit im venv: `ruff check .` mit der
+  Konfiguration des Projekts, `mypy` wie in `.github/workflows/tests.yml`.
+  Ergebnis mit der Zahl der Meldungen in den Bericht.
 
 - Typannotationen: Anteil, Lücken an öffentlichen Funktionen. Lässt sich
   `mypy` oder `pyright` sinnvoll einführen? Wenn ein Werkzeug im venv
@@ -188,6 +235,16 @@ Seiteneffekte, Barrierefreiheit).
   erreicht, was fehlt zur nächsten?
 - Bekannte Lücken in den Paketlisten (`requirements*.txt`,
   `tools/paket/`), nur mit Quelle.
+- **Inventar aller verwendeten Module und Elemente.** Eine Tabelle mit jedem
+  fremden Bestandteil, der in ein Paket oder in den Bau geht: Python-Pakete
+  (`requirements*.txt`, `tools/paket/requirements-*.txt`,
+  `tools/paket/sperre/*.txt`), das Flatpak-Manifest, das `PKGBUILD`, das
+  Grundabbild im `Dockerfile`, die GitHub-Actions in `.github/workflows/`,
+  Schriften und Bilder unter `app/static/`, die Sprachdaten der
+  Texterkennung, das Modell. Spalten: Name, Fassung, Quelle, gepinnt
+  (Fassung, Prüfsumme oder Commit), Lizenz, bekannte Lücken (nur mit CVE
+  oder Advisory), Urteil. Gibt es fremden JavaScript-Code? Ein Element ohne
+  erkennbare Herkunft oder ohne Pin ist ein Befund.
 
 ### D. Tests und Qualitätssicherung (Dev)
 
@@ -243,7 +300,10 @@ Seiteneffekte, Barrierefreiheit).
 ### G. Dokumentation
 
 - Stimmen README (beide Sprachen), `SECURITY.md`, `CHANGELOG.md`, `docs/`
-  und `specs/` mit dem Code überein? Suche Zahlen, Endpunkte, Optionen und
+  und `specs/` mit dem Code überein? Paketgrössen und Signatur gleicht
+  `tests/test_specs.py` Punkt 16 schon ab; melde dort nur, was die Prüfung
+  übersieht. Beim Kandidaten wird die Dokumentation vor dem Release ohnehin
+  nachgeführt: Zahlen, die sich mit dem Release ändern, sind kein Befund. Suche Zahlen, Endpunkte, Optionen und
   Abläufe, die nicht (mehr) stimmen.
 - Ist die Dokumentation für die richtigen Leser geschrieben (Anwender,
   Entwickler, Sicherheitsprüfer)? Was fehlt (Beitragsregeln,
@@ -267,6 +327,9 @@ Seiteneffekte, Barrierefreiheit).
   (vergleiche mit gängigen Vorlagen für Modellkarten)?
 - **Webseite:** Stimmen Fassung, Zahlen und Bildschirmfotos mit dem Release
   überein? Funktionieren die Links?
+- Beim Kandidaten: Prüfe das Veröffentlichte (letzte Fassung) und nenne,
+  was mit dem Kandidaten nachgeführt werden muss (Modellkarte, Webseite,
+  README auf GitHub). Das ist eine Liste, keine Befunde.
 - Liefern die KI-Werkzeuge das richtig aus? Nenne jede Stelle, an der
   GitHub, Hugging Face, Webseite und Code voneinander abweichen.
 
@@ -281,7 +344,8 @@ Seiteneffekte, Barrierefreiheit).
 - **Was gut gemacht ist**, ebenfalls mit Ort. Ohne diesen Teil lässt sich
   der Bericht nicht kalibrieren.
 - **Frühere Gegenprüfungen** in `berichte/`: Lies die letzten Berichte und
-  ihre Zeilen `Ausgewertet:`. Welche Befundklassen kehren wieder? Welche
+  das Register `berichte/offen.md`; dort steht je Befund, ob und wie er
+  umgesetzt wurde (die Berichte selbst tragen keine Auswertung). Welche Befundklassen kehren wieder? Welche
   Bereiche hat keine Gegenprüfung je angesehen? Prüft die Gegenprüfung
   Randfälle, während grössere Fragen (Architektur, Lieferkette, Produkt)
   liegen bleiben? Ist der Auftrag (`tools/gegenpruefung/auftrag.md`)
@@ -307,6 +371,8 @@ dieser Reihenfolge:
 1. **Zusammenfassung** in fünf bis acht Sätzen auf Deutsch: Gesamturteil,
    die drei grössten Risiken, die drei grössten Stärken.
 2. **Testergebnis** (bestanden, gescheitert, übersprungen, mit Grund).
+   Dazu die **Leckproben mit Dateien** aus 1a: je Format eine Zeile (Format,
+   Zahl der Werte im Wörterbuch, davon in der fertigen Datei gefunden, wo).
 3. **Die zehn wichtigsten Zusagen** aus Schritt 3.2.1, je mit «hält»,
    «hält nicht» oder «nicht geprüft» und Verweis auf den Befund.
 4. **Befunde**, je Teil ein Abschnitt (`## A. Architektur` usw.), fortlaufend

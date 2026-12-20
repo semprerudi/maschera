@@ -11,9 +11,9 @@
 
 # Modelle und Trainingsdaten
 #
-# EINE Ausnahme: das Arbeitsmodell. Im Paket laeuft der Torch-Weg
-# (`tools/paket/requirements-paket.txt`), dafuer muss `runs/ch-v71f` in den
-# Kontext — NUR dieses eine Verzeichnis.
+# EINE Ausnahme: das Arbeitsmodell. Seit 2.10.0 rechnet das Abbild mit ONNX,
+# exportiert in der Stufe `onnx` des Dockerfile; dafuer muss `runs/ch-v71f` in
+# den Kontext, NUR dieses eine Verzeichnis. Ins Abbild selbst kommt es nicht.
 runs/*
 !runs/ch-v71f/
 runs/ch-v71f/checkpoint-*

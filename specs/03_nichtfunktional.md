@@ -65,9 +65,11 @@ Rund 1.2 GB, Grösse und Prüfsummen stehen in `packs/ch/modell.json`. Status
 
 ### NFA-014 Kein Ballast in der Python-Umgebung
 
-Teile der Python-Umgebung, die MASCHERA nie lädt (Testprogramme und Header von torch),
-stehen einmal in `tools/paket/ballast.txt`; Docker-Abbild und AppImage entfernen sie
-(seit 2.7.0). Die eingefrorenen Pakete für Windows und macOS lassen zudem `kernels` weg
+Teile der Python-Umgebung, die MASCHERA nie lädt, stehen einmal in
+`tools/paket/ballast.txt`; Docker-Abbild und AppImage entfernen sie (seit 2.7.0). Seit
+3.0.0 sind das sympy, mpmath, huggingface_hub und hf_xet (rund 95 MB, mitgebracht von
+onnxruntime und tokenizers); der eigene Code darf keines davon importieren
+(T-FENSTER-41). Die eingefrorenen Pakete für Windows und macOS lassen zudem `kernels` weg
 (`AUSSCHLIESSEN` in `tools/paket/windows_bauen.py`): transformers bringt es mit, es lädt
 Rechenkerne aus dem Netz nach, und ohne seine Datendateien startete das Paket nicht. Seit
 2.8.0 entfernen auch Docker-Abbild und AppImage `kernels` nach der Installation; das Flatpak
@@ -98,14 +100,16 @@ Prüfung: T-INFERENCE-1, T-EVALUATE-7, T-EVALUATE-8.
 
 ### NFA-022 Leckrate synthetisch
 
-Unter 0.1 % der Spannen im Befehl aus dem README. Gemessen am 3.12.2026:
-0.04 % gewichtet, 35 Lecks bei 31 168 Spannen, davon 17 in den zwei seit 2.5 angehängten
-Tags `JOBTITLE` (10) und `FAMILYROLE` (7); ohne sie 18 Lecks bei 27 322 Spannen (0.07 %
-ungewichtet). Mit 2.5.1 waren es 0.15 % gewichtet und 398 Lecks, davon 351 in den zwei
+Unter 0.1 % der Spannen im Befehl aus dem README. Gemessen am 10.12.2026
+(Kette mit Propagation): 0.04 % gewichtet, 27 Lecks bei 31 168 Spannen, davon 10 in
+`JOBTITLE` und keines in `FAMILYROLE`; ohne die zwei Tags 17 Lecks bei 27 322 Spannen
+(0.06 % ungewichtet), über alle Spannen ungewichtet 0.09 %. Am 3.12.2026 mit 2.7.0 waren es
+35 Lecks, davon 17 in den zwei seit 2.5 angehängten Tags `JOBTITLE` (10) und `FAMILYROLE`
+(7); ohne sie 18 Lecks bei 27 322 Spannen (0.07 % ungewichtet). Mit 2.5.1 waren es 0.15 % gewichtet und 398 Lecks, davon 351 in den zwei
 neuen Tags (seit 2.7.0 zählen Satzzeichen nicht mehr, und ein Beruf verliert gegen eine
 Organisation seinen Rest nicht mehr). Erfüllt nach der gewichteten Leckrate, die das README
-nennt, und ohne die zwei angehängten Tags; über alle Spannen ungewichtet sind es 0.11 %
-(35 bei 31 168). Bis 2.4 waren
+nennt, und ohne die zwei angehängten Tags; über alle Spannen ungewichtet waren es mit
+2.7.0 0.11 % (35 bei 31 168). Bis 2.4 waren
 es 0.02 % (`ch-v63b`, älterer Erzeuger, nicht vergleichbar). Status `gemessen`, `ohne Prüfung`.
 
 ### NFA-023 Leckrate an Dokumenten
@@ -129,8 +133,9 @@ T-API-10, T-APP-4, T-APP-6, T-APP-7.
 
 Kein Dokumentinhalt, kein Wörterbuch, kein Protokoll im Dienst, auch kein
 Zugriffsprotokoll im Abbild. Antworten der Schnittstelle tragen `Cache-Control: no-store`
-(seit 2.5.1). Status `verbindlich`.
-Prüfung: T-APP-11, T-VORLIEBEN-1, T-MODELL-9, T-API-37, T-FENSTER-35.
+(seit 2.5.1). Auf die Konsole gehen bei einem Fehler nur Schlüssel und Art der Ausnahme,
+nie ihr Text (seit 3.0.0). Status `verbindlich`.
+Prüfung: T-APP-11, T-VORLIEBEN-1, T-MODELL-9, T-API-37, T-API-47, T-FENSTER-35.
 
 ### NFA-032 Keine Telemetrie
 
@@ -160,7 +165,10 @@ Status `verbindlich`. Fehlt der Labelvertrag, bricht auch der torch-Läufer ab. 
 werden Vertrag, Tokenizer und Konfiguration des Manifest-Modells gegen ihre Prüfsummen
 gehalten; die Gewichte nur bei der Prüfung (seit 2.6.0). Geholt wird nur über https;
 `http:`, `file:` und `ftp:` werden abgewiesen, bevor etwas geschrieben wird (seit 2.9.0).
-Prüfung: T-MODELL-12, T-FENSTER-25, T-MODELL-15, T-MODELL-16.
+Seit 3.0.0 trägt ein exportiertes ONNX-Modell `pruefsummen.json` (Grösse und sha256 jeder
+Datei); der Dienst prüft beim Start alle Dateien neben dem Laden und startet bei einer
+Abweichung oder ohne die Datei nicht ([EN-039](15_entscheide.md)).
+Prüfung: T-MODELL-12, T-FENSTER-25, T-MODELL-15, T-MODELL-16, T-MODELL-17.
 
 ### NFA-043 Eine Paketquelle
 
@@ -172,13 +180,23 @@ Docker, AppImage und die Pakete für Windows und macOS installieren ihre
 Python-Abhängigkeiten nur aus den Sperrlisten in `tools/paket/sperre/`: jede
 Fassung fest, jedes Rad mit sha256, `--require-hashes --no-deps`. Erzeugt werden
 sie mit `tools/paket/sperren.fish` aus den Listen `requirements-*.txt`, deren
-Grenzen sie einhalten müssen. Die SBOM der Pakete für Windows und macOS kommt aus
+Grenzen sie einhalten müssen; ohne `--hoch` behält das Skript die Fassungen, mit
+`--hoch` stuft es auf die neuesten. Die ausgelieferten Listen werden gegen die Liste
+der Prüfungen (`linux-onnx.txt`) gesperrt: ein Paket in beiden hat dieselbe Fassung,
+ausgeliefert wird also, was geprüft ist (seit 17.12.2026, `T-FENSTER-49`; tokenizers
+1.0 wäre sonst ungeprüft in alle Pakete gekommen und hätte die Erkennung beim Start
+abbrechen lassen). Die SBOM der Pakete für Windows und macOS kommt aus
 dem, was PyInstaller eingepackt hat (`tools/paket/sbom_liste.py`), nicht aus der
 Bauumgebung. Das Docker-Abbild trägt einen mit cosign signierten Herkunftsnachweis
 (SLSA), seit 2.9.0 auch jede Datei des Release, gleich im Release-Ablauf geprüft (S5). Seit 2.8.0. Die Prüfungen auf GitHub laufen auf genau diesen Fassungen:
 der Job `tests` installiert wie das Dockerfile und hält an, wenn ein Werkzeug für die
 Prüfungen ein Paket der Sperrliste verschiebt. Ein zweiter Job prüft die neuesten
-Fassungen von PyPI, warnt nur und läuft nicht im Release. Das Flatpak löst im
+Fassungen von PyPI, warnt nur und läuft nicht im Release. Seit 3.0.0 installieren auch
+die Werkzeuge der Workflows (uv, ruff, Playwright, mypy, fonttools, brotli) aus
+Sperrlisten (`sperre/werkzeuge.txt`, `sperre/pruefen.txt`, diese gegen die Paketliste
+aufgelöst), und vorab geladene Räder (torch, numpy) werden über `--find-links` gegen
+ihre Sperrliste installiert; jedes `pip install` ausser im Job `neueste` trägt
+`--require-hashes` (T-FENSTER-45). Das Flatpak löst im
 KDE-SDK selbst auf, mit den Sperrlisten als Vorgabe; jedes Rad trägt deren Fassung,
 `kernels` bleibt draussen (seit 2.9.0, O8-G4). `publiccode.yml` (Standard 0.4, mit
 Kontakt und Zielland Schweiz) prüft bei jeder Änderung der Prüfer des Standards in einem
@@ -186,7 +204,9 @@ eigenen Workflow, nur lesend und ohne Kommentare (seit 2.9.0, S3).
 OpenSSF Scorecard bewertet das Repository wöchentlich und bei jedem Push, das
 Abzeichen steht in beiden README; der Job darf nur Befunde hochladen und das Ergebnis
 mit OIDC veröffentlichen (seit 2.9.0, S6).
-Status `verbindlich`. Prüfung: T-FENSTER-44, T-FENSTER-26, T-FENSTER-45, T-FENSTER-46.
+Das AUR-Paket bekommt Fassung und Prüfsumme des Release-Tarballs eingesetzt, nie
+`SKIP`; fehlt die Zeile in der Vorlage, bricht `aur_vorbereiten.py` ab (seit 3.0.0, S9).
+Status `verbindlich`. Prüfung: T-FENSTER-44, T-FENSTER-26, T-FENSTER-45, T-FENSTER-46, T-FENSTER-47.
 
 ### NFA-044 Kein Text wird Code
 
@@ -210,7 +230,7 @@ an die betroffene Stelle. Status `verbindlich`. Prüfung: T-SCAN-PDF-6, T-SCAN-P
 ### NFA-086 Leser unter Zufallseingaben
 
 Was MASCHERA selbst zerlegt (PDF-Wache, Mail und mbox, `.msg`, Word, HTML,
-Kodierung), lehnt eine kaputte Eingabe mit einer eigenen Begründung ab und nicht mit
+Kodierung, seit 3.0.0 Excel, PowerPoint und OpenDocument), lehnt eine kaputte Eingabe mit einer eigenen Begründung ab und nicht mit
 einer fremden Ausnahme; die würde zu «Datei nicht lesbar» ohne Ausweg. Eine Eingabe bis
 64 KB braucht höchstens 5 s. `tools/fuzz_leser.py` beschiesst die Leser mit atheris, in
 einem eigenen Lauf; jeder Fund wird Saatfall, und die Suite schickt alle Saatfälle ohne
@@ -239,6 +259,19 @@ ohne Fehler in der Konsole; was `hidden` trägt, ist unsichtbar; das Beispiel wi
 auf 375 px Breite rollt nichts seitwärts, in allen vier Sprachen und im Dunkelmodus; der Hinweis am Sendeknopf ist ganz lesbar (seit 2.7.0). Ohne Playwright meldet sich die
 Prüfung als übersprungen. Status `verbindlich`. Prüfung: T-BROWSER-1, T-BROWSER-2, T-BROWSER-7, T-BROWSER-8,
 T-BROWSER-5, T-BROWSER-6.
+
+### NFA-087 Bildschirmgrössen
+
+Die Oberfläche ist in elf Grössen bedienbar: Handy hoch (360 × 740, 390 × 844,
+412 × 915), Handy quer (740 × 360, 844 × 390, 915 × 412), Tablet hoch und quer
+(768 × 1024, 1024 × 768) und PC (1280 × 800, 1440 × 900, 1920 × 1080). In jeder
+Grösse, in beiden Ansichten und allen vier Sprachen ragt nichts seitlich hinaus,
+das Originaltextfeld und das Antwortfeld zeigen mindestens acht Zeilen, die
+Kopfzeile belegt höchstens ein Viertel der Höhe, kein Knopf ragt aus dem Fenster
+oder überlappt einen anderen und keine Beschriftung ist abgeschnitten. Unter
+30em Höhe (Handy quer) rollen Kopfzeile und Schrittleiste mit, und jede Karte ist
+mindestens 25rem hoch (seit 3.0.0-test.48). Die Prüfung steht in der Prüfreihe,
+läuft also vor jeder Teststufe. Status `verbindlich`. Prüfung: T-GROESSEN-1.
 
 ### NFA-052 Skalierbare Grössen
 
@@ -291,8 +324,11 @@ angelegt wurde; es muss das ausgelieferte aus `packs/ch/modell.json` sein (seit
 Im Release-Lauf hält auch ein Windows-Programm, das nicht startet, das Release an (seit 2.5.1,
 Entscheid 28.11.2026); im Handlauf bleibt es ein Messwert. Seit 2.8.0 maskiert auch das
 Windows-Paket im Rauchtest die vier Referenzbriefe, und eine Abweichung hält das Release an
-wie ein Fehlstart. Die Fassungen mit torch
-(Windows, Mac arm64) brechen ab, wenn onnxruntime in der Bauumgebung liegt. Seit 2.9.2
+wie ein Fehlstart. Seit 3.0.0 bauen Windows und beide Macs ohne torch: der Bau bricht ab,
+wenn torch oder transformers in der Bauumgebung liegt oder onnxruntime fehlt, und der
+Rauchtest prüft, dass das Paket mit ONNX rechnet. Ob `MASCHERA --mcp` als Fensterprogramm
+über Ein- und Ausgabe antwortet, misst der Workflow nach dem Bau von Windows und Mac arm64
+(`tools/paket/mcp_pruefen.py`, eine Warnung, kein Halt). Seit 2.9.2
 vergleicht auch die Testsuite die vier Referenzbriefe mit dem Modell der Referenz, damit eine
 veraltete Referenz vor dem Tag auffällt und nicht erst im Release-Lauf. Prüfung:
 T-FENSTER-33, T-FENSTER-34, T-MODELL-13, T-API-46.

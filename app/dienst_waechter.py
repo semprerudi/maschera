@@ -9,7 +9,9 @@ from flask import Flask, g, request
 
 from core import pfade
 
-from app.dienst_antworten import fehler
+from werkzeug.exceptions import HTTPException
+
+from app.dienst_antworten import fehler, konsole, merke
 from app.dienst_hilfen import (MAX_UPLOAD, benutzer_kopf, erlaubte_wirte,
                                wirt_von)
 from typing import TYPE_CHECKING
@@ -75,7 +77,7 @@ def einrichten(app: Flask) -> None:
         kopf = benutzer_kopf()
         if kopf is None:
             return None
-        name = (request.headers.get(kopf) or "").strip()
+        name = pfade.kopf_name(request.headers.get(kopf) or "").strip()
         if not name or len(name) > 200 or not name.isprintable():
             return fehler(
                 f"Anfrage ohne Benutzer abgelehnt: die Kopfzeile {kopf} "
@@ -126,6 +128,42 @@ def einrichten(app: Flask) -> None:
         return fehler("Anfrage ohne Sitzungsschluessel abgelehnt. Diese "
                       "Schnittstelle gehoert dem MASCHERA-Fenster.", 403,
                       schluessel="sitzung_fehlt")
+
+    # -- Schnittstelle fuer andere Programme (seit 2.10.0, S11) ------------
+
+    @app.before_request
+    def v1_nur_mit_schluessel() -> ResponseReturnValue | None:
+        """`/v1/` im Fenster nur mit dem Schluessel aus den Einstellungen.
+
+        Dieselbe Grenze wie `nur_mit_sitzung` oben, mit einer Tuer, die der
+        Anwender selbst oeffnet: «Schnittstelle fuer andere Programme» in den
+        Einstellungen erzeugt einen Schluessel, und nur wer ihn als
+        `Authorization: Bearer …` mitschickt, kommt herein. Vorgabe ist aus.
+        Gespeichert ist nur sein sha256 (`core.einstellungen`).
+
+        Ohne Fenster (Server, `--im-browser`) gilt, was fuer `/api/` gilt:
+        dort entscheidet der Anmelde-Proxy, wer hereinkommt.
+
+        Der Sitzungsschluessel des Fensters oeffnet `/v1/` NICHT: er ist fuer
+        die eigene Oberflaeche, und die braucht `/v1/` nicht. So bleibt die
+        Tuer zu, solange der Schalter aus ist, wer immer fragt.
+        """
+        if not request.path.startswith("/v1/") or not app.config.get("SITZUNG"):
+            return None
+        from core import einstellungen
+        kopf = request.headers.get("Authorization", "")
+        art, _, schluessel = kopf.partition(" ")
+        if art.lower() == "bearer" and einstellungen.schnittstelle_erlaubt(
+                schluessel.strip()):
+            return None
+        if not einstellungen.lade()["schnittstelle_an"]:
+            return fehler("Die Schnittstelle fuer andere Programme ist aus. "
+                          "Einschalten in MASCHERA unter Einstellungen.", 403,
+                          schluessel="schnittstelle_aus")
+        return fehler("Schluessel fehlt oder stimmt nicht. Er steht in "
+                      "MASCHERA unter Einstellungen, «Schnittstelle fuer "
+                      "andere Programme».", 401,
+                      schluessel="schnittstelle_schluessel")
 
     # -- Fremde Seiten ------------------------------------------------------
 
@@ -216,9 +254,30 @@ def einrichten(app: Flask) -> None:
         # Regeln, maskierte Texte samt Woerterbuch) und gehoeren in keinen
         # Zwischenspeicher, weder des Browsers noch eines Proxys
         # (Gegenpruefung 28.11.2026).
-        if request.path.startswith("/api/"):
+        if request.path.startswith(("/api/", "/v1/")):
             antwort.headers["Cache-Control"] = "no-store"
         return antwort
+
+    @app.errorhandler(Exception)
+    def unerwartet(e: Exception) -> ResponseReturnValue:
+        """Jeder Fehler, den kein Endpunkt selbst faengt.
+
+        Ohne diese Stelle schreibt Flask den ganzen Fehlerbericht in die
+        Konsole, samt Meldung der Ausnahme, und die kann ein Stueck des
+        Textes tragen. Im Serverbetrieb sammelt Docker die Konsole auf der
+        Platte (seit 2.10.0, T-API-47). Ein HTTP-Fehler (404, 405, 413)
+        bleibt, was er ist.
+        """
+        if isinstance(e, HTTPException):
+            return e
+        konsole(f"Unerwarteter Fehler in {request.endpoint or '?'}: "
+                f"{type(e).__name__}")
+        merke("intern", e)
+        satz = "Unerwarteter Fehler im Dienst."
+        if request.path.startswith("/v1/"):
+            return {"error": {"code": "intern", "message": satz,
+                              "details": {}}}, 500
+        return fehler(satz, 500, schluessel="intern")
 
     @app.errorhandler(413)
     def zu_gross(_e: Exception) -> ResponseReturnValue:

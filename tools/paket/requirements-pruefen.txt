@@ -1,0 +1,9 @@
+# Was der Job `tests` zusaetzlich zur Paketliste braucht (seit 3.0.0,
+# Scorecard PinnedDependencies). Gesperrt in `sperre/pruefen.txt`, aufgeloest
+# GEGEN `sperre/linux-onnx.txt`: keine Fassung der Paketliste darf sich
+# verschieben, sonst prueft der Lauf nicht, was ausgeliefert wird.
+fonttools
+brotli
+playwright==1.63.0
+mypy==2.4.1
+types-PyYAML

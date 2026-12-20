@@ -73,13 +73,20 @@ def leser(argv, basis) -> bool:
     """Der Dokumentleser im eigenen Prozess (seit 2.5.1, `core/dokumente/leser.py`).
 
     Eingefroren startet MASCHERA sich dafuer selbst mit `--maschera-lesen
-    <pdf|docx> <pfad>`. Genau diese Form und nichts anderes: der Pfad wird
+    <art> <pfad>`. Genau diese Form und nichts anderes: der Pfad wird
     gelesen, nie ausgefuehrt.
+
+    Die erlaubten Arten kommen aus `leser.py` selbst. Bis 3.0.0 stand hier
+    eine eigene Liste mit nur `pdf` und `docx`: Excel, PowerPoint und
+    OpenDocument (2.10.0) waeren in den Paketen fuer Windows und macOS beim
+    Einlesen abgebrochen (T-FENSTER-28).
     """
-    if len(argv) != 4 or argv[1] != "--maschera-lesen" or argv[2] not in ("pdf", "docx"):
+    if len(argv) != 4 or argv[1] != "--maschera-lesen":
         return False
     sys.path[:0] = [str(basis)]
     from core import dokumente
+    if argv[2] not in dokumente.LESER_ARTEN + dokumente.MASKE_ARTEN:
+        raise SystemExit(2)
     raise SystemExit(dokumente.lese_kind(argv[2], argv[3]))
 
 

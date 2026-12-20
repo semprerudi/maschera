@@ -1,5 +1,398 @@
 # Änderungen
 
+## 3.0.0 (20.12.2026; enthält alles aus 2.10.0, das nicht separat erschien)
+
+- Das Hauptfenster ist einfacher: zwei Ansichten statt fünf Schritten. Oben in der Mitte
+  wechseln «1 Maskieren» und «2 Mit KI weiterarbeiten»; ein erledigter Schritt trägt einen
+  grünen Haken, und der Zurück-Knopf des Browsers führt aus der KI-Ansicht zurück.
+  «Mit KI weiterarbeiten» ist ausgegraut, bis ein Text maskiert ist, und sagt beim
+  Antippen, was zuerst kommt.
+  - **Maskieren** zeigt den Originaltext und daneben einen Kasten aus maskiertem Text und
+    Vokabular; oft ist die Arbeit damit fertig. Darunter lädt das Dokument maskiert
+    herunter: wo Platz ist mit zwei grünen Knöpfen «Word mit Tags» und «Word geschwärzt»,
+    schmal mit einem Splitknopf. «In Prompt übernehmen» (englisch «Add to prompt») nimmt
+    den Text mit und wechselt zur zweiten Ansicht. Kopieren und Herunterladen des Textes
+    stehen klein im Fuss der Karte.
+  - **Mit KI weiterarbeiten** zeigt Promptzusammenführung, Antwort und Finaler Text
+    nebeneinander. Der Kasten «Prompt & maskierter Text» steht von Anfang an offen unter
+    dem Prompt und zeigt, was wirklich hinausgeht; nach dem Übernehmen leuchtet er kurz
+    auf.
+  - «Neu» steht oben links, am Ende der KI-Ansicht als «Neu beginnen» links neben
+    «Kopieren». Die Karten tragen keine Nummern mehr.
+- Ruhigere Formen und Farben: Karten, Felder und Knöpfe sind gleich rund, alle Knöpfe gleich
+  hoch, Zeichen und Wort überall gleich weit auseinander. Alle Ränder und Abstände kommen
+  aus einer Skala von elf Stufen. Die farbigen Hauptknöpfe (Maskieren, Alles kopieren und
+  KI öffnen, Vokabular einpflegen, Kopieren) stehen unter ihrer Karte; nebeneinander sind
+  alle Karten gleich hoch und alle Hauptknöpfe auf einer Linie. Die Karte, die dran ist,
+  trägt einen feinen Ring, grün oder rot, beide gleich dick. Auf der KI-Seite bleibt Rot
+  für das, was hinausgeht: ein Punkt vor dem Titel, der Ring und der Sendeknopf.
+  «Vokabular einpflegen» ist grün, weil er die echten Werte zurückholt und nichts
+  hinausschickt. Alle roten Kreuze zum Entfernen sehen gleich aus: unter der Maus kräftig
+  rot mit weissem Zeichen.
+- Im schmalen Fenster und auf dem Handy stehen die Karten untereinander. «Text» und
+  «Vokabular» sind zwei Reiter, oben gerundete Laschen, die offene geht gerade in die
+  Karte über; der Wechsel springt nicht. Jede Karte passt samt Knöpfen ins Bild, nach dem
+  Maskieren und beim Einpflegen rollt die Seite ans Ende, sodass Ergebnis, Meldung und
+  Knöpfe zu sehen sind. Kopfzeile und Schrittleiste bleiben oben, der Schatten erscheint
+  unter der Schrittleiste, und nichts rollt über sie. Ein eigener, breiter Rollbalken mit
+  Marken an den Kartengrenzen lässt sich auch mit dem Finger fassen und springt nicht
+  (T-OBERFLAECHE-108). Die Bedienung zeigt die Reiter auf einer vierten Seite
+  (T-OBERFLAECHE-113).
+  Quer auf dem Handy rollen Kopfzeile und Schrittleiste mit, und jede Karte ist mindestens
+  acht Zeilen hoch. Das Vorlagenmenü steht links und rechts gleich weit über die Karte
+  hinaus. In Firefox auf dem Handy legt sich keine leere Fläche mehr über die Kopfzeile,
+  und die Knöpfe ganz unten bleiben erreichbar.
+- Mit der Tastatur: Tab geht in der Reihenfolge, in der man die Seite sieht, mit jedem
+  Hauptknopf unter seiner Karte; die Nebenknöpfe einer Karte erreicht man mit den
+  Pfeiltasten. Der Fokusrahmen trägt die Farbe der Spalte und wird nirgends abgeschnitten.
+- Beim Ziehen einer Datei ist nur eine Ablage zu sehen, mit einer durchgehenden Linie und
+  einem Zeichen; sie liegt nie über der Kopfzeile, ist so breit wie die Karten und
+  erscheint in der Mitte, wenn vom Originaltext zu wenig zu sehen ist. Die Ablage sagt kurz
+  «Datei hierher ziehen oder klicken» (T-OBERFLAECHE-111, T-OBERFLAECHE-112).
+- Meldungen: nach dem Lesen einer Datei steht nur dort eine Meldung, wo es etwas zu tun
+  gibt, und sie sagt zuerst, was, etwa den Text aus Bildern prüfen. Was ohnehin entfernt
+  wird (Links, Angaben des Dokuments), steht ruhig in einer grauen Zeile. Meldungen sind
+  Banner mit Zeichen und Kreuz, grau, orange oder rot je nach Gewicht, mit schwarzer
+  Schrift (T-OBERFLAECHE-103). Hinter Dialogen liegt ein Glas-Effekt. Word meldet leere
+  Fuss- und Endnoten und leere Dokumentangaben nicht mehr als ungelesen.
+- Kürzere Tooltips, und nur dort, wo das Wort des Knopfs nicht zu sehen ist: die Ablage
+  nennt die Arten von Dateien in einer Zeile, «Vorlage speichern» sagt, was er tut, und
+  bittet, keine Personendaten darin zu speichern (T-OBERFLAECHE-45).
+- Beim Neuladen steht nicht mehr kurz die ungeordnete Seite da; der Ladebildschirm bleibt,
+  bis die Ansicht gezeichnet ist.
+- Die Hilfe erklärt beide Ansichten mit den Namen der Karten und je Format, was mit der
+  Datei passiert. Bedienung und Willkommensbilder zeigen das neue Fenster; die zweite
+  Willkommensseite zeigt neben der App ein maskiertes Word mit Tags und ein ganz
+  geschwärztes PDF. Willkommen und Bedienung stehen knapp über der Mitte.
+- Eine Prüfung lädt die Oberfläche vor jeder Testfassung in elf Bildschirmgrössen vom
+  Handy bis zum grossen Bildschirm.
+- Im geschwärzten PDF rückt der Text nach einem Balken nicht mehr darunter; bisher fehlte
+  dort optisch der erste Buchstabe des nächsten Worts.
+- Mails, die eine HTML-Seite als reinen Text ausgeben (etwa Bestellbestätigungen), zeigt
+  MASCHERA als lesbaren Text statt mit allen Tags. Das macht sie viel kürzer und das
+  Maskieren entsprechend schneller.
+- Italienisch spricht weder mit «tu» noch mit «Lei»: Aufforderungen stehen in der
+  Grundform («Incollare il testo»), Erklärungen unpersönlich. Gilt für Oberfläche,
+  Hilfe, Impressum, Willkommen und Startfenster; eine Prüfung hält es fest. Alle Ränder und Abstände, in den Karten
+  wie in Dialogen und Menüs, kommen aus einer Skala von elf Stufen; breit und schmal
+  ist der Rand gleich.
+- Die Signatur des Windows-Installers mit Certum ist gebaut (Job `windows-signieren`),
+  aber in 3.0.0 abgeschaltet: auf dem Läufer nahm SimplySign die Anmeldung nicht an.
+  Installer und macOS-Apps bleiben unsigniert (T-FENSTER-48, T-SPECS-16).
+- Die Hilfe ist neu gegliedert, mit Inhaltsverzeichnis: je Format, was mit der Datei
+  passiert, «Mit Tags oder geschwärzt», die Platzhalter nach Gruppen und die Grenzen.
+  Die Versionshinweise nennen nur noch das Wichtigste und verweisen hierher. In der App
+  sind auch die älteren Fassungen gekürzt (2.5.0 bis 2.9.2 auf «Das Wichtigste», 2.0 bis
+  2.4 auf Englisch so knapp wie in den anderen Sprachen), durchgehend in der Sie-Form.
+  Die Hilfe ist neu gestaltet: Inhaltsverzeichnis als Kacheln, nummerierte Abschnitte,
+  Tabellen im Rahmen, «Mit Tags oder geschwärzt» als zwei Karten mit Muster, Platzhalter
+  als Marke und ein gelber Merkkasten «selbst nachsehen».
+- Folienmaster und Layouts in PowerPoint, Kopf- und Fusszeilen in Excel und OpenDocument
+  werden gelesen und maskiert. Vorher nur gemeldet: ein Amtsname, der allein im Master
+  stand, blieb in der maskierten Datei stehen (T-DOKUMENTE-BUERO-19).
+- Vorlagen (`.dotx`, `.xltx`, `.xltm`, `.potx`, `.ott`, `.ots`, `.otp`) werden gelesen
+  und als Vorlage desselben Typs maskiert (T-DOKUMENTE-BUERO-20).
+  Der Knopf heisst nach dem Programm: eine `.potx` gibt «PowerPoint mit Tags», nicht
+  «OpenDocument».
+- Logos in PowerPoint und Word werden maskiert: Office zeigt ein Vektorbild (SVG) und
+  hält daneben ein PNG als Ersatz. Geschwärzt wurde das PNG, angezeigt blieb das SVG.
+  Jetzt wird das SVG neben einem geschwärzten Bild ausgeklinkt und geleert
+  (T-DOKUMENTE-BUERO-21). Steht ein Wert in einem anderen SVG, warnt die Nachlese
+  (T-DOKUMENTE-BUERO-22).
+- Excel-Kopfzeilen mit Schriftfarbe (`&KFF0000`, `&K01+000`) werden maskiert; vorher blieb
+  der Wert ohne Warnung stehen (T-DOKUMENTE-BUERO-22).
+- Die Restzeit im Fortschritt springt nicht mehr: Durchschnitt seit Beginn, erst nach
+  2 Sekunden, wächst nie, fällt unter einer Sekunde weg.
+- Die vergrösserte Kachel füllt untereinander das ganze Fenster; vorher endete sie auf der
+  Höhe der Kachel im Stapel (T-OBERFLAECHE-115).
+- Die maskierte Datei kommt immer: findet die Nachlese in Word, PDF, Bild, PowerPoint,
+  Excel oder OpenDocument noch einen Wert, gibt es die Datei trotzdem, und der Dialog
+  sagt nach dem Herunterladen, welcher Platzhalter wo stehen blieb, nie den Wert, und
+  dass MASCHERA keine Haftung übernimmt: selbst prüfen und wenn nötig fertig schwärzen
+  (Kopf `X-Maschera-Rest`, T-API-60, T-OBERFLAECHE-110).
+- PowerPoint öffnet die maskierte Datei wieder: Zahlen, Wahrheitswerte und Daten in den
+  Eigenschaften (Folienzahl, `lastPrinted`, eigene Eigenschaften) bekommen einen neutralen
+  gültigen Wert statt eines leeren, auch in OpenDocument (T-DOKUMENTE-BUERO-18).
+- Der Knopf für die maskierte Word-Datei verschwand, wenn MASCHERA beim Maskieren das
+  Original bereinigte; er bleibt jetzt stehen.
+- Einspaltig hat der Fuss von 02 zwei Zeilen statt drei: oben die drei Feldknöpfe
+  kleiner, unten Splitknopf und «In Prompt» nebeneinander mit kurzen Texten
+  («Word mit Tags», «PPTX mit Tags», ausgeschrieben statt «+»); der ganze Text steht im Tooltip.
+- Kommt beim Ablegen keine Datei an, nennt die Meldung alle Dateiarten, die MASCHERA
+  liest, ohne technische Typen (die stehen im Protokoll).
+- Teststufe: im Meldeformular lassen sich auch Testdateien mitschicken, höchstens zehn
+  (`datei` an `/api/meldung`, T-API-59).
+- Eigener Rollbalken in den Feldern, 1,125rem breit, in jedem Browser gleich; Firefox
+  liesse den eingebauten nicht breiter machen (`js/feldschiene.js`, T-OBERFLAECHE-114).
+- Fuss von 02 schmal: Splitknopf und «In Prompt» gleich breit, «PowerPoint» und
+  «geschwärzt» ausgeschrieben, «Text herunterladen» statt «Herunterladen».
+- Monat und Jahr ohne Tag werden fest erkannt: «12/2026» und «09.2026» immer, die
+  Kurzform «09.26» hinter einem Zeitwort («Stand», «gültig ab», «état au», «valido dal»).
+  Das Modell zerlegte «Stand: 09.26» in zwei falsche Teile oder liess es stehen; Preise
+  und Fassungsnummern bleiben (T-INFERENCE-Z23).
+
+- Maskierte Stellen fallen auf: in Word, PowerPoint und OpenDocument steht jeder
+  Platzhalter schwarz hinterlegt mit weisser Schrift, die übrige Formatierung bleibt.
+- Gegenprüfung vor 3.0.0 umgesetzt: Werte in Nebenstellen einer Datei (Formularfelder,
+  Inhaltssteuerelemente, Vorlage, eigene Eigenschaften, Folien- und Feldnamen,
+  Alternativtexte) werden ersetzt, und die fertige Datei wird unabhängig vom Maskierer
+  nachgelesen. Im PDF folgt der Balken der Schreibrichtung (senkrechter Text blieb zum
+  Teil lesbar), ein Name über einen Zeilenumbruch wird gefunden, und Text ausserhalb der
+  sichtbaren Seite wird entfernt. Nachnamen mit Partikel («von Gunten», «de la Tour»)
+  bleiben Person, auch wenn Firmen ausgeschaltet sind (T-API-57, T-DOKUMENTE-BUERO-16,
+  T-INFERENCE-Z22).
+  Dazu die mittleren Befunde: Fotos ohne Treffer in Word, PowerPoint, Excel und
+  OpenDocument verlieren EXIF, XMP und Kommentar, die Bildpunkte bleiben gleich
+  (T-DOKUMENTE-BUERO-17). Ein nachgeholtes ONNX-Modell (Flatpak, Arch) muss dem Manifest
+  des Programms gleichen, Graph, Tokenizer und Pack werden vor dem Laden geprüft
+  (T-MODELL-18). Die zurückgewandelte Datei aus MCP ist nur für den Anwender lesbar
+  (T-SCHNITTSTELLE-4). Inno Setup in fester Fassung mit Signaturprüfung, das
+  Flatpak-Bauabbild auf einem Digest, das Flatpak ohne 95 MB Ballast und mit SBOM
+  (T-FENSTER-26, T-FENSTER-48). Text in Bildern einer Word- oder Bürodatei wird gleich
+  vergrössert wie in einer abgelegten Bilddatei. README, Datenblätter, Webseite und
+  Kapitel 12 nennen dieselben Paketgrössen und dieselbe Angabe zur Windows-Signatur
+  (T-SPECS-16); das Architekturkapitel zeigt `/v1`, MCP und den Weg der Datei zurück.
+- Splitknopf für das maskierte Dokument: links die Datei, immer ausgeschrieben («Word mit
+  Tags», «PDF geschwärzt» …), hellgrün als Nebenhandlung von 02, das Quadrat mit dem Pfeil weiss wie beim
+  Sendeknopf in 03 («Bearbeiten» ist grau wie seine Nachbarn), im Pfeil «mit Tags» und «geschwärzt». Mit Tags wie bisher, geschwärzt steht ein gleich langer
+  schwarzer Block statt des Platzhalters, im PDF und im Bild ein leerer Balken, und die
+  Datei lässt sich nicht mehr zurückwandeln. Die Wahl wird gemerkt und steht danach links
+  (`dokument_tags`, `tags` an `/api/dokument`). Einspaltig stehen Splitknopf und
+  «Übernahme in Prompt» je auf einer eigenen Zeile über die ganze Breite, damit der
+  Splitknopf auch auf dem Handy seinen ganzen Text zeigt.
+- Ein Ladedialog für jede Wartezeit: Datei lesen, maskieren, maskierte Datei erstellen.
+  Er blendet sich ein und aus, steht in der Höhe mittig, in drei Spalten in der Kachel,
+  die arbeitet, und hat «Abbrechen» und eine Zeitgrenze von 15 Minuten. Bei PDF zeigt
+  der Balken die Seiten, beim Lesen und beim Schwärzen (`phase: "seiten"`,
+  T-OBERFLAECHE-107, T-SCAN-PDF-12).
+- Gestapelt hält Kachel 02 die 4/5 auch auf dem Handy, wenn die Adressleiste ein- und
+  ausfährt (`svh` statt `dvh`).
+- Die maskierte Datei heisst genau wie die abgelegte, mit `_masc_and_tags` oder
+  `_black_no_tags` hinten (T-API-58). Den Namen selbst ändert MASCHERA nicht; wer ihn
+  so nicht weitergeben will, benennt die Datei um.
+- Kann das maskierte Dokument nicht erstellt werden, bleibt der Dialog stehen und sagt
+  warum, dort wo geklickt wurde; vorher stand die Meldung in 01 unter der Ablage und
+  blieb unbemerkt. Hält die Schlusskontrolle eine Datei zurück, nennt sie den
+  Platzhalter und den Teil der Datei («FULLNAME_3, word/settings.xml»), nie den Wert
+  (T-OBERFLAECHE-107, T-DOKUMENTE-BUERO-16).
+- Nur auf der Teststufe: «Fehler melden» mit Text, beliebig vielen Bildschirmfotos und
+  einem Protokoll ohne Inhalte, abgelegt auf dem Testserver (`POST /api/meldung`,
+  T-API-59, T-OBERFLAECHE-109). Jede Fassung, die hinausgeht, antwortet mit 404.
+  Bilder aus der Zwischenablage zeigen ein Vorschaubild (blieb in Firefox leer, weil die
+  Sicherheitsregel der Seite es sperrte; jetzt ohne Ausnahme gezeichnet).
+- Wird ein Fuss zu eng, behalten Knöpfe, deren Kürzen nichts bringt, ihr Wort: in 02
+  einspaltig kürzte die zweite Zeile auch die erste.
+- Word direkt maskieren: eine abgelegte `.docx` gibt es in 02 über den Knopf «Word»
+  maskiert zurück, mit Formatierung. Kopf- und Fusszeilen, Fuss- und Endnoten,
+  Kommentare, Textfelder, gelöschter Text, Feldbefehle, Alternativtexte, SmartArt und
+  Link-Adressen werden mitmaskiert, im selben Lauf und mit einem Wörterbuch.
+  Änderungen von Hand in 02 gelten auch in der Datei. Autor, Firma und die übrigen
+  Eigenschaften, Autoren der Kommentare und Änderungen, Datenbindungen und das
+  Vorschaubild werden entfernt. Text in PNG- und JPEG-Bildern wird erkannt und im Bild
+  geschwärzt; Bilder ohne Text und eingebettete Dateien bleiben und werden gemeldet
+  (FA-077, FA-079, T-API-49, T-API-52).
+- PDF direkt schwärzen: nach dem Maskieren eines PDF gibt der Knopf «PDF» in 02 das
+  Dokument mit schwarzen Balken zurück, der Platzhalter weiss darauf. Der Wert wird aus
+  dem Seiteninhalt entfernt, nicht nur verdeckt, und das fertige PDF wird nachgelesen;
+  steht noch ein Wert darin, gibt es keine Datei. Angaben, Lesezeichen, Notizen, Links,
+  Formularfelder und Anhänge werden entfernt (FA-078, T-API-50).
+- Texterkennung für Scans und Bilder: gescannte PDF-Seiten werden beim Einlesen mit
+  Tesseract gelesen (in PyMuPDF enthalten, Sprachdaten Deutsch, Französisch, Italienisch
+  und Englisch mitgeliefert, nichts wird nachgeladen) und gemeldet. Beim Schwärzen deckt
+  der Balken das ganze erkannte Wort, die Bildpunkte darunter werden ersetzt, eine
+  unsichtbare Textebene eines Scanners fällt weg, und die Nachlese liest auch jedes Bild
+  für sich, ohne die Balken darüber. Eine erste Prüfung, die nur die gerenderte Seite
+  las, hätte stehen gebliebene Bildpunkte unter dem Balken nicht bemerkt; die Gegenprobe
+  hat das gezeigt (FA-079, T-API-51).
+- Auch Bilder auf normalen PDF-Seiten werden gelesen, etwa ein eingefügter Ausweis in
+  einem Brief: ihr Text steht in 01 am Ende der Seite, die Seite wird gemeldet, und ein
+  Wert darin wird im Bild geschwärzt (FA-079, T-API-53).
+- Bilddateien maskieren: PNG, JPEG, BMP, TIFF und GIF werden mit Texterkennung gelesen
+  und maskiert; der Knopf «Bild» in 02 gibt das Bild geschwärzt zurück, in Originalgrösse,
+  ohne EXIF, PNG und JPEG im eigenen Format, die anderen als PNG. Gesichter,
+  Unterschriften und Fotos werden nicht geschwärzt, das sagt der Hinweis. WebP, HEIC und
+  AVIF werden mit Begründung abgewiesen. Die Texterkennung vergrössert ein Bild fest
+  zweifach statt nach der Auflösung in der Datei: ein BMP ohne Angabe wurde vierfach
+  vergrössert falsch gelesen (FA-080, T-API-54).
+- PowerPoint, Excel und OpenDocument als Datei maskieren: der Knopf in 02 gibt eine
+  `.pptx`, `.xlsx`, `.odt`, `.ods` oder `.odp` maskiert zurück, mit Formatierung. In
+  Tabellen wird eine Zahl oder ein Datum, das ein Wert ist, zu Text mit dem Platzhalter;
+  eine Formel mit einem Wert fällt weg, ein Blattname mit einem Wert wird samt Verweisen
+  umbenannt. Jeder Wert des Wörterbuchs wird in der ganzen Datei ersetzt,
+  auch im Folienmaster, in Kommentaren, Notizen und Alternativtexten; Eigenschaften und
+  Kommentarautoren werden entfernt, Text in Bildern geschwärzt. Ein Name mit Umbruch
+  mitten in einer Zelle wird gefunden, und alte Formularfelder in Excel werden gelesen
+  und maskiert. Die fertige Datei wird nachgelesen; steht noch ein Wert darin, gibt es
+  keine Datei (FA-081, T-API-55, T-DOKUMENTE-BUERO-11 bis 14).
+- Willkommensschirm mit neuer Seite 2 «Text oder ganze Datei»: welche Dateien MASCHERA
+  liest und dass das Dokument maskiert im eigenen Format zurückkommt, mit geschwärzten
+  Bildern. Das Bild zeigt ein abgelegtes Word-Dokument mit dem Knopf «Word». Der Satz über das Hineinziehen auf der Seite «Gebaut für schnelles
+  Arbeiten» fällt weg (FA-052).
+- Der Knopf für das maskierte Dokument steht jetzt als Nebenaktion gleich links von
+  «Übernahme in Prompt». Sein Tooltip ist kurz und nennt nur das Format der abgelegten
+  Datei, etwa «Maskierte Excel-Datei herunterladen», statt aller Formate.
+- Arch-Paket: onnxruntime kommt jetzt aus dem offiziellen Repo (`python-onnxruntime`,
+  etwa `python-onnxruntime-cpu`) statt aus einem AUR-Paket, dessen Bau CUDA, TensorRT
+  und OpenVINO verlangte. Gebaut und mit dem ONNX-Modell geprüft.
+- Excel, PowerPoint und OpenDocument: Text in PNG- und JPEG-Bildern wird beim Einlesen
+  erkannt und steht am Ende, je unter dem Namen des Bilds; Fotos ohne Text werden als
+  nicht gelesen gemeldet (FA-079, T-DOKUMENTE-BUERO-10).
+- Word liest jetzt über denselben gehärteten Paketleser wie Excel, PowerPoint und
+  OpenDocument; die Grenzen stehen an einer Stelle statt an zweien. Strenger als vorher:
+  ein doppelter Teilname bricht bei jedem Teil ab, nicht nur beim Dokumentteil (S14,
+  T-DOKUMENTE-DOCX-19).
+- Flatpak und Arch ohne PyTorch und transformers: sie rechnen wie alle anderen Pakete mit
+  onnxruntime und holen beim ersten Start das Modell als ONNX (1,27 GB) von Hugging Face,
+  legen es neben die Gewichte und prüfen es bei jedem Start (S12, T-MODELL-18).
+- Der Platzhalter auf einem Balken steht senkrecht genau in der Mitte und links so weit
+  vom Rand wie oben und unten; vorher sass er oben an der Kante.
+- Der Knopf für das maskierte Dokument heisst je nach Datei «Word» oder «PDF», der
+  Endpunkt `POST /api/dokument` (vorher `/api/word`, nie veröffentlicht). Er ist
+  kräftiger gezeichnet als die Nebenknöpfe und behält sein Wort am längsten; wird es eng,
+  schrumpft zuerst «Bearbeiten» aufs Zeichen.
+- Während das maskierte Dokument entsteht, zeigt ein kleiner Dialog «Word-Dokument wird
+  erstellt …» oder «PDF wird erstellt …» mit laufendem Balken; er schliesst, sobald die
+  Datei da ist oder ein Fehler kommt. Die Ablage «Hier ablegen und neu beginnen» ist so
+  gross wie die Ablage in 01 (T-OBERFLAECHE-105).
+- Auch die Werkzeuge der Prüf- und Releaseläufe (uv, ruff, Playwright, mypy) kommen aus
+  Sperrlisten mit Prüfsummen; vorab geladene Räder werden gegen ihre Sperrliste
+  installiert. Eine Wache hält fest, dass jedes `pip install` Prüfsummen verlangt,
+  ausser im Job, der absichtlich das Neueste prüft (NFA-083, Scorecard).
+- Abhängigkeiten aktualisiert (transformers 5.27.1, huggingface-hub 2.7.0, httpx2 und
+  httpcore2 2.18.1, filelock 4.6.1 und weitere; statt der Dependabot-Vorschläge #25 bis
+  #29, die das Flatpak nicht mitnahmen). Dabei gefunden: tokenizers wäre in allen
+  Paketen auf 1.0.0 gestiegen, während die Prüfungen auf 0.23 liefen, und 1.0 hätte die
+  Erkennung beim Start abstürzen lassen. Die ausgelieferten Sperrlisten werden seither
+  gegen die Liste der Prüfungen gesperrt, eine Wache hält gleiche Fassungen fest
+  (T-FENSTER-49); `sperren.fish --hoch` stuft ausdrücklich hoch.
+- Behoben, bevor es jemand traf: Die Pakete für Windows und macOS hätten Excel,
+  PowerPoint und OpenDocument beim Einlesen abgebrochen, weil der Startcode nur PDF und
+  Word an den Leseprozess liess (T-FENSTER-28).
+
+## 2.10.0 (in Arbeit, erscheint nicht separat)
+
+- `publiccode.yml` wieder gültig: `genericName` (veraltet, in fr und it über 35 Zeichen)
+  entfernt, Ländercode `CH` gross. Die Prüfung auf GitHub war seit dem 8.12.2026 rot;
+  `test_fenster.py` Punkt 26 prüft das jetzt lokal.
+
+- Eigene Regeln ein- und ausschalten, ohne sie zu löschen: ein Schalter unter dem
+  Regelfeld, in der Datei die Zeile `active: false`. Ausgeschaltet gelten sie auch über
+  `/v1` und MCP nicht; die Regeln der IT gelten weiter. Ohne eigene Regeldatei stehen
+  zwei Beispiele im Feld (Dossier-Nr. und Personen-Nr.), ausgeschaltet. Ein
+  alphanumerischer Wert nimmt den Satzpunkt nicht mehr mit (T-API-48). Unter dem Feld
+  erklärt eine aufklappbare Anleitung die Felder einer Regel (T-USER-RULES-12).
+
+- Webseite: vier Seiten zu Schweizer Kennungen, je in vier Sprachen: AHV-Nummer, UID,
+  QR-Referenz und IBAN, mit Aufbau, Prüfziffer und einem Beispiel, wie MASCHERA sie
+  maskiert. Die Startseiten verweisen darauf unter der Frage nach den Kennungen.
+
+- Schnittstelle für andere Programme (S11): `/v1/mask`, `/v1/analyze`, `/v1/unmask`,
+  `/v1/status` und `/v1/openapi.json`, englisch und versioniert, mit einer festen
+  Fehlerform. Sie gehen durch dieselben Funktionen wie die Oberfläche. In der
+  Desktop-App ist die Schnittstelle aus, bis sie unter Einstellungen eingeschaltet wird;
+  dann gilt nur der Schlüssel, der einmal angezeigt wird, gespeichert ist sein sha256.
+- MCP-Server für KI-Werkzeuge: `MASCHERA --mcp` mit `mask_file`, `mask_text` und
+  `unmask_to_file`. Zum KI-Modell geht nur maskierter Text; das Wörterbuch bleibt im
+  Speicher, die zurückgewandelte Antwort kommt in eine neue Datei.
+
+- AppImage und Docker-Abbild lassen sympy, mpmath, huggingface_hub und hf_xet weg (rund
+  95 MB ausgepackt). onnxruntime und tokenizers bringen sie mit, MASCHERA lädt sie nie.
+- Intern: Der AppImage-Bau legt nur noch `dist/MASCHERA-latest-x86_64.AppImage` ab und
+  räumt den Rest von `dist/` weg, die Bildschirmfotos entstehen im Cache.
+
+- Jede Testversion bringt den Entwurf der Versionshinweise für das kommende Release mit.
+  Er steht im Menü «Versionshinweise» zuoberst, mit der Marke «Entwurf, noch nicht
+  veröffentlicht», und lässt sich so vor dem Release lesen und korrigieren.
+
+- MCP: Die Brücke liest und schreibt immer UTF-8. Unter Windows hätten Pipes im
+  Zeichensatz des Systems gelesen: Umlaute wären verstümmelt bei MASCHERA angekommen, und
+  ein Name wie «Łukasz» hätte die Brücke abgebrochen.
+- Sicherheit: Bei einem Fehler schreibt der Dienst nur noch Schlüssel und Art der Ausnahme
+  in die Konsole, nie ihre Meldung. Bisher stand dort beim Lesen einer Datei die Meldung der
+  Bibliothek, beim Rückwandeln und Maskieren der ganze Fehlerbericht von Flask und aus dem
+  Leseprozess dessen letzte 500 Zeichen; jede davon konnte ein Stück Text tragen, und im
+  Serverbetrieb sammelt Docker die Konsole auf der Platte. Ein ungefangener Fehler antwortet
+  jetzt mit 500 und dem Schlüssel `intern` statt einer HTML-Seite.
+- Erkennung: Ein Kantonskürzel am Zeilenende («Sulz AG», «Muster Treuhand AG») wird nicht
+  mehr mit einer Nummer auf der nächsten Zeile zur Autonummer verbunden; vorher wurde der
+  Ort dabei zerrissen. Heimatorte mit «an der» («Wangen an der Aare BE») werden erkannt.
+- Erkennung nach dem Modell: «seit Juli», «depuis août», «since June» gelten nicht mehr als
+  Vorname, «heimatberechtigt» und «geb.» nicht mehr als Personendatum. Neu maskiert werden
+  ein Ort nach «und» («Zug und Stans»), Ortsnamen mit «an der» oder «près» als Ganzes und
+  ein zweiter Vorname zwischen Vor- und Nachname («Emil Georg Bührle»). Auf den
+  Wikipedia-Biografien des Vergleichs sinkt der Anteil übersehener Kerndaten von 1.5 auf
+  0.8 %, auf den Golddokumenten bleibt alles gleich.
+- Weniger zu viel verdeckt: eine Zimmerzahl («3½-Zimmer», «2.5-room», «4,5 pièces») gilt
+  nicht mehr als Alter oder Parzelle, ein Bindewort («and», «et», «du») zwischen zwei Namen
+  nicht mehr als Firma oder Funktion (T-INFERENCE-Z21).
+- README und Datenblätter mit den Zahlen von 2.10.0: Übungstexte 27 statt 35 übersehene
+  Angaben, Golddokumente keine der 280 statt 6, dafür mehr zu viel verdeckt (156 statt 121
+  Stellen). Der Vergleich mit Presidio, GLiNER und dem OpenAI Privacy Filter lässt sich mit
+  `tools/vergleich/` nachrechnen; die Wikipedia-Texte liegen dort mit Quelle und Lizenz.
+
+- Windows-Installer und beide Mac-Pakete rechnen ebenfalls ohne PyTorch, aus demselben
+  ONNX-Export. Der Bau nimmt den ganzen ONNX-Ordner mit und prüft ihn gegen seine
+  Prüfsummen; bis 2.10.0-test.4 hätte das Mac-Paket ohne `pruefsummen.json` nicht gestartet.
+  Der Workflow misst nach dem Bau, ob `MASCHERA --mcp` als Fensterprogramm antwortet.
+
+- AppImage und Docker-Abbild rechnen ohne PyTorch, mit demselben Modell als ONNX: die
+  AppImage ist 1429 statt 1629 MB gross. Die Ergebnisse sind dieselben, gemessen an den
+  Golddokumenten, an 2000 synthetischen Fällen und an den vier Referenzbriefen im fertigen
+  Paket. Das Modell wird bei jedem Bau aus den festen Paketfassungen exportiert und streng
+  gegen PyTorch verglichen; jede Datei trägt eine Prüfsumme, die der Dienst beim Start
+  nachrechnet. Windows, Mac und Flatpak folgen.
+
+- Sendungsnummern («Sendungsnummer», «numéro de suivi», «tracking number») und
+  Mehrwertsteuernummern aus dem Ausland («USt-IdNr.», «N° TVA», «Partita IVA», «VAT No.»)
+  werden hinter ihrer Bezeichnung ganz maskiert, das Länderkürzel eingeschlossen. Bisher
+  blieb bei «DE 129 735 021» das «DE» stehen.
+- Wörter mit Bindestrich werden ganz maskiert, auch wenn das Modell nur einen Teil trifft
+  («Arrière-grand-père», «Sister-in-law», «Farvagny-le-Petit»). In der synthetischen Messung
+  27 statt 36 Lecks, bei weniger zu viel Maskiertem.
+- Ein Wochentag direkt vor einem Datum wird mitmaskiert («Fri, 24 Jul 2026» im Mailkopf,
+  «vendredi 24 juillet 2026»). Allein stehende Wochentage bleiben.
+- Neu gelesen werden Excel (`.xlsx`, `.xlsm`), PowerPoint (`.pptx`) und OpenDocument
+  (`.odt`, `.ods`, `.odp`). Tabellen kommen zeilenweise, Etikett und Wert bleiben
+  nebeneinander; eine als Datum formatierte Zahl wird zum Datum (Excel speichert den
+  18.03.1964 als 23454, und so erkannte niemand ein Geburtsdatum). Folien kommen in ihrer
+  Reihenfolge, mit den Sprechernotizen. Ausgeblendete Blätter, Zeilen, Spalten und Folien
+  werden mitgelesen und gezählt; Kommentare, Kopf- und Fusszeilen, Metadaten und Bilder
+  werden gemeldet. Gelesen wird im eigenen Prozess mit denselben Grenzen wie bei Word, jetzt
+  an einer Stelle (`core/dokumente/paket.py`) und zusätzlich über alle Teile eines Pakets.
+  `.xls` und `.ppt` werden mit dem neuen Format als Ausweg abgewiesen (S14, FA-008).
+  Hat ein Tabellenblatt eine Kopfzeile, steht jeder Wert als «Name: Muster» da: in einer
+  kleinen Tabelle blieben sonst Nachnamen stehen, die auch Wörter sind.
+- Intern: Die Messung rechnet jetzt den Weg der App, mit der Übertragung eines erkannten
+  Namens auf seine übrigen Vorkommen (`core/kette.py` `vorhersage`). Gemessen mit ch-v71f
+  auf derselben Maschine: Golddokumente 3 statt 6 Lecks, dafür 139 statt 100 Stellen zu viel maskiert;
+  synthetisch 36 Lecks wie bisher, 307 statt 236 zu viel. `--nur-merge` rechnet den alten
+  Weg und trifft die veröffentlichten Zahlen genau. README und Modellkarte bleiben bis zum
+  nächsten Modell bei den alten Zahlen.
+- Eine Datei lässt sich überall auf der Seite ablegen: weiter unten erscheint eine Ablagefläche
+  in der Mitte des Fensters, nach der Rückfrage «neu beginnen» liest MASCHERA sie oben in 01 ein.
+  Beim Lesen läuft derselbe Balken wie beim Maskieren. Die Meldung unter den Diensten steht
+  näher am Feld (T-OBERFLAECHE-104).
+- Hinweise und Fehlermeldungen unter «Originaltext» wechseln jetzt die Sprache mit. Bisher
+  blieben sie in der Sprache, in der die Datei gelesen wurde.
+- Wer eine alte `.doc` ablegte, las bisher nur «Format wird nicht gelesen». Der Dienst
+  wies die Endung ab, bevor der Leser seine Meldung «als .docx speichern» geben konnte.
+  Jetzt erreicht sie die Oberfläche, ebenso bei `.xls` und `.ppt`.
+- Serverbetrieb: Benutzernamen aus dem Anmelde-Proxy werden als UTF-8 gelesen. Namen wie
+  «mirković» oder «šimić» (LDAP hinter Authelia oder Authentik) wurden bisher mit 403
+  abgewiesen, und von «nicolà» schnitt der Dienst die Hälfte des letzten Zeichens ab. Ein
+  lesbarer Ordnername entsteht nur noch aus einem Namen, der schon ASCII ist; das
+  Kelvinzeichen teilte sich sonst über die Kleinschreibung den Ordner von «k» (K9-B6).
+- Die Einstellungen zeigen über «Eigene Regeln» die Regeln der IT (`regeln.yaml`) mit
+  Bezeichnung und Platzhalter. Bisher erfuhr man von ihnen erst durch eine Absage beim
+  Speichern, und mit abgeschalteten eigenen Regeln wirkten Regeln, die nirgends standen.
+  `GET /api/regeln` nennt sie auch dann, wenn die eigene Datei an einer davon scheitert (D9-D8).
+- Intern: Dienst und Werkzeuge setzen die Maskierkette an einer Stelle zusammen
+  (`core/kette.py`). Dabei behoben: `tools/filter_document.py` zählte Typen aus `--ohne` in
+  der Deckung als maskiert und straffte die Leerzeilen nicht wie der Dienst (O8-G2).
+- Intern: drei lange Funktionen zerlegt, ohne Änderung im Verhalten. Das Lesen von Word
+  trennt Hauptteil und Inventar der nicht gelesenen Teile, die eigenen Regeln bauen jede
+  Art für sich, der Dienst trennt das Rechnen vom Formen der Antwort (O8-G1).
+
 ## 2.9.2 (8.12.2026)
 
 - Nachgereicht nach dem Release, ohne neue Fassung: Datenblatt IT-Sicherheit und

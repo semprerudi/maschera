@@ -1,89 +1,48 @@
-# MASCHERA 2.9.2
+# MASCHERA 3.0.0
 
-**MASCHERA for organisations: one server, own settings for every user, and rules set by IT.** Behind a login proxy, every user keeps their own templates, rules and settings. IT can switch off the update check, keep chosen tags masked at all times, fix the list of AI services and add central rules, and the interface shows these rules openly. A data sheet and a server guide in German and English describe what flows where and how to check it. Detection is as accurate as in 2.8.0 (36 leaks on 2000 practice texts, 6 on the gold documents), with fewer names mistaken for organisations.
+**MASCHERA now gives you whole documents back masked, in their own format, not just text.** Detection also masks more identifiers in full, and the packages are smaller.
 
 Website: [www.maschera.ch](https://www.maschera.ch)
 
-## For organisations
+## The most important changes
 
-- **Own settings for every user on a shared server.** If MASCHERA runs behind a login proxy, `MASCHERA_BENUTZER_KOPF` names the header that carries the user name. Every user then has their own templates, rules, plain-text preferences and settings in a folder only the service can read. Without a valid header the service refuses the request instead of falling back to a shared folder.
-- **Rules set by IT** from a read-only folder (`MASCHERA_VORGABEN`, otherwise `/etc/maschera`): no update check, tags that must never stay in plain text, a notice with a link, a fixed list of AI services, and central rules that apply even when a user switches their own rules off. A faulty policy stops the start instead of being ignored.
-- **The interface shows these rules** instead of only refusing on save: the update check disappears from the menu, required tags are locked (also for "Remove"), fixed services cannot be edited, and the IT notice appears above the input field, in the language of the interface.
-- An own rule that uses the identifier or placeholder of an IT rule is refused when saving, instead of being reported as saved and then skipped.
-- **Data sheet and server guide** in German and English ([DATASHEET.md](https://github.com/semprerudi/maschera/blob/main/docs/DATASHEET.md), [SERVER_SETUP.md](https://github.com/semprerudi/maschera/blob/main/docs/SERVER_SETUP.md)): data flows, what is stored, access through the login proxy, the container, the supply chain and the limits, with commands to check each point.
+- **Whole documents, masked in their own format.** Word, PDF, images, PowerPoint, Excel and OpenDocument, templates included. Formatting stays, every placeholder is highlighted in black. In PDFs and images the value gets a black bar and is removed, not just covered.
+- **With tags or redacted.** With tags, the answer of an AI can be restored. Redacted, the file is meant for people and can no longer be restored.
+- **Hidden places too.** Headers and footers, comments, tracked changes, slide masters, notes and text in images are masked; author and company are removed. At the end MASCHERA reads the finished file again and warns if a value is still in it.
+- **Images and scans** (PNG, JPEG, BMP, TIFF, GIF) are read with text recognition.
+- **Better detection.** Shipment numbers, foreign VAT numbers, a weekday before a date, words with a hyphen, and month with year are now masked in full. Measured the way the app works: 27 instead of 36 leaks on 2000 practice texts, 0 instead of 3 on the gold documents.
+- **For other programs:** an API and an MCP server. AI tools such as Claude Desktop can use MASCHERA and only ever see masked text.
+- **Smaller packages without PyTorch**, same results.
+- **Easier to use:** two views instead of five steps. "Mask" shows the original next to the masked text with its vocabulary; often the work ends there. "Continue with AI" shows prompt, answer and final text. You switch at the top, where a green tick marks a finished step, and "Add to prompt" takes you straight to the second view. In narrow windows "Text" and "Vocabulary" are two tabs, notices are banners in three colours, and the help explains both views and, for every format, what happens to your file. The coloured main buttons sit below their card, and the Tab key follows the page as you see it.
+- **For organisations:** the server log only names the kind of error, never a piece of text.
 
-## Detection
-
-- Matches of the form "name, function, company" are split at the commas, and the name becomes a person. On 2000 practice texts, 262 instead of 368 names are filed under organisation.
-- The salutation in a letterhead stays readable instead of becoming an organisation placeholder throughout the letter, as announced with 2.8.0.
-
-## Security
-
-- Uploaded documents no longer touch the disk: they stay in memory and reach the reader process through a pipe.
-- "Open in browser" hands the browser a one-time token instead of the session key, which could otherwise be seen in the process list.
-- The PDF check reads every compressed stream the way the PDF library does. What it cannot read is rejected, not let through.
-- The document readers were fuzzed. A broken e-mail header, a broken Word or Outlook file now get a clear message in four languages instead of an error.
-- Model download and update check use https only.
-- Every file of the release carries a signed provenance (SLSA), not only the Docker image.
-
-## Fixes
-
-- Own rules in a different format (`patterns:` instead of `rules:`) are now rejected instead of being saved as zero rules. The message on saving names the number of rules loaded (issue #24).
-
-## Inside
-
-- The findings of the reviews by **Claude Opus 5.5** (of the 2.8.0 candidate and of the overall strategy) and by **Google Gemini Neon** (in Antigravity) were reproduced and fixed with **Claude Code (Anthropic, Claude Opus 5.5)**, each with its own test.
-- The checks on GitHub run on the exact package versions that are shipped. mypy checks the core strictly, and an OpenSSF Scorecard and a publiccode.yml check run on every change.
-- Versions 2.9.0 and 2.9.1 were tagged but not released. For 2.9.0: the smoke test of the Windows and macOS packages stopped because its reference letters still showed the masking of 2.8.0. This version has the same content, with the reference updated and the comparison now also run before every release. For 2.9.1, the ruff style check found a superfluous directive; it now also runs before every release.
-- An English threat model: [THREAT_MODEL.md](https://github.com/semprerudi/maschera/blob/main/docs/THREAT_MODEL.md).
-- The Intel Mac package will end with the last release before GitHub retires its Intel runners (around August 2027); Docker remains for those Macs.
-
-Details: [CHANGELOG.md](CHANGELOG.md).
+All changes: [CHANGELOG.md](https://github.com/semprerudi/maschera/blob/main/CHANGELOG.md) (in German).
 
 <!-- UNTEN -->
 
 ---
 
-# MASCHERA 2.9.2
+# MASCHERA 3.0.0
 
-**MASCHERA für Organisationen: ein Server, eigene Einstellungen für jeden Benutzer und Vorgaben der IT.** Hinter einem Anmelde-Proxy behält jeder Benutzer seine eigenen Vorlagen, Regeln und Einstellungen. Die IT kann die Update-Suche abschalten, bestimmte Tags immer maskieren lassen, die Liste der KI-Dienste festlegen und zentrale Regeln hinzufügen, und die Oberfläche zeigt diese Vorgaben offen. Ein Datenblatt und eine Serveranleitung auf Deutsch und Englisch beschreiben, was wohin fliesst und wie man es prüft. Die Erkennung ist so genau wie in 2.8.0 (36 Lecks auf 2000 Übungstexten, 6 auf den Golddokumenten), und weniger Namen werden für Organisationen gehalten.
+**MASCHERA gibt Ihnen jetzt ganze Dokumente maskiert zurück, im eigenen Format, nicht nur Text.** Die Erkennung maskiert zudem mehr Kennungen ganz, und die Pakete sind kleiner.
 
-## Für Organisationen
+Webseite: [www.maschera.ch](https://www.maschera.ch)
 
-- **Eigene Einstellungen je Benutzer auf einem gemeinsamen Server.** Läuft MASCHERA hinter einem Anmelde-Proxy, nennt `MASCHERA_BENUTZER_KOPF` die Kopfzeile mit dem Benutzernamen. Jeder Benutzer hat dann eigene Vorlagen, Regeln, Klartext-Vorlieben und Einstellungen in einem Ordner, den nur der Dienst lesen kann. Ohne gültige Kopfzeile weist der Dienst die Anfrage ab, statt auf einen gemeinsamen Ordner zurückzufallen.
-- **Vorgaben der IT** aus einem schreibgeschützten Ordner (`MASCHERA_VORGABEN`, sonst `/etc/maschera`): keine Update-Suche, Tags, die nie im Klartext bleiben dürfen, ein Hinweis mit Link, eine feste Liste von KI-Diensten und zentrale Regeln, die auch gelten, wenn jemand die eigenen Regeln ausschaltet. Eine fehlerhafte Vorgabe hält den Start an, statt übergangen zu werden.
-- **Die Oberfläche zeigt die Vorgaben,** statt erst beim Speichern abzusagen: die Update-Suche fehlt im Menü, Pflicht-Tags sind gesperrt (auch für «Entfernen»), feste Dienste lassen sich nicht bearbeiten, und der Hinweis der IT steht über dem Eingabefeld, in der Sprache der Oberfläche.
-- Eine eigene Regel mit der Kennung oder dem Platzhalter einer Regel der IT wird beim Speichern abgewiesen, statt als gespeichert gemeldet und dann übergangen zu werden.
-- **Datenblatt und Serveranleitung** auf Deutsch und Englisch ([DATENBLATT.md](https://github.com/semprerudi/maschera/blob/main/docs/DATENBLATT.md), [SERVERBETRIEB.md](https://github.com/semprerudi/maschera/blob/main/docs/SERVERBETRIEB.md)): Datenflüsse, was gespeichert wird, Zugang über den Anmelde-Proxy, Container, Lieferkette und Grenzen, mit Befehlen, die jeden Punkt prüfen.
+## Das Wichtigste
 
-## Erkennung
+- **Ganze Dokumente, maskiert im eigenen Format.** Word, PDF, Bilder, PowerPoint, Excel und OpenDocument, samt Vorlagen. Die Formatierung bleibt, jeder Platzhalter ist schwarz hinterlegt. In PDF und Bildern bekommt der Wert einen schwarzen Balken und wird entfernt, nicht nur verdeckt.
+- **Mit Tags oder geschwärzt.** Mit Tags lässt sich die Antwort einer KI zurückwandeln. Geschwärzt ist die Datei für Menschen gedacht und lässt sich nicht mehr zurückwandeln.
+- **Auch versteckte Stellen.** Kopf- und Fusszeilen, Kommentare, Änderungen, Folienmaster, Notizen und Text in Bildern werden maskiert, Autor und Firma entfernt. Zum Schluss liest MASCHERA die fertige Datei nochmals und warnt, wenn noch ein Wert darin steht.
+- **Bilder und Scans** (PNG, JPEG, BMP, TIFF, GIF) werden mit Texterkennung gelesen.
+- **Bessere Erkennung.** Sendungsnummern, ausländische Mehrwertsteuernummern, ein Wochentag vor einem Datum, Wörter mit Bindestrich sowie Monat und Jahr werden jetzt ganz maskiert. Gemessen wie die App arbeitet: 27 statt 36 Lecks auf 2000 Übungstexten, 0 statt 3 auf den Golddokumenten.
+- **Für andere Programme:** eine Schnittstelle und ein MCP-Server. KI-Werkzeuge wie Claude Desktop können MASCHERA nutzen und sehen dabei nur maskierten Text.
+- **Kleinere Pakete ohne PyTorch**, mit denselben Ergebnissen.
+- **Einfacher zu bedienen:** zwei Ansichten statt fünf Schritte. «Maskieren» zeigt das Original neben dem maskierten Text mit seinem Vokabular; oft ist die Arbeit damit fertig. «Mit KI weiterarbeiten» zeigt Prompt, Antwort und finalen Text. Gewechselt wird oben, ein grüner Haken zeigt den erledigten Schritt, und «In Prompt übernehmen» führt direkt in die zweite Ansicht. Im schmalen Fenster sind «Text» und «Vokabular» zwei Reiter, Meldungen stehen als Banner in drei Farben, und die Hilfe erklärt beide Ansichten und je Format, was mit Ihrer Datei passiert. Die farbigen Hauptknöpfe stehen unter ihrer Karte, und die Tabulatortaste folgt der Seite, wie man sie sieht.
+- **Für Organisationen:** Das Protokoll des Servers nennt nur noch die Art eines Fehlers, nie ein Stück Text.
 
-- Treffer der Form «Name, Funktion, Firma» werden an den Kommas geteilt, und der Name wird eine Person. Auf 2000 Übungstexten stehen 262 statt 368 Namen unter Organisation.
-- Die Anrede im Briefkopf bleibt lesbar, statt im ganzen Brief zu einem Organisations-Platzhalter zu werden, wie mit 2.8.0 angekündigt.
-
-## Sicherheit
-
-- Hochgeladene Dokumente berühren die Platte nicht mehr: sie bleiben im Speicher und gehen über eine Pipe in den Leseprozess.
-- «Im Browser öffnen» gibt dem Browser ein Einmal-Token statt des Sitzungsschlüssels, der sonst in der Prozessliste zu sehen war.
-- Die PDF-Wache liest jeden komprimierten Strom so wie die PDF-Bibliothek. Was sie nicht lesen kann, wird abgewiesen statt durchgelassen.
-- Die Dokumentleser wurden gefuzzt. Ein kaputter Mailkopf, eine kaputte Word- oder Outlook-Datei geben jetzt eine klare Meldung in vier Sprachen statt eines Fehlers.
-- Modell-Download und Update-Suche laufen nur noch über https.
-- Jede Datei des Release trägt einen signierten Herkunftsnachweis (SLSA), nicht nur das Docker-Abbild.
-
-## Fehler
-
-- Eigene Regeln in einem anderen Format (`patterns:` statt `rules:`) werden jetzt abgewiesen, statt als null Regeln gespeichert zu werden. Die Meldung beim Speichern nennt die Zahl der geladenen Regeln (Issue #24).
-
-## Unter der Haube
-
-- Die Befunde der Prüfungen durch **Claude Opus 5.5** (des Kandidaten 2.8.0 und der Gesamtstrategie) und durch **Google Gemini Neon** (in Antigravity) wurden mit **Claude Code (Anthropic, Claude Opus 5.5)** nachgestellt und behoben, jeder mit einer eigenen Prüfung.
-- Die Prüfungen auf GitHub laufen auf genau den Paketfassungen, die ausgeliefert werden. mypy prüft den Kern streng, und eine OpenSSF Scorecard und eine Prüfung der publiccode.yml laufen bei jeder Änderung.
-- Die Fassungen 2.9.0 und 2.9.1 wurden getaggt, aber nicht ausgeliefert. Bei 2.9.0: Der Rauchtest der Windows- und macOS-Pakete hielt an, weil seine Referenzbriefe noch die Maskierung von 2.8.0 zeigten. Diese Fassung hat denselben Inhalt, mit nachgeführter Referenz; der Vergleich läuft jetzt auch vor jedem Release. Bei 2.9.1 fand die Stilprüfung ruff eine überflüssige Anweisung; sie läuft jetzt ebenfalls vor jedem Release.
-- Ein englisches Bedrohungsmodell: [THREAT_MODEL.md](https://github.com/semprerudi/maschera/blob/main/docs/THREAT_MODEL.md).
-- Das Intel-Mac-Paket endet mit dem letzten Release, bevor GitHub die Intel-Runner abschaltet (etwa August 2027); für diese Macs bleibt Docker.
+Alle Änderungen: [CHANGELOG.md](https://github.com/semprerudi/maschera/blob/main/CHANGELOG.md).
 
 **Fehler gefunden?** Bitte ein [Issue](https://github.com/semprerudi/maschera/issues)
 eröffnen. Nie ein echtes Dokument oder echte Namen hineinkopieren.
 
-Windows-Installer und macOS-Apps sind weiter nicht signiert. Prüfsummen in
-`SHA256SUMS`, SBOMs (SPDX) liegen bei.
+Prüfsummen in `SHA256SUMS`, SBOMs (SPDX) liegen bei.

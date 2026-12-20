@@ -28,7 +28,7 @@ class Onboarding:
     Fenstern; `tests/test_modell.py` prueft den Kern ohne Anzeige.
     """
 
-    def __init__(self, m: dict, ziel: Path, weiter_ereignis: threading.Event) -> None:
+    def __init__(self, m: dict[str, Any], ziel: Path, weiter_ereignis: threading.Event) -> None:
         self._m = m
         self._ziel = ziel
         self._weiter = weiter_ereignis
@@ -140,7 +140,7 @@ class Onboarding:
     def _holen(self) -> None:
         from core import modell as kern
         gesamt = max(1, kern.groesse(self._m))
-        fertige: dict = {}
+        fertige: dict[str, Any] = {}
 
         def melde(name: str, geholt: int, soll: int) -> None:
             # Der Balken zaehlt ueber ALLE Dateien. `melde` bekommt den Stand der

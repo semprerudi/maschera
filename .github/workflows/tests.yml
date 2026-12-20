@@ -46,21 +46,26 @@ jobs:
       # vom CPU-Index, alles andere nur von PyPI. `fonttools` und `brotli`
       # braucht nur die PDF-Pruefung zum Bauen ihrer Proben; beide ohne
       # Abhaengigkeiten, sie verschieben nichts.
+      # Seit 2.10.0 `linux-onnx.txt` statt `linux-paket.txt`: das Paket traegt
+      # kein torch und kein transformers mehr, die Pruefungen brauchen beides
+      # (Torch-Laeufer, Export). `linux-onnx.txt` ist die Paketliste samt
+      # Export, in denselben Fassungen.
       - name: Abhaengigkeiten (die Sperrlisten des Pakets)
         run: |
           pip download --no-deps --require-hashes \
             --index-url https://download.pytorch.org/whl/cpu \
             -r tools/paket/sperre/linux-torch.txt -d /tmp/torch
-          pip install --no-deps --no-index /tmp/torch/torch-*.whl
-          pip install --require-hashes --no-deps -r tools/paket/sperre/linux-paket.txt
+          pip install --require-hashes --no-deps --no-index --find-links /tmp/torch \
+            -r tools/paket/sperre/linux-torch.txt
+          pip install --require-hashes --no-deps -r tools/paket/sperre/linux-onnx.txt
           pip install --require-hashes --no-deps -r tools/paket/sperre/pdf.txt
-          pip install --no-deps fonttools brotli
+          pip install --require-hashes --no-deps -r tools/paket/sperre/pruefen.txt
 
       # Fuer `tests/test_browser.py` (seit 2.7.0): die Oberflaeche in Chromium.
-      # Fassung fest wie bei ruff; `--with-deps` holt die Systembibliotheken.
-      - name: Browser und Typpruefer fuer die Pruefungen
+      # Playwright und mypy kommen mit `sperre/pruefen.txt` (oben);
+      # `--with-deps` holt die Systembibliotheken des Browsers.
+      - name: Browser fuer die Pruefungen
         run: |
-          pip install playwright==1.63.0 mypy==2.4.1 types-PyYAML
           python -m playwright install --with-deps chromium
 
       # Playwright und mypy bringen Abhaengigkeiten mit. Hebt eine davon ein
@@ -72,7 +77,7 @@ jobs:
           import re, sys
           from importlib.metadata import PackageNotFoundError, version
           falsch = []
-          for liste in ("linux-paket.txt", "linux-torch.txt", "pdf.txt"):
+          for liste in ("linux-onnx.txt", "linux-torch.txt", "pdf.txt"):
               text = open(f"tools/paket/sperre/{liste}", encoding="utf-8").read()
               for name, soll in re.findall(r"(?m)^([A-Za-z0-9_.\-]+)==(\S+)", text):
                   try:
@@ -108,7 +113,7 @@ jobs:
       - name: Abhaengigkeiten (neueste Fassungen)
         run: |
           pip download --no-deps --index-url https://download.pytorch.org/whl/cpu "torch>=2.13" -d /tmp/torch
-          pip install -r tools/paket/requirements-paket.txt fonttools brotli /tmp/torch/torch-*.whl
+          pip install -r tools/paket/requirements-onnx-export.txt fonttools brotli /tmp/torch/torch-*.whl
           pip install --no-deps -r requirements-pdf.txt
       - name: Typpruefer fuer die Pruefungen
         run: pip install mypy==2.4.1 types-PyYAML
@@ -127,5 +132,5 @@ jobs:
           python-version: "3.13"
       - name: ruff check
         run: |
-          pip install ruff==0.17.1
+          pip install --require-hashes --no-deps -r tools/paket/sperre/werkzeuge.txt
           ruff check

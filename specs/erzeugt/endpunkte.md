@@ -17,10 +17,19 @@ Aus den Dekoratoren in `app/oberflaeche.py` und `app/dienst_*.py`. Der Vertrag s
 | PUT | `/api/vorlagen` | `app/dienst_einstellungen.py` |  |
 | GET | `/api/einstellungen` | `app/dienst_einstellungen.py` |  |
 | PUT | `/api/einstellungen` | `app/dienst_einstellungen.py` |  |
+| POST | `/api/schnittstelle` | `app/dienst_einstellungen.py` | Einschalten, oder einen neuen Schluessel: der alte gilt danach |
+| DELETE | `/api/schnittstelle` | `app/dienst_einstellungen.py` |  |
 | POST | `/api/lesen` | `app/dienst_maskieren.py` | Eine Datei zu Text machen, und SONST NICHTS. |
 | POST | `/api/anonymisieren` | `app/dienst_maskieren.py` |  |
+| POST | `/api/dokument` | `app/dienst_maskieren.py` | Das maskierte Dokument im Format der abgelegten Datei (seit 3.0.0) |
 | GET | `/api/fortschritt` | `app/dienst_maskieren.py` | Wie weit ist der laufende Durchgang? |
 | POST | `/api/zurueckwandeln` | `app/dienst_maskieren.py` |  |
+| POST | `/api/meldung` | `app/dienst_meldung.py` |  |
 | GET | `/api/zustand` | `app/dienst_system.py` | Laeuft der Server, welches Modell, welcher Labelvertrag. |
 | POST | `/api/neueste` | `app/dienst_system.py` | Gibt es eine neuere Fassung? Nur auf Klick im Burgermenue. |
 | GET | `/api/tags` | `app/dienst_system.py` |  |
+| POST | `/v1/mask` | `app/dienst_v1.py` |  |
+| POST | `/v1/analyze` | `app/dienst_v1.py` | Nur die Fundstellen, ohne maskierten Text und ohne Woerterbuch. |
+| POST | `/v1/unmask` | `app/dienst_v1.py` |  |
+| GET | `/v1/status` | `app/dienst_v1.py` |  |
+| GET | `/v1/openapi.json` | `app/dienst_v1.py` |  |

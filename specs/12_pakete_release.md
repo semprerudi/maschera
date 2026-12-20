@@ -4,16 +4,24 @@
 
 | Paket | Grösse | Modell | Für wen |
 |---|---|---|---|
-| AppImage x86_64 | rund 1,7 GB | fährt mit | Linux, eine Datei ohne Installation, mit zsync-Aktualisierung; die Update-Angabe steht seit 2.6.0 als `gh-releases-zsync`, damit Gear Lever und der CachyOS-Paketinstaller die GitHub-Quelle kennen (T-FENSTER-38) |
+| AppImage x86_64 | rund 1,4 GB | fährt mit | Linux, eine Datei ohne Installation, mit zsync-Aktualisierung; die Update-Angabe steht seit 2.6.0 als `gh-releases-zsync`, damit Gear Lever und der CachyOS-Paketinstaller die GitHub-Quelle kennen (T-FENSTER-38) |
 | Flatpak x86_64 | rund 0,4 GB, dazu die KDE-Laufzeit | wird nach Zustimmung geholt, 1,2 GB | Debian, Ubuntu, Fedora, openSUSE und andere |
 | Windows-Installer x64 | rund 1,5 GB | fährt mit | Windows 11, ohne Administratorrechte, nicht signiert |
 | macOS arm64 | rund 1,5 GB | fährt mit | Macs mit Apple-Chip ab macOS 14, nicht signiert |
 | macOS Intel | rund 1,2 GB | fährt mit, als ONNX FP32 | Intel-Macs ab macOS 13.4, nicht signiert, onnxruntime statt torch ([EN-037](15_entscheide.md)), PyMuPDF 1.28.2 statt 2.2 ([EN-033](15_entscheide.md)) |
-| Docker | rund 4,2 GB | fährt mit | Betrieb als Dienst, Port nur auf `127.0.0.1` |
-| Arch | Bauanleitung, vorerst nur im Entwicklungsbaum und nicht im veröffentlichten Quellcode | wird nach Zustimmung geholt | `tools/paket/PKGBUILD`, System-Python |
+| Docker | rund 3,1 GB | fährt mit | Betrieb als Dienst, Port nur auf `127.0.0.1` |
+| Arch | Bauanleitung, vorerst nur im Entwicklungsbaum und nicht im veröffentlichten Quellcode; `aur_vorbereiten.py` setzt Fassung und Prüfsumme eines Releases ein und erzeugt `.SRCINFO` für das AUR | wird nach Zustimmung geholt | `tools/paket/PKGBUILD`, System-Python |
 
-Python 3.13 in allen Bauten ausser Arch, torch als CPU-Fassung; das Intel-Paket für macOS
-ohne torch, mit onnxruntime 1.23.2 (`tools/paket/requirements-macos-intel.txt`).
+Python 3.13 in allen Bauten ausser Arch. Seit 3.0.0 rechnen AppImage, Docker, Windows und
+beide Macs ohne torch, mit onnxruntime 1.23.2 und dem Modell als ONNX FP32
+([EN-039](15_entscheide.md)); seit 3.0.0-test.9 auch Flatpak und Arch. Sie tragen das Modell
+nicht und holen es beim ersten Start als ONNX FP32 von Hugging Face (Ordner `onnx/` im
+Modell-Repositorium, fester Commit): ein Paket ohne torch holt das Modell aus dem
+`onnx`-Teil von `packs/ch/modell.json`, legt es unter `<name>-onnx` neben die Gewichte und
+schreibt dort die Prüfsummen aus dem Manifest, gegen die `app/serve.py` beim Start prüft.
+Ein Paket mit torch nimmt ein nachgeholtes ONNX-Modell nicht. Eingetragen wird der Teil mit
+`tools/modell_manifest.py --onnx`. Das Flatpak braucht dafür setuptools als Bauwerkzeug
+(für `proxy_tools`), das früher über torch mitkam. Prüfung: T-MODELL-18.
 Die AppImage verlangt höchstens glibc 2.35 (gemessen 2.34, aus den PyQt6-Rädern) und läuft
 damit ab Ubuntu 22.04 und Debian 12. Die glibc des Bau-Rechners reist nicht mit; der
 Release-Lauf prüft die Grenze nach dem Bau. Die Paketlisten stehen in
@@ -34,6 +42,27 @@ Trainingsartefakte und Pickle-Dateien fahren nicht mit (`T-FENSTER-25`).
 
 Das Vorgehen als Diagramm steht in [05 Abläufe](05_ablaeufe.md).
 
+**Windows-Signatur (gebaut, abgeschaltet).** Bis auf Weiteres steht `signieren: false` in
+`release.yml`: im Probelauf vom 20.12.2026 nahm SimplySign die Anmeldung auf dem Läufer nicht an
+(`/autologin` und Anmeldefenster, je mehrmals). Eingeschaltet wird sie, sobald ein Probelauf von
+`pakete.yml` mit `signieren` grün ist. Dann signiert der Release-Lauf `MASCHERA.exe`, den Installer
+und den Deinstallierer mit dem Certum-Zertifikat (Open Source Code Signing, Schlüssel in
+der Cloud bei SimplySign), SHA-256 mit Zeitstempel von `time.certum.pl`, und prüft die
+Signatur danach mit `signtool verify`. Das geschieht in einem eigenen Job
+`windows-signieren` nach Bau und Rauchtest; nur er steht in der GitHub-Umgebung
+`signatur` mit `CERTUM_EMAIL` und `CERTUM_OTPAUTH`, der Bau sieht sie nie. Die Umgebung
+lässt seit 3.0.0 nur Tags `v*` zu, nicht `main` (Einstellung auf GitHub).
+`tools/paket/certum_anmelden.ps1` installiert SimplySign Desktop nur mit stimmender
+Prüfsumme und gültiger Signatur von Asseco/Certum und gibt weder Geheimnis noch Code aus.
+Ein Lauf von Hand von `pakete.yml` ohne `signieren` bleibt unsigniert. Ein Probelauf von `release.yml`
+(`workflow_dispatch` auf einem Probezweig) signiert, wenn die Umgebung den Zweig für die Dauer
+der Probe zulässt; er legt kein Release an. Prüfung: T-FENSTER-48.
+
+Was `release.yml` nach dem Bau liest, bleibt liegen: `MASCHERA_APPDIR_BEHALTEN` lässt
+`dist/AppDir` für die glibc-Prüfung und die SBOM stehen, lokal räumt der Bau es weg. Inno Setup
+meldet seine Fassung über FileVersion oder den Uninstall-Eintrag, nicht über ProductVersion
+(dort `0.0.0.0`), und muss genau 6.7.1 sein. Prüfung: T-FENSTER-50.
+
 1. Vor dem Release wird der Diff seit dem letzten Release durchgegangen: `specs/`, README
    und `SECURITY.md` nachführen, neue oder geänderte Anforderungen eintragen, dann
    `python3 tools/specs_bauen.py --html`. Ohne geändertes Kapitel steht im CHANGELOG
@@ -53,11 +82,11 @@ Das Vorgehen als Diagramm steht in [05 Abläufe](05_ablaeufe.md).
    (`tools/commitliste.py`), geprüft mit denselben Sperrmustern wie die Dateien
    (`tools/verboten.py`); ein Titel mit Interna steht nur als Nummer da.
 5. Der Tag löst `.github/workflows/release.yml` aus: Tag gegen `VERSION` prüfen,
-   Pakete bauen (`pakete.yml` für macOS arm64 und Intel und für Windows; für Intel
+   Pakete bauen (`pakete.yml` für macOS arm64 und Intel und für Windows; für alle drei
    exportiert ein Linux-Job das Modell als ONNX FP32 und prüft es gegen torch),
    Modell mit Prüfsumme holen,
    Docker-Abbild nach GHCR nur unter seinem Digest, trivy hält bei einer Lücke mit
-   Korrektur an, SBOM für AppImage, Docker, Windows und beide Mac-Pakete, `SHA256SUMS`
+   Korrektur an, SBOM für AppImage, Docker, Flatpak (seit 3.0.0), Windows und beide Mac-Pakete, `SHA256SUMS`
    mit cosign signiert, Release anlegen. Erst danach bekommt das Abbild die Namen `:X.Y.Z` und
    `:latest` und wird mit cosign signiert, dazu ein signierter
    Herkunftsnachweis (seit 2.8.0, NFA-083), seit 2.9.0 auch für jede Datei des Release;
@@ -108,9 +137,9 @@ der alles in einer Datei steckt. Zum Vergleich:
 
 | | Paket | Modell | Bibliotheken |
 |---|---|---|---|
-| **AppImage** | rund 1,7 GB | fährt mit | eigene |
+| **AppImage** | rund 1,4 GB | fährt mit | eigene |
 | **Flatpak** | rund 0,4 GB | wird geholt | eigene, plus Laufzeit von Flathub |
-| **Docker** | rund 4,2 GB | fährt mit | eigene |
+| **Docker** | rund 3,1 GB | fährt mit | eigene |
 
 ⚠️ **Hier steht bewusst keine Fassungsnummer.** Sie hat genau eine Quelle
 (`app/serve.py`), und `tests/test_fenster.py` Punkt 7 hält das fest, eine
@@ -210,7 +239,7 @@ Preis dafür, dass es **eine** Oberfläche für beide Wege gibt statt zweier.
 |---|---|
 | **transformers** | lädt Modell und Tokenizer und führt die Klassifikation aus |
 | **tokenizers** | zerlegt den Text in Token, die schnelle Rust-Umsetzung |
-| **PyMuPDF** | liest PDF. Ein Scan ohne Textebene wird erkannt und abgewiesen |
+| **PyMuPDF** | liest PDF; die eingebaute Texterkennung (Tesseract) liest Scans und Bilder mit den mitgelieferten Sprachdaten (`core/dokumente/tessdata/`). Ein Scan, in dem auch sie keinen Text findet, wird abgewiesen |
 | **numpy** | Zahlenfelder, Unterbau von PyTorch |
 | **PyYAML** | liest die Packs, Nomenklaturen, Muster, Schwellen |
 | **pywebview** | verbindet die HTML-Oberfläche mit dem Qt-Fenster |

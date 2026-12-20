@@ -84,3 +84,5 @@ class ZustandAntwort(TypedDict):
     python: str
     ereignisse: list[Any]
     vorgaben: dict[str, Any]
+    schnittstelle_schalter: bool
+    meldungen: bool

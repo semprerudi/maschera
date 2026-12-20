@@ -7,5 +7,20 @@
 # `torch.utils.cpp_extension` braucht). Der Bytecode (__pycache__) bleibt:
 # im schreibgeschuetzten Container muesste Python sonst bei jedem Start neu
 # uebersetzen.
-torch/test
-torch/include
+#
+# Die beiden torch-Eintraege (torch/test, torch/include) sind seit 2.10.0
+# weg: Abbild und AppImage tragen kein torch mehr.
+#
+# Seit 2.10.0 (S12, ohne torch), gemessen an der AppImage 2.10.0-test.2:
+# sympy 72 MB und mpmath 5 MB kommen mit onnxruntime, gebraucht nur von
+# `onnxruntime/tools/symbolic_shape_infer.py` (Werkzeug fuer Modellbauer).
+# huggingface_hub 7 MB und hf_xet 11 MB kommen mit tokenizers, gebraucht nur
+# fuer `from_pretrained` aus dem Netz; MASCHERA liest `tokenizer.json` aus
+# dem Paket. Probe ohne alle vier: vier Referenzbriefe gleich, Leser fuer
+# PDF, Text und Mail laufen. Die `.dist-info` bleiben (Namen mit Fassung),
+# die Lizenzliste nennt die vier deshalb weiter.
+sympy
+isympy.py
+mpmath
+huggingface_hub
+hf_xet

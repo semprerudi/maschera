@@ -25,7 +25,8 @@ waehrend es an echten Dokumenten versagen kann.
 
 Beide, nicht eines.
 
-Die Kette ist dieselbe wie in `eval_documents.py` — `merge`, `evaluate`,
+Die Kette ist dieselbe wie in `eval_documents.py` — `kette.vorhersage` (seit
+2.10.0 mit Propagation wie das Produkt; `--nur-merge` fuer den alten Weg), `evaluate`,
 `format_report`, dieselben Benutzerregeln, dieselben Vorlieben. Ein
 zweites Messverfahren daneben ergaebe zwei Zahlen aus zwei Testsets.
 
@@ -44,14 +45,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from core import user_rules, vorlieben
 from core.evaluate import evaluate, format_report
-from core.inference import merge
+from core import kette
 from packs import load_pack
 
 from eval_documents import _scorer
 
 
 def baue_faelle(scorer, pack, n=300, seed=99, rauschen=0.08, lang=None,
-                regeln=None, melde=None):
+                regeln=None, melde=None, nur_merge=False):
     """Faelle (Text, Gold, Vorhersage) aus der Haltezone erzeugen.
 
     Ausgelagert, damit `build_release.py --verify` DIESELBE Rechnung
@@ -62,9 +63,10 @@ def baue_faelle(scorer, pack, n=300, seed=99, rauschen=0.08, lang=None,
                                        lang=lang)
     cases, meta = [], []
     for i, e in enumerate(bsp, 1):
-        model_spans = scorer.score(e.text) if scorer else []
-        pred, _ = merge(e.text, model_spans, pack,
-                        user_spans=user_rules.erkenne(e.text, regeln or []))
+        # Seit 2.10.0 der Weg des Produkts (mit Propagation), siehe
+        # `core/kette.py`; `nur_merge` rechnet den alten.
+        pred = kette.vorhersage(e.text, pack, scorer, regeln or [],
+                                nur_merge=nur_merge)
         cases.append((e.text, e.spans, pred))
         meta.append((e.lang, e.template_id))
         if melde and i % 50 == 0:
@@ -138,6 +140,8 @@ def main() -> int:
     ap.add_argument("--rauschen", type=float, default=0.08)
     ap.add_argument("--lang", default=None)
     ap.add_argument("--max-length", type=int, default=512)
+    ap.add_argument("--nur-merge", action="store_true",
+                    help="Messweg bis 2.10.0: merge ohne Propagation")
     ap.add_argument("--regeln", default=None)
     ap.add_argument("--top", type=int, default=20,
                     help="Zahl der ausgegebenen Lecks")
@@ -204,7 +208,7 @@ def main() -> int:
     # «hat sie auswendig» gleich gut erklaeren.
     cases, meta = baue_faelle(
         scorer, pack, n=args.n, seed=args.seed, rauschen=args.rauschen,
-        lang=args.lang, regeln=regeln,
+        lang=args.lang, regeln=regeln, nur_merge=args.nur_merge,
         melde=lambda i, n: print(f"  {i}/{n} …", file=sys.stderr))
     dauer = time.time() - begonnen
 

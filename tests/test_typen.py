@@ -34,7 +34,7 @@ LAEUFE = [
     ("core", WURZEL, ["core", "--disallow-any-generics"], {}),
     # `app` als Paket seit 2.9.0 (O8-G8); vorher lief mypy im Ordner
     # selbst, mit dem Stamm als MYPYPATH.
-    ("app", WURZEL, ["app"], {}),
+    ("app", WURZEL, ["app", "--disallow-any-generics"], {}),
     ("packs", WURZEL, ["packs", "--explicit-package-bases"], {}),
 ]
 

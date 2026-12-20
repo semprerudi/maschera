@@ -82,6 +82,10 @@ class Recognizer:
     # «Nordwind» auch in «… ist ein Test» und in «Attest» (Gegenpruefung
     # 28.11.2026).
     anchor_not_davor: bool = False
+    # Ankerwort nur als ganzes Wort. Sonst steckt «seit» in «Seite 12/30»
+    # (DATE_MONAT_KURZ, 16.12.2026). Nicht fuer alle: viele Anker leben vom
+    # Wortanfang («Geburt» in «Geburtsdatum»).
+    anchor_ganzes_wort: bool = False
 
     def trim_to_anchor(self, text: str, start: int, end: int) -> int:
         """Neuer Startpunkt hinter dem letzten Ankerwort INNERHALB des Treffers.
@@ -139,6 +143,10 @@ class Recognizer:
         best = None
         for w in self.anchor_words:
             pos = low.rfind(w)
+            if self.anchor_ganzes_wort:
+                treffer = [m.start() for m in re.finditer(
+                    r"(?<!\w)" + re.escape(w) + r"(?!\w)", low)]
+                pos = treffer[-1] if treffer else -1
             if pos != -1:
                 dist = len(before) - (pos + len(w))
                 best = dist if best is None else min(best, dist)
@@ -216,6 +224,7 @@ def load_recognizers(pack: str | None = None) -> tuple[Recognizer, ...]:
                 anchor_after=bool(spec.get("anchor_after", False)),
                 anchor_same_line=bool(spec.get("anchor_same_line", False)),
                 anchor_max_distance=spec.get("anchor_max_distance"),
+                anchor_ganzes_wort=bool(spec.get("anchor_ganzes_wort", False)),
                 anchor_not=tuple(sorted(
                     {v for w in spec.get("anchor_not", ()) for v in anchor_variants(w)}
                 )),

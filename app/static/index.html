@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="de" data-ansicht="maske">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -16,6 +16,15 @@
 
 <!-- Drag overlay. pointer-events must stay none, or it swallows the drop. -->
 <div class="ziehschleier" id="ziehschleier" hidden></div>
+<!-- Drop area in view when 01 is scrolled away: starts over with the file. -->
+<div class="ablage-fern" id="ablage-fern" hidden>
+  <!-- The same tray as in the green drop area, here with a falling arrow. -->
+  <svg class="ablage-zeichen gross" width="40" height="40" viewBox="0 0 24 24" fill="none"
+    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+    aria-hidden="true"><path d="M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>
+    <g class="ablage-pfeil"><path d="M12 3v11"/><path d="m7 9 5 5 5-5"/></g></svg>
+  <span id="ablage-fern-text">Hier ablegen und neu beginnen</span>
+</div>
 
 <!-- Start screen. Goes away once /api/zustand answers. -->
 <div class="startbild" id="startbild">
@@ -85,29 +94,39 @@
   </div>
 </header>
 
-<!-- Steps (since 2.0, UX design): filled by app/static/js/, follow the work
-     and jump to the tile on click. -->
-<!-- «Neu» stands in front of the steps (since 25.11.2026, feedback): at
-     the bottom of tile 01 it got lost. zeichneSchritte() keeps it as the
-     first child when it redraws the steps. -->
-<nav class="schritte" id="schritte" aria-label="Ablauf"><button
-    class="tat haupt schritt-neu" id="knopf-neu" type="button">
-  <svg class="rand-r-schmal" width="15" height="15" viewBox="0 0 24 24" fill="none"
-    stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
-    stroke-linejoin="round"><path
-    d="M12 5v14"/><path d="M5 12h14"/></svg><span
-    id="neu-text">Neu</span>
-</button></nav>
+<!-- Two views instead of five steps (since 3.0.0-test.37): masking is
+     often the end, the AI optional. The id «schritte» stays: its height is
+     measured and jumps keep clear of it. -->
+<nav class="schritte ansichtwahl" id="schritte" aria-label="Ansicht"><!-- Stacked only: «New»
+    at the top left under the logo. --><button class="tat neben neu-oben"
+    id="knopf-neu-oben" type="button"><svg width="15" height="15" viewBox="0 0 24 24"
+    fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
+    stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path
+    d="M5 12h14"/></svg><span id="neu-oben-text">Neu</span></button><button
+    type="button" class="schritt" id="ansicht-maske" aria-pressed="true"><span
+    class="schritt-nr"><b>1</b><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"
+      aria-hidden="true"><path d="M5 12.5 10 17.5 19 7"/></svg></span><span
+    id="ansicht-maske-text">Maskieren</span></button><svg
+    class="schritt-pfeil" width="15" height="15" viewBox="0 0 24 24" fill="none"
+    stroke="currentColor" stroke-width="2" stroke-linecap="round"
+    stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path
+    d="m12 5 7 7-7 7"/></svg><button
+    type="button" class="schritt aussen" id="ansicht-ki" aria-pressed="false"><span
+    class="schritt-nr"><b>2</b><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"
+      aria-hidden="true"><path d="M5 12.5 10 17.5 19 7"/></svg></span><span
+    id="ansicht-ki-text">Mit KI weiterarbeiten</span><span class="schritt-tipp"
+    id="ki-sperre" aria-hidden="true" hidden></span></button></nav>
 
 
 <main class="raster" id="raster">
 
   <!-- ===== Column 1: 01 original text / 05 final text ===== -->
-  <div class="spalte">
+  <div class="spalte spalte-01">
     <div id="b01" class="bereich">
       <div class="bereich-kopf">
         <div class="titelgruppe">
-          <span class="bereich-nr">01</span>
           <span class="bereich-titel" id="titel-01">Originaltext</span>
         </div>
         <span class="bereich-zahl" id="zahl-01">0 Zeichen</span>
@@ -119,9 +138,13 @@
       </div>
       <div class="ablagezeile" id="ablagezeile">
         <label class="ablage" id="ablage" tabindex="0">
-          <span id="ablage-text">Klicken oder Textdatei bzw. Mail hierher ziehen</span>
+          <svg class="ablage-zeichen" width="16" height="16" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+            aria-hidden="true"><path d="M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>
+            <g class="ablage-pfeil"><path d="M12 3v11"/><path d="m7 9 5 5 5-5"/></g></svg>
+          <span id="ablage-text">Datei hierher ziehen oder klicken</span>
           <input type="file" id="datei"
-                 accept=".pdf,.docx,.txt,.md,.log,.csv,.json,.eml,.msg,.mbox">
+                 accept=".pdf,.docx,.dotx,.xlsx,.xlsm,.xltx,.xltm,.pptx,.potx,.odt,.ods,.odp,.ott,.ots,.otp,.txt,.md,.log,.csv,.json,.eml,.msg,.mbox,.png,.jpg,.jpeg,.bmp,.tif,.tiff,.gif">
         </label>
         <button class="tat neben" id="knopf-beispiel" data-rang="3">
           <svg class="rand-r-schmal" width="15" height="15" viewBox="0 0 24 24"
@@ -134,13 +157,17 @@
       </div>
       <!-- The large drop area: grows over the tile while a file is dragged. -->
       <div class="ablage-gross" id="ablage-gross" hidden>
+        <svg class="ablage-zeichen gross" width="40" height="40" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+          aria-hidden="true"><path d="M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>
+          <g class="ablage-pfeil"><path d="M12 3v11"/><path d="m7 9 5 5 5-5"/></g></svg>
         <span id="ablage-gross-text">Hier ablegen</span>
       </div>
       <!-- Model warning and run messages, under the drop area of column 1. -->
       <div class="vorgabe-hinweis" id="vorgabe-hinweis" role="note" hidden></div>
       <div id="warnbereich"></div>
       <div id="fehler"></div>
-      <div class="rumpf">
+      <div class="rumpf" id="rumpf01">
         <textarea id="orig" spellcheck="false" autofocus
           autocomplete="off"
           placeholder="Originaltext hier einfügen …"></textarea>
@@ -162,19 +189,31 @@
           <span id="kopieren-orig-text">Kopieren</span>
         </button>
         </div>
-        <button class="tat haupt weit" id="knopf-maskieren" disabled>
-          <span id="maskieren-text">Maskieren</span><svg class="richtung rand-l" width="20"
-            height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-            stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path
-            d="m12 5 7 7-7 7"/></svg>
-        </button>
       </div>
     </div>
+    <!-- Since 3.0.0-test.54 the main button of each card stands under it,
+         at one height with the others (feedback 19.12.2026). -->
+    <div class="unterleiste" id="unter01">
+      <button class="tat haupt weit" id="knopf-maskieren" disabled>
+        <span id="maskieren-text">Maskieren</span><svg class="richtung rand-l" width="20"
+          height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path
+          d="m12 5 7 7-7 7"/></svg>
+      </button>
+    </div>
+
+    <!-- «New» under 01 is hidden since 18.12.2026: it sits at the top left. -->
+    <div class="neuleiste" id="neuleiste"><button class="tat neben" id="knopf-neu" type="button">
+      <svg class="rand-r-schmal" width="15" height="15" viewBox="0 0 24 24" fill="none"
+        stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
+        stroke-linejoin="round"><path
+        d="M12 5v14"/><path d="M5 12h14"/></svg><span
+        id="neu-text">Neu</span>
+    </button></div>
 
     <div id="b05" class="bereich fertig">
       <div class="bereich-kopf">
         <div class="titelgruppe">
-          <span class="bereich-nr">05</span>
           <span class="bereich-titel" id="titel-05">Finaler Text</span>
           <span class="gutzeile" id="gut05"></span>
         </div>
@@ -211,6 +250,18 @@
           <span id="herunter-final-text">Herunterladen</span>
         </button>
         </div>
+      </div>
+    </div>
+    <div class="unterleiste" id="unter05">
+        <!-- Stacked view only: the way back to the top, left of «Kopieren»
+             under tile 05 (since 3.0.0-test.57). -->
+        <button class="tat haupt neu-unten" id="knopf-neu-unten">
+          <svg class="rand-r" width="15" height="15" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
+            stroke-linejoin="round"><path
+            d="M12 5v14"/><path d="M5 12h14"/></svg><span
+            id="neu-unten-text">Neu beginnen</span>
+        </button>
         <button class="tat haupt breit" id="knopf-final-kopieren" disabled>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
             stroke="currentColor" stroke-width="2" stroke-linecap="round"
@@ -219,26 +270,38 @@
             d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>
           <span id="final-kopieren-text">Kopieren</span>
         </button>
-      </div>
     </div>
-    <!-- Stacked view only: the way back to the top from the end of the flow.
-         Outside tile 05: starting over is not part of the final text. -->
-    <button class="tat haupt neu-unten" id="knopf-neu-unten">
-      <svg class="rand-r-schmal" width="15" height="15" viewBox="0 0 24 24" fill="none"
-        stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
-        stroke-linejoin="round"><path
-        d="M12 5v14"/><path d="M5 12h14"/></svg><span
-        id="neu-unten-text">Neu</span>
-    </button>
   </div>
 
   <!-- ===== Column 2: 02 masked / vocabulary ===== -->
-  <div class="spalte">
+  <div class="spalte spalte-02">
+    <!-- Tabs «Masked | Vocabulary», stacked view only (feedback 16.12.2026):
+         each tab is the whole card, exactly as it stands in three columns;
+         the other one is hidden (`data-reiter` on #raster). -->
+    <div class="reiter02" id="reiter02" role="tablist">
+      <button type="button" class="reiter" id="reiter-text" role="tab"
+              aria-selected="true" aria-controls="b02"><svg width="13"
+        height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+        aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h16"/><path
+        d="M4 18h10"/></svg><span
+        id="reiter-text-wort">Text</span></button>
+      <button type="button" class="reiter" id="reiter-vok" role="tab"
+              aria-selected="false" aria-controls="bvok"><svg width="13"
+        height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+        aria-hidden="true"><rect x="3" y="4" width="18" height="16"
+        rx="2"/><path d="M9 4v16"/><path d="M3 10h18"/><path
+        d="M3 15h18"/></svg><span
+        id="reiter-vok-wort">Vokabular</span> <b class="reiter-zahl"
+        id="reiter-vok-zahl">0</b></button>
+    </div>
     <div id="b02" class="bereich">
       <div class="bereich-kopf">
         <div class="titelgruppe">
-          <span class="bereich-nr">02</span>
           <span class="bereich-titel" id="titel-02">Maskiert</span>
+          <span class="bereich-titel titel-gestapelt"
+                id="titel-02-gestapelt">Maskierter Text</span>
         </div>
         <span class="bereich-zahl" id="zahl-02">0 Zeichen</span>
         <button class="info-knopf" id="hinweise-info" type="button"
@@ -254,11 +317,6 @@
           d="M9 21H3v-6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/></svg></button>
       </div>
       <div id="hinweise"></div>
-      <!-- Progress above the field. The count is measured, not estimated. -->
-      <div class="lauf" id="lauf" hidden>
-        <div class="lauf-balken"><i id="lauf-fuellung"></i></div>
-        <div class="lauf-wort" id="lauf-wort"></div>
-      </div>
       <div class="rumpf">
         <div id="maskiert" tabindex="0"></div>
         <!-- Same box, editable. A textarea, not contenteditable: the badges are
@@ -266,9 +324,9 @@
         <textarea id="maskiert-feld" spellcheck="false" autocomplete="off"
           hidden></textarea>
       </div>
-      <div class="fuss fuss-02">
+      <div class="fuss fuss-02" id="fuss02">
         <div class="feldknoepfe">
-        <button class="imfeld bearbeiten" id="knopf-bearbeiten" data-rang="3" disabled>
+        <button class="imfeld bearbeiten" id="knopf-bearbeiten" data-rang="5" disabled>
           <svg class="zeichen-stift" width="12" height="12" viewBox="0 0 24 24" fill="none"
             stroke="currentColor" stroke-width="2" stroke-linecap="round"
             stroke-linejoin="round"><path d="M12 20h9"/>
@@ -296,20 +354,17 @@
           <span id="kopieren-text">Kopieren</span>
         </button>
         </div>
-        <button class="tat haupt weit" id="knopf-uebernahme" disabled>
-          <span id="uebernahme-text">Übernahme in Prompt</span>
-          <svg class="richtung rand-l" width="18" height="18" viewBox="0 0 24 24" fill="none"
-            stroke="currentColor" stroke-width="2.5" stroke-linecap="round"
-            stroke-linejoin="round"
-            ><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-        </button>
       </div>
     </div>
 
     <div id="bvok" class="bereich vokabular">
       <div class="bereich-kopf breit">
         <div class="titelgruppe">
+          <!-- «02» also here when stacked: both tabs belong to step 2, and the
+               title no longer jumps when switching (feedback 16.12.2026). -->
           <span class="bereich-titel" id="titel-vokabular">Vokabular</span>
+          <span class="bereich-titel titel-gestapelt"
+                id="titel-vok-gestapelt">Maskierter Text</span>
           <span class="kopfmeldung" id="meldung-vok" aria-live="polite"></span>
           <span class="anwenden" id="vok-anwenden"><i class="dreher"
             aria-hidden="true"></i><span id="vok-anwenden-text"></span></span>
@@ -331,43 +386,79 @@
           <div id="vokabular-inhalt"></div>
         </div>
       </div>
-      <div class="vokabular-fuss">
+      <div class="vokabular-fuss" id="vokfuss">
         <button class="ghostknopf bleibt-hier" id="knopf-vok-herunter" data-rang="3" disabled>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none"
+          <svg class="buch" width="15" height="15" viewBox="0 0 24 24" fill="none"
             stroke="currentColor" stroke-width="2" stroke-linecap="round"
-            stroke-linejoin="round"><path d="M12 3v13"/><path d="m7 11 5 5 5-5"/>
-            <path d="M4 21h16"/></svg>
+            stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
+            <path d="M12 6v7m-3-3 3 3 3-3"/></svg>
           <span id="vok-herunter-text">Vokabular herunterladen</span>
         </button>
         <button class="ghostknopf bleibt-hier" id="knopf-vok-hoch" data-rang="4">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none"
+          <svg class="buch" width="15" height="15" viewBox="0 0 24 24" fill="none"
             stroke="currentColor" stroke-width="2" stroke-linecap="round"
-            stroke-linejoin="round"><path d="M12 21V8"/><path d="m7 13 5-5 5 5"/>
-            <path d="M4 3h16"/></svg>
+            stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
+            <path d="M12 13V6m-3 3 3-3 3 3"/></svg>
           <span id="vok-hoch-text">Vokabular hochladen</span>
         </button>
         <input type="file" id="vok-datei" hidden
                accept=".json,application/json">
-        <!-- Second «Take into prompt», stacked view only (feedback 25.11.2026):
-             whoever corrects in the vocabulary goes on from here, without
-             scrolling back up to 02. Same handler as #knopf-uebernahme. -->
-        <button class="tat haupt weit uebernahme-vok" id="knopf-uebernahme-vok" disabled>
-          <span id="uebernahme-vok-text">Übernahme in Prompt</span>
-          <svg class="richtung rand-l" width="18" height="18" viewBox="0 0 24 24" fill="none"
-            stroke="currentColor" stroke-width="2.5" stroke-linecap="round"
-            stroke-linejoin="round"
-            ><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-        </button>
       </div>
+    </div>
+    <!-- The two ways onward, under masked text and vocabulary (since
+         3.0.0-test.37): the document as a split button, and on to the AI.
+         Copy and download of the text stay small in the footer of 02. -->
+    <div class="weiterleiste" id="weiterleiste">
+        <!-- Split button: the file as last chosen, the arrow offers both. -->
+      <div class="dokgruppe" id="dokgruppe" hidden>
+        <button class="tat neben dokument" id="knopf-herunter-dokument" data-rang="1">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" stroke-width="2" stroke-linecap="round"
+            stroke-linejoin="round"><path d="M12 3v13"/>
+            <path d="m7 11 5 5 5-5"/><path d="M4 21h16"/></svg>
+          <span class="langtext" id="herunter-dokument-text">Word</span>
+          <span class="kurztext" id="herunter-dokument-kurz">Word</span>
+        </button>
+        <button class="tat neben dokument pfeil" id="knopf-dokumentmenu"
+                type="button" aria-haspopup="menu" aria-expanded="false">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
+            stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="dokumentmenu" id="dokumentmenu" role="menu" hidden></div>
+        <!-- With enough room both ways as two buttons (since 3.0.0-test.54);
+             the split button above only where it is narrow. -->
+        <span class="dokpaar">
+          <button class="tat dokwahl" id="knopf-dok-tags" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" stroke-width="2" stroke-linecap="round"
+            stroke-linejoin="round" aria-hidden="true"><path d="M12 3v13"/>
+            <path d="m7 11 5 5 5-5"/><path d="M4 21h16"/></svg>
+            <span id="dok-tags-text">Word</span></button>
+          <button class="tat dokwahl" id="knopf-dok-schwarz" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" stroke-width="2" stroke-linecap="round"
+            stroke-linejoin="round" aria-hidden="true"><path d="M12 3v13"/>
+            <path d="m7 11 5 5 5-5"/><path d="M4 21h16"/></svg>
+            <span id="dok-schwarz-text">Word</span></button>
+        </span>
+      </div>
+      <button class="tat hinaus-weg" id="knopf-uebernahme" disabled>
+        <span class="langtext" id="uebernahme-text">Übernahme in Prompt</span>
+        <span class="kurztext" id="uebernahme-kurz">In Prompt</span>
+        <svg class="richtung rand-l" width="18" height="18" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" stroke-width="2.5" stroke-linecap="round"
+          stroke-linejoin="round"
+          ><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+      </button>
     </div>
   </div>
 
   <!-- ===== Column 3: 03 prompt / 04 answer — this is what leaves ===== -->
-  <div class="spalte hinaus">
+  <div class="spalte spalte-03 hinaus">
     <div id="b03" class="bereich hinaus">
       <div class="bereich-kopf">
         <div class="titelgruppe">
-          <span class="bereich-nr">03</span>
           <span class="bereich-titel" id="titel-03">Promptzusammenführung</span>
           <span class="kopfmeldung" id="meldung-03" aria-live="polite"></span>
         </div>
@@ -453,37 +544,36 @@
           </div>
         </div>
       </div>
-      <div class="fuss fuss-03">
-        <!-- Since 2.0: the zone notice sits at the button, where data
-             actually leaves — "Leaves your device", the long sentence as
-             tooltip. Replaces the exclamation sign and the zone bar. -->
-        <p class="onlinewarnung" id="onlinewarnung">
-          <i aria-hidden="true"></i><span id="onlinewarnung-text"></span>
-        </p>
-        <div class="sendegruppe">
-          <button class="tat senden" id="knopf-senden" disabled>
-            <svg class="rand-r" width="16" height="16" viewBox="0 0 24 24" fill="none"
-              stroke="currentColor" stroke-width="2" stroke-linecap="round"
-              stroke-linejoin="round"><rect x="9"
-              y="9" width="11" height="11" rx="1"/><path
-              d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>
-            <span id="senden-text">Kopieren und Claude öffnen</span>
-          </button>
-          <button class="tat senden pfeil" id="knopf-dienstmenu"
-                  aria-expanded="false" title="Dienst wählen">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
-              stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
-              stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-          </button>
-          <div class="dienstmenu" id="dienstmenu" hidden></div>
-        </div>
+    </div>
+    <div class="unterleiste" id="unter03">
+      <!-- Since 2.0: the zone notice sits at the button, where data
+           actually leaves — "Leaves your device", the long sentence as
+           tooltip. Replaces the exclamation sign and the zone bar. -->
+      <p class="onlinewarnung" id="onlinewarnung">
+        <i aria-hidden="true"></i><span id="onlinewarnung-text"></span>
+      </p>
+      <div class="sendegruppe">
+        <button class="tat senden" id="knopf-senden" disabled>
+          <svg class="rand-r" width="16" height="16" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" stroke-width="2" stroke-linecap="round"
+            stroke-linejoin="round"><rect x="9"
+            y="9" width="11" height="11" rx="1"/><path
+            d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>
+          <span id="senden-text">Kopieren und Claude öffnen</span>
+        </button>
+        <button class="tat senden pfeil" id="knopf-dienstmenu"
+                aria-expanded="false" title="Dienst wählen">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
+            stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="dienstmenu" id="dienstmenu" hidden></div>
       </div>
     </div>
 
     <div id="b04" class="bereich hinaus">
       <div class="bereich-kopf">
         <div class="titelgruppe">
-          <span class="bereich-nr">04</span>
           <span class="bereich-titel" id="titel-04">Antwort</span>
           <span class="kopfmeldung" id="meldung-04" aria-live="polite"></span>
         </div>
@@ -499,13 +589,6 @@
           ></textarea>
       </div>
       <div class="fuss fuss-04">
-        <button class="tat einpflegen weit" id="knopf-einpflegen04" disabled>
-          <svg class="richtung rand-r" width="17" height="17" viewBox="0 0 24 24" fill="none"
-            stroke="currentColor" stroke-width="2.4" stroke-linecap="round"
-            stroke-linejoin="round"><path
-            d="M19 12H5"/><path d="m11 18-6-6 6-6"/></svg><span
-            id="einpflegen04-text">Vokabular einpflegen</span>
-        </button>
         <div class="feldknoepfe">
         <button class="imfeld loeschen" id="knopf-leeren-antwort" data-rang="3" disabled>
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none"
@@ -525,6 +608,15 @@
         </div>
       </div>
     </div>
+    <div class="unterleiste" id="unter04">
+      <button class="tat einpflegen weit" id="knopf-einpflegen04" disabled>
+        <span id="einpflegen04-text">Vokabular einpflegen</span><svg
+          class="richtung rand-l" width="17" height="17" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" stroke-width="2.4" stroke-linecap="round"
+          stroke-linejoin="round"><path
+          d="M19 12H5"/><path d="m11 18-6-6 6-6"/></svg>
+      </button>
+    </div>
     <p class="einpflegen-zeile" id="einpflegen-zeile"><i class="dreher"
       aria-hidden="true"></i><svg class="haken" width="16" height="16"
       viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"
@@ -535,7 +627,7 @@
 
 </main>
 
-<footer>
+<footer id="fusszeile">
   <span id="fuss-links">MASCHERA · Verarbeitung auf diesem Gerät ·
     kein Upload ohne Klick</span>
   <span id="fuss-status"></span>
@@ -546,6 +638,32 @@
 <!-- ===== Settings ===== -->
 <!-- Help and imprint ship inside the package, never fetched. The body is
      filled by app/static/js/ so all four languages come from one source. -->
+<!-- Own page scrollbar when stacked: wide target, a mark per tile. -->
+<div class="rollschiene" id="rollschiene" aria-hidden="true" hidden>
+  <div class="rollbahn"></div>
+  <div class="rollgriff" id="rollgriff"></div>
+  <div class="rollwort" id="rollwort" hidden></div>
+</div>
+
+<!-- Every wait: one small dialog, faded in and out, centred in the window
+     or in the working tile. -->
+<div class="warten" id="warten" hidden>
+  <div class="einst warten-kasten" role="alertdialog" aria-modal="true"
+       aria-labelledby="warten-text" aria-busy="true">
+    <p id="warten-text"></p>
+    <div class="lauf unbestimmt" id="lauf">
+      <div class="lauf-balken"><i id="lauf-fuellung"></i></div>
+      <div class="lauf-wort" id="lauf-wort"></div>
+    </div>
+    <button class="tat neben warten-ab" id="knopf-warten-ab" type="button">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+        stroke="currentColor" stroke-width="2" stroke-linecap="round"
+        stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/>
+        <path d="m6 6 12 12"/></svg>
+      <span id="warten-ab-text">Abbrechen</span></button>
+  </div>
+</div>
+
 <div class="einst-hintergrund" id="seite" hidden>
   <div class="einst" role="dialog" aria-modal="true"
        aria-labelledby="seite-titel">
@@ -771,6 +889,31 @@
         <p class="einst-befund" id="einst-befund"></p>
       </section>
 
+      <!-- API for other programs, window only (S11). -->
+      <section class="einst-teil" id="teil-schnittstelle" hidden>
+        <h3 id="einst-schnittstelle-titel">Schnittstelle für andere Programme</h3>
+        <p class="einst-hilfe" id="einst-schnittstelle-hilfe">Andere Programme
+          auf diesem Gerät können MASCHERA zum Maskieren benutzen.</p>
+        <label class="einst-schalterzeile" id="zeile-schnittstelle">
+          <button class="schalter" id="schalter-schnittstelle" role="switch"
+                  aria-checked="false"><i></i></button>
+          <span id="schnittstelle-wort">Schnittstelle einschalten</span>
+        </label>
+        <div class="einst-zeile schluesselzeile" id="schnittstelle-schluesselzeile" hidden>
+          <code class="schluessel" id="schnittstelle-schluessel"></code>
+          <button class="tat" id="knopf-schluessel-kopieren">
+            <span id="schluessel-kopieren-text">Kopieren</span>
+          </button>
+        </div>
+        <p class="einst-hilfe einst-einmal" id="schnittstelle-einmal" hidden></p>
+        <div class="einst-zeile">
+          <button class="tat" id="knopf-schluessel-neu" hidden>
+            <span id="schluessel-neu-text">Neuer Schlüssel</span>
+          </button>
+        </div>
+        <p class="einst-befund" id="schnittstelle-befund"></p>
+      </section>
+
       <section class="einst-teil">
         <h3 id="einst-dienste-titel">Dienste</h3>
         <p class="einst-hilfe" id="einst-dienste-hilfe">Diese Dienste stehen
@@ -812,14 +955,30 @@
         <h3 id="einst-regeln-titel">Eigene Regeln</h3>
         <p class="einst-hilfe" id="einst-regeln-hilfe">Eigene Wörter und
           Muster, die zusätzlich maskiert werden. Als YAML.</p>
+        <!-- Regeln der IT (seit 2.10.0, D9-D8): gelten immer, auch mit
+             abgeschalteten eigenen Regeln. Nur sichtbar, wenn es welche gibt. -->
+        <div class="einst-zentral" id="einst-regeln-zentral" hidden>
+          <p class="einst-hilfe" id="einst-regeln-zentral-titel">Von der IT
+            vorgegeben, gelten immer:</p>
+          <ul class="einst-zentral-liste" id="einst-regeln-zentral-liste"></ul>
+        </div>
         <textarea id="einst-regeln" class="einst-yaml" spellcheck="false"
                   autocomplete="off"></textarea>
-        <div class="einst-zeile">
+        <div class="regeln-leiste">
+          <label class="einst-schalterzeile" id="zeile-regeln">
+            <button class="schalter" id="schalter-regeln" role="switch"
+                    aria-checked="false"><i></i></button>
+            <span id="regeln-wort">Eigene Regeln anwenden</span>
+          </label>
           <button class="tat" id="knopf-regeln-speichern">
             <span id="regeln-speichern-text">Regeln speichern</span>
           </button>
-          <span class="einst-befund" id="einst-regeln-befund"></span>
         </div>
+        <p class="einst-befund" id="einst-regeln-befund"></p>
+        <details class="regeln-anleitung">
+          <summary id="regeln-anleitung-titel">Anleitung</summary>
+          <dl id="regeln-anleitung-liste"></dl>
+        </details>
       </section>
 
     </div>
@@ -860,12 +1019,14 @@
      (the checks read it from here). -->
 <script src="js/texte.js"></script>
 <script src="js/grund.js"></script>
+<script src="js/meldung.js"></script>
 <script src="js/kontext.js"></script>
 <script src="js/einstellungen.js"></script>
 <script src="js/menue.js"></script>
 <script src="js/ansicht.js"></script>
 <script src="js/verbinde.js"></script>
 <script src="js/vokabular.js"></script>
+<script src="js/feldschiene.js"></script>
 <script src="js/start.js"></script>
 </body>
 </html>

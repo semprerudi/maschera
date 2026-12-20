@@ -42,8 +42,8 @@ und wie man drankommt, gehört nicht in dieses Repository.
 
 | | |
 |---|---|
-| `MASCHERA-<fassung>.dmg` | rund 1,6 GB |
-| enthält | `MASCHERA.app` mit Python, Modell `ch-v71f`, PyTorch (CPU) |
+| `MASCHERA-<fassung>-<arch>.dmg` | arm64 und x86_64, siehe Abschnitt 2 |
+| enthält | `MASCHERA.app` mit Python, Modell `ch-v71f` als ONNX FP32 mit onnxruntime 1.23.2 (seit 2.10.0 auch arm64 ohne PyTorch) |
 | lädt im Betrieb | **nichts** |
 | signiert | **nein**, vorerst — siehe Abschnitt 7 |
 
@@ -147,13 +147,14 @@ legen oder den Ruhezustand im Netzbetrieb abschalten.
 
 `arm64` und `x86_64` sind **zwei** Pakete. PyInstaller baut für die
 Architektur, auf der es läuft; ein `universal2` ist nur so weit möglich,
-wie **alle** Räder universal vorliegen, und PyTorch tut das nicht.
+wie **alle** Räder universal vorliegen, und onnxruntime 1.23.2 tut das
+nicht (bis 2.9 war es PyTorch).
 
 Also:
 
 | Zielgruppe | Bau |
 |---|---|
-| Mac mit Apple-Chip, ab macOS 14 | `arm64` auf `macos-15`, torch |
+| Mac mit Apple-Chip, ab macOS 14 | `arm64` auf `macos-15`, onnxruntime 1.23.2, Modell als ONNX FP32 (bis 2.9 torch) |
 | Intel-Mac, ab macOS 13.4 | `x86_64` auf `macos-15-intel`, onnxruntime 1.23.2, Modell als ONNX FP32 |
 
 **Seit dem 23.11.2026 gibt es beide.** Gemessen und entschieden:
@@ -176,6 +177,10 @@ Also:
   geprüft; das Intel-Paket übernimmt ihn als Artefakt.
 - **Speicher und Zeit** (Linux-Rechner, nur Prozessor): ONNX 0,65 s je Fenster mit 512 Token,
   torch 0,92 s; 804 MB statt 2,5 GB beim Lauf über 120 000 Zeichen.
+- **Seit 2.10.0 rechnet auch arm64 mit ONNX** (S12 Schritt 3), wie Windows, AppImage
+  und Docker: derselbe Export, dieselbe onnxruntime-Fassung, kein torch mehr im Paket.
+  Das Minimum 14.0 bleibt, bis die App auf einem Mac mit macOS 13 gemessen ist; es
+  stammte von den torch-Rädern.
 - **Ablauf:** `macos-15-intel` ist der letzte x86_64-Runner von GitHub, bis etwa August 2027
   (actions/runner-images#13045). Danach endet dieser Bau, sofern sich kein anderer findet.
 
@@ -196,36 +201,26 @@ python3.13 -m venv .venv
 source .venv/bin/activate
 ```
 
-Das Modell gehört nach `runs/ch-v71f/` und ist nicht im Repository.
+Das Modell kommt als ONNX-Ordner und ist nicht im Repository. Er entsteht
+auf Linux, weil der Export torch braucht und das Paket nicht:
+`fish tools/paket/onnx_bauen.fish dist/onnx-fp32`, danach den ganzen Ordner
+auf den Mac kopieren. Im Workflow macht das der Job `onnx-export`.
 
 ---
 
 ## 4. Abhängigkeiten und Bauen
 
 ```bash
-pip install -r tools/paket/requirements-paket.txt
-pip install pywebview pyinstaller
+pip install --require-hashes --no-deps -r tools/paket/sperre/macos.txt
+pip install --require-hashes --no-deps -r tools/paket/sperre/pdf.txt
+MASCHERA_ONNX=dist/onnx-fp32 python tools/paket/macos_bauen.py
 ```
 
-⚠️ **PyTorch auf CPU prüfen, nicht annehmen** — die Begründung steht
-ausführlich in `WINDOWS.md` Abschnitt 3 und gilt hier gleich:
-`--extra-index-url` ergänzt PyPI und ersetzt es nicht.
-
-```bash
-python -c "import torch; print(torch.__version__)"
-```
-
-Dann:
-
-```bash
-pyinstaller --noconfirm --windowed --name MASCHERA \
-  --add-data "app/static:app/static" \
-  --add-data "packs:packs" \
-  --add-data "runs/ch-v71f:runs/ch-v71f" \
-  app/fenster.py
-
-create-dmg --volname "MASCHERA" dist/MASCHERA.dmg dist/MASCHERA.app
-```
+Für Intel `sperre/macos-intel.txt` und `sperre/pdf-macos-intel.txt`, numpy
+vorab als Rad für macOS 13 (siehe Job `macos-intel` in `pakete.yml`).
+`macos_bauen.py` bricht ab, wenn torch oder transformers in der Umgebung
+liegt, nimmt den ganzen ONNX-Ordner mit und prüft ihn gegen
+`pruefsummen.json`, setzt das Minimum in die Info.plist und baut das `.dmg`.
 
 ⚠️ Die Fassung im Dateinamen kommt aus `VERSION` in `app/serve.py` und
 wird **nicht** abgeschrieben. Eine zweite Zahl bleibt beim nächsten

@@ -74,7 +74,7 @@ end
 set -l auftrag auftrag.md
 if set -q _flag_gesamt
     set auftrag auftrag-gesamt.md
-    set bereich "Gesamtanalyse, Teile A bis I"
+    set bereich "Gesamtanalyse, zuerst Abschnitt 1a (Neues, Leckproben mit Dateien), dann Teile A bis I"
 end
 
 set -l wer gemini

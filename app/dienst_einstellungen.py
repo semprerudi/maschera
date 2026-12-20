@@ -32,10 +32,23 @@ def registriere(app: Flask, z: Zustand) -> None:
     @app.get("/api/regeln")
     def regeln_lesen() -> ResponseReturnValue:
         pfad = Path(z.regeln_pfad) if z.regeln_pfad else user_rules.vorgabe()
+        # Der Schalter (seit 2.10.0): ohne eigene Datei stehen die zwei
+        # Beispiele im Feld, ausgeschaltet. Die Zeile `active:` zeigt das Feld
+        # nicht; sie ist der Schalter darunter.
+        vorhanden = pfad.is_file()
+        schalter = {"an": vorhanden and user_rules.ist_aktiv(pfad),
+                    "beispiel": not vorhanden}
+        feld = (user_rules.ohne_schalter(_lies_roh(pfad)) if vorhanden
+                else user_rules.BEISPIEL)
         # Nicht ueber `z.regeln(True)`, weil dort die Altlasten nicht
         # durchkommen. Dieselbe Funktion mit einem Argument mehr — kein zweiter
         # Ladeweg.
-        altlasten: set = set()
+        altlasten: set[str] = set()
+        # Die Regeln der IT, damit eine Kollision vermeidbar ist (B2), und in
+        # BEIDEN Antworten: gerade wenn die eigene Datei an einer Regel der IT
+        # scheitert, muss die Oberflaeche zeigen, an welcher (D9-D8).
+        zentral = [{"id": r.id, "bezeichnung": r.bezeichnung,
+                    "platzhalter": r.platzhalter} for r in z.vorgaben.regeln]
         try:
             regeln = user_rules.lade(z.regeln_pfad, z.pack, altlasten)
             user_rules.gegen_zentral(regeln, list(z.vorgaben.regeln))
@@ -52,8 +65,8 @@ def registriere(app: Flask, z: Zustand) -> None:
                 schluessel, werte = getattr(e, "schluessel"), getattr(e, "werte", {})  # noqa: B009
             else:
                 schluessel, werte = "regeldatei_fehlerhaft", {}
-            return jsonify({"pfad": kurzpfad(pfad), "yaml": _lies_roh(pfad),
-                            "regeln": [],
+            return jsonify({"pfad": kurzpfad(pfad), "yaml": feld, **schalter,
+                            "regeln": [], "zentral": zentral,
                             # Ein fester Satz, nie der Text einer Ausnahme: die
                             # Oberflaeche uebersetzt ueber den Schluessel. Vorher
                             # `str(e)`, und darin stand bis v566 der englische
@@ -63,19 +76,15 @@ def registriere(app: Flask, z: Zustand) -> None:
                             "fehler_werte": werte})
         return jsonify({
             "pfad": kurzpfad(pfad),
-            "yaml": _lies_roh(pfad),
+            "yaml": feld,
+            **schalter,
             "regeln": [
                 {"id": r.id, "bezeichnung": r.bezeichnung,
                  "platzhalter": r.platzhalter, "tag": r.tag,
                  "stufe": r.recognizer.stage}
                 for r in regeln
             ],
-            # Die Regeln der IT, damit eine Kollision vermeidbar ist (B2).
-            "zentral": [
-                {"id": r.id, "bezeichnung": r.bezeichnung,
-                 "platzhalter": r.platzhalter}
-                for r in z.vorgaben.regeln
-            ],
+            "zentral": zentral,
             # «Veraltet» und nicht «deutsch»: in `altlasten` steht auch `stage`, und
             # `stage` ist kein deutscher Schluessel.
             **(warnung(
@@ -97,6 +106,13 @@ def registriere(app: Flask, z: Zustand) -> None:
         if not isinstance(roh, str):
             return fehler("Feld `yaml` fehlt oder ist kein Text.",
                           schluessel="feld_yaml")
+        # `an` (seit 2.10.0) setzt den Schalter als Zeile `active:`. Fehlt es,
+        # gilt, was im Text steht; ein Aufrufer ohne Schalter bleibt, wie er war.
+        an = daten.get("an")
+        if an is not None and not isinstance(an, bool):
+            return fehler("Feld `an` ist true oder false.", schluessel="feld_an")
+        if an is not None:
+            roh = user_rules.mit_schalter(roh, an)
 
         # ⚠️ Erst pruefen, dann schreiben. Eine kaputte Regeldatei legt jeden
         # weiteren Lauf lahm — und zwar erst beim naechsten Dokument, nicht
@@ -116,8 +132,18 @@ def registriere(app: Flask, z: Zustand) -> None:
 
         pfad = Path(z.regeln_pfad) if z.regeln_pfad else user_rules.vorgabe()
         pfade.schreibe_privat(pfad, roh)
+        aus = an is False or (an is None and not user_rules.ist_aktiv(pfad))
+        if aus:
+            return jsonify({
+                "pfad": kurzpfad(pfad), "regeln": len(geprueft), "an": False,
+                **warnung(schluessel="regeln_aus",
+                          text=f"Eigene Regeln ausgeschaltet ({len(geprueft)} "
+                               "bleiben gespeichert).",
+                          anzahl=len(geprueft)),
+            })
         return jsonify({
             "pfad": kurzpfad(pfad),
+            "an": True,
             "regeln": len(geprueft),
             # Die Zahl steht in der Meldung (Issue #24): «Gespeichert» allein
             # sagte nicht, ob ueberhaupt eine Regel erkannt wurde.
@@ -247,7 +273,8 @@ def registriere(app: Flask, z: Zustand) -> None:
 
     @app.get("/api/einstellungen")
     def einstellungen_lesen() -> ResponseReturnValue:
-        return jsonify({**einstellungen.lade(), **_feste_dienste(),
+        return jsonify({**_ohne_fingerabdruck(einstellungen.lade()),
+                        **_feste_dienste(),
                         "kaputt": einstellungen.kaputt(),
                         "pfad": kurzpfad(einstellungen.pfad())})
 
@@ -268,7 +295,45 @@ def registriere(app: Flask, z: Zustand) -> None:
         except OSError as e:
             return begruendet(e, "Nicht gespeichert",
                               schluessel="nicht_gespeichert")
-        return jsonify({**sauber, **_feste_dienste(),
+        return jsonify({**_ohne_fingerabdruck(sauber), **_feste_dienste(),
                         "pfad": kurzpfad(einstellungen.pfad()),
                         **warnung(schluessel="einstellungen_gespeichert",
                                   text="Gespeichert.")})
+
+    # -- Schnittstelle fuer andere Programme (seit 2.10.0, S11) -------------
+
+    @app.post("/api/schnittstelle")
+    def schnittstelle_ein() -> ResponseReturnValue:
+        """Einschalten, oder einen neuen Schluessel: der alte gilt danach
+        nicht mehr. Der Schluessel steht NUR in dieser Antwort; gespeichert
+        ist sein Fingerabdruck.
+
+        Nur im Fenster: ohne Fenster gibt es keinen Schluessel, der `/v1/`
+        schuetzt (`v1_nur_mit_schluessel`), und ein Schalter, der nichts
+        bewirkt, waere eine falsche Zusage.
+        """
+        if not app.config.get("SITZUNG"):
+            return fehler("Nur im MASCHERA-Fenster. Auf dem Server regelt der "
+                          "Anmelde-Proxy den Zugang zu /v1.", 409,
+                          schluessel="schnittstelle_nur_fenster")
+        try:
+            schluessel = einstellungen.schnittstelle_einschalten()
+        except OSError as e:
+            return begruendet(e, "Nicht gespeichert",
+                              schluessel="nicht_gespeichert")
+        return jsonify({"schnittstelle_an": True, "schluessel": schluessel})
+
+    @app.delete("/api/schnittstelle")
+    def schnittstelle_aus() -> ResponseReturnValue:
+        try:
+            einstellungen.schnittstelle_ausschalten()
+        except OSError as e:
+            return begruendet(e, "Nicht gespeichert",
+                              schluessel="nicht_gespeichert")
+        return jsonify({"schnittstelle_an": False})
+
+
+def _ohne_fingerabdruck(e: dict[str, Any]) -> dict[str, Any]:
+    """Der Fingerabdruck des Schluessels bleibt in der Datei; die Oberflaeche
+    braucht nur, ob die Schnittstelle an ist."""
+    return {k: v for k, v in e.items() if k != "schnittstelle_hash"}

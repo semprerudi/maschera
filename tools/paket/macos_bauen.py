@@ -3,22 +3,23 @@
 
     python3 tools/paket/macos_bauen.py
 
-Auf einem Mac, im Projektstamm, in einer Umgebung mit
-`requirements-paket.txt`, `pywebview` und `pyinstaller`; das Modell liegt
-unter `runs/ch-v71f` (oder wird vorher geholt, siehe `.github/workflows/`).
+Auf einem Mac, im Projektstamm, in einer Umgebung aus den Sperrlisten
+(`sperre/macos.txt` bzw. `sperre/macos-intel.txt`); das Modell kommt als
+ONNX FP32 aus dem Ordner, den `MASCHERA_ONNX` nennt (siehe
+`.github/workflows/pakete.yml`, Job `onnx-export`).
 
 Ergebnis: `dist/MASCHERA-<fassung>-<arch>.dmg`, `<arch>` ist `arm64` oder
 `x86_64` — das sind zwei Pakete (`MACOS.md` Abschnitt 2).
 
-Seit dem 23.11.2026 unterscheiden sie sich im Laeufer:
+Beide rechnen seit 2.10.0 (S12 Schritt 3) mit onnxruntime 1.23.2 und
+demselben Modell als ONNX FP32 unter `onnx/ch-v71f`, wie Windows, AppImage
+und Docker. Sie unterscheiden sich im Minimum:
 
-  arm64   torch, Modell unter `runs/ch-v71f`, ab macOS 14 (die torch-Raeder
-          verlangen 14.0, gemessen am 23.11.2026)
-  x86_64  onnxruntime 1.23.2, dasselbe Modell als ONNX FP32 unter
-          `onnx/ch-v71f`, ab macOS 13.4. Fuer x86_64 gibt es kein torch mehr
-          (letztes Rad 2.2.2, nur bis Python 3.12), und onnxruntime liefert
-          ab 1.24 nur noch arm64. Den Ordner nennt `MASCHERA_ONNX`, er
-          entsteht mit `tools/build_release.py --no-trim --no-quantize`.
+  arm64   ab macOS 14 (bis 2.9 rechnete es mit torch, dessen Raeder 14.0
+          verlangten; das Minimum bleibt, bis es auf einem Mac 13
+          gemessen ist)
+  x86_64  ab macOS 13.4. onnxruntime 1.23.2 ist das letzte Rad fuer x86_64
+          und verlangt 13.4.
 
 Das Minimum steht als `LSMinimumSystemVersion` in der Info.plist (macOS
 meldet dann einen zu alten Mac, statt dass die App wortlos nicht startet),
@@ -60,13 +61,6 @@ MODELL = wb.MODELL
 # `macho_pruefen.py` lesen dieselbe Zahl; `tests/test_fenster.py` haelt sie
 # zusammen.
 MINIMUM = {"arm64": "14.0", "x86_64": "13.4"}
-
-# Was vom ONNX-Ordner ins Paket geht. `model.onnx*`, weil der Exporter grosse
-# Gewichte neben den Graphen legt (`model.onnx.data`) und der Verweis darauf
-# im Graphen steht.
-ONNX_DATEIEN = ("model.onnx*", "tokenizer.json", "tokenizer_config.json",
-                "pack.json")
-
 
 # Die Vorlage fuer das Symbol: 1024 Pixel, die Maske auf abgerundeter Flaeche
 # wie ein macOS-Symbol. Erzeugt mit `fish tools/paket/macos_symbol_bauen.fish`.
@@ -125,36 +119,16 @@ def main() -> int:
     print(f"MASCHERA {zahl} ({arch})")
     if arch not in MINIMUM:
         raise SystemExit(f"Unbekannte Architektur: {arch}")
-    onnx_quelle = None
-    if arch == "x86_64":
-        # Ohne torch. Ist es doch installiert, wuerde PyInstaller es mitnehmen
-        # (die Importliste findet es), und das Paket waere 1 GB groesser.
-        if importlib.util.find_spec("torch") is not None:
-            raise SystemExit("x86_64 baut ohne torch: es ist installiert.")
-        import onnxruntime
-        print(f"   onnxruntime {onnxruntime.__version__}")
-        onnx_quelle = Path(os.environ.get("MASCHERA_ONNX", ""))
-        if not (onnx_quelle / "model.onnx").is_file():
-            raise SystemExit("MASCHERA_ONNX zeigt nicht auf einen Ordner mit "
-                             "model.onnx (tools/build_release.py "
-                             "--no-trim --no-quantize).")
-    else:
-        # Anders als unter Windows gibt es hier keine CUDA-Rader: PyPI liefert
-        # fuer macOS nur die CPU-Fassung, ohne den Zusatz `+cpu`. Die Fassung
-        # wird gemeldet, nicht verlangt.
-        import torch
-        print(f"   torch {torch.__version__}")
-        if not (WURZEL / "runs" / MODELL / "model.safetensors").is_file():
-            raise SystemExit(f"Das Modell fehlt unter runs/{MODELL}.")
+    # Ohne torch und transformers, mit onnxruntime (dieselbe Pruefung wie
+    # unter Windows).
+    onnx_quelle = wb.onnx_quelle()
 
     if BAU.exists():
         shutil.rmtree(BAU)
     BAU.mkdir(parents=True)
     liste = wb.importe()
-    # Die torch-Fassung (arm64) ohne onnxruntime, wie unter Windows; nur das
-    # Intel-Paket rechnet damit (Entscheid 28.11.2026).
-    if arch == "arm64" and "onnxruntime" in liste:
-        raise SystemExit(wb.ONNX_FREMD)
+    if "onnxruntime" not in liste:
+        raise SystemExit("onnxruntime fehlt in der Importliste")
     (BAU / "_importe.py").write_text(
         "".join(f"import {n}\n" for n in liste), encoding="utf-8")
     print(f"   {len(liste)} Importe fuer die Analyse")
@@ -164,15 +138,8 @@ def main() -> int:
     zwischen = BAU / "maschera"
     wb.zusammenstellen(zwischen)
     modell = BAU / "modell" / MODELL
-    if onnx_quelle is not None:
-        modell.mkdir(parents=True)
-        for muster in ONNX_DATEIEN:
-            for datei in onnx_quelle.glob(muster):
-                shutil.copy2(datei, modell / datei.name)
-        modell_ziel = f"maschera/onnx/{MODELL}"
-    else:
-        wb.modell_zusammenstellen(modell)
-        modell_ziel = f"maschera/runs/{MODELL}"
+    wb.onnx_zusammenstellen(onnx_quelle, modell)
+    modell_ziel = f"maschera/onnx/{MODELL}"
 
     symbol = symbol_bauen(BAU)
     trenner = os.pathsep
@@ -186,7 +153,7 @@ def main() -> int:
         "--workpath", str(BAU / "arbeit"),
         "--specpath", str(BAU),
     ]
-    for modul in wb.AUSSCHLIESSEN:
+    for modul in (*wb.AUSSCHLIESSEN, *wb.ballast_module()):
         argumente += ["--exclude-module", modul]
     for teil in wb.DATEN:
         argumente += ["--add-data",

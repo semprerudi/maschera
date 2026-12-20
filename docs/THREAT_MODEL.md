@@ -45,7 +45,8 @@ system is read only, `/tmp` is a tmpfs with `noexec`, `nosuid` and `nodev`,
 without capabilities (T-FENSTER-43).
 
 No document content, no dictionary, no log. An uploaded file stays in memory:
-PDF and Word files go through stdin into a separate reader process and never
+PDF, Word, Excel, PowerPoint and OpenDocument files go through stdin into a
+separate reader process and never
 touch the temporary directory (T-API-43). The dictionary download is created in
 the browser (`Blob`); the service never sees it. A model fetched on first start
 is stored under `~/.local/share/maschera/modelle/`.
@@ -59,21 +60,23 @@ is stored under `~/.local/share/maschera/modelle/`.
 | A foreign website talks to the local service (DNS rebinding) | Host check on **all** endpoints. `MASCHERA_WIRT` adds names; `*` turns the check off with a loud warning |
 | A foreign website in the same browser submits a form (CSRF) | `POST` and `PUT` only with `Sec-Fetch-Site: same-origin` or `none`, otherwise with a matching `Origin`; else 403 (T-API-31) |
 | Another program on the same machine talks to the window's service | A session key per start, as an `HttpOnly`, `SameSite=Strict` cookie; without it 403 on every `/api/` endpoint. «Open in browser» passes a one-time token (one minute, one use), never the key, because the address becomes a process argument (T-API-40). Limits: a program of the same user can read the window's memory; a cookie knows no port; server and browser mode have no key |
+| A program uses `/v1` without the user knowing, or an AI model sees clear text through MCP | `/v1` is off in the window until the user turns it on; then only with its own key, stored as sha256, replaceable and revocable; the window's session key does not open `/v1` (since 3.0.0, T-SCHNITTSTELLE-3). The MCP bridge gives the model only masked text and note keys, never the mapping or values; restoring writes to a new file (T-SCHNITTSTELLE-4). Limit: whoever holds the key can mask and gets the mapping, which is the purpose; a program of the same user can read it from the AI tool's configuration |
 | The service is reachable on the network | Default `127.0.0.1`; `0.0.0.0` warns; on a network only with authentication in front |
 | Users of a server see or change each other's settings | Since 2.9.0, with `MASCHERA_BENUTZER_KOPF` each user has their own folder (0700). Without a valid header every request gets 403, with no fallback to the shared folder; no user name leads out of its folder; a fixed rules path aborts the start. `T-API-44` |
 | Forged user header | The service trusts the header only because it can be reached solely through the proxy: port bound to `127.0.0.1`, and the proxy sets the header itself and overwrites one sent by the client (`tools/paket/LIESMICH.md`). MASCHERA cannot check this on its own |
 | Path traversal on upload | The file name never becomes a path, including Windows device names |
-| Error messages leak server data | Responses never contain the text of an exception; reader messages name the file, never the path |
+| Error messages leak server data or text | Responses never contain the text of an exception; reader messages name the file, never the path. Since 3.0.0 the console does not get it either (in server mode Docker keeps the console on disk): only key and type of the exception, also for an error no endpoint catches, and from the reader process only the exception's name (T-API-47) |
 | Wrong types disable endpoints | A JSON body must be an object, fields are type checked; answer 400 with a key, never 500. Every writing endpoint is fed wrong bodies (T-API-32) |
 | Crafted Word XML (DTD, entities, ZIP bomb, nesting) | Read in a separate process with a time limit (and a memory limit on Linux and in Docker). A DTD is rejected, also in UTF-16. At most 64 MB are unpacked, piece by piece, because the size in the ZIP header can be forged. More than 200 nesting levels are rejected |
+| Crafted Excel, PowerPoint or OpenDocument file (since 3.0.0) | The same protection as for Word, in one place (`core/dokumente/paket.py`): separate reader process, no DTD (also UTF-16), at most 200 levels, duplicate part names rejected, 64 MB per part **and** across all parts, so that a hundred sheets cannot get around the limit. Empty repetitions in `.ods` are never expanded. Check T-DOKUMENTE-BUERO-7 |
 | A reader overlooks a scan | A scan without a text layer is an error with a reason, not an empty result |
 | Especially sensitive data stays plain text by accident | Tags marked `bspd` require `auch_bspd` |
-| Forged model | Fixed commit, checksum per file on download and at every start, including the weights; `safetensors` only. Downloads only over https (T-MODELL-16) |
+| Forged model | Fixed commit, checksum per file on download and at every start, including the weights; `safetensors` only. A downloaded ONNX model (Flatpak, Arch) must match the manifest shipped with the program, and its small files are checked before loading (T-MODELL-18). Downloads only over https (T-MODELL-16) |
 | Forged package | `SHA256SUMS` signed with cosign, SBOMs, a signed Docker image. Lock files with hashes for every Python package. From 2.9.0 every release file carries a build provenance attestation, verified in the release workflow |
 | Outdated system libraries in the Docker image | Every build installs Debian security updates; trivy scans the image in the release workflow and stops on a fixable high or critical finding |
 | Dependency confusion | No extra package index; torch comes as a single file without dependencies, everything else from PyPI |
 | A crafted PDF attacks the Brotli decoder in MuPDF (CVE-2026-111497) | Brotli names are overwritten before opening; hidden filters are rejected; from 2.9.0 every filtered stream is decoded the way MuPDF decodes it and searched, and a stream that cannot be read the same way is rejected (T-VARIANTEN-5). Objects and streams are checked again before text extraction. Reading runs in a separate process with time and memory limits. The readers are fuzzed (`tools/fuzz_leser.py`, T-VARIANTEN-6) |
-| Telemetry of a library | PyMuPDF as core only, without the add-ons that bring onnxruntime; onnxruntime only in the Intel Mac package, with telemetry off; Hugging Face is switched offline at every entry point |
+| Telemetry of a library | PyMuPDF as core only, without the add-ons that bring onnxruntime; onnxruntime in every package since 3.0.0, with telemetry off; Hugging Face is switched offline at every entry point |
 | Personal data in the public repository | Real documents live outside the source tree; a check rejects paths, names and internal files before every publication |
 
 ## Response headers

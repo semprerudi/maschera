@@ -1,0 +1,263 @@
+=== de Arztbericht
+⟦~|Kantonsspital Aarau⟧, ⟦~|Klinik für Innere Medizin⟧
+
+Austrittsbericht
+
+Patientin: ⟦FULLNAME|Verena Hollenstein-Brügger⟧, geb. ⟦DATE|14.03.1961⟧
+Adresse: ⟦STREET|Kirchweg⟧ ⟦BUILDINGNUM|7a⟧, ⟦ZIPCODE|5033⟧ ⟦CITY|Buchs AG⟧
+AHV-Nr. ⟦AHVN13|{AHV1}⟧
+
+Sehr geehrte Frau Kollegin Dr. med. ⟦FULLNAME|Rahel Imfeld⟧
+
+Wir berichten Ihnen über Ihre Patientin, die vom ⟦DATE|2.⟧ bis ⟦DATE|9. Oktober 2026⟧ bei uns hospitalisiert war. Frau ⟦FULLNAME|Hollenstein⟧ stellte sich mit zunehmender Dyspnoe vor. Ihr ⟦~|Ehemann⟧, ⟦FULLNAME|Kurt Hollenstein⟧, begleitete sie und ist unter ⟦PHONE|062 822 41 90⟧ erreichbar.
+
+Die Nachkontrolle erfolgt am ⟦DATE|23.10.2026⟧ in Ihrer Praxis. Rückfragen gerne an ⟦EMAIL|innere.medizin@ksa-beispiel.ch⟧.
+
+Freundliche Grüsse
+Dr. med. ⟦FULLNAME|Matthias Zgraggen⟧, ⟦~|Oberarzt⟧
+
+=== de Kündigung
+⟦FULLNAME|Luca Bernasconi⟧
+⟦STREET|Rütistrasse⟧ ⟦BUILDINGNUM|112⟧
+⟦ZIPCODE|8636⟧ ⟦CITY|Wald ZH⟧
+
+Einschreiben
+⟦ORG|Immobilien Brändli & Co. AG⟧
+⟦~|Bahnhofplatz 3
+8400 Winterthur⟧
+
+⟦CITY|Wald⟧, ⟦DATE|28. November 2026⟧
+
+Kündigung des Mietvertrags
+
+Sehr geehrte Damen und Herren
+
+Hiermit kündige ich die 3½-Zimmer-Wohnung im 2. Stock fristgerecht auf den ⟦DATE|31. März 2027⟧. Die Mietzinskaution bitte ich auf mein Konto ⟦IBAN|{IBAN1}⟧ zu überweisen.
+
+Für die Wohnungsabnahme bin ich unter ⟦PHONE|+41 79 534 18 26⟧ oder ⟦EMAIL|luca.bernasconi@gmx.ch⟧ erreichbar. Meine ⟦~|Partnerin⟧ ⟦GIVENNAME|Seraina⟧ ist ebenfalls bevollmächtigt.
+
+Freundliche Grüsse
+⟦FULLNAME|Luca Bernasconi⟧
+
+=== de Protokoll
+⟦~|Gemeinde Oberriet⟧, ⟦~|Sozialdienst⟧
+
+Gesprächsnotiz vom ⟦DATE|5.11.2026⟧
+
+Anwesend: ⟦FULLNAME|Sandra Kühnis⟧ (⟦~|Sozialarbeiterin⟧), ⟦FULLNAME|Ömer Yildirim⟧ (⟦~|Klient⟧), ⟦FULLNAME|Petra Lüchinger⟧ (⟦~|Beiständin⟧)
+
+Herr ⟦FULLNAME|Yildirim⟧ wohnt seit Juli an der ⟦STREET|Staatsstrasse⟧ ⟦BUILDINGNUM|45⟧ in ⟦ZIPCODE|9463⟧ ⟦CITY|Oberriet⟧. Er arbeitet befristet bei der ⟦ORG|Rheintaler Holzbau GmbH⟧. Die Krankenkasse hat die Prämienverbilligung bestätigt; die Versichertennummer lautet ⟦AHVN13|{AHV2}⟧.
+
+Sein ⟦~|Sohn⟧ ⟦GIVENNAME|Emre⟧ besucht die Oberstufe. Nächster Termin: Dienstag, ⟦DATE|1. Dezember⟧, ⟦~|14 Uhr⟧. Erreichbar unter ⟦PHONE|076 411 09 73⟧.
+
+=== de E-Mail
+Von: ⟦FULLNAME|Nadine Stäheli⟧ <⟦EMAIL|n.staeheli@treuhand-staeheli.ch⟧>
+An: ⟦FULLNAME|Marco Gisler⟧ <⟦EMAIL|marco.gisler@bluewin.ch⟧>
+Datum: Mo, ⟦DATE|7. Dez. 2026⟧
+
+Hallo ⟦GIVENNAME|Marco⟧
+
+Für die Steuererklärung fehlen mir noch der Lohnausweis der ⟦ORG|Bühler Uzwil AG⟧ und die Belege zur Säule 3a. Die Rückerstattung geht wie letztes Jahr auf ⟦IBAN|{IBAN2}⟧.
+
+Kannst du mir die Unterlagen bis Freitag, ⟦DATE|18.12.⟧ schicken? Ich bin auch telefonisch unter ⟦PHONE|071 951 23 40⟧ da.
+
+Gruss
+⟦GIVENNAME|Nadine⟧
+
+=== fr Rapport médical
+⟦~|Hôpital du Valais⟧, ⟦~|Service de pédiatrie⟧
+
+Lettre de sortie
+
+Patient : ⟦FULLNAME|Noah Fournier⟧, né le ⟦DATE|9 juin 2019⟧
+Domicile : ⟦STREET|Rue du Rhône⟧ ⟦BUILDINGNUM|18⟧, ⟦ZIPCODE|1950⟧ ⟦CITY|Sion⟧
+N° AVS : ⟦AHVN13|{AHV3}⟧
+
+Chère Consœur, Dre ⟦FULLNAME|Aline Rey-Mermet⟧,
+
+Votre jeune patient a séjourné dans notre service du ⟦DATE|12⟧ au ⟦DATE|15 novembre 2026⟧ pour une bronchiolite. Sa ⟦~|mère⟧, Madame ⟦FULLNAME|Chloé Fournier⟧, est joignable au ⟦PHONE|027 322 58 14⟧.
+
+Un contrôle est prévu le ⟦DATE|26 novembre⟧. Pour toute question : ⟦EMAIL|pediatrie@hvs-exemple.ch⟧.
+
+Avec mes meilleures salutations,
+Dr ⟦FULLNAME|Julien Dayer⟧, ⟦~|chef de clinique⟧
+
+=== fr Résiliation
+⟦FULLNAME|Sophie Rochat⟧
+⟦STREET|Avenue de Beaulieu⟧ ⟦BUILDINGNUM|31⟧
+⟦ZIPCODE|1004⟧ ⟦CITY|Lausanne⟧
+
+Recommandé
+⟦ORG|Assurances Vaudoises Mutuelle⟧
+⟦~|Case postale
+1001 Lausanne⟧
+
+⟦CITY|Lausanne⟧, le ⟦DATE|3 décembre 2026⟧
+
+Résiliation de la police ménage
+
+Madame, Monsieur,
+
+Par la présente, je résilie mon assurance ménage pour le ⟦DATE|31 décembre 2026⟧. Je vous prie de verser le solde de prime sur le compte ⟦IBAN|{IBAN3}⟧.
+
+Je reste à disposition au ⟦PHONE|078 902 67 35⟧ ou par courriel à ⟦EMAIL|sophie.rochat@sunrise.ch⟧. Mon ⟦~|conjoint⟧, ⟦FULLNAME|Thomas Rochat⟧, signe également.
+
+Meilleures salutations,
+⟦FULLNAME|Sophie Rochat⟧
+
+=== fr Procès-verbal
+⟦~|Commune de Delémont⟧, ⟦~|Service social⟧
+
+Note d'entretien du ⟦DATE|20.10.2026⟧
+
+Présents : Mme ⟦FULLNAME|Laetitia Chappuis⟧ (⟦~|assistante sociale⟧), M. ⟦FULLNAME|Bekim Hoxha⟧ (⟦~|bénéficiaire⟧)
+
+M. ⟦FULLNAME|Hoxha⟧ habite depuis août à la ⟦STREET|rue de la Préfecture⟧ ⟦BUILDINGNUM|6⟧, ⟦ZIPCODE|2800⟧ ⟦CITY|Delémont⟧. Il a trouvé un emploi temporaire chez ⟦ORG|Von Roll Jura SA⟧. Son numéro AVS : ⟦AHVN13|{AHV4}⟧.
+
+Sa ⟦~|fille⟧ ⟦GIVENNAME|Arta⟧ commence l'apprentissage en janvier. Prochain rendez-vous le mardi ⟦DATE|17 novembre⟧ à ⟦~|10 h⟧. Téléphone : ⟦PHONE|032 421 77 08⟧.
+
+=== fr Courriel
+De : ⟦FULLNAME|Camille Perrenoud⟧ <⟦EMAIL|camille.perrenoud@bluewin.ch⟧>
+À : ⟦ORG|Fiduciaire Matthey⟧ <⟦EMAIL|info@fiduciaire-matthey.ch⟧>
+Date : lun. ⟦DATE|30 nov. 2026⟧
+
+Bonjour Monsieur ⟦FULLNAME|Matthey⟧,
+
+Je vous transmets le certificat de salaire de ⟦ORG|Swatch Group SA⟧ ainsi que l'attestation du pilier 3a. Le remboursement d'impôt peut être versé sur ⟦IBAN|{IBAN4}⟧.
+
+Mon ⟦~|mari⟧ ⟦GIVENNAME|Yannick⟧ vous appellera la semaine prochaine. Vous pouvez aussi me joindre au ⟦PHONE|032 913 40 62⟧.
+
+Cordialement,
+⟦GIVENNAME|Camille⟧
+
+=== it Rapporto medico
+⟦~|Ente Ospedaliero Cantonale⟧, ⟦~|Ospedale Regionale di Lugano⟧
+
+Lettera di dimissione
+
+Paziente: ⟦FULLNAME|Giulia Cattaneo⟧, nata il ⟦DATE|22.08.1974⟧
+Domicilio: ⟦STREET|Via Cantonale⟧ ⟦BUILDINGNUM|24⟧, ⟦ZIPCODE|6900⟧ ⟦CITY|Lugano⟧
+N. AVS: ⟦AHVN13|{AHV5}⟧
+
+Gentile collega dott.ssa ⟦FULLNAME|Elena Pedrazzini⟧,
+
+La paziente è stata ricoverata presso il nostro reparto dal ⟦DATE|3⟧ al ⟦DATE|7 novembre 2026⟧. Il ⟦~|marito⟧, ⟦FULLNAME|Fabio Cattaneo⟧, è raggiungibile al ⟦PHONE|091 811 23 47⟧.
+
+Il controllo è previsto il ⟦DATE|19 novembre⟧ presso il Suo studio. Per domande: ⟦EMAIL|medicina.lugano@eoc-esempio.ch⟧.
+
+Cordiali saluti
+dott. ⟦FULLNAME|Marco Bernasconi⟧, ⟦~|capoclinica⟧
+
+=== it Disdetta
+⟦FULLNAME|Andrea Rossetti⟧
+⟦STREET|Via San Gottardo⟧ ⟦BUILDINGNUM|57⟧
+⟦ZIPCODE|6500⟧ ⟦CITY|Bellinzona⟧
+
+Raccomandata
+⟦ORG|Fiduciaria Immobiliare Ticinese SA⟧
+⟦~|Piazza Collegiata 2
+6500 Bellinzona⟧
+
+⟦CITY|Bellinzona⟧, ⟦DATE|1° dicembre 2026⟧
+
+Disdetta del contratto di locazione
+
+Egregi Signori,
+
+con la presente disdico l'appartamento di 4 locali per il ⟦DATE|31 marzo 2027⟧. Vi prego di versare la garanzia sul conto ⟦IBAN|{IBAN5}⟧.
+
+Sono raggiungibile al ⟦PHONE|079 685 21 03⟧ oppure all'indirizzo ⟦EMAIL|andrea.rossetti@ticino.com⟧. Anche mia ⟦~|moglie⟧ ⟦GIVENNAME|Francesca⟧ può firmare il verbale di riconsegna.
+
+Distinti saluti
+⟦FULLNAME|Andrea Rossetti⟧
+
+=== it Verbale
+⟦~|Comune di Mendrisio⟧, ⟦~|Servizio sociale⟧
+
+Nota del colloquio del ⟦DATE|12.11.2026⟧
+
+Presenti: ⟦FULLNAME|Sara Galli⟧ (⟦~|assistente sociale⟧), ⟦FULLNAME|Dragan Petrović⟧ (⟦~|utente⟧)
+
+Il signor ⟦FULLNAME|Petrović⟧ abita da settembre in ⟦STREET|Via Lavizzari⟧ ⟦BUILDINGNUM|9⟧, ⟦ZIPCODE|6850⟧ ⟦CITY|Mendrisio⟧. Lavora a tempo determinato presso la ⟦ORG|Officine Ticinesi Sagl⟧. Numero AVS: ⟦AHVN13|{AHV6}⟧.
+
+Il ⟦~|figlio⟧ ⟦GIVENNAME|Luka⟧ frequenta la scuola media. Prossimo appuntamento: giovedì ⟦DATE|3 dicembre⟧ ⟦~|alle 9⟧. Telefono: ⟦PHONE|091 646 30 88⟧.
+
+=== it E-mail
+Da: ⟦FULLNAME|Chiara Fontana⟧ <⟦EMAIL|chiara.fontana@bluewin.ch⟧>
+A: ⟦FULLNAME|Paolo Ferrari⟧ <⟦EMAIL|p.ferrari@studio-ferrari.ch⟧>
+Data: mar ⟦DATE|8 dic 2026⟧
+
+Buongiorno ⟦GIVENNAME|Paolo⟧,
+
+Le invio il certificato di salario della ⟦ORG|Banca dello Stato del Cantone Ticino⟧ e l'attestato del terzo pilastro. Il rimborso può essere versato su ⟦IBAN|{IBAN6}⟧.
+
+Mio ⟦~|marito⟧ ⟦GIVENNAME|Stefano⟧ La chiamerà la settimana prossima. Mi trova anche al ⟦PHONE|091 922 14 56⟧.
+
+Cordiali saluti
+⟦GIVENNAME|Chiara⟧
+
+=== en Medical report
+⟦~|University Hospital Basel⟧, ⟦~|Department of Cardiology⟧
+
+Discharge summary
+
+Patient: ⟦FULLNAME|Oliver Thompson⟧, born ⟦DATE|30 January 1958⟧
+Address: ⟦STREET|Spalenring⟧ ⟦BUILDINGNUM|88⟧, ⟦ZIPCODE|4055⟧ ⟦CITY|Basel⟧
+AHV no.: ⟦AHVN13|{AHV7}⟧
+
+Dear Dr ⟦FULLNAME|Katharina Vogt⟧,
+
+Your patient was admitted from ⟦DATE|16⟧ to ⟦DATE|21 November 2026⟧ with atrial fibrillation. His ⟦~|daughter⟧, ⟦FULLNAME|Emily Thompson⟧, can be reached on ⟦PHONE|+41 61 263 75 12⟧.
+
+Follow-up is scheduled for ⟦DATE|4 December⟧. Questions to ⟦EMAIL|cardiology@usb-example.ch⟧.
+
+Kind regards
+Dr ⟦FULLNAME|Samuel Frei⟧, ⟦~|senior physician⟧
+
+=== en Notice
+⟦FULLNAME|Priya Raman⟧
+⟦STREET|Seefeldstrasse⟧ ⟦BUILDINGNUM|201⟧
+⟦ZIPCODE|8008⟧ ⟦CITY|Zurich⟧
+
+Registered mail
+⟦ORG|Livit AG⟧
+⟦~|Altstetterstrasse 124
+8048 Zurich⟧
+
+⟦CITY|Zurich⟧, ⟦DATE|2 December 2026⟧
+
+Termination of tenancy
+
+Dear Sir or Madam,
+
+I hereby give notice on my 2.5-room flat effective ⟦DATE|31 March 2027⟧. Please refund the rent deposit to ⟦IBAN|{IBAN7}⟧.
+
+I can be reached on ⟦PHONE|078 316 92 57⟧ or at ⟦EMAIL|priya.raman@outlook.com⟧. My ⟦~|partner⟧ ⟦GIVENNAME|Daniel⟧ is also authorised to attend the handover.
+
+Yours faithfully
+⟦FULLNAME|Priya Raman⟧
+
+=== en Minutes
+⟦~|City of Zug⟧, ⟦~|Social Services⟧
+
+Meeting note, ⟦DATE|9 November 2026⟧
+
+Present: ⟦FULLNAME|Monika Iten⟧ (⟦~|social worker⟧), ⟦FULLNAME|Tesfaye Gebremedhin⟧ (⟦~|client⟧)
+
+Mr ⟦FULLNAME|Gebremedhin⟧ has lived at ⟦STREET|Baarerstrasse⟧ ⟦BUILDINGNUM|63⟧, ⟦ZIPCODE|6300⟧ ⟦CITY|Zug⟧ since June. He works on a fixed-term contract at ⟦ORG|V-Zug AG⟧. His AHV number is ⟦AHVN13|{AHV8}⟧.
+
+His ⟦~|wife⟧ ⟦GIVENNAME|Selam⟧ attends a German course. Next appointment: Wednesday ⟦DATE|25 November⟧ at ⟦~|2 pm⟧. Phone: ⟦PHONE|041 728 15 39⟧.
+
+=== en Email
+From: ⟦FULLNAME|James Whitfield⟧ <⟦EMAIL|james.whitfield@gmail.com⟧>
+To: ⟦FULLNAME|Andrea Zimmermann⟧ <⟦EMAIL|a.zimmermann@treuhand-zug.ch⟧>
+Date: Fri, ⟦DATE|4 Dec 2026⟧
+
+Hi ⟦GIVENNAME|Andrea⟧,
+
+Attached is my salary certificate from ⟦ORG|Roche Diagnostics International AG⟧ and the pillar 3a statement. The tax refund can go to ⟦IBAN|{IBAN8}⟧ as last year.
+
+My ⟦~|wife⟧ ⟦GIVENNAME|Laura⟧ will call you next week. You can also reach me on ⟦PHONE|079 448 03 61⟧.
+
+Best,
+⟦GIVENNAME|James⟧

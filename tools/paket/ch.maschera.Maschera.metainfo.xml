@@ -116,6 +116,15 @@
     <!-- Die erste Angabe muss zur Fassung in app/serve.py passen
          (test_fenster 12). Testbauten tragen `X.Y.Z-test.N` mit
          type="development"; Software-Stores zeigen das nicht als Release. -->
+    <release version="3.0.0" date="2026-12-20">
+      <description>
+        <p>MASCHERA now gives whole documents back masked, in their own format:
+        Word, PDF, images, PowerPoint, Excel and OpenDocument, with tags or
+        redacted. Detection masks more identifiers in full, the packages are
+        smaller without PyTorch, and the window has two simple views: mask,
+        then continue with AI.</p>
+      </description>
+    </release>
     <release version="2.9.2" date="2026-12-08">
       <description>
         <p>MASCHERA for organisations: on a shared server behind a login

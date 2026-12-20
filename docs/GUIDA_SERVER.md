@@ -2,7 +2,7 @@
 
 Questa guida installa MASCHERA come servizio Docker per più persone: dietro
 l'autenticazione dell'organizzazione, con impostazioni proprie per ogni persona e con
-regole stabilite dall'informatica. Stato: versione 2.9.2. Tedesco:
+regole stabilite dall'informatica. Stato: versione 3.0.0. Tedesco:
 [SERVERBETRIEB.md](SERVERBETRIEB.md), inglese: [SERVER_SETUP.md](SERVER_SETUP.md),
 francese: [GUIDE_SERVEUR.md](GUIDE_SERVEUR.md). Che cosa salva il servizio e dove si
 connette è descritto nella [scheda tecnica sicurezza informatica](SCHEDA_TECNICA.md).
@@ -23,14 +23,14 @@ l'immagine.
 ## 2. Scaricare e verificare l'immagine
 
 ```sh
-docker pull ghcr.io/semprerudi/maschera:2.9.2
+docker pull ghcr.io/semprerudi/maschera:3.0.0
 ```
 
 La firma mostra che l'immagine proviene dal processo di rilascio del repository:
 
 ```sh
-cosign verify ghcr.io/semprerudi/maschera:2.9.2 \
-    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v2.9.2 \
+cosign verify ghcr.io/semprerudi/maschera:3.0.0 \
+    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v3.0.0 \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
@@ -61,7 +61,7 @@ trova il proxy TLS che Lei gestisce già (nginx, Traefik, Caddy), che inoltra
 ```yaml
 services:
   maschera:
-    image: ghcr.io/semprerudi/maschera:2.9.2
+    image: ghcr.io/semprerudi/maschera:3.0.0
     restart: unless-stopped
     environment:
       MASCHERA_WIRT: maschera.firma.ch
@@ -272,7 +272,7 @@ regole:
 
 ```sh
 docker run -d --name maschera -p 127.0.0.1:4141:4141 \
-    ghcr.io/semprerudi/maschera:2.9.2
+    ghcr.io/semprerudi/maschera:3.0.0
 ```
 
 Poi `http://127.0.0.1:4141` nel browser. Così il servizio è raggiungibile solo da

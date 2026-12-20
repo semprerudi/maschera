@@ -41,6 +41,9 @@ sys.path.insert(0, str(WURZEL))
 
 from core.dokumente import lies_daten  # noqa: E402
 from core.dokumente.docx import docx_zu_text  # noqa: E402
+from core.dokumente.odf import odf_zu_text  # noqa: E402
+from core.dokumente.pptx import pptx_zu_text  # noqa: E402
+from core.dokumente.xlsx import xlsx_zu_text  # noqa: E402
 from core.dokumente.gemeinsam import entschluessle, html_zu_text  # noqa: E402
 from core.dokumente.mail import msg_zu_text  # noqa: E402
 from core.dokumente.pdf import (  # noqa: E402
@@ -89,6 +92,55 @@ def _docx_xml(roh: bytes) -> None:
     docx_zu_text(puffer.getvalue(), "fuzz.docx")
 
 
+def _im_paket(teile: dict[str, str], zufall: str, roh: bytes) -> bytes:
+    """Ein gueltiges Bueropaket, in dem EIN Teil aus der Zufallseingabe
+    besteht; sonst scheitert fast alles schon am ZIP-Kopf."""
+    puffer = io.BytesIO()
+    with zipfile.ZipFile(puffer, "w") as z:
+        for n, inhalt in teile.items():
+            z.writestr(n, inhalt)
+        z.writestr(zufall, roh)
+    return puffer.getvalue()
+
+
+_REL = ('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/'
+        'relationships"><Relationship Id="r1" Type="x/{typ}" Target="{ziel}"/>'
+        '</Relationships>')
+
+
+def _xlsx_xml(roh: bytes) -> None:
+    # Seit 2.10.0 (S14): das Blatt ist zufaellig, Mappe und Beziehung echt.
+    xlsx_zu_text(_im_paket({
+        "_rels/.rels": _REL.format(typ="officeDocument", ziel="xl/workbook.xml"),
+        "xl/workbook.xml": '<workbook xmlns:r="r"><sheets><sheet name="a" '
+                           'r:id="r1"/></sheets></workbook>',
+        "xl/_rels/workbook.xml.rels": _REL.format(typ="worksheet",
+                                                  ziel="worksheets/s.xml"),
+    }, "xl/worksheets/s.xml", roh), "fuzz.xlsx")
+
+
+def _pptx_xml(roh: bytes) -> None:
+    pptx_zu_text(_im_paket({
+        "_rels/.rels": _REL.format(typ="officeDocument", ziel="ppt/presentation.xml"),
+        "ppt/presentation.xml": '<presentation xmlns:r="r"><sldIdLst><sldId '
+                                'id="256" r:id="r1"/></sldIdLst></presentation>',
+        "ppt/_rels/presentation.xml.rels": _REL.format(typ="slide",
+                                                       ziel="slides/s.xml"),
+    }, "ppt/slides/s.xml", roh), "fuzz.pptx")
+
+
+def _odf_xml(roh: bytes) -> None:
+    odf_zu_text(_im_paket({}, "content.xml", roh), "fuzz.odt")
+
+
+def _buero(roh: bytes) -> None:
+    for f in (xlsx_zu_text, pptx_zu_text, odf_zu_text):
+        try:
+            f(roh)
+        except Abbruch:
+            pass
+
+
 def _html(roh: bytes) -> None:
     html_zu_text(roh.decode("utf-8", errors="replace"))
 
@@ -101,6 +153,8 @@ def _text(roh: bytes) -> None:
 ZIELE: dict[str, Callable[[bytes], None]] = {
     "pdf": _pdf, "mail": _mail, "mbox": _mbox, "msg": _msg,
     "docx": _docx, "docx-xml": _docx_xml, "html": _html, "text": _text,
+    "buero": _buero, "xlsx-xml": _xlsx_xml, "pptx-xml": _pptx_xml,
+    "odf-xml": _odf_xml,
 }
 
 # Saatfaelle: kurz, je Ziel die Form, die der Leser erwartet. Die Suite

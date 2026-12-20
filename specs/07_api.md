@@ -74,9 +74,13 @@ in der sein Anmelde-Proxy den Benutzernamen weiterreicht. Dann gilt:
 
 - Vorlagen, Regeln, Klartext-Vorlieben und Einstellungen liegen je Benutzer in
   `~/.config/maschera/benutzer/<name>/`, der Sammelordner und jeder Benutzerordner mit 0700.
-- `<name>` ist der Name klein geschrieben, wenn er nur aus `a-z`, `0-9`, `.`, `_`, `@`
-  und `-` besteht (höchstens 100 Zeichen, ohne `..`); sonst `_` und 40 Hexziffern seiner
-  Prüfsumme. Kein Name führt aus dem Ordner hinaus.
+- Der Wert wird als UTF-8 gelesen (WSGI liefert Latin-1; ein Name wie «mirković» wurde
+  bis 2.9.2 abgewiesen). Ergeben die Bytes kein UTF-8, gilt der Wert als Latin-1. Keine
+  Unicode-Normalisierung.
+- `<name>` ist der Name klein geschrieben, wenn er schon im Original ASCII ist und nur aus
+  `a-z`, `0-9`, `.`, `_`, `@` und `-` besteht (höchstens 100 Zeichen, ohne `..`); sonst `_`
+  und 40 Hexziffern seiner Prüfsumme. Kein Name führt aus dem Ordner hinaus, und keiner
+  teilt sich über die Kleinschreibung (Kelvinzeichen) den Ordner eines anderen.
 - Fehlt die Kopfzeile, ist sie leer, länger als 200 Zeichen oder trägt sie ein
   Steuerzeichen, antwortet **jede** Anfrage mit **403** und `benutzer_fehlt`. Es gibt
   keinen Rückfall auf den gemeinsamen Ordner: ein falsch eingerichteter Proxy fiele sonst
@@ -334,6 +338,100 @@ im Feld `fehler` die Meldung des Dokumentlesers samt Begründung, dazu alle
 `dauer_ms` ist gemessen, nicht geschätzt, damit steht in einem
 Fehlerbericht eine Zahl und nicht «es war langsam».
 
+**Word direkt (seit 3.0.0).** Kommt eine `.docx` per multipart mit dem Feld
+`als=docx`, sieht die Kette den Dokumentkörper **und** alles andere, was in der
+Datei Text trägt: Kopf- und Fusszeilen, Fuss- und Endnoten, Kommentare,
+Ersatzfassungen von Textfeldern, gelöschten Text der Änderungsverfolgung,
+Feldbefehle, Alternativtexte, SmartArt, Diagrammbeschriftungen und Link-Adressen.
+Ein Lauf, ein Wörterbuch: derselbe Name hat im Briefkopf und im Text denselben
+Platzhalter. Die Antwort hat dieselbe Form wie oben, gekürzt auf den
+Dokumentkörper (Zeichen für Zeichen derselbe Text wie nach `/api/lesen`), dazu
+`"word": true`. Das Wörterbuch enthält auch die Werte, die nur ausserhalb des
+Körpers stehen. Hinweis `docx_nicht_maskiert` nennt, was in der Datei bleibt
+(Bilder, eingebettete Dateien). Lässt sich die Datei nicht so lesen, wird der
+Text wie ohne `als` maskiert, mit Hinweis `word_direkt_nicht`. Nur `.docx`,
+sonst 400 `als_nur_docx`.
+
+### `POST /api/dokument`
+
+Das maskierte Dokument im Format der abgelegten Datei (seit 3.0.0): Word
+, PowerPoint, Excel und OpenDocument maskiert, PDF und Bilder geschwärzt. Multipart mit der Datei und dem Feld
+`woerterbuch` (JSON, Platzhalter → Wert), wie die Oberfläche es **gerade** hat:
+Masken, die in 02 von Hand gesetzt, entfernt oder umbenannt wurden, gelten
+auch in der Datei. Jeder Wert wird überall ersetzt, an Wortgrenzen (Buchstaben
+und Ziffern), der längere zuerst. Der Platzhalter steht im ersten Lauf, den der
+Wert berührt, und trägt dessen Formatierung; alles andere bleibt Byte für Byte.
+Zusätzlich wird jeder Wert in jedem übrigen Attribut ersetzt, ausser in reinen
+Zahlen, und die fertige Datei unabhängig vom Maskierer nachgelesen; steht ein
+Wert darin, kommt die Datei trotzdem, mit dem Kopf `X-Maschera-Rest` (siehe unten).
+
+Feld `tags` (seit 3.0.0, `1` oder `0`, Vorgabe `1`): mit Tags steht der
+Platzhalter schwarz hinterlegt mit weisser Schrift, im PDF und im Bild weiss im
+Balken, und die Antwort einer KI lässt sich zurückwandeln. Ohne Tags ist die
+Datei echt geschwärzt: an jeder Stelle ein fester Block aus sechs `█`, schwarz
+auf Schwarz und gleich lang für jeden Wert, im PDF und im Bild ein leerer
+Balken. Ein anderer Wert gibt 400 (`feld_tags`).
+
+Immer, ohne Erkennung: Autor, Firma und die übrigen Dokumenteigenschaften
+geleert; Autoren und Kürzel von Kommentaren und Änderungen durch `MASCHERA`
+und `M` ersetzt; Dokumentvariablen geleert; Datenbindungen und ihre Daten
+(`customXml`) entfernt, sonst schriebe Word den Klartext beim Öffnen zurück;
+das Vorschaubild der ersten Seite entfernt; der Ordner der Dokumentvorlage
+gekürzt. Antwort: die Datei (`maschera-maskiert.docx`).
+
+**PDF.** Die Spannen beziehen sich auf den Text, wie ihn `/api/lesen` liefert.
+Jeder Wert bekommt je Zeile einen schwarzen Balken, der Platzhalter steht weiss
+im ersten. Der Text unter dem Balken wird aus dem Seiteninhalt **entfernt**
+(MuPDF-Redaktion), Bildpunkte darunter werden geleert; die Datei wird ohne
+frühere Fassungen neu geschrieben. Immer, ohne Erkennung: Angaben und XMP,
+Lesezeichen, Notizen und andere Anmerkungen, Links, Formularfelder,
+eingebettete Dateien, JavaScript und Vorschaubilder entfernt. Danach wird das
+fertige PDF nachgelesen, auch ausserhalb der sichtbaren Seite, mit jedem Wert
+des Wörterbuchs und Leerraum flexibel; steht dort noch ein Wert, kommt die Datei
+mit `X-Maschera-Rest` (`pdf_nachlese`, `ort` `text` oder `angaben`). Text ausserhalb der sichtbaren Seite wird vorher
+entfernt; der Balken folgt der Schreibrichtung. Bilder bleiben, ausser unter
+einem Balken. Gescannte Seiten liest die Texterkennung wie beim Einlesen
+(FA-079); dort deckt der Balken das ganze erkannte Wort, und die Nachlese
+liest auch jedes Bild für sich. Jede Spanne trägt den erwarteten Wert;
+steht er nicht an ihrer Stelle, Abbruch `pdf_karte`. Ohne Sprachdaten wird
+eine Scanseite abgewiesen (`pdf_scan_nicht`, Wert `seiten`). Bei Word wird
+Text in PNG- und JPEG-Bildern im Bild geschwärzt (`docx_nachlese` im Kopf, wenn die
+Texterkennung danach noch einen Wert findet). Antwort:
+`maschera-maskiert.pdf` bzw. `maschera-maskiert.docx`.
+
+**Bilder** (FA-080): `.png`, `.jpg`, `.jpeg`, `.bmp`, `.tif`, `.tiff`, `.gif`. Das Bild
+wird zu einer PDF-Seite und geht den Weg einer Scanseite, samt Nachlese; zurück kommt
+die Seite in der Grösse des Originals, neu geschrieben ohne EXIF. Antwort:
+`maschera-maskiert.jpg` (`image/jpeg`) für JPEG, sonst `maschera-maskiert.png`
+(`image/png`). Fehler 400 `bild_nicht_geschrieben`, mit `bild_mehrseitig`,
+`bild_zu_gross`, `bild_kaputt` oder `bild_ohne_ocr` aus dem Leser.
+
+**Dateiname** (seit 3.0.0, T-API-58): genau wie die abgelegte Datei, dazu
+`_masc_and_tags` (mit Tags) oder `_black_no_tags` (geschwärzt) vor der Endung, in UTF-8
+über `filename*`: aus `Kündigung Hans Muster.docx` wird
+`Kündigung Hans Muster_masc_and_tags.docx`. Den Namen selbst ändert MASCHERA nicht
+(Entscheid 13.12.2026); wer ihn weitergibt, benennt die Datei selbst um. Die Namen
+`maschera-maskiert…` oben gelten nur, wenn kein Name mitkommt.
+
+**PowerPoint, Excel, OpenDocument** (FA-081): `.pptx`, `.xlsx`, `.xlsm`, `.odt`,
+`.ods`, `.odp`, über das Wörterbuch in jedem Teil der Datei. Antwort
+`maschera-maskiert` mit der Endung der abgelegten Datei. Fehler 400 `buero_nicht_geschrieben`,
+wenn die Datei sich nicht schreiben lässt; ein Wert, der nach dem Ersetzen noch darin
+steht, hält sie nicht zurück (`buero_nachlese` im Kopf).
+
+**Kopf `X-Maschera-Rest`** (seit 3.0.0-test.26, T-API-60): fehlt er, hat die Nachlese
+nichts gefunden. Sonst JSON in ASCII, höchstens 50 Einträge
+`{"schluessel": "docx_nachlese" | "buero_nachlese" | "pdf_nachlese", "werte": {…}}` mit
+`platzhalter` und `teil` (Word und Büroformate) oder `ort` (`text` oder `angaben`, PDF).
+Nie der Wert selbst. Die Oberfläche zeigt daraus nach dem Herunterladen eine Warnung mit
+dem Satz zur Haftung (T-OBERFLAECHE-110).
+
+Fehler: 400 `feld_woerterbuch`, `dokument_format` (kein Word, PowerPoint, Excel, OpenDocument, PDF oder Bild),
+`mehrere_dateien`; 400 `docx_nicht_geschrieben` bzw. `pdf_nicht_geschrieben`,
+`pdf_karte`, `pdf_scan_nicht`, wenn die Datei sich nicht so schreiben lässt.
+`pdf_nachlese`, `docx_nachlese` und `buero_nachlese` sind seit 3.0.0-test.26 keine
+Fehler von `/api/dokument` mehr, sondern Einträge im Kopf `X-Maschera-Rest`.
+
 ### `GET /api/fortschritt`
 
 ```jsonc
@@ -342,8 +440,12 @@ Fehlerbericht eine Zahl und nicht «es war langsam».
 
 Wie weit der laufende Durchgang ist. `phase` ist `"modell"`, solange
 Fenster gerechnet werden, und `"maskieren"` für den Rest, Schwellen,
-Überlappungen, Propagation, Ersetzen. Läuft nichts, ist `aktiv` falsch und
-die Zahlen sind null.
+Überlappungen, Propagation, Ersetzen. Beim Lesen eines PDF (`/api/lesen`) und
+beim Schwärzen (`/api/dokument`) ist sie `"seiten"` (seit 3.0.0): `schritt`
+in Promille von `von` = 1000 über alle Durchgänge, einer beim Lesen, drei beim
+Schwärzen (lesen, Karte, Nachlese). Der Leseprozess meldet seine Seiten auf
+stderr, der Dienst reicht sie weiter (`core/fortschritt.py`). Läuft nichts, ist
+`aktiv` falsch und die Zahlen sind null.
 
 ⚠️ **Die Zahl der Fenster ist bekannt, bevor gerechnet wird.** Nach dem
 Tokenisieren steht sie fest: 510 nutzbare Token je Fenster, Schritt 382.
@@ -418,6 +520,14 @@ statt still null Regeln zu ergeben; bis 2.8.0 meldete die Oberfläche dann
 «Gespeichert» (Issue #24). Die Antwort auf `PUT` nennt die Zahl der geladenen
 Regeln (`regeln`, und `anzahl` in `warnung_werte`), die Meldung sagt sie mit.
 
+Der Schalter (seit 3.0.0): `GET` liefert `an` (gelten die eigenen Regeln) und
+`beispiel` (es gibt noch keine Datei; dann steht in `yaml` das Beispiel mit zwei
+Regeln). Die Zeile `active:` erscheint nicht in `yaml`. `PUT` nimmt `an` (true oder
+false, sonst 400 `feld_an`) und schreibt sie als `active: false` oben in die Datei;
+ohne `an` gilt, was im Text steht. Ausgeschaltet antwortet `PUT` mit `an: false` und
+der Warnung `regeln_aus`. `active` in der Datei ist true oder false, sonst 400
+`regeln_form` (T-API-48).
+
 ⚠️ **Wer sie ändert, ändert das Messergebnis**, das gehört in der
 Oberfläche sichtbar gemacht, nicht in ein Untermenü versteckt.
 
@@ -489,9 +599,11 @@ Adresse, Port, Dienste, Darstellung, Fensterschalter
   "tray": true,                    // beim Schliessen in den Infobereich
   "fenstermodus": "widget",        // voll | widget
   "marken": [],                    // beispiel | willkommen | anleitung
+  "dokument_tags": true,           // seit 3.0.0: Datei mit Tags oder echt geschwärzt
   "dienste": [ { "id": "claude", "name": "Claude",
                  "url": "https://claude.ai/new" } ],
   "dienste_fest": false,           // seit 2.9.0: true, wenn die IT sie vorgibt
+  "schnittstelle_an": false,       // seit 3.0.0, nur über /api/schnittstelle
   "kaputt": false }                // Datei da, aber unlesbar
 ```
 
@@ -550,7 +662,33 @@ eigenen Seite, mit Zugriff auf Wörterbuch und Originaltext.
 
 ⚠️ **Kein Endpunkt, kein Modell, kein Schlüssel.** MASCHERA sendet nichts
 selbst; ein Schlüsselfeld wäre eine Einstellung ohne Wirkung, und der
-Schlüssel läge im Klartext auf der Platte.
+Schlüssel läge im Klartext auf der Platte. Die eine Ausnahme ist der eigene
+Zugangsschlüssel von `/v1` (seit 3.0.0), und auch er liegt nicht im Klartext da:
+in der Datei steht nur sein sha256 (`schnittstelle_hash`), und `GET` gibt nicht
+einmal den heraus.
+
+⚠️ **`schnittstelle_an` und `schnittstelle_hash` ändert `PUT` nie**
+(`EIGENER_WEG` in `core/einstellungen.py`). Was der Aufrufer dafür schickt, wird
+überschrieben mit dem gespeicherten Stand; geändert werden sie nur über
+`/api/schnittstelle`. So schaltet das Schliessen des Dialogs die Schnittstelle
+nicht aus, und ein `PUT` kann sie nicht mit einem eigenen Fingerabdruck einschalten
+(T-SCHNITTSTELLE-3).
+
+### `POST|DELETE /api/schnittstelle`
+
+Seit 3.0.0. `POST` schaltet die Schnittstelle für andere Programme ein oder erzeugt
+einen neuen Schlüssel; der alte gilt danach nicht mehr. `DELETE` schaltet aus und
+vergisst den Schlüssel.
+
+```jsonc
+// POST
+{ "schnittstelle_an": true, "schluessel": "msk_…" }   // nur hier, nur einmal
+// DELETE
+{ "schnittstelle_an": false }
+```
+
+Ohne Fenster → **409** `schnittstelle_nur_fenster`: auf dem Server schützt kein
+Schlüssel `/v1`, und ein Schalter ohne Wirkung wäre eine falsche Zusage.
 
 ### `GET /api/zustand`
 
@@ -566,8 +704,15 @@ Läuft der Server, mit welchem Modell, unter welchem Labelvertrag.
                    "art": "ValueError" }],
   "vorgaben": { "aktiv": false, "update_suche": true, "pflicht_tags": [],
                 "hinweis": {}, "hinweis_link": null, "dienste_fest": false,
-                "regeln": 0 } }
+                "regeln": 0 },
+  "schnittstelle_schalter": true, "meldungen": false }
 ```
+
+`meldungen` (seit 3.0.0-test.24) ist `true` nur auf einer Teststufe mit Meldefach, siehe
+`POST /api/meldung`. Dann öffnet «Fehler melden» das eigene Formular statt des Wegs über GitHub.
+
+`schnittstelle_schalter` (seit 3.0.0) ist `true` nur im Fenster. Dann zeigt die
+Oberfläche den Abschnitt «Schnittstelle für andere Programme» in den Einstellungen.
 
 `vorgaben` (seit 2.9.0) sagt der Oberfläche, was die IT zentral festlegt, siehe
 «Zentrale Vorgaben der IT» unten.
@@ -580,7 +725,9 @@ kein Rechnername.
 `ereignisse` (seit 2.8.0) sind die letzten fünf technischen Fehler des Dienstes: Uhrzeit,
 eigener Schlüssel und Art der Ausnahme, **nie** ihr Text, der einen Pfad oder Dateinamen
 tragen kann. Sie liegen nur im Speicher und stehen in der Systeminfo, damit ein Fehlerbericht
-auch ohne Terminal etwas sagt. Unter einem nicht lokalen Namen bleibt die Liste leer: auf einem
+auch ohne Terminal etwas sagt. Ein Fehler, den kein Endpunkt fängt, antwortet seit 3.0.0
+mit 500 und dem Schlüssel `intern` (unter `/v1` als `error.code`), statt einer HTML-Seite
+von Flask; in die Konsole geht dabei dieselbe Angabe ohne Text (T-API-47). Unter einem nicht lokalen Namen bleibt die Liste leer: auf einem
 geteilten Server gehören die Fehler anderer nicht in die eigene Systeminfo (T-API-41).
 
 `lokal` sagt, ob der Browser über einen lokalen Namen kommt (`127.0.0.1`,
@@ -623,6 +770,129 @@ Burgermenü («Nach Updates suchen»), nie beim Start und nie im Hintergrund.
 POST statt GET, damit kein `<img>` einer fremden Seite sie auslöst. Die
 Oberfläche bleibt bei `connect-src` auf Loopback; gefragt wird über den
 eigenen Server.
+
+### `POST /api/meldung`
+
+**Nur auf einer Teststufe** (seit 3.0.0-test.24, T-API-59, Rückmeldung 14.12.2026): eine
+Fehlermeldung mit Text, beliebig vielen Bildschirmfotos und dem Protokoll der
+Oberfläche. Der Endpunkt antwortet nur, wenn die Fassung `-test` trägt **und** der
+Betrieb ein Meldefach nennt (`MASCHERA_MELDUNGEN`, ein vorhandener Ordner). Sonst
+ein 404 wie bei `/api/senden`: jede Fassung, die hinausgeht, hat ihn nicht.
+
+Multipart: `text` (höchstens 20 000 Zeichen), `protokoll` (JSON, höchstens 512 KB),
+`bild` beliebig oft, höchstens 40 (PNG, JPEG, GIF, WebP, am Dateianfang erkannt,
+nicht am Namen), `datei` beliebiger Art, höchstens 10 (Testdateien, seit
+3.0.0-test.26, Meldung 15.12.2026), alles zusammen unter der Grenze des Uploads (25 MB).
+Abgelegt wird je Meldung ein Ordner mit `text.md`, `protokoll.json` (Fassung, Zeit,
+Browser, die Fehlerereignisse des Servers und das Protokoll der Oberfläche),
+`bild-NN.<endung>` und `datei-NN-<name>`; der Name einer Bilddatei geht nicht mit, der
+einer Testdatei schon, ohne Pfadteil, ohne Punkt am Anfang, nur Buchstaben, Ziffern,
+`.`, `_` und `-`, höchstens 80 Zeichen.
+
+```jsonc
+{ "ok": true, "kennung": "20261214-101500-a1b2c3", "bilder": 2, "dateien": 1 }
+```
+
+| Status | `fehler_schluessel` | Wann |
+|---|---|---|
+| 400 | `meldung_leer` | weder Text noch Bild noch Datei |
+| 400 | `meldung_text` | Text zu lang |
+| 400 | `meldung_protokoll` | Protokoll zu gross oder kein JSON |
+| 400 | `meldung_bilder` | mehr als 40 Bilder (`anzahl`) |
+| 400 | `meldung_bildart` | ein Bild ist kein Bild |
+| 400 | `meldung_dateien` | mehr als 10 Testdateien (`anzahl`) |
+| 507 | `meldung_voll` | 300 Meldungen im Fach |
+| 404 | `meldung_aus` | keine Teststufe oder kein Meldefach |
+
+Das Protokoll der Oberfläche (`app/static/js/meldung.js`) führt **keine Inhalte**:
+Endpunkt, Status, Dauer, Fehlerschlüssel, Dateiendung und Grösse, Fehler des
+Skripts, Fenstergrösse und Sprache. Kein Text, kein Wert, kein Dateiname, kein
+Wörterbuch. Von den Werten einer Fehlerantwort nur `platzhalter`, `teil`, `anzahl`,
+`seiten` und `status`. Das Formular zeigt vor dem Senden, was mitgeht (T-OBERFLAECHE-109).
+
+Auf dem Server ist das Fach ein benanntes Volumen nur der Teststufe
+(`tools/paket/compose.meldungen.yaml`, von `auf_server.fish --test` dazugelegt).
+`tools/meldungen.fish holen|liste|loeschen` holt die Meldungen und löscht danach
+nur, was lokal vollständig liegt.
+
+## Schnittstelle für andere Programme: `/v1` (seit 3.0.0)
+
+Für KI-Gateways, Skripte und den MCP-Server. Englisch und **versioniert**: `/api/`
+gehört der eigenen Oberfläche und darf sich ändern, `/v1/` nicht ohne neue Nummer. Die
+Beschreibung als OpenAPI 3.1 liefert `GET /v1/openapi.json` (`app/v1_openapi.py`);
+`tests/test_schnittstelle.py` Punkt 1 vergleicht jede Antwort mit ihr.
+
+| Endpunkt | Zweck |
+|---|---|
+| `POST /v1/mask` | Text (JSON `text`) oder eine Datei (`multipart`) maskieren |
+| `POST /v1/analyze` | nur die Fundstellen, ohne maskierten Text und ohne Wörterbuch |
+| `POST /v1/unmask` | `text` und `mapping` → Klartext, `not_found` für Unbekanntes |
+| `GET /v1/status` | Fassung, Modell geladen, die 47 Typen |
+| `GET /v1/openapi.json` | diese Beschreibung |
+
+Felder von `mask` und `analyze`: `keep` (Typen im Klartext; fehlt es, gelten die
+gespeicherten Vorlieben, wie `ohne`), `dictionary`, `rules`, `allow_sensitive`. Sie
+werden auf `ohne`, `woerterbuch`, `regeln` und `auch_bspd` abgebildet und laufen durch
+**dieselbe Funktion** wie `/api/anonymisieren` (`maskiere` in
+`app/dienst_maskieren.py`). Eine Kopie für `/v1` hätte beim nächsten Schalter eine
+Lücke gehabt.
+
+```jsonc
+// POST /v1/mask
+{ "masked": "Tel. [PHONE_1]", "original": "Tel. 079 …",
+  "entities": [{ "type": "PHONE", "start": 5, "end": 18, "text": "079 …",
+                 "placeholder": "[PHONE_1]", "kept": false, "source": "muster",
+                 "score": null, "sensitive": false }],
+  "mapping": { "[PHONE_1]": "079 …" },
+  "notes": [{ "code": "eigene_regeln", "message": "…", "details": {} }],
+  "stats": { "characters": 18, "masked_characters": 13, "entities": 1,
+             "mapping_entries": 1, "duration_ms": 12 } }
+```
+
+**Fehler** haben unter `/v1/` immer die Form
+`{"error": {"code": "…", "message": "…", "details": {}}}`, auch die der Wachen
+(Wirtsname, fremde Seite, Benutzer, Grösse). Umgeformt wird an **einer** Stelle
+(`v1_fehler` in `app/dienst_v1.py`). `code` ist derselbe Schlüssel wie
+`fehler_schluessel`; `message` bleibt der deutsche Satz (T-SCHNITTSTELLE-2).
+
+**Zugang.** Im Fenster ist `/v1/` **aus**, bis der Anwender in den Einstellungen
+«Schnittstelle für andere Programme» einschaltet: dann nur mit
+`Authorization: Bearer msk_…`. Ausgeschaltet → **403** `schnittstelle_aus`, falscher
+oder fehlender Schlüssel → **401** `schnittstelle_schluessel`. Der Sitzungsschlüssel
+des Fensters öffnet `/v1/` **nicht**: die eigene Oberfläche braucht es nicht, und so
+bleibt die Tür zu, solange der Schalter aus ist. Ohne Fenster (Server,
+`--im-browser`) gilt, was für `/api/` gilt: der Anmelde-Proxy entscheidet
+(T-SCHNITTSTELLE-3). Antworten tragen `Cache-Control: no-store`.
+
+**Nichts wird geschrieben**, auch hier nicht: das Wörterbuch geht mit der Antwort zum
+Aufrufer und kommt mit `/v1/unmask` zurück.
+
+### MCP: `MASCHERA --mcp`
+
+Ein MCP-Server über Standardein- und -ausgabe (`app/mcp_bruecke.py`, nur
+Standardbibliothek, kein Modell), der an das laufende MASCHERA über `/v1` weiterreicht.
+Adresse aus `MASCHERA_URL` (nur `http`/`https`), sonst `127.0.0.1` und der Port aus
+den Einstellungen; Schlüssel aus `MASCHERA_SCHLUESSEL`. Ein- und Ausgabe sind immer UTF-8,
+auch wenn das System für Pipes einen anderen Zeichensatz vorgibt (Windows: cp1252); bis
+3.0.0-test.6 kam dort «Grüsse» verstümmelt an, und «Ł» brach die Brücke ab
+(T-SCHNITTSTELLE-5). Unter Windows und macOS ist die Brücke noch nicht im Paket geprüft.
+
+| Werkzeug | Gibt dem Modell |
+|---|---|
+| `mask_file` | `mask_id`, die gefundenen Typen mit Anzahl, Hinweis-Schlüssel, maskierter Text |
+| `mask_text` | dasselbe für einen Text |
+| `unmask_to_file` | Pfad der neuen Datei, Anzahl ersetzt, nicht gefundene Platzhalter |
+
+⚠️ **Zum Modell geht nur maskierter Text** (Entscheid 9.12.2026). Das Modell läuft
+oft in der Cloud. Das Wörterbuch bleibt im Speicher der Brücke (höchstens 50, bis das
+KI-Programm sie beendet) und wird nie ausgegeben; von Hinweisen geht nur der Schlüssel
+mit, weil der Satz einen Wert nennen kann. `unmask_to_file` schreibt den Klartext in
+eine **neue** Datei mit absolutem Pfad und überschreibt nie (Prüfung vorher und
+`O_EXCL`, auch gegen einen Verweis), seit 3.0.0 nur für den Anwender lesbar (`0600`).
+Einen festen Zielordner gibt es nicht: das KI-Programm läuft mit den Rechten des
+Anwenders und könnte jede Datei auch selbst schreiben. Der Dateiname einer maskierten Datei geht nicht an MASCHERA, nur die Endung. Den
+Grundsatz «Nichts wird geschrieben» hält der Dienst weiter; die Datei schreibt das
+Werkzeug auf den Befehl im KI-Programm (T-SCHNITTSTELLE-4).
 
 ### `POST /api/senden`: gibt es nicht
 

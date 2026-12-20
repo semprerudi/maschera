@@ -730,6 +730,275 @@ if len(failures) == _n14:
     print("   OK   Anrede im Briefkopf in vier Sprachen lesbar, Hrn. lesbar, M. maskiert, "
           "Person vor of/von getrennt, Étude bleibt Firma")
 
+print("\nZ15. Eine Kette fuer Dienst und Werkzeuge: core/kette.py (seit 2.10.0, O8-G2)")
+_n15 = len(failures)
+from core import kette
+# Die Reihenfolge: Pack, dann eigene Regeln (`mask`), dann `ohne` (`tag_only`).
+class _R15:
+    tag = "X_KUNDE"
+_a15 = kette.aktionen(PACK, [_R15()], {"ORG", "X_KUNDE"})
+check(_a15["ORG"] == "tag_only" and _a15["X_KUNDE"] == "tag_only"
+      and _a15["FULLNAME"] == "mask",
+      f"Aktionen falsch zusammengesetzt: ORG={_a15.get('ORG')} X_KUNDE={_a15.get('X_KUNDE')}")
+check(kette.aktionen(PACK, [_R15()])["X_KUNDE"] == "mask", "eigene Regel maskiert nicht")
+# Gestrafft wird in der Kette, und die Positionen gehoeren zum gestrafften Text.
+_t15 = "Herr Zbinden\r\n\r\n\r\n\r\nwohnt in Bern."
+_g15, _r15 = kette.maskiere(_t15, PACK, _Fest([]))
+check(_g15 == "Herr Zbinden\n\nwohnt in Bern.", f"Kette strafft nicht: {_g15!r}")
+check(all(0 <= s.start < s.end <= len(_g15) for s in _r15.spans),
+      "Positionen ausserhalb des gestrafften Texts")
+# Niemand ausser der Kette ruft `filter_text` oder strafft vor dem Maskieren
+# selbst: Dienst, `filter_document.py` und `mess_nfa.py` gehen ueber `kette`.
+_wurzel15 = Path(__file__).resolve().parent.parent
+for _datei15 in ("app/serve.py", "tools/filter_document.py", "tools/mess_nfa.py"):
+    _q15 = (_wurzel15 / _datei15).read_text(encoding="utf-8")
+    check("filter_text(" not in _q15 and "absaetze_straffen(" not in _q15
+          and "kette.maskiere(" in _q15,
+          f"{_datei15} setzt die Kette wieder selbst zusammen")
+# Wer `ohne` in eine Aktionstabelle einmischt, tut es ueber `kette.aktionen`.
+for _datei15 in ("app/serve.py", "tools/filter_document.py",
+                 "tools/eval_documents.py", "core/evaluate.py"):
+    _q15 = (_wurzel15 / _datei15).read_text(encoding="utf-8")
+    check('] = "tag_only"' not in _q15,
+          f"{_datei15} baut die Aktionen wieder selbst")
+# Seit dem Entscheid 9.12.2026 misst die Messung den Weg des Produkts:
+# `vorhersage` traegt einen erkannten Namen auf das zweite Vorkommen weiter,
+# `nur_merge` (der alte Weg) nicht. Ohne Straffung: Positionen im Original.
+_t16 = "Herr Zbinden kam.\n\n\n\nZbinden ging."
+_p16 = kette.vorhersage(_t16, PACK, _Fest([Scored("FULLNAME", 5, 12, 0.99)]))
+_m16 = kette.vorhersage(_t16, PACK, _Fest([Scored("FULLNAME", 5, 12, 0.99)]),
+                        nur_merge=True)
+check(sum(_t16[s.start:s.end] == "Zbinden" for s in _p16) == 2,
+      f"vorhersage traegt den Namen nicht weiter: {[(s.tag, s.start) for s in _p16]}")
+check(sum(_t16[s.start:s.end] == "Zbinden" for s in _m16) == 1,
+      "nur_merge rechnet nicht mehr den alten Weg ohne Propagation")
+for _datei15 in ("tools/eval_documents.py", "tools/mess_synthetisch.py"):
+    _q15 = (_wurzel15 / _datei15).read_text(encoding="utf-8")
+    check("kette.vorhersage(" in _q15 and "--nur-merge" in _q15,
+          f"{_datei15} misst nicht ueber kette.vorhersage")
+if len(failures) == _n15:
+    print("   OK   Aktionen in einer Reihenfolge, Straffung in der Kette, "
+          "keine zweite Zusammensetzung in Dienst und Werkzeugen, Messung "
+          "mit Propagation")
+
+print("\nZ16. Sendungsnummern und auslaendische Mehrwertsteuernummern mit Etikett (seit 2.10.0)")
+_n16 = len(failures)
+for _t16, _w16 in (
+        ("Sendungsnummer: \t92303.006481342967\nEmpfängerportal", "92303.006481342967"),
+        ("numéro de suivi: 99.60.123456.12345678", "99.60.123456.12345678"),
+        ("München HRA 49621, Ust-Id Nr.: DE 129 735 021\nPers. haftende", "DE 129 735 021"),
+        ("N° TVA intracommunautaire : FR 40 303 265 045", "FR 40 303 265 045"),
+        ("Partita IVA: IT01234567890 Sede legale", "IT01234567890"),
+        ("VAT No. ATU12345678", "ATU12345678")):
+    _s16, _ = merge(_t16, [], PACK)
+    check(any(s.tag == "CASE_ID" and _t16[s.start:s.end] == _w16 for s in _s16),
+          f"nicht ganz als CASE_ID: {_w16!r} in {[(s.tag, _t16[s.start:s.end]) for s in _s16]}")
+# Ohne Etikett nichts, und das naechste Wort kommt nicht mit.
+_s16, _ = merge("Die DE 129 735 021 ohne Etikett", [], PACK)
+check(not any(s.tag == "CASE_ID" for s in _s16), "MWST-Nummer ohne Etikett maskiert")
+_t16 = "USt-IdNr. DE 129 735 021 AG Zürich"
+_s16, _ = merge(_t16, [], PACK)
+check(not any("AG" in _t16[s.start:s.end] for s in _s16), "naechstes Wort mitgenommen")
+if len(failures) == _n16:
+    print("   OK   Sendungsnummer und MWST-Nummer ganz, ohne Etikett nichts")
+
+print("\nZ17. Ein Wochentag vor einem Datum ist selbst ein Datum, eigene Stelle (seit 2.10.0)")
+_n17 = len(failures)
+for _t17, _w17 in (("Datum: \tFri, 24 Jul 2026 11:00:47 +0200", "Fri, 24 Jul 2026"),
+                   ("Envoyé : vendredi 24 juillet 2026 11:00", "vendredi 24 juillet 2026"),
+                   ("Am Freitag, 24.07.2026 kam er", "Freitag, 24.07.2026"),
+                   ("Inviato: ven 24 lug. 2026", "ven 24 lug. 2026")):
+    # Auch wenn das Modell nur das Datum trifft, wird der Wochentag mitgenommen.
+    _a17 = _t17.index(_w17.split(" ", 1)[1].lstrip())
+    _s17, _ = merge(_t17, [Scored("DATE", _a17, _t17.index(_w17) + len(_w17), 0.99)], PACK)
+    _tag17, _dat17 = _w17.split(" ", 1)
+    _tag17 = _tag17.rstrip(",")
+    check(any(s.tag == "DATE" and _t17[s.start:s.end] == _tag17 for s in _s17)
+          and any(s.tag == "DATE" and _t17[s.start:s.end] == _dat17.lstrip() for s in _s17),
+          f"Wochentag nicht als eigenes Datum: {[(s.tag, _t17[s.start:s.end]) for s in _s17]}")
+for _t17 in ("Wir treffen uns am Freitag.", "Mo, Di und Mi geöffnet"):
+    _s17, _ = merge(_t17, [], PACK)
+    check(not _s17, f"Wochentag ohne Datum maskiert: {_t17!r}")
+if len(failures) == _n17:
+    print("   OK   Wochentag vor Datum maskiert, ohne Datum nichts")
+
+print("\nZ18. Ein Bindestrich zwischen Buchstaben haelt das Wort zusammen (seit 2.10.0)")
+_n18 = len(failures)
+for _t18, _a18, _b18, _tag18, _w18 in (
+        ("Mon arrière-grand-père vit", 4, 11, "FAMILYROLE", "arrière-grand-père"),
+        ("my sister-in-law came", 3, 9, "FAMILYROLE", "sister-in-law"),
+        ("à Farvagny-le-Petit FR", 2, 10, "CITY", "Farvagny-le-Petit"),
+        ("son ex-conjointe", 7, 16, "FAMILYROLE", "ex-conjointe")):
+    _s18, _ = merge(_t18, [Scored(_tag18, _a18, _b18, 0.99)], PACK)
+    check(any(_t18[s.start:s.end] == _w18 for s in _s18),
+          f"Bindestrich-Wort nur teilweise: {[(s.tag, _t18[s.start:s.end]) for s in _s18]}")
+# Ein freistehender Gedankenstrich verbindet nichts.
+_t18 = "Herr Müller - der Chef"
+_s18, _ = merge(_t18, [Scored("FULLNAME", 5, 11, 0.99)], PACK)
+check([_t18[s.start:s.end] for s in _s18] == ["Müller"],
+      f"ueber freistehenden Strich ausgedehnt: {[_t18[s.start:s.end] for s in _s18]}")
+# Ergaenzungsstrich («Müller- und Meier-Stiftung») verbindet auch nicht.
+_t18 = "die Müller- und Meier-Stiftung"
+_s18, _ = merge(_t18, [Scored("FULLNAME", 4, 10, 0.99)], PACK)
+check([_t18[s.start:s.end] for s in _s18] == ["Müller"],
+      f"ueber Ergaenzungsstrich ausgedehnt: {[_t18[s.start:s.end] for s in _s18]}")
+if len(failures) == _n18:
+    print("   OK   Bindestrich-Woerter ganz, freistehender Strich nicht")
+
+print("\nZ19. Ein Monat nach einem Zeitwort ist kein Name (seit 2.10.0, S8-B1)")
+_n19 = len(failures)
+for _t19, _w19 in (("Sie wohnt seit Juli in Thun", "Juli"),
+                   ("Il habite depuis août à Sion", "août"),
+                   ("Elle commence fin septembre", "septembre"),
+                   ("Vive qui da settembre", "settembre"),
+                   ("She has lived here since June", "June"),
+                   ("Sie kamen im Mai", "Mai")):
+    _a19 = _t19.index(_w19)
+    for _tag19 in ("GIVENNAME", "FULLNAME"):
+        _s19, _ = merge(_t19, [Scored(_tag19, _a19, _a19 + len(_w19), 0.99)], PACK)
+        check(not _s19, f"Monat als {_tag19} maskiert: {_t19!r} -> "
+                        f"{[(s.tag, _t19[s.start:s.end]) for s in _s19]}")
+# Gegenrichtung: ohne Zeitwort davor bleibt der Name. «August», «June»,
+# «April» sind auch Vornamen.
+for _t19, _w19 in (("August Meier kam", "August"), ("Frau June Weber", "June"),
+                   ("mit April Graf", "April")):
+    _a19 = _t19.index(_w19)
+    _s19, _ = merge(_t19, [Scored("GIVENNAME", _a19, _a19 + len(_w19), 0.99)], PACK)
+    check([_t19[s.start:s.end] for s in _s19] == [_w19],
+          f"Vorname ohne Zeitwort verloren: {_t19!r}")
+# Hinweiswoerter vor einem Personendatum sind selbst keines (Wikipedia-Satz:
+# «heimatberechtigt» als FAMILYROLE, «geb.» als FULLNAME).
+for _t19, _w19, _tag19 in (("Er ist heimatberechtigt in Luzern", "heimatberechtigt", "FAMILYROLE"),
+                           ("Anna Muster, geb. 1950", "geb", "FULLNAME")):
+    _a19 = _t19.index(_w19)
+    _s19, _ = merge(_t19, [Scored(_tag19, _a19, _a19 + len(_w19), 0.99)], PACK)
+    check(not _s19, f"Hinweiswort maskiert: {_t19!r}")
+if len(failures) == _n19:
+    print("   OK   Monat nach seit/depuis/da/since/im kein Name, Vorname «August» bleibt")
+
+print("\nZ20. Orte und Vornamen, die das Modell halb trifft (seit 2.10.0, S8-B1)")
+_n20 = len(failures)
+def _z20(text, spannen):
+    aus, _ = merge(text, [Scored(t, text.index(w), text.index(w) + len(w), 0.99)
+                          for t, w in spannen], PACK)
+    return [(s.tag, text[s.start:s.end]) for s in aus]
+# 1. «Zug und» als Ort: das Verbindungswort gehoert nicht dazu, der naechste
+#    grosse Name ist auch ein Ort.
+_e20 = _z20("Er besuchte das Gymnasium in Zug und Stans, dann", [("CITY", "Zug und")])
+check(_e20 == [("CITY", "Zug"), ("CITY", "Stans")], f"Ort nach «und»: {_e20}")
+_e20 = _z20("à Sion et Martigny.", [("CITY", "Sion et")])
+check(_e20 == [("CITY", "Sion"), ("CITY", "Martigny")], f"Ort nach «et»: {_e20}")
+# Gegenrichtung: nach «und» ein kleines Wort, kein Ort.
+_e20 = _z20("in Zug und danach", [("CITY", "Zug und")])
+check(_e20 == [("CITY", "Zug")], f"kleines Wort nach «und» als Ort: {_e20}")
+# 2. Zwei Ortsteile mit «an der», «am», «sur» dazwischen sind ein Ort.
+_e20 = _z20("wine from Büren an der Aare. While", [("CITY", "Büren"), ("CITY", "Aare")])
+check(_e20 == [("CITY", "Büren an der Aare")], f"Ort mit «an der»: {_e20}")
+_e20 = _z20("née à Romanel-sur-Lausanne et Chavannes près Renens", [("CITY", "Chavannes"), ("CITY", "Renens")])
+check(_e20[-1] == ("CITY", "Chavannes près Renens"), f"Ort mit «près»: {_e20}")
+# Gegenrichtung: «und» verbindet zwei Orte, macht aber keinen daraus.
+_e20 = _z20("Zürich und Bern", [("CITY", "Zürich"), ("CITY", "Bern")])
+check(_e20 == [("CITY", "Zürich"), ("CITY", "Bern")], f"zwei Orte verschmolzen: {_e20}")
+# 3. Ein grosses Wort zwischen Vor- und Nachname ist ein zweiter Vorname.
+_e20 = _z20("daughter of Emil Georg Bührle, who", [("GIVENNAME", "Emil"), ("FULLNAME", "Bührle")])
+check(("GIVENNAME", "Georg") in _e20 or ("GIVENNAME", "Emil Georg") in _e20,
+      f"zweiter Vorname offen: {_e20}")
+# Gegenrichtung: ein kleines Wort dazwischen bleibt lesbar.
+_e20 = _z20("Anna und Meier", [("GIVENNAME", "Anna"), ("FULLNAME", "Meier")])
+check(_e20 == [("GIVENNAME", "Anna"), ("FULLNAME", "Meier")], f"«und» als Vorname: {_e20}")
+if len(failures) == _n20:
+    print("   OK   Ort nach «und», Ort mit «an der», zweiter Vorname")
+
+print("\nZ21. Bindewort und Zimmerzahl sind keine Personendaten (seit 2.10.0, S8-B1)")
+_n21 = len(failures)
+# Wikipedia-Satz: «and» zwischen zwei Fahrernamen als ORG, «du» als JOBTITLE.
+for _t21, _w21, _tag21 in (("Helmut Kelleners and Siegfried Müller", "and", "ORG"),
+                           ("le Brandao du Jura", "du", "JOBTITLE"),
+                           ("Anna Meier et Paul Roth", "et", "ORG")):
+    _a21 = _t21.index(" " + _w21 + " ") + 1
+    # Namen direkt daneben: dort greift die Leerwortregel nicht («Tom Le»)
+    _r21 = [Scored("FULLNAME", 0, _a21 - 1, 0.99),
+            Scored("FULLNAME", _a21 + len(_w21) + 1, len(_t21), 0.99)]
+    _s21, _ = merge(_t21, _r21 + [Scored(_tag21, _a21, _a21 + len(_w21), 0.99)], PACK)
+    check(_w21 not in [_t21[s.start:s.end] for s in _s21],
+          f"Bindewort als {_tag21} maskiert: {_t21!r} -> "
+          f"{[(s.tag, _t21[s.start:s.end]) for s in _s21]}")
+# Alltagssatz: Wohnungsgroesse als AGE oder PARCEL.
+for _t21, _w21, _tag21 in (("eine 3½-Zimmerwohnung in Thun", "3½", "AGE"),
+                           ("I give notice on my 2.5-room flat", "2", "PARCEL"),
+                           ("un appartement de 4,5 pièces", "4,5", "AGE"),
+                           ("un appartamento di 3 locali", "3", "AGE")):
+    _a21 = _t21.index(_w21)
+    _s21, _ = merge(_t21, [Scored(_tag21, _a21, _a21 + len(_w21), 0.99)], PACK)
+    check(not _s21, f"Zimmerzahl als {_tag21} maskiert: {_t21!r}")
+# Gegenrichtung: ein Alter bleibt, eine Parzelle bleibt, und ein Bindewort
+# als Name bleibt (Nachname «Du», wie «Le» in «Tom Le»).
+for _t21, _w21, _tag21 in (("Sie ist 34 Jahre alt", "34", "AGE"),
+                           ("Parzelle 2 in Zug", "2", "PARCEL"),
+                           ("Frau Mei Du kam", "Du", "FULLNAME")):
+    _a21 = _t21.index(_w21)
+    _v21 = [Scored("GIVENNAME", 5, 8, 0.99)] if _w21 == "Du" else []
+    _s21, _ = merge(_t21, _v21 + [Scored(_tag21, _a21, _a21 + len(_w21), 0.99)], PACK)
+    check(_w21 in [_t21[s.start:s.end] for s in _s21],
+          f"Personendatum verloren: {_t21!r} -> {_s21}")
+if len(failures) == _n21:
+    print("   OK   «and/du/et» als ORG/JOBTITLE weg, «3½-Zimmer» kein Alter, «34 Jahre» bleibt")
+
+print("\nZ22. Nachname mit Partikel bleibt Person, auch wenn das Modell ORG sagt (G18)")
+# Gegenpruefung 12.12.2026: «von Gunten», «de la Tour», «d'Alessandro»,
+# «van der Berg» kamen als ORG; wer ORG ausschaltet, las sie im Klartext.
+_n22 = len(failures)
+from core.inference import NAMENSTAGS as _NT22
+for _t22, _treffer22, _name22 in (
+        ("Auftraggeberin: Dr. phil. Verena von Gunten, Thun",
+         [("ORG", "Dr. phil. Verena von Gunten, Thun")], "von Gunten"),
+        ("Médecin: Me Jean-Baptiste de la Tour, avocat",
+         [("ORG", "Me Jean-Baptiste de la Tour")], "de la Tour"),
+        ("Witness: Mr. Pieter van der Berg, Zurich",
+         [("FULLNAME", "Pieter"), ("ORG", "van der Berg, Zurich")], "van der Berg"),
+        ("Patiente: Mme Amélie d'Alessandro",
+         [("GIVENNAME", "Amélie"), ("ORG", "d'Alessandro")], "d'Alessandro")):
+    _v22 = [Scored(tag, _t22.index(w), _t22.index(w) + len(w), 0.99) for tag, w in _treffer22]
+    _s22, _ = merge(_t22, _v22, PACK)
+    _a22 = _t22.index(_name22)
+    _e22 = _a22 + len(_name22)
+    check(any(s.tag in _NT22 and s.start <= _a22 and _e22 <= s.end for s in _s22),
+          f"{_name22!r} nicht als Person: {[(s.tag, _t22[s.start:s.end]) for s in _s22]}")
+    check(not any(s.tag == "ORG" and s.start < _e22 and _a22 < s.end for s in _s22),
+          f"{_name22!r} noch unter ORG: {[(s.tag, _t22[s.start:s.end]) for s in _s22]}")
+# Ohne Namen davor macht ein Partikel keinen Namen.
+_t22 = "Die Firma Müller von Allmen AG liefert."
+_s22, _ = merge(_t22, [Scored("ORG", 10, 30, 0.99)], PACK)
+check([(s.tag, _t22[s.start:s.end]) for s in _s22] == [("ORG", "Müller von Allmen AG")],
+      f"Firma mit «von» geteilt: {[(s.tag, _t22[s.start:s.end]) for s in _s22]}")
+if len(failures) == _n22:
+    print("   OK   von Gunten, de la Tour, van der Berg, d'Alessandro als Person; Firma mit «von» bleibt")
+
+print("\nZ23. Monat und Jahr ohne Tag sind ein Datum, auch wenn das Modell sie zerlegt (seit 3.0.0)")
+_n23 = len(failures)
+for _t23, _w23, _v23 in (
+        ("Stand: 09.26", "09.26", [("IPADDRESS", "09"), ("BUILDINGNUM", "26")]),
+        ("Stand 09.26, Ausgabe 12.25", "09.26", []),
+        ("Stand 09.26, Ausgabe 12.25", "12.25", []),
+        ("gültig ab 12/25", "12/25", []),
+        ("état au 03.27", "03.27", []),
+        ("Termin\n1\t12/2026", "12/2026", []),
+        ("Zeitraum 04.2026 bis 6.2026", "04.2026", []),
+        ("Zeitraum 04.2026 bis 6.2026", "6.2026", [])):
+    _m23 = [Scored(tag, _t23.rindex(w), _t23.rindex(w) + len(w), 0.9) for tag, w in _v23]
+    _s23, _ = merge(_t23, _m23, PACK)
+    _a23 = _t23.index(_w23)
+    check(any(s.tag == "DATE" and s.start == _a23 and s.end == _a23 + len(_w23) for s in _s23),
+          f"{_w23!r} nicht ganz als DATE: {[(s.tag, _t23[s.start:s.end]) for s in _s23]}")
+# Preis, Fassung und Aktenzeichen bleiben stehen.
+for _t23 in ("Preis CHF 12.25", "Version 10.12", "Kapitel 3.50 lesen",
+             "Geschäft Nr. 3-2024", "Seite 12/30"):
+    _s23, _ = merge(_t23, [], PACK)
+    check(not any(s.tag == "DATE" for s in _s23),
+          f"kein Datum, trotzdem DATE: {_t23!r} {[(s.tag, _t23[s.start:s.end]) for s in _s23]}")
+if len(failures) == _n23:
+    print("   OK   12/2026, 09.26 mit Etikett ganz als DATE; Preis und Fassung bleiben")
+
 if failures:
     print(f"FEHLGESCHLAGEN — {len(failures)}:")
     for f in failures: print(f"  - {f}")

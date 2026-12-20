@@ -185,7 +185,10 @@ patterns:
 
   PLATE:
     stage: 2
-    pattern: '(?<![A-Z])(?:AG|AI|AR|BE|BL|BS|FR|GE|GL|GR|JU|LU|NE|NW|OW|SG|SH|SO|SZ|TG|TI|UR|VD|VS|ZG|ZH)[\s·-]?(?:\d{1,3}[ ''’]\d{3}|\d{1,6})(?!\d)'
+    # Trenner ohne Zeilenumbruch (seit 2.10.0): «AG» oder «ZH» stehen oft am
+    # Zeilenende (Firma, Ort mit Kanton), und die Nummer darunter ist eine
+    # Telefonnummer oder PLZ, keine Autonummer.
+    pattern: '(?<![A-Z])(?:AG|AI|AR|BE|BL|BS|FR|GE|GL|GR|JU|LU|NE|NW|OW|SG|SH|SO|SZ|TG|TI|UR|VD|VS|ZG|ZH)(?:[^\S\r\n]|[·-])?(?:\d{1,3}[ ''’]\d{3}|\d{1,6})(?!\d)'
 
   ZIPCODE:
     stage: 2
@@ -367,6 +370,49 @@ patterns:
         - case number
         - file number
         - reference no
+        # Sendungsverfolgung: die Nummer fuehrt zum Empfaenger und seiner
+        # Adresse (Goldbefund 9.12.2026, «Sendungsnummer: 92303.0064…»).
+        - Sendungsnummer
+        - Sendungs-Nr
+        - Trackingnummer
+        - Tracking-Nr
+        - numéro d'envoi
+        - numéro de suivi
+        - numero di spedizione
+        - numero di tracciamento
+        - tracking number
+        - tracking no
+
+  # Mehrwertsteuernummern ausserhalb der Schweiz (die Schweizer UID faengt
+  # `UID`). Laenderkuerzel und Ziffern gehoeren zusammen: «Ust-Id Nr.: DE 129
+  # 735 021» liess sonst das «DE» stehen (Goldbefund 9.12.2026). Nur mit
+  # Etikett, auf derselben Zeile; jede Gruppe nach dem Kuerzel braucht eine
+  # Ziffer, damit das naechste Wort nicht mitkommt.
+  CASE_ID_MWST_EU:
+    tag: CASE_ID
+    stage: 2
+    pattern: '(?<![A-Za-z0-9])(?:AT|BE|BG|CY|CZ|DE|DK|EE|EL|ES|FI|FR|GB|HR|HU|IE|IT|LT|LU|LV|MT|NL|PL|PT|RO|SE|SI|SK|XI)(?=(?:[ .]?[0-9A-Z]){8})(?:[ .]?(?=[0-9A-Z]*[0-9])[0-9A-Z]+){1,5}(?![A-Za-z0-9])'
+    anchor_same_line: true
+    anchor_window: 40
+    anchor_max_distance: 8
+    anchor:
+      required: true
+      words:
+        - USt-Id
+        - USt-IdNr
+        - UStId
+        - Umsatzsteuer-Identifikationsnummer
+        - Umsatzsteuer-ID
+        - MWST-Nr
+        - MwSt-Nr
+        - TVA
+        - TVA intracommunautaire
+        - numéro de TVA
+        - Partita IVA
+        - P.IVA
+        - P. IVA
+        - VAT
+        - BTW
 
   PARCEL:
     stage: 2
@@ -399,7 +445,7 @@ patterns:
     stage: 2
     # Schraegstrich gehoert in die Zeichenklasse: 46 Heimatorte sind zweisprachig
     # geschrieben (Biel/Bienne, Vaz/Obervaz, Brienz/Brinzauls).
-    pattern: "[A-ZÄÖÜÀÉÈ][\\wäöüàéèêîôûç.'’/-]+(?:[ -](?:[A-ZÄÖÜÀÉÈ][\\wäöüàéèêîôûç.'’/-]*|(?:de|di|du|da|dal|des|dei|degli|della|dello|la|le|les|el|am|im|an|auf|bei|ob|vor|unter|ausser|sur|sous|sopra|sotto|en|aux|au|à|in|et|ed|e)(?=[ -]))){0,4}(?:\\s\\([^()]*(?:\\([^()]*\\)[^()]*)*\\))?\\s(?:AG|AI|AR|BE|BL|BS|FR|GE|GL|GR|JU|LU|NE|NW|OW|SG|SH|SO|SZ|TG|TI|UR|VD|VS|ZG|ZH)(?![A-Za-z])"
+    pattern: "[A-ZÄÖÜÀÉÈ][\\wäöüàéèêîôûç.'’/-]+(?:[ -](?:[A-ZÄÖÜÀÉÈ][\\wäöüàéèêîôûç.'’/-]*|(?:de|di|du|da|dal|des|dei|degli|della|dello|la|le|les|el|am|im|an|der|dem|den|auf|bei|ob|vor|unter|ausser|sur|sous|sopra|sotto|en|aux|au|à|in|et|ed|e)(?=[ -]))){0,4}(?:\\s\\([^()]*(?:\\([^()]*\\)[^()]*)*\\))?\\s(?:AG|AI|AR|BE|BL|BS|FR|GE|GL|GR|JU|LU|NE|NW|OW|SG|SH|SO|SZ|TG|TI|UR|VD|VS|ZG|ZH)(?![A-Za-z])"
     anchor_window: 60
     anchor_after: true
     # Der Anker muss NAHE stehen. "AG" ist Aargau und zugleich die haeufigste
@@ -463,6 +509,76 @@ patterns:
     stage: 2
     flags: i
     pattern: "(?<!gesetz vom )(?<!gesetzes vom )(?<!verordnung vom )(?<!verordnungen vom )(?<!beschluss vom )(?<!abkommen vom )(?<!reglement vom )(?<!richtlinie vom )(?<!weisung vom )(?<!kreisschreiben vom )(?<!loi du )(?<!loi fédérale du )(?<!ordonnance du )(?<!arrêté du )(?<!règlement du )(?<!directive du )(?<!convention du )(?<!legge del )(?<!legge federale del )(?<!ordinanza del )(?<!decreto del )(?<!regolamento del )(?<!direttiva del )(?<!convenzione del )(?<!act of )(?<!regulation of )(?<!directive of )(?<![\\d.])(?:[0-3]?\\d[./-][0-1]?\\d[./-](?:\\d{4}|\\d{2})|\\d{4}-[0-1]\\d-[0-3]\\d|[0-3]?\\d\\.?\\s(?:Januar|Februar|März|Maerz|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember|janvier|février|fevrier|mars|avril|mai|juin|juillet|août|aout|septembre|octobre|novembre|décembre|decembre|gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|dicembre|January|February|March|May|June|July|August|September|October|November|December)\\s\\d{4})(?!\\d)(?!\\.\\d)"
+
+  # Wochentag vor einem Datum ist selbst ein Datum: er verengt den Tag mit.
+  # Eigene Stelle, wie in den Golddokumenten («[DATE_1], [DATE_2]»); das
+  # Datum dahinter findet DATE oder das Modell.
+  # Im Mailkopf blieb «Fri» vor «24 Jul 2026» stehen (Goldbefund 9.12.2026),
+  # dort auch mit abgekuerztem Monat. Nur mit folgendem Datum, nie allein.
+  DATE_WOCHENTAG:
+    tag: DATE
+    stage: 2
+    flags: i
+    pattern: "(?<![\\w.])(?:Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag|Mo|Di|Mi|Do|Fr|Sa|So|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|lun|mar|mer|jeu|ven|sam|dim|lunedì|martedì|mercoledì|giovedì|venerdì|sabato|domenica|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Mon|Tue|Wed|Thu|Fri|Sat|Sun)(?=\\.?,?\\s+(?:[0-3]?\\d[./-][0-1]?\\d[./-](?:\\d{4}|\\d{2})|[0-3]?\\d\\.?\\s(?:Januar|Februar|März|Maerz|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember|janvier|février|fevrier|mars|avril|mai|juin|juillet|août|aout|septembre|octobre|novembre|décembre|decembre|gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|dicembre|January|February|March|May|June|July|September|October|December|Jan|Feb|Mär|Mar|Apr|Jun|Jul|Aug|Sept|Sep|Okt|Oct|Nov|Dez|Dec|janv|févr|avr|juil|sept|oct|déc|genn|febb|magg|giu|lug|ago|sett|ott|dic)\\.?\\s\\d{4})(?!\\d)(?!\\.\\d))"
+
+  # Monat und Jahr ohne Tag («12/2026», «09.2026»). Das Modell trifft sie
+  # meistens, aber nicht verlaesslich (Meldung 15.12.2026, Datumsfelder in
+  # Word). Vierstelliges Jahr 19xx/20xx, sonst waere «3.50» ein Datum.
+  # Kein Bindestrich: «Nr. 3-2024» ist eher ein Aktenzeichen.
+  DATE_MONAT_JAHR:
+    tag: DATE
+    stage: 2
+    pattern: "(?<![\\d.,/])(?:0?[1-9]|1[0-2])[./](?:19|20)\\d{2}(?![\\d/]|[.,]\\d)"
+
+  # Kurzform «Stand 09.26», «gültig ab 12/25». Ohne Etikett ist das ein Preis
+  # oder eine Fassung, deshalb nur unmittelbar hinter einem Zeitwort. Das
+  # Modell zerlegte «Stand: 09.26» in IPADDRESS und BUILDINGNUM und liess
+  # «Stand 09.26» ganz stehen (Nachstellung 16.12.2026).
+  # Anker nur als ganzes Wort (`anchor_ganzes_wort`): sonst steckt «seit»
+  # in «Seite 12/30».
+  DATE_MONAT_KURZ:
+    tag: DATE
+    stage: 2
+    flags: i
+    pattern: "(?<![\\d.,/])(?:0[1-9]|1[0-2])[./]\\d{2}(?![\\d/]|[.,]\\d)"
+    anchor_window: 30
+    anchor_same_line: true
+    anchor_max_distance: 3
+    anchor_ganzes_wort: true
+    anchor:
+      required: true
+      words:
+        - Stand
+        - Ausgabe
+        - gültig
+        - gültig ab
+        - gültig bis
+        - per
+        - seit
+        - bis
+        - Datum
+        - Monat
+        - état
+        - état au
+        - au
+        - édition
+        - valable
+        - dès
+        - depuis
+        - jusqu'au
+        - stato
+        - edizione
+        - valido
+        - dal
+        - al
+        - fino al
+        - as of
+        - issue
+        - edition
+        - valid
+        - since
+        - until
+        - date
 
   # USERNAME ist in der Taxonomie Stufe 3 (neuronal). Dieses Muster ersetzt das
   # Modell nicht, es faengt die DETERMINISTISCHEN Formen ab: Dateipfade und

@@ -523,6 +523,115 @@ with tempfile.TemporaryDirectory() as _o16:
 if len(failures) == _n16:
     print("   OK   Manifest https; http, file und ftp abgewiesen, nichts geschrieben")
 
+print("\n17. Ein ONNX-Modell startet nur mit stimmenden Pruefsummen (seit 2.10.0, S12)")
+_n17 = len(failures)
+with tempfile.TemporaryDirectory() as _o17:
+    _o = Path(_o17)
+    for _d in ("model.onnx", "model.onnx.data", "tokenizer.json", "pack.json"):
+        (_o / _d).write_bytes(_d.encode() * 50)
+    check(modell.pruefe_onnx_beim_start(_o) == ["pruefsummen.json fehlt"],
+          f"ohne Pruefsummen nicht abgelehnt: {modell.pruefe_onnx_beim_start(_o)}")
+    modell.schreibe_pruefsummen_onnx(_o, "ch-test")
+    check(modell.pruefe_onnx_beim_start(_o) == [],
+          f"frisch geschrieben, trotzdem Schaden: {modell.pruefe_onnx_beim_start(_o)}")
+    # Gleich lang, anderer Inhalt: nur die Summe merkt es.
+    _b = (_o / "model.onnx.data").read_bytes()
+    (_o / "model.onnx.data").write_bytes(b"X" + _b[1:])
+    check(any("model.onnx.data weicht" in x for x in modell.pruefe_onnx_beim_start(_o)),
+          "ausgetauschte Gewichte nicht bemerkt")
+    (_o / "model.onnx.data").write_bytes(_b)
+    (_o / "tokenizer.json").unlink()
+    check(any("tokenizer.json fehlt" in x for x in modell.pruefe_onnx_beim_start(_o)),
+          "fehlende Datei nicht bemerkt")
+# Der Dienst ruft die Pruefung im ONNX-Zweig, der Export schreibt sie.
+_q17 = (WURZEL / "app" / "serve.py").read_text(encoding="utf-8")
+check("pruefe_onnx_beim_start" in _q17, "app/serve.py startet ONNX ungeprueft")
+_i17 = _q17.index('pruefe_onnx_beim_start(Path(onnx), _m, "klein")')
+check(-1 < _i17 < _q17.index("OnnxScorer(onnx, max_length)"),
+      "app/serve.py laedt ONNX, bevor die kleinen Dateien gegen das Manifest geprueft sind")
+_q17 = (WURZEL / "tools" / "build_release.py").read_text(encoding="utf-8")
+check("schreibe_pruefsummen_onnx(" in _q17, "build_release.py schreibt keine Pruefsummen")
+if len(failures) == _n17:
+    print("   OK   ohne Pruefsummen, mit fremden Gewichten, mit fehlender Datei abgelehnt")
+
+print("\n18. Ohne torch wird das ONNX-Modell geholt, daneben und geprueft (seit 3.0.0, S12)")
+# Flatpak und Arch tragen ab 3.0.0 kein torch mehr. Sie holen das ONNX-Modell
+# aus dem `onnx`-Teil des Manifests, legen es unter `<name>-onnx` neben die
+# Gewichte, schreiben die Pruefsummen aus dem Manifest und finden es danach.
+_n18 = len(failures)
+_inh18 = {d: (f"onnx {d} ".encode() * 30) for d in
+          ("model.onnx", "model.onnx.data", "tokenizer.json", "pack.json")}
+for _d, _b in _inh18.items():
+    (QUELLE / ("o-" + _d)).write_bytes(_b)
+_basis18 = {"name": "ch-probe", "quelle": "https://example.invalid/{datei}",
+            "dateien": {}, "onnx": {
+                "quelle": f"http://127.0.0.1:{PORT}/o-{{datei}}",
+                "dateien": {d: {"bytes": len(b), "sha256": hashlib.sha256(b).hexdigest()}
+                            for d, b in _inh18.items()}}}
+_echt18 = modell.ohne_torch
+_heim18 = TMP / "heim18"
+_pfad18 = modell.pfade.modell
+try:
+    modell.pfade.modell = lambda n: _heim18 / n  # type: ignore[assignment]
+    modell.ohne_torch = lambda: False  # type: ignore[assignment]
+    check(modell.zum_holen(_basis18) is _basis18, "mit torch trotzdem ONNX gewaehlt")
+    modell.ohne_torch = lambda: True  # type: ignore[assignment]
+    _m18 = modell.zum_holen(_basis18)
+    check(_m18.get("art") == "onnx" and _m18["name"] == "ch-probe-onnx",
+          f"ohne torch nicht ONNX: {_m18.get('name')}")
+    check(modell.gefunden(_m18) is None, "vor dem Holen schon gefunden")
+    check(modell.groesse(_m18) == sum(len(b) for b in _inh18.values()), "Groesse falsch")
+    _ort18 = modell.hole(_m18, modell.modell_ziel(_m18["name"]))
+    check(_ort18 == _heim18 / "ch-probe-onnx", f"falscher Ort: {_ort18}")
+    check(modell.gefunden(_m18) == ("onnx", _ort18), f"nach dem Holen nicht gefunden: {modell.gefunden(_m18)}")
+    check(modell.pruefe_onnx_beim_start(_ort18) == [],
+          f"Pruefsummen nach dem Holen falsch: {modell.pruefe_onnx_beim_start(_ort18)}")
+    # G6 (12.12.2026): Gewichte UND Liste im Datenordner getauscht. Die
+    # Liste allein sagt dann «stimmt»; das Manifest des Programms nicht.
+    _lst18 = _ort18 / modell.PRUEFSUMMEN_ONNX
+    _alt18 = _lst18.read_text(encoding="utf-8")
+    _dat18 = (_ort18 / "model.onnx.data").read_bytes()
+    (_ort18 / "model.onnx.data").write_bytes(b"fremd" * 40)
+    modell.schreibe_pruefsummen_onnx(_ort18, "fremd")
+    check(modell.pruefe_onnx_beim_start(_ort18) == [], "Probe falsch gebaut")
+    _s18 = modell.pruefe_onnx_beim_start(_ort18, _basis18)
+    check(any("Manifest des Programms" in x for x in _s18)
+          and any("model.onnx.data weicht" in x for x in _s18),
+          f"getauschte Gewichte samt Liste nicht bemerkt: {_s18}")
+    check(modell.pruefe_onnx_beim_start(_ort18, _basis18, "klein") == [
+              f"{modell.PRUEFSUMMEN_ONNX} weicht vom Manifest des Programms ab"],
+          "klein prueft die grosse Datei oder uebersieht die Liste")
+    (_ort18 / "model.onnx.data").write_bytes(_dat18)
+    _lst18.write_text(_alt18, encoding="utf-8")
+    (_ort18 / "tokenizer.json").write_bytes(b"x")
+    check(any("tokenizer.json" in x for x in
+              modell.pruefe_onnx_beim_start(_ort18, _basis18, "klein")),
+          "klein uebersieht einen getauschten Tokenizer")
+    check(modell.pruefe_onnx_beim_start(_ort18, _basis18, "gross") == [],
+          "gross prueft mehr als die Gewichte")
+    (_ort18 / "tokenizer.json").write_bytes(_inh18["tokenizer.json"])
+    check(modell.pruefe_onnx_beim_start(_ort18, _basis18) == [], "nach dem Zuruecklegen Schaden")
+    # Mit torch wird das nachgeholte ONNX nicht still genommen.
+    modell.ohne_torch = lambda: False  # type: ignore[assignment]
+    check(modell.suche_onnx("ch-probe") is None, "mit torch das nachgeholte ONNX genommen")
+    # Ein halber ONNX-Teil wird abgewiesen, nicht halb geholt.
+    _halb18 = json.loads(json.dumps(_basis18))
+    del _halb18["onnx"]["dateien"]["tokenizer.json"]
+    try:
+        modell.onnx_manifest(_halb18)
+        check(False, "halber ONNX-Teil angenommen")
+    except Abgelehnt:
+        pass
+finally:
+    modell.ohne_torch = _echt18  # type: ignore[assignment]
+    modell.pfade.modell = _pfad18  # type: ignore[assignment]
+# Das Fenster fragt `zum_holen` und `gefunden`, an beiden Stellen.
+_q18 = (WURZEL / "app" / "fenster.py").read_text(encoding="utf-8")
+check(_q18.count("zum_holen(") >= 2 and _q18.count("gefunden(") >= 2,
+      "app/fenster.py sucht ohne den ONNX-Weg")
+if len(failures) == _n18:
+    print("   OK   ONNX gewaehlt nur ohne torch, geholt, neben die Gewichte, Summen geschrieben")
+
 print()
 if failures:
     print(f"{len(failures)} Pruefung(en) fehlgeschlagen.")

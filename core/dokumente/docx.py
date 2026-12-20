@@ -9,11 +9,13 @@ from collections.abc import Iterator
 from typing import Any
 
 import re
-import zlib
+
+
 from pathlib import Path
 
 from core.hinweise import Abbruch, Hinweis, hinweis
 from core.dokumente.gemeinsam import TEIL_NAMEN
+from core.dokumente.paket import Paket
 
 
 # ---------------------------------------------------------------------------
@@ -87,6 +89,11 @@ def _docx_suche(e: Any, ziele: set[str], w: str = W) -> Iterator[Any]:
 
 
 _ABSATZ_ENDE = object()
+
+# Die Spur der Textelemente in der Reihenfolge, in der sie in den Text
+# eingehen (seit 3.0.0). Nur gesetzt, solange `docx_maske.py` liest: daran
+# erkennt es, welches Zeichen aus welchem Element stammt. Sonst `None`.
+SPUR: list[Any] | None = None
 # Absaetze und Umbrueche, die keine von WordprocessingML sind: DrawingML in
 # Formen (beide Namensraeume) und Formeln. Sie klebten sonst ohne Trennzeichen
 # aneinander: «Hans Muster3011 Bern» (Gegenpruefung 28.11.2026).
@@ -141,6 +148,8 @@ def _docx_absatz(p: Any, w: str = W, gesehen: set[str] | None = None) -> str:
         if tag == w + "t" or tag in TEXT_ANDERS:
             if k.text:
                 stueck.append(k.text)
+                if SPUR is not None:
+                    SPUR.append(k)
         elif tag in (w + "br", w + "cr") or tag in _UMBRUCH_ANDERS:
             stueck.append("\n")
         elif tag == w + "tab":
@@ -193,94 +202,203 @@ def _docx_tabelle(tbl: Any, w: str, zeilen: list[str], gesehen: set[str],
             _docx_tabelle(t, w, zeilen, gesehen, tiefe + 1)
 
 
+def _docx_paket(pfad: Path | bytes, anzeige: str) -> Paket:
+    """Das Paket mit den gemeinsamen Grenzen (`paket.py`, seit 3.0.0, S14).
+
+    Bis 2.10 las Word mit eigenem ZIP-Code; die Grenzen waren dieselben, aber
+    zweimal gepflegt. Die Fehlerschluessel bleiben die von Word: die
+    Oberflaeche und die Dokumentation nennen sie, und ein Word-Anwender soll
+    keinen Satz ueber «Bueroformate» lesen. Strenger als vorher: doppelte
+    Teilnamen brechen jetzt bei JEDEM Teil ab, nicht nur bei
+    `word/document.xml`, und eine Grenze gilt ueber alle Teile zusammen."""
+    roh = pfad if isinstance(pfad, bytes) else Path(pfad).read_bytes()
+    try:
+        return Paket(roh, anzeige, "Word")
+    except Abbruch as e:
+        if e.schluessel == "buero_kaputt":
+            raise _docx_kaputt(anzeige) from None
+        raise
+
+
+def _docx_kaputt(anzeige: str) -> Abbruch:
+    return Abbruch(
+        f"Keine lesbare .docx-Datei: {anzeige}\n"
+        "  Aeltere .doc sind ein anderes, binaeres Format.",
+        schluessel="docx_kaputt")
+
+
+def _docx_haupt(pfad: Path | bytes, anzeige: str) -> tuple[bytes, Paket]:
+    """`word/document.xml` mit harten Grenzen lesen, dazu das Paket.
+    Herausgeloest aus `docx_zu_text` (seit 2.10.0, O8-G1)."""
+    p = _docx_paket(pfad, anzeige)
+    # Ohne Ruecksicht auf die Schreibweise: ein einziges `word/Document.xml`
+    # ist gueltig (Gegenpruefung 28.11.2026); doppelt faengt das Paket ab.
+    if not p.hat("word/document.xml"):
+        raise Abbruch(
+            f"ZIP ohne word/document.xml: {anzeige}\n"
+            "  Vermutlich .odt, .pptx oder .xlsx mit falscher Endung.",
+            schluessel="docx_ohne_dokument")
+    # Erst die angekuendigte Groesse, dann stueckweise mit harter Grenze
+    # (`Paket.bytes`): DEFLATE schafft rund 1 : 1000, und `file_size` steht
+    # im ZIP selbst (Gegenpruefung 27.11.2026, 100 Byte angekuendigt, 80 MB
+    # geliefert).
+    try:
+        roh = p.bytes("word/document.xml")
+    except Abbruch as e:
+        if e.schluessel == "buero_zu_gross":
+            raise Abbruch(
+                f"word/document.xml ist groesser als "
+                f"{DOCX_HOECHSTENS // 1_000_000} MB: {anzeige}\n"
+                f"  Das ZIP kuendigt mehr an, als gelesen wird.",
+                schluessel="docx_zu_gross", mb=f">{DOCX_HOECHSTENS // 1_000_000}",
+                hoechstens=DOCX_HOECHSTENS // 1_000_000) from None
+        if e.schluessel == "buero_kaputt":
+            raise _docx_kaputt(anzeige) from None
+        raise
+    return roh, p
+
+
+# Text in einem Teil: ein `w:t` mit Inhalt. Die Trennlinien der Fussnoten
+# (`w:separator`) tragen keinen.
+_W_TEXT = re.compile(rb"<w:t(?:\s[^>]*)?>[^<]*[^<\s]", re.I)
+_KERN_ANGABE = re.compile(
+    rb"<(?:\w+:)?(?:creator|lastmodifiedby|title|subject|description|keywords"
+    rb"|category|contentstatus|identifier)(?:\s[^>]*)?>[^<]*[^<\s]", re.I)
+_APP_ANGABE = re.compile(rb"<(?:\w+:)?(?:company|manager)(?:\s[^>]*)?>[^<]*[^<\s]", re.I)
+_EIGENE_ANGABE = re.compile(rb"<vt:\w+>[^<]*[^<\s]", re.I)
+
+
+def _teile_mit(p: Paket, vorne: str, muster: re.Pattern[bytes]) -> bool:
+    """Steht in einem Teil unter `vorne` etwas, das `muster` trifft? Ein Teil,
+    der sich nicht lesen laesst, zaehlt als «ja»: lieber einmal zu viel
+    gemeldet als still uebergangen."""
+    for name in p.namen_unter(vorne):
+        try:
+            roh = p.bytes(name)[:1 << 20]
+        except (Exception, SystemExit):  # noqa: BLE001
+            return True
+        if roh[:2] in (b"\xff\xfe", b"\xfe\xff"):
+            roh = roh.decode("utf-16", "replace").encode("utf-8")
+        if muster.search(roh):
+            return True
+    return False
+
+
+def _docx_nicht_gelesen(p: Paket, gesehen: set[str]) -> list[str]:
+    """Die Schluessel der Teile, die `docx_zu_text` NICHT liest (Kopf- und
+    Fusszeilen, Kommentare, Metadaten, Einbettungen, Links). Herausgeloest aus
+    `docx_zu_text` (seit 2.10.0, O8-G1)."""
+    da = p.da
+    aussen = []
+    if da("word/header", "word/hdr"):
+        aussen.append("t_kopfzeilen")
+    if da("word/footer", "word/ftr"):
+        aussen.append("t_fusszeilen")
+    if da("word/comments", "word/people.xml"):
+        aussen.append("t_kommentare")
+    # Fussnoten, Endnoten und Dokumenteigenschaften nur, wenn darin etwas
+    # steht (Meldung 19.12.2026: «NICHT gelesen: Fussnoten, Endnoten» bei
+    # einem Brief ohne beides). Word legt `footnotes.xml` und `endnotes.xml`
+    # in jedem Dokument an, nur mit den Trennlinien, und `core.xml` immer.
+    # Gepruefte Teile werden unten von der Suche ueber die Beziehungen
+    # ausgenommen, sonst meldete die sie wieder.
+    nach_inhalt: set[str] = set()
+    if da("word/footnotes"):
+        nach_inhalt.add("t_fussnoten")
+        if _teile_mit(p, "word/footnotes", _W_TEXT):
+            aussen.append("t_fussnoten")
+    if da("word/endnotes"):
+        nach_inhalt.add("t_endnoten")
+        if _teile_mit(p, "word/endnotes", _W_TEXT):
+            aussen.append("t_endnoten")
+    if da("docprops/core.xml", "docprops/custom.xml", "docprops/app.xml"):
+        if (_teile_mit(p, "docprops/core.xml", _KERN_ANGABE)
+                or _teile_mit(p, "docprops/app.xml", _APP_ANGABE)
+                or _teile_mit(p, "docprops/custom.xml", _EIGENE_ANGABE)):
+            aussen.append("t_metadaten")
+    if da("word/embeddings/", "word/afchunk"):
+        aussen.append("t_einbettungen")
+    if da("word/charts/", "word/diagrams/"):
+        aussen.append("t_diagramme")
+    if da("word/media/"):
+        aussen.append("t_bilder")
+    # Datenbindungen, Bausteine, ActiveX und eingebettetes HTML unter jedem
+    # Namen; Dokumentvariablen in den Einstellungen; Link-Ziele in den
+    # Beziehungen (Gegenpruefung 28.11.2026).
+    if da("customxml/") and "t_metadaten" not in aussen:
+        aussen.append("t_metadaten")
+    if da("word/glossary/", "word/activex/", "word/altchunk") \
+            and "t_einbettungen" not in aussen:
+        aussen.append("t_einbettungen")
+    # Gelesen als Text, nicht als Bytes: ohne Ruecksicht auf die Schreibweise
+    # (`MAILTO:`) und auch in UTF-16. Die Beziehungen nennen ausserdem Kopf-
+    # und Fusszeilen, Kommentare und Fussnoten unter JEDEM Dateinamen
+    # (`word/kopf.xml`), und jedes externe Ziel (`https://`, `tel:`) ist
+    # ein Link, dessen Adresse nicht gelesen wird (Gegenpruefung 28.11.2026).
+    def teiltext(teil: str) -> str:
+        if not p.hat(teil):
+            return ""
+        try:
+            roh = p.bytes(teil)[:1 << 20]
+        except (Exception, SystemExit):  # noqa: BLE001
+            # Der Teil ist da, laesst sich aber nicht lesen (kaputter Eintrag,
+            # falsche Pruefsumme). Dann ist auch unbekannt, worauf er verweist:
+            # das wird gemeldet, nicht still als «nichts» gezaehlt
+            # (Gesamtanalyse 1.12.2026, G14).
+            if "t_unlesbar" not in aussen:
+                aussen.append("t_unlesbar")
+            return ""
+        if roh[:2] in (b"\xff\xfe", b"\xfe\xff"):
+            return roh.decode("utf-16", "replace").lower()
+        if roh[:1] == b"\x00" or roh[1:2] == b"\x00":
+            return roh.decode("utf-16-be" if roh[:1] == b"\x00" else "utf-16-le",
+                              "replace").lower()
+        return roh.decode("utf-8", "replace").lower()
+    if "docvar" in teiltext("word/settings.xml") and "t_metadaten" not in aussen:
+        aussen.append("t_metadaten")
+    rels = teiltext("word/_rels/document.xml.rels")
+    for art, schluessel in (("/header", "t_kopfzeilen"), ("/footer", "t_fusszeilen"),
+                            ("/comments", "t_kommentare"),
+                            ("/footnotes", "t_fussnoten"),
+                            ("/endnotes", "t_endnoten")):
+        if f'relationships{art}"' in rels and schluessel not in aussen \
+                and schluessel not in nach_inhalt:
+            aussen.append(schluessel)
+    if re.search(r'targetmode\s*=\s*["\']external|mailto:|tel:', rels) \
+            and "t_feldbefehle" not in aussen:
+        aussen.append("t_feldbefehle")
+    aussen += [k for k in sorted(gesehen) if k not in aussen]
+    return aussen
+
+
+def docx_teiltext(koerper: Any, w: str, gesehen: set[str]) -> tuple[str, int]:
+    """Absaetze und Tabellen unter `koerper` zu Text, dazu die Zahl der
+    Tabellen. Eine Stelle fuer das Einlesen und das direkte Maskieren (seit
+    3.0.0): beide muessen Zeichen fuer Zeichen denselben Text sehen."""
+    zeilen: list[str] = []
+    tabellen = 0
+    for kind in _docx_suche(koerper, {w + "p", w + "tbl"}, w):
+        if kind.tag == w + "p":
+            zeilen.append(_docx_absatz(kind, w, gesehen))
+        else:
+            # Zeilenweise, Zellen mit Tabulator getrennt, NICHT je Zelle eine
+            # Zeile: sonst stuende in einem Formular das Etikett eine Zeile ueber
+            # dem Wert, und `anchor_same_line` verloere ihn.
+            tabellen += 1
+            _docx_tabelle(kind, w, zeilen, gesehen)
+    return "\n".join(zeilen), tabellen
+
+
 def docx_zu_text(pfad: Path | bytes, name: str = "eingabe.docx"
                  ) -> tuple[str, list[Hinweis]]:
     """Word zu Text. `pfad` darf der Inhalt selbst sein (seit 2.9.0, O8-G5);
     `name` steht dann in den Meldungen."""
     import xml.etree.ElementTree as ET
-    import zipfile
 
     hinweise: list[Hinweis] = []
     anzeige = name if isinstance(pfad, bytes) else pfad.name
+    roh, paket = _docx_haupt(pfad, anzeige)
 
-    def zip_oeffnen() -> zipfile.ZipFile:
-        # Jedes Mal frisch: aus dem Speicher (seit 2.9.0) oder vom Pfad.
-        import io
-        return zipfile.ZipFile(io.BytesIO(pfad) if isinstance(pfad, bytes)
-                               else pfad)
-    try:
-        with zip_oeffnen() as z:
-            alle_namen = z.namelist()
-            namen = set(alle_namen)
-            # Zwei Eintraege mit demselben Namen: `zipfile` liest den letzten,
-            # andere Programme den ersten. Was wir maskierten, waere nicht, was
-            # Word zeigt (Gegenpruefung 28.11.2026).
-            # Ohne Ruecksicht auf die Schreibweise: OPC-Teilnamen sind es auch,
-            # und `word/Document.xml` neben dem Koeder kam sonst durch.
-            if [n.lower() for n in alle_namen].count("word/document.xml") > 1:
-                raise Abbruch(
-                    f"word/document.xml steht zweimal im ZIP: {anzeige}",
-                    schluessel="docx_kaputt")
-            # Der echte Name, ohne Ruecksicht auf die Schreibweise: ein
-            # einziges `word/Document.xml` ist gueltig und wurde vorher als
-            # «kein Dokument» abgewiesen (Gegenpruefung 28.11.2026).
-            haupt = next((n for n in alle_namen
-                          if n.lower() == "word/document.xml"), "word/document.xml")
-            # Erst die angekuendigte Groesse, dann lesen. `z.read()` packt aus, so
-            # weit der Inhalt reicht — die Datei selbst sagt darueber nichts. DEFLATE
-            # schafft rund 1 : 1000 (50 MB Inhalt in 48 KB); aus dem 25-MB-Limit des
-            # Servers wuerden sonst rund 25 GB im Arbeitsspeicher. Die Grenze steht VOR
-            # dem Auspacken.
-            gross = z.getinfo(haupt).file_size
-            if gross > DOCX_HOECHSTENS:
-                raise Abbruch(
-                    f"word/document.xml waere {gross / 1e6:.0f} MB gross: "
-                    f"{anzeige}\n"
-                    f"  Hoechstens {DOCX_HOECHSTENS // 1_000_000} MB werden "
-                    f"ausgepackt. Ein Dokument dieser Groesse gibt es nicht; "
-                    f"ein ZIP, das es behauptet, schon.",
-                    schluessel="docx_zu_gross",
-                    mb=f"{gross / 1e6:.0f}",
-                    hoechstens=DOCX_HOECHSTENS // 1_000_000)
-            # Und dann stueckweise mit harter Grenze: `file_size` steht im
-            # ZIP selbst und laesst sich faelschen (Gegenpruefung 27.11.2026,
-            # 100 Byte angekuendigt, 80 MB geliefert). Die Pruefung oben
-            # spart nur den Weg; die Grenze haelt diese hier.
-            # In Stuecken von 1 MB: ein einzelnes `read(n)` laesst zlib
-            # erst n Byte auspacken und schneidet danach.
-            stuecke, gelesen = [], 0
-            with z.open(haupt) as strom:
-                while gelesen <= DOCX_HOECHSTENS:
-                    teil = strom.read(1 << 20)
-                    if not teil:
-                        break
-                    stuecke.append(teil)
-                    gelesen += len(teil)
-            roh = b"".join(stuecke)
-            if len(roh) > DOCX_HOECHSTENS:
-                raise Abbruch(
-                    f"word/document.xml ist groesser als "
-                    f"{DOCX_HOECHSTENS // 1_000_000} MB: {anzeige}\n"
-                    f"  Das ZIP kuendigt weniger an, als es enthaelt.",
-                    schluessel="docx_zu_gross", mb=f">{DOCX_HOECHSTENS // 1_000_000}",
-                    hoechstens=DOCX_HOECHSTENS // 1_000_000)
-    # Auch verschluesselt (RuntimeError), mit kaputtem Strom (zlib.error,
-    # EOFError) oder unbekannter Kompression (NotImplementedError): sonst ein
-    # Absturz statt einer Absage (Gegenpruefung 28.11.2026).
-    # `ValueError` seit 2.9.0: ein Eintragsname mit UTF-8-Kennung, aber
-    # ungueltigen Bytes, wirft `UnicodeDecodeError` (gefunden mit
-    # tools/fuzz_leser.py).
-    except (zipfile.BadZipFile, RuntimeError, zlib.error, NotImplementedError,
-            EOFError, ValueError):
-        raise Abbruch(
-            f"Keine lesbare .docx-Datei: {anzeige}\n"
-            "  Aeltere .doc sind ein anderes, binaeres Format.",
-            schluessel="docx_kaputt")
-    except KeyError:
-        raise Abbruch(
-            f"ZIP ohne word/document.xml: {anzeige}\n"
-            "  Vermutlich .odt, .pptx oder .xlsx mit falscher Endung.",
-            schluessel="docx_ohne_dokument")
 
     # ⚠️ KEINE DTD, KEINE ENTITIES. `xml.etree.ElementTree` loest interne
     # Entities auf — GEMESSEN, nicht aus der Dokumentation uebernommen:
@@ -321,20 +439,8 @@ def docx_zu_text(pfad: Path | bytes, name: str = "eingabe.docx"
             "kein Text im Dokument. Ein leerer Befund heisst hier NICHT, dass "
             "keine Personendaten drin sind.")]
 
-    zeilen: list[str] = []
-    tabellen = 0
     gesehen: set[str] = set()
-    for kind in _docx_suche(koerper, {w + "p", w + "tbl"}, w):
-        if kind.tag == w + "p":
-            zeilen.append(_docx_absatz(kind, w, gesehen))
-        else:
-            # Zeilenweise, Zellen mit Tabulator getrennt, NICHT je Zelle eine
-            # Zeile: sonst stuende in einem Formular das Etikett eine Zeile ueber
-            # dem Wert, und `anchor_same_line` verloere ihn.
-            tabellen += 1
-            _docx_tabelle(kind, w, zeilen, gesehen)
-
-    text = "\n".join(zeilen)
+    text, tabellen = docx_teiltext(koerper, w, gesehen)
     if len(text) > DOCX_HOECHSTENS:
         raise Abbruch(f"Text des Dokuments groesser als "
                       f"{DOCX_HOECHSTENS // 1_000_000} MB: {anzeige}",
@@ -359,75 +465,7 @@ def docx_zu_text(pfad: Path | bytes, name: str = "eingabe.docx"
     # `text` und fuer die Kommandozeile.
     # Ohne Ruecksicht auf Gross- und Kleinschreibung: `word/Header1.xml` und
     # `word/Comments.xml` sind ebenso gueltig (Gegenpruefung 28.11.2026).
-    klein = {n.lower() for n in namen}
-    def da(*vorne: str) -> bool:
-        return any(n.startswith(vorne) for n in klein)
-    aussen = []
-    if da("word/header", "word/hdr"):
-        aussen.append("t_kopfzeilen")
-    if da("word/footer", "word/ftr"):
-        aussen.append("t_fusszeilen")
-    if da("word/comments", "word/people.xml"):
-        aussen.append("t_kommentare")
-    if da("word/footnotes"):
-        aussen.append("t_fussnoten")
-    if da("word/endnotes"):
-        aussen.append("t_endnoten")
-    if da("docprops/core.xml", "docprops/custom.xml", "docprops/app.xml"):
-        aussen.append("t_metadaten")
-    if da("word/embeddings/", "word/afchunk"):
-        aussen.append("t_einbettungen")
-    if da("word/charts/", "word/diagrams/"):
-        aussen.append("t_diagramme")
-    if da("word/media/"):
-        aussen.append("t_bilder")
-    # Datenbindungen, Bausteine, ActiveX und eingebettetes HTML unter jedem
-    # Namen; Dokumentvariablen in den Einstellungen; Link-Ziele in den
-    # Beziehungen (Gegenpruefung 28.11.2026).
-    if da("customxml/") and "t_metadaten" not in aussen:
-        aussen.append("t_metadaten")
-    if da("word/glossary/", "word/activex/", "word/altchunk") \
-            and "t_einbettungen" not in aussen:
-        aussen.append("t_einbettungen")
-    # Gelesen als Text, nicht als Bytes: ohne Ruecksicht auf die Schreibweise
-    # (`MAILTO:`) und auch in UTF-16. Die Beziehungen nennen ausserdem Kopf-
-    # und Fusszeilen, Kommentare und Fussnoten unter JEDEM Dateinamen
-    # (`word/kopf.xml`), und jedes externe Ziel (`https://`, `tel:`) ist
-    # ein Link, dessen Adresse nicht gelesen wird (Gegenpruefung 28.11.2026).
-    def teiltext(teil: str) -> str:
-        echt = next((n for n in namen if n.lower() == teil), None)
-        if echt is None:
-            return ""
-        try:
-            with zip_oeffnen() as z, z.open(echt) as f:
-                roh = f.read(1 << 20)
-        except Exception:  # noqa: BLE001
-            # Der Teil ist da, laesst sich aber nicht lesen (kaputter Eintrag,
-            # falsche Pruefsumme). Dann ist auch unbekannt, worauf er verweist:
-            # das wird gemeldet, nicht still als «nichts» gezaehlt
-            # (Gesamtanalyse 1.12.2026, G14).
-            if "t_unlesbar" not in aussen:
-                aussen.append("t_unlesbar")
-            return ""
-        if roh[:2] in (b"\xff\xfe", b"\xfe\xff"):
-            return roh.decode("utf-16", "replace").lower()
-        if roh[:1] == b"\x00" or roh[1:2] == b"\x00":
-            return roh.decode("utf-16-be" if roh[:1] == b"\x00" else "utf-16-le",
-                              "replace").lower()
-        return roh.decode("utf-8", "replace").lower()
-    if "docvar" in teiltext("word/settings.xml") and "t_metadaten" not in aussen:
-        aussen.append("t_metadaten")
-    rels = teiltext("word/_rels/document.xml.rels")
-    for art, schluessel in (("/header", "t_kopfzeilen"), ("/footer", "t_fusszeilen"),
-                            ("/comments", "t_kommentare"),
-                            ("/footnotes", "t_fussnoten"),
-                            ("/endnotes", "t_endnoten")):
-        if f'relationships{art}"' in rels and schluessel not in aussen:
-            aussen.append(schluessel)
-    if re.search(r'targetmode\s*=\s*["\']external|mailto:|tel:', rels) \
-            and "t_feldbefehle" not in aussen:
-        aussen.append("t_feldbefehle")
-    aussen += [k for k in sorted(gesehen) if k not in aussen]
+    aussen = _docx_nicht_gelesen(paket, gesehen)
     if aussen:
         deutsch = ", ".join(TEIL_NAMEN[k] for k in aussen)
         hinweise.append(hinweis(
@@ -442,5 +480,4 @@ def docx_zu_text(pfad: Path | bytes, name: str = "eingabe.docx"
             "kein Text im Dokument. Ein leerer Befund heisst hier NICHT, dass "
             "keine Personendaten drin sind."))
     return text, hinweise
-
 

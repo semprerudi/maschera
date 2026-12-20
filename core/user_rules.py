@@ -157,7 +157,9 @@ WERTFORMEN = {
     # 28.11.2026).
     "digits": r"(?<!\d){min_digits}(?!\d)",
     "digits_grouped": r"(?<!\d)\d[\d. \t'-]{{{min},{max}}}\d(?!\d)",
-    "alphanumeric": r"(?<![A-Za-z0-9])[A-Za-z0-9][A-Za-z0-9.\-]{{{min},{max}}}(?![A-Za-z0-9])",
+    # Endet nie auf Punkt oder Strich: der Satzpunkt nach «P48213.» ging
+    # sonst im Platzhalter mit (seit 2.10.0).
+    "alphanumeric": r"(?<![A-Za-z0-9])[A-Za-z0-9][A-Za-z0-9.\-]{{{min},{max}}}(?<![.\-])(?![A-Za-z0-9])",
     # Mit Grenzen und ohne Zeilenumbruch: «FALL123456» wurde sonst vorn und
     # hinten angeschnitten (Gegenpruefung 28.11.2026).
     "letter_digits": r"(?<![A-Za-z0-9])[A-Za-z]{{1,3}}[-. \t]?\d{{{min},{max}}}(?![A-Za-z0-9])",
@@ -307,6 +309,131 @@ def _nicht_negativ(spec: dict[str, Any], name: str, vorgabe: int, id: str,
     return wert
 
 
+def _muster_wortliste(spec: dict[str, Any], id: str, altlasten: set[str] | None) -> Any:
+    """Art `wordlist` (aus `_baue` herausgeloest, seit 2.10.0, O8-G1)."""
+    woerter = [str(w) for w in _feld(spec, "words", [], altlasten)
+               if str(w).strip()]
+    if not woerter:
+        raise Abbruch(f"Regel {id!r}: `words` ist leer.",
+                      schluessel="regel_woerter_leer", id=id)
+    kurz = [w for w in woerter if len(w) < MIN_WORTLAENGE]
+    if kurz:
+        raise Abbruch(
+            f"Regel {id!r}: zu kurze Eintraege {kurz}. Unter "
+            f"{MIN_WORTLAENGE} Zeichen zerlegt eine Wortliste den ganzen "
+            f"Text. «AG», «Wil» und «Au» kommen als Silbe ueberall vor.",
+            schluessel="regel_woerter_kurz", id=id,
+            kurz=", ".join(kurz), min=MIN_WORTLAENGE)
+    # Laengste zuerst, sonst gewinnt das kuerzere Teilwort. Die Grenze nur
+    # dort, wo der Eintrag mit einem Wortzeichen beginnt oder endet: nach
+    # «Dr.» oder «C++» gibt es kein `\b`, und die Regel traf nie
+    # (Gegenpruefung 27.11.2026).
+    def grenzen(w: str) -> str:
+        vorne = r"(?<!\w)" if re.match(r"\w", w) else ""
+        hinten = r"(?!\w)" if re.search(r"\w$", w) else ""
+        return vorne + re.escape(w) + hinten
+    alternativen = "|".join(
+        grenzen(w) for w in sorted(woerter, key=len, reverse=True))
+    muster = _rx.compile(rf"(?:{alternativen})",
+                        _rx.IGNORECASE
+                        if _feld(spec, "ignore_case", False, altlasten)
+                        else 0)
+    return muster
+
+
+def _muster_etikett(spec: dict[str, Any], id: str, altlasten: set[str] | None
+                    ) -> tuple[Any, tuple[str, ...]]:
+    """Art `label`: Muster und Etiketten (seit 2.10.0, O8-G1)."""
+    etiketten = tuple(str(e)
+                      for e in _feld(spec, "labels", [], altlasten)
+                      if str(e))
+    if not etiketten:
+        raise Abbruch(
+            f"Regel {id!r}: `labels` ist leer. Ohne Etikett wuerde die "
+            f"Wertform jede beliebige Zahl im Dokument treffen.",
+            schluessel="regel_etiketten_leer", id=id)
+    form = _feld(spec, "value_form", "digits", altlasten)
+    for engl, dtsch in WERTFORMEN_DEUTSCH.items():
+        if form == dtsch and dtsch != engl:
+            if altlasten is not None:
+                altlasten.add(f"{dtsch} → {engl}")
+            form = engl
+    if form not in WERTFORMEN:
+        raise Abbruch(
+            f"Regel {id!r}: Wertform {form!r} unbekannt. "
+            f"Moeglich: {', '.join(sorted(WERTFORMEN))}",
+            schluessel="regel_wertform", id=id, form=str(form),
+            moeglich=", ".join(sorted(WERTFORMEN)))
+    mn, mx = int(spec.get("min", 1)), int(spec.get("max", 20))
+    if not 1 <= mn <= mx <= 200:
+        raise Abbruch(f"Regel {id!r}: min/max unplausibel ({mn}/{mx}).",
+                      schluessel="regel_min_max", id=id, min=mn, max=mx)
+    # Bei den gruppierten Formen zaehlen die Randziffern separat.
+    # Nur bei `digits_grouped`: `letter_digits` hat keine Randziffern, und
+    # aus `min: 2, max: 2` wurde `\d{0,0}` (Gegenpruefung 27.11.2026).
+    min_original = mn
+    if form == "digits_grouped":
+        mn, mx = max(0, mn - 2), max(0, mx - 2)
+    # `alphanumeric` hat ein erstes Zeichen ausserhalb der Wiederholung:
+    # `min: 4` verlangte sonst fuenf (Gegenpruefung 28.11.2026).
+    if form == "alphanumeric":
+        mn, mx = max(0, mn - 1), max(0, mx - 1)
+    quelle = WERTFORMEN[form].format(
+        min=mn, max=mx, min_digits=rf"\d{{{mn},{mx}}}")
+    # `digits_grouped` mit `min: 1`: auch eine einzelne Ziffer. Das Muster
+    # verlangte sonst wegen `\d…\d` mindestens zwei.
+    if form == "digits_grouped" and min_original <= 1:
+        quelle = (rf"(?<!\d)(?:\d[\d. \t'-]{{{mn},{mx}}}\d|\d)(?!\d)")
+    # `to_end_of_line` beginnt beim Etikett selbst: Text VOR dem Etikett auf
+    # derselben Zeile verbrauchte sonst die Laenge, und das Ende des Werts
+    # blieb stehen (Gegenpruefung 28.11.2026).
+    if form == "to_end_of_line":
+        alternativen = "|".join(re.escape(e) for e in
+                                sorted(etiketten, key=len, reverse=True))
+        # Bis zum Zeilenende, wie der Name sagt: `max` liess sonst das Ende
+        # eines langen Werts im Klartext stehen.
+        quelle = rf"(?i:{alternativen})[ \t:.\-]*[^\n]{{{mn},}}"
+    muster = _rx.compile(quelle)
+    return muster, etiketten
+
+
+def _muster_regex(spec: dict[str, Any], id: str, altlasten: set[str] | None
+                 ) -> tuple[Any, tuple[str, ...]]:
+    """Art `regex`: Muster und Etiketten (seit 2.10.0, O8-G1)."""
+    roh = _feld(spec, "pattern", altlasten=altlasten)
+    if not roh:
+        raise Abbruch(f"Regel {id!r}: `pattern` fehlt.",
+                      schluessel="regel_muster_fehlt", id=id)
+    try:
+        # `ignore_case` gilt auch hier, nicht nur bei Wortlisten.
+        muster = _rx.compile(roh, _rx.IGNORECASE
+                             if _feld(spec, "ignore_case", False, altlasten)
+                             else 0)
+    except _rx.error as fehler:
+        # Die Stelle ist uebersetzbar, der Text von `re` nicht.
+        raise Abbruch(f"Regel {id!r}: ungueltiges Muster (Stelle {(fehler.pos or 0) + 1}).",
+                      schluessel="regel_muster_ungueltig", id=id,
+                      stelle=(fehler.pos or 0) + 1)
+    # Ein Muster, das die leere Zeichenkette trifft (`foo|`, `a*`), setzte
+    # an jede Stelle des Textes einen Platzhalter (Gegenpruefung 28.11.2026).
+    try:
+        leer = muster.fullmatch("", timeout=LAUFZEIT_JE_REGEL) is not None or any(
+            m.start() == m.end() for probe in ("Hallo Welt 12", PROBE[:200])
+            for m in muster.finditer(probe, timeout=LAUFZEIT_JE_REGEL))
+    except TimeoutError:
+        raise Abbruch(f"Regel {id!r}: das Muster rechnet zu lange. Regel abgelehnt.",
+                      schluessel="regel_zu_langsam", id=id, dauer="∞")
+    if leer:
+        raise Abbruch(f"Regel {id!r}: das Muster trifft auch leeren Text "
+                      f"(etwa ein `|` am Ende oder `*`). Regel abgelehnt.",
+                      schluessel="regel_muster_leer", id=id)
+    _pruefe_regex(muster, id)
+    etiketten = tuple(str(e)
+                      for e in _feld(spec, "labels", [], altlasten)
+                      if str(e))
+    return muster, etiketten
+
+
 def _baue(spec: dict[str, Any], altlasten: set[str] | None = None) -> Regel:
     if not isinstance(spec, dict) or "id" not in spec:
         raise Abbruch("Eine Regel hat keine Kennung (`id`).",
@@ -352,121 +479,13 @@ def _baue(spec: dict[str, Any], altlasten: set[str] | None = None) -> Regel:
     verlangt = False
 
     if art == "wordlist":
-        woerter = [str(w) for w in _feld(spec, "words", [], altlasten)
-                   if str(w).strip()]
-        if not woerter:
-            raise Abbruch(f"Regel {id!r}: `words` ist leer.",
-                          schluessel="regel_woerter_leer", id=id)
-        kurz = [w for w in woerter if len(w) < MIN_WORTLAENGE]
-        if kurz:
-            raise Abbruch(
-                f"Regel {id!r}: zu kurze Eintraege {kurz}. Unter "
-                f"{MIN_WORTLAENGE} Zeichen zerlegt eine Wortliste den ganzen "
-                f"Text. «AG», «Wil» und «Au» kommen als Silbe ueberall vor.",
-                schluessel="regel_woerter_kurz", id=id,
-                kurz=", ".join(kurz), min=MIN_WORTLAENGE)
-        # Laengste zuerst, sonst gewinnt das kuerzere Teilwort. Die Grenze nur
-        # dort, wo der Eintrag mit einem Wortzeichen beginnt oder endet: nach
-        # «Dr.» oder «C++» gibt es kein `\b`, und die Regel traf nie
-        # (Gegenpruefung 27.11.2026).
-        def grenzen(w: str) -> str:
-            vorne = r"(?<!\w)" if re.match(r"\w", w) else ""
-            hinten = r"(?!\w)" if re.search(r"\w$", w) else ""
-            return vorne + re.escape(w) + hinten
-        alternativen = "|".join(
-            grenzen(w) for w in sorted(woerter, key=len, reverse=True))
-        muster = _rx.compile(rf"(?:{alternativen})",
-                            _rx.IGNORECASE
-                            if _feld(spec, "ignore_case", False, altlasten)
-                            else 0)
-
+        muster = _muster_wortliste(spec, id, altlasten)
     elif art == "label":
-        etiketten = tuple(str(e)
-                          for e in _feld(spec, "labels", [], altlasten)
-                          if str(e))
-        if not etiketten:
-            raise Abbruch(
-                f"Regel {id!r}: `labels` ist leer. Ohne Etikett wuerde die "
-                f"Wertform jede beliebige Zahl im Dokument treffen.",
-                schluessel="regel_etiketten_leer", id=id)
-        form = _feld(spec, "value_form", "digits", altlasten)
-        for engl, dtsch in WERTFORMEN_DEUTSCH.items():
-            if form == dtsch and dtsch != engl:
-                if altlasten is not None:
-                    altlasten.add(f"{dtsch} → {engl}")
-                form = engl
-        if form not in WERTFORMEN:
-            raise Abbruch(
-                f"Regel {id!r}: Wertform {form!r} unbekannt. "
-                f"Moeglich: {', '.join(sorted(WERTFORMEN))}",
-                schluessel="regel_wertform", id=id, form=str(form),
-                moeglich=", ".join(sorted(WERTFORMEN)))
-        mn, mx = int(spec.get("min", 1)), int(spec.get("max", 20))
-        if not 1 <= mn <= mx <= 200:
-            raise Abbruch(f"Regel {id!r}: min/max unplausibel ({mn}/{mx}).",
-                          schluessel="regel_min_max", id=id, min=mn, max=mx)
-        # Bei den gruppierten Formen zaehlen die Randziffern separat.
-        # Nur bei `digits_grouped`: `letter_digits` hat keine Randziffern, und
-        # aus `min: 2, max: 2` wurde `\d{0,0}` (Gegenpruefung 27.11.2026).
-        min_original = mn
-        if form == "digits_grouped":
-            mn, mx = max(0, mn - 2), max(0, mx - 2)
-        # `alphanumeric` hat ein erstes Zeichen ausserhalb der Wiederholung:
-        # `min: 4` verlangte sonst fuenf (Gegenpruefung 28.11.2026).
-        if form == "alphanumeric":
-            mn, mx = max(0, mn - 1), max(0, mx - 1)
-        quelle = WERTFORMEN[form].format(
-            min=mn, max=mx, min_digits=rf"\d{{{mn},{mx}}}")
-        # `digits_grouped` mit `min: 1`: auch eine einzelne Ziffer. Das Muster
-        # verlangte sonst wegen `\d…\d` mindestens zwei.
-        if form == "digits_grouped" and min_original <= 1:
-            quelle = (rf"(?<!\d)(?:\d[\d. \t'-]{{{mn},{mx}}}\d|\d)(?!\d)")
-        # `to_end_of_line` beginnt beim Etikett selbst: Text VOR dem Etikett auf
-        # derselben Zeile verbrauchte sonst die Laenge, und das Ende des Werts
-        # blieb stehen (Gegenpruefung 28.11.2026).
-        if form == "to_end_of_line":
-            alternativen = "|".join(re.escape(e) for e in
-                                    sorted(etiketten, key=len, reverse=True))
-            # Bis zum Zeilenende, wie der Name sagt: `max` liess sonst das Ende
-            # eines langen Werts im Klartext stehen.
-            quelle = rf"(?i:{alternativen})[ \t:.\-]*[^\n]{{{mn},}}"
-        muster = _rx.compile(quelle)
+        muster, etiketten = _muster_etikett(spec, id, altlasten)
         verlangt = True
-
     elif art == "regex":
-        roh = _feld(spec, "pattern", altlasten=altlasten)
-        if not roh:
-            raise Abbruch(f"Regel {id!r}: `pattern` fehlt.",
-                          schluessel="regel_muster_fehlt", id=id)
-        try:
-            # `ignore_case` gilt auch hier, nicht nur bei Wortlisten.
-            muster = _rx.compile(roh, _rx.IGNORECASE
-                                 if _feld(spec, "ignore_case", False, altlasten)
-                                 else 0)
-        except _rx.error as fehler:
-            # Die Stelle ist uebersetzbar, der Text von `re` nicht.
-            raise Abbruch(f"Regel {id!r}: ungueltiges Muster (Stelle {(fehler.pos or 0) + 1}).",
-                          schluessel="regel_muster_ungueltig", id=id,
-                          stelle=(fehler.pos or 0) + 1)
-        # Ein Muster, das die leere Zeichenkette trifft (`foo|`, `a*`), setzte
-        # an jede Stelle des Textes einen Platzhalter (Gegenpruefung 28.11.2026).
-        try:
-            leer = muster.fullmatch("", timeout=LAUFZEIT_JE_REGEL) is not None or any(
-                m.start() == m.end() for probe in ("Hallo Welt 12", PROBE[:200])
-                for m in muster.finditer(probe, timeout=LAUFZEIT_JE_REGEL))
-        except TimeoutError:
-            raise Abbruch(f"Regel {id!r}: das Muster rechnet zu lange. Regel abgelehnt.",
-                          schluessel="regel_zu_langsam", id=id, dauer="∞")
-        if leer:
-            raise Abbruch(f"Regel {id!r}: das Muster trifft auch leeren Text "
-                          f"(etwa ein `|` am Ende oder `*`). Regel abgelehnt.",
-                          schluessel="regel_muster_leer", id=id)
-        _pruefe_regex(muster, id)
-        etiketten = tuple(str(e)
-                          for e in _feld(spec, "labels", [], altlasten)
-                          if str(e))
+        muster, etiketten = _muster_regex(spec, id, altlasten)
         verlangt = bool(etiketten)
-
     else:
         raise Abbruch(
             f"Regel {id!r}: Art {art!r} unbekannt. "
@@ -556,7 +575,7 @@ def lade_text(text: str, pack: Pack | None = None,
     # still null Regeln, und die Oberflaeche meldete «Gespeichert» (Issue #24,
     # 8.12.2026). Was oben steht und weder `version` noch `rules` ist, wird
     # abgewiesen, statt uebergangen.
-    erlaubt = {"version", "rules", DEUTSCH.get("rules", "rules")}
+    erlaubt = {"version", "rules", "active", DEUTSCH.get("rules", "rules")}
     fremd = sorted(str(k) for k in daten if str(k) not in erlaubt
                    and not (altlasten is not None and str(k) in altlasten))
     # Auch neben einer gueltigen Liste: ein angehaengter `patterns:`-Block
@@ -566,6 +585,11 @@ def lade_text(text: str, pack: Pack | None = None,
                       "darunter.", schluessel="regeln_form")
     if not isinstance(liste, list):
         raise Abbruch("Regeldatei: unter `rules:` steht keine Liste.",
+                      schluessel="regeln_form")
+    # `active: false` schaltet die eigenen Regeln aus, ohne sie zu loeschen
+    # (seit 2.10.0). Nur wahr oder falsch: «nein» als Text waere sonst wahr.
+    if "active" in daten and not isinstance(daten["active"], bool):
+        raise Abbruch("Regeldatei: `active` ist true oder false.",
                       schluessel="regeln_form")
     # Ein falscher Feldtyp (`words: 123`) war ein TypeError und ein 500 bei
     # jedem Maskieren und beim Oeffnen des Editors (Gegenpruefung 28.11.2026).
@@ -613,6 +637,66 @@ def lade_text(text: str, pack: Pack | None = None,
                 schluessel="regel_platzhalter_vergeben",
                 platzhalter=", ".join(sorted(kollision)))
     return regeln
+
+
+# Der Schalter der eigenen Regeln (seit 2.10.0, Feedback 10.12.2026): eine
+# Zeile `active: false` oben in der Regeldatei. In der Datei und nicht in den
+# Einstellungen, damit Oberflaeche, `/v1` und MCP denselben Stand sehen und
+# die Datei nur EINEN Verwalter hat (`PUT /api/regeln`). Die Regeln der IT
+# kennen den Schalter nicht: `Zustand.regeln` fragt ihn nur fuer die eigenen.
+_SCHALTER = re.compile(r"^active[ \t]*:.*(?:\r?\n|$)", re.M)
+
+# Was im Feld steht, solange es noch keine eigene Regeldatei gibt: zwei
+# Beispiele, ausgeschaltet. Etiketten in vier Sprachen, Schluessel englisch.
+BEISPIEL = """version: 1
+rules:
+  - id: dossier
+    name: Dossier-Nr.
+    placeholder: Dossier
+    type: label
+    labels: ["Dossier-Nr.", "Dossiernummer", "No de dossier",
+             "N. dossier", "File no."]
+    value_form: digits_grouped
+    min: 4
+    max: 14
+
+  - id: personen_nr
+    name: Personen-Nr.
+    placeholder: PersNr
+    type: label
+    labels: ["Personen-Nr.", "Personennummer", "No de personne",
+             "N. persona", "Person no."]
+    value_form: alphanumeric
+    min: 4
+    max: 12
+"""
+
+
+def ohne_schalter(text: str) -> str:
+    """Die Regeldatei ohne die Zeile `active:`, so wie das Feld sie zeigt."""
+    return _SCHALTER.sub("", text).lstrip("\n")
+
+
+def mit_schalter(text: str, an: bool) -> str:
+    """Den Schalter setzen: ausgeschaltet steht `active: false` zuoberst."""
+    rest = ohne_schalter(text)
+    return rest if an else "active: false\n" + rest
+
+
+def ist_aktiv(pfad: str | Path | None = None) -> bool:
+    """Gilt die eigene Regeldatei? Fehlt sie, gibt es nichts anzuwenden.
+
+    Eine unlesbare Datei gilt als eingeschaltet: dann meldet `lade` den
+    Fehler, statt ihn hinter einem stillen «aus» zu verstecken.
+    """
+    pfad = vorgabe() if pfad is None else Path(pfad)
+    if not pfad.is_file():
+        return False
+    try:
+        daten = yaml.safe_load(pfad.read_text(encoding="utf-8"))
+    except (UnicodeDecodeError, yaml.YAMLError):
+        return True
+    return not (isinstance(daten, dict) and daten.get("active") is False)
 
 
 def gegen_zentral(regeln: list[Regel], zentral: list[Regel]) -> None:

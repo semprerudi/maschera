@@ -12,6 +12,7 @@ flowchart TB
     F["Eigenes Fenster<br>app/fenster.py, pywebview"]
     B["Browser<br>app/oberflaeche.py"]
     W["Serverbetrieb<br>app/wsgi.py, Docker"]
+    X["Andere Programme und KI<br>/v1, MCP: app/mcp_bruecke.py"]
   end
   UI["Oberfläche<br>app/static: index.html, maschera.css,<br>app/static/js/, seiten.js"]
   API["Flask-Kern<br>app/serve.py"]
@@ -23,6 +24,7 @@ flowchart TB
     G["Zusammenführen<br>inference.merge"]
     K["Maskieren und Wörterbuch<br>masking.py"]
   end
+  Z["Datei maskiert zurück<br>core/dokumente: docx_maske, buero_maske,<br>pdf_maske, bild, ocr, schwarz"]
   P["Country Pack<br>packs/ch"]
   E["Einstellungen des Anwenders<br>Regeln, Vorlieben, Vorlagen"]
   H["Modellgewichte<br>runs/ oder Datenordner"]
@@ -30,11 +32,13 @@ flowchart TB
   B --> UI
   W --> UI
   UI -->|"nur /api/*"| API
+  X -->|"nur /v1/*"| API
   API --> D --> G
   API --> R --> G
   API --> M --> G
   API --> U --> G
   G --> K
+  API -->|"/api/dokument, mit dem Wörterbuch"| Z
   R --> P
   M --> P
   K --> P
@@ -44,7 +48,17 @@ flowchart TB
 
 Die Oberfläche erkennt nichts selbst. Sie liest, zeigt und kopiert; jede
 Erkennung läuft im Dienst. Aus dem Dienst führt kein Weg zu einem Sprachmodell:
-Der Text verlässt MASCHERA nur über die Zwischenablage des Anwenders.
+Der Text verlässt MASCHERA nur über die Zwischenablage des Anwenders, eine
+heruntergeladene Datei oder, seit 3.0.0, über `/v1` an ein Programm, das der
+Anwender selbst angebunden hat. Über MCP sieht die KI nur maskierten Text; das
+Wörterbuch bleibt in `app/mcp_bruecke.py` auf dem Gerät.
+
+**Datei zurück (seit 3.0.0).** `POST /api/dokument` bekommt die Datei noch einmal
+und das Wörterbuch, wie es in 02 steht. Gelesen und geschrieben wird im eigenen
+Leseprozess (`leser.py`): Word über `docx_maske`, Excel, PowerPoint und
+OpenDocument über `buero_maske`, PDF über `pdf_maske`, Bilder über `bild`; Text
+in Bildern liest `ocr`, die schwarze Hervorhebung oder der Block ohne Tags kommt
+aus `schwarz`. Jede fertige Datei wird nachgelesen, bevor sie hinausgeht.
 
 ## Exakte Regeln der Kette
 
@@ -60,13 +74,25 @@ Minimum über alle Token, die sie überschneiden, nicht nur die enthaltenen.
 1. Modelltreffer unter der Schwelle ihres Tags fallen weg. Ein Tag ohne Schwelle läuft
    durch.
 2. Modellspannen werden auf Wortgrenzen ausgedehnt, nie verworfen, höchstens 50 Zeichen
-   je Seite. Wortzeichen sind Buchstaben, Ziffern, `_`, `'` und `’`. Kennungen
+   je Seite. Wortzeichen sind Buchstaben, Ziffern, `_`, `'` und `’`; ein Bindestrich zwischen
+   zwei Buchstaben hält das Wort zusammen («arrière-grand-père», seit 3.0.0, T-INFERENCE-Z18),
+   ein freistehender oder Ergänzungsstrich nicht. Kennungen
    (`CASE_ID`, `PATIENT_ID`, `ZSR_RCC`, `IDDOC`, `INSURANCE_CARD`) werden zusätzlich über
    Punkt, Strich und Schrägstrich hinweg auf die ganze Nummer ausgedehnt; eine Spanne nur
    aus Satzzeichen fällt weg (seit 2.7.0). Danach `formen_pruefen`: Satzzeichen am Rand
    weg (ein Punkt nur am Anfang), Namen nach einem Titel als `FULLNAME`, Rollenkürzel als
    `JOBTITLE`, Personenkürzel nach einem Namen als `FULLNAME`; eine Art mit falscher Form
-   (`EMAIL` ohne «@») bleibt maskiert und wird `FULLNAME`, wenn sie ein Kürzel ist.
+   (`EMAIL` ohne «@») bleibt maskiert und wird `FULLNAME`, wenn sie ein Kürzel ist. Ein
+   Name, der nur ein Monat ist und nach einem Zeitwort steht («seit Juli», «depuis août»),
+   fällt weg, ebenso Hinweiswörter wie «heimatberechtigt» und «geb.» (seit 3.0.0,
+   T-INFERENCE-Z19). Danach `orte_und_vornamen`, das nur mehr maskiert: ein Ort auf
+   «und/et» verliert das Wort und das grosse Wort danach wird auch ein Ort («Zug und
+   Stans»), zwei Orte mit Ortsteilen dazwischen werden einer («Büren an der Aare»), ein
+   grosses Wort zwischen Vor- und Nachname wird ein Vorname (seit 3.0.0, T-INFERENCE-Z20).
+   Ein Bindewort («and», «et») als Firma, Funktion oder Rolle fällt auch zwischen zwei
+   Namen weg, eine Zahl vor einem Zimmerwort («3½-Zimmer») ist kein Alter (seit 3.0.0,
+   T-INFERENCE-Z21).
+   Die Wortlisten stehen in `packs/ch/nachbearbeitung.yaml`.
 3. Muster laufen, eigene Regeln kommen dazu. Bei gleicher Länge gewinnt die eigene Regel
    vor dem Packmuster (seit 2.7.0), sonst die längere Spanne.
 4. Ein Modelltreffer auf einem Stufe-1-Tag ohne gültige Prüfsumme fällt weg.
@@ -121,13 +147,17 @@ von Platzhaltern. Das ist Dekodieren, nicht Raten. Ein fett gesetzter Platzhalte
 |---|---|
 | `core/recognizers.py`, `core/detectors.py` | Stufe 1 und 2: Muster, Anker, Prüfsummen, Erkenner ohne Regex |
 | `core/inference.py` | Fenster über lange Texte, beide Modellläufer (torch, ONNX), `merge`, `filter_text` |
-| `core/dokumente/` | Dateien lesen: `gemeinsam`, `mail`, `pdf` (Wache), `leser` (eigener Prozess mit Zeitgrenze), `docx`, Einstieg `lies()` in `__init__` |
+| `core/kette.py` | die Kette, wie das Produkt sie laufen lässt: Leerzeilen straffen, Aktionen (Pack, dann eigene Regeln, dann `ohne`), `filter_text` mit den Schwellen des Packs. Dienst, `filter_document.py` und `mess_nfa.py` rufen nur sie (seit 3.0.0, Prüfung T-INFERENCE-Z15). Die Messung (`eval_documents.py`, `mess_synthetisch.py`) läuft seit 3.0.0 über `vorhersage()`: derselbe Weg mit Propagation, nur ohne Straffung, weil die Goldspannen auf den Originaltext zeigen; `--nur-merge` rechnet den alten Weg ohne Propagation |
+| `core/dokumente/` | Dateien lesen: `gemeinsam`, `mail`, `pdf` (Wache), `leser` (eigener Prozess mit Zeitgrenze), `docx`, `paket` (gehärteter Leser für Büropakete: ZIP, Grössengrenzen, keine DTD, Tiefengrenze), `xlsx`, `pptx`, `odf` (seit 3.0.0), Einstieg `lies()` in `__init__`. Dateien maskiert zurück (seit 3.0.0): `docx_maske`, `buero_maske`, `pdf_maske`, `bild`, `ocr` (Texterkennung), `schwarz` (Hervorhebung, Block ohne Tags), `xmlbaum` (Stellen im XML) |
+| `core/textform.py` | Leerzeilen straffen und Werte im Text finden (`wert_spannen`), für Kette und Dateien gleich |
+| `core/vorgaben.py`, `core/umgebung.py` | zentrale Vorgaben der IT; Schalter vor jedem fremden Import |
 | `core/mitschreiber.py` | behält die Vertrauenswerte des Modells für die Anzeige |
 | `app/serve.py` | Fassung, Zustand des Dienstes, der Durchlauf, `baue()` setzt die Teile zusammen |
 | `app/dienst_waechter.py` | vor und nach jedem Endpunkt: Wirtsname, fremde Seiten, Sicherheitskopfzeilen |
-| `app/dienst_system.py`, `dienst_maskieren.py`, `dienst_einstellungen.py` | die Endpunkte in drei Gruppen (seit 2.7.0) |
-| `app/dienst_antworten.py`, `dienst_hilfen.py` | Fehler und Absagen; Hilfen ohne Zustand |
-| `app/fenster.py` | eigenes Fenster: Start, Dienst, `main`; die Teile in `fenster_start.py` (Startseite, Berechtigungen), `fenster_tray.py` (Infobereich, Neustart), `fenster_modell.py` (Modell holen), `fenster_port.py` (seit 2.7.0) |
+| `app/dienst_system.py`, `dienst_maskieren.py`, `dienst_einstellungen.py`, `dienst_start.py` | die Endpunkte in drei Gruppen (seit 2.7.0), der gemeinsame Start |
+| `app/dienst_antworten.py`, `dienst_hilfen.py`, `antwortformen.py` | Fehler und Absagen; Hilfen ohne Zustand; Antwortformen als Typen |
+| `app/dienst_v1.py`, `v1_openapi.py`, `mcp_bruecke.py` | die Schnittstelle `/v1` für andere Programme, ihre Beschreibung, die MCP-Brücke (seit 3.0.0) |
+| `app/fenster.py` | eigenes Fenster: Start, Dienst, `main`; die Teile in `fenster_start.py` (Startseite, Berechtigungen), `fenster_tray.py` (Infobereich, Neustart), `fenster_modell.py` (Modell holen), `fenster_port.py`, `fenster_bruecke.py` (pywebview ohne `new Function`) (seit 2.7.0) |
 | `core/masking.py` | Überlappungen, Propagation, Platzhalter, Wörterbuch, `restore` |
 | `core/user_rules.py` | Eigene Regeln des Anwenders |
 | `core/vorlieben.py`, `core/vorlagen.py`, `core/einstellungen.py` | Die drei übrigen Einstellungsdateien |

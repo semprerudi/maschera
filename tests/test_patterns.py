@@ -122,6 +122,13 @@ NEGATIVE = [
     ("Er wohnt in Bern BE", "PLACE_OF_ORIGIN", "Wohnort ist kein Heimatort"),
     ("Die Muster Treuhand AG hat geantwortet", "PLACE_OF_ORIGIN",
      "Firma auf AG ist kein Heimatort — 'AG' ist auch ein Kantonskuerzel"),
+    # Seit 2.10.0: ein Kantonskuerzel am Zeilenende und eine Nummer auf der
+    # naechsten Zeile sind keine Autonummer. Vorher riss «Sulz AG» ueber
+    # der Telefonnummer in CITY «Sulz» und PLATE «AG\n051 526».
+    ("Bundesamt für Migration, Sulz AG\n051 526 28 13", "PLATE",
+     "Kantonskuerzel am Zeilenende, Telefon darunter"),
+    ("Muster Treuhand AG\n4500 Solothurn", "PLATE",
+     "Firma auf AG am Zeilenende, PLZ darunter"),
 ]
 
 # --- 2b. Das Behoerdenmuster darf nicht ueber den Namen hinausfressen -------
@@ -384,6 +391,7 @@ for text, tag in [
     ("Diners 3056 930902 5904", "CREDITCARD"),
     ("756-9217-0769-85", "AHVN13"),
     ("Kontrollschild ZH 123 456", "PLATE"),
+    ("Bürgerort: Wangen an der Aare BE", "PLACE_OF_ORIGIN"),
     ("1024 Écublens", "ZIPCODE"),
 ]:
     r = filter_text(text, _P13, None)

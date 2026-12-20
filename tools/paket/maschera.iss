@@ -45,6 +45,13 @@ WizardStyle=modern
 ; englische Oberflaeche mit Region Schweiz waehlte sonst Italienisch.
 ; Gemessen an einem Probe-Installer: mit `locale` kommt Deutsch.
 LanguageDetectionMethod=locale
+; Signiert nur im Release (seit 3.0.0, S10): `windows_bauen.py --signieren`
+; setzt `Signieren` und uebergibt das Werkzeug `maschera` (signtool mit dem
+; Certum-Zertifikat). Inno signiert damit Installer UND Deinstallierer.
+#ifdef Signieren
+SignTool=maschera
+SignedUninstaller=yes
+#endif
 
 [Languages]
 Name: "de"; MessagesFile: "compiler:Languages\German.isl"
@@ -56,8 +63,10 @@ Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "{#Quelle}\*"; DestDir: "{app}"; Excludes: "\_internal\maschera\runs\*"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "{#Quelle}\_internal\maschera\runs\*"; DestDir: "{app}\_internal\maschera\runs"; Flags: ignoreversion recursesubdirs createallsubdirs nocompression
+; Das Modell ungepackt (nocompression): ONNX laesst sich kaum verdichten. Seit 3.0.0
+; liegt es unter onnx\, wo windows_bauen.py es ablegt (vorher runs\, Probelauf 3.0.0).
+Source: "{#Quelle}\*"; DestDir: "{app}"; Excludes: "\_internal\maschera\onnx\*"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#Quelle}\_internal\maschera\onnx\*"; DestDir: "{app}\_internal\maschera\onnx"; Flags: ignoreversion recursesubdirs createallsubdirs nocompression
 ; Die Lizenztexte — das gebaute Paket steht unter AGPL-3.0.
 Source: "..\..\LICENSE"; DestDir: "{app}\lizenzen"; Flags: ignoreversion
 Source: "..\..\LICENSE-AGPL-3.0.txt"; DestDir: "{app}\lizenzen"; Flags: ignoreversion

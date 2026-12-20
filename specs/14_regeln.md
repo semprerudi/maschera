@@ -56,7 +56,9 @@ haben dasselbe Muster?*
 - Jede Bedienung bekommt ein Zeichen.
 - Keine Gedankenstriche in Texten für Menschen. Eine Erklärung sagt zuerst, was
   man tun kann.
-- Anrede in der Sie-Form (fr `vous`, it `Lei`). `tests/test_api.py` Punkt 21c weist
+- Anrede in der Sie-Form (fr `vous`). Italienisch weder `tu` noch `Lei`:
+  Aufforderungen in der Grundform («Incollare il testo»), sonst unpersönlich
+  (seit 18.12.2026). `tests/test_api.py` Punkt 21c weist
   jede Du-Form in den Texten der Oberfläche und des Startfensters zurück; der Beispielbrief
   ist ein Dokument und ausgenommen.
 - Die Kennung im Namen heisst **CH**, im Schriftzug MAS·CH·ERA.

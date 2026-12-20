@@ -6,8 +6,47 @@
 # am Ende ist Absicht: `runs/`, `packs/` und `core/` liegen dort. Was NICHT
 # mitfaehrt, steht in `.dockerignore` — eine Sperre, keine Aufraeumhilfe.
 #
-# MIT torch: im Paket laeuft derselbe Laeufer, mit dem gemessen wird.
-# Begruendung in `tools/paket/requirements-paket.txt`.
+# OHNE torch seit 2.10.0 (S12): das Modell rechnet als ONNX FP32 mit
+# onnxruntime. Exportiert wird in einer eigenen Stufe `onnx` mit torch, samt
+# strengem Vergleich; ins Abbild kommt nur das Ergebnis. Messung und
+# Begruendung im Kopf von `tools/paket/requirements-paket.txt`.
+
+# Fest auf den Digest (seit 2.6.0, Gesamtanalyse G15), wie unten.
+FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS onnx
+
+# Dieselben Schritte wie `tools/paket/onnx_bauen.fish` und der Job
+# `onnx-export` in pakete.yml: torch EINZELN vom CPU-Index, ohne
+# Abhaengigkeiten, als Datei mitgegeben (ein Zusatzindex galte fuer jedes
+# Paket: Dependency Confusion); alles andere aus `sperre/linux-onnx.txt`.
+# ⚠️ Danach wird NACHGESEHEN, dass es die CPU-Fassung ist.
+COPY tools/paket/sperre/linux-torch.txt /bau/torch.txt
+COPY tools/paket/sperre/linux-onnx.txt /bau/onnx.txt
+COPY tools/paket/sperre/pdf.txt /bau/pdf.txt
+RUN python -m venv /opt/export \
+ && /opt/export/bin/pip download --no-cache-dir --no-deps --require-hashes \
+      --index-url https://download.pytorch.org/whl/cpu -r /bau/torch.txt -d /bau/torch \
+ && /opt/export/bin/pip install --no-cache-dir --no-deps --no-index /bau/torch/torch-*.whl \
+ && /opt/export/bin/pip install --no-cache-dir --require-hashes --no-deps -r /bau/onnx.txt \
+ && /opt/export/bin/pip install --no-cache-dir --require-hashes --no-deps -r /bau/pdf.txt \
+ && /opt/export/bin/python -c "import torch, sys; v = torch.__version__; \
+print('torch', v); sys.exit(0 if '+cpu' in v else 1)"
+WORKDIR /export
+COPY runs/ch-v71f/ runs/ch-v71f/
+COPY packs/ packs/
+COPY core/ core/
+COPY tools/build_release.py tools/onnx_vergleich.py tools/evaluate_model.py tools/
+# Gewichte gegen das Manifest, Export samt Pruefsummen (ohne sie startet
+# `app/serve.py` nicht), dann streng gegen torch: kippt eine Wahrscheinlichkeit
+# an einer Schwelle, bricht der Bau ab.
+ENV HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1 \
+    ORT_DISABLE_TELEMETRY=1 PYTHONDONTWRITEBYTECODE=1
+RUN /opt/export/bin/python -c "import sys; from pathlib import Path; \
+from core import modell; s = modell.pruefe(Path('runs/ch-v71f'), modell.manifest('ch')); \
+print(s or 'Gewichte wie im Manifest'); sys.exit(1 if s else 0)" \
+ && /opt/export/bin/python tools/build_release.py --checkpoint runs/ch-v71f \
+      --out /onnx/ch-v71f --no-trim --no-quantize \
+ && /opt/export/bin/python tools/onnx_vergleich.py --torch runs/ch-v71f \
+      --onnx /onnx/ch-v71f --streng
 
 # Fest auf den Digest (seit 2.6.0, Gesamtanalyse G15): derselbe Tag kann
 # morgen ein anderes Abbild sein. Dependabot (`docker` in dependabot.yml)
@@ -21,41 +60,25 @@ FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9
 # jedes Rad mit sha256, `--require-hashes --no-deps`. Erzeugt von
 # `tools/paket/sperren.fish`.
 COPY tools/paket/sperre/linux-paket.txt /bau/sperre.txt
-COPY tools/paket/sperre/linux-torch.txt /bau/torch.txt
-# PyMuPDF ohne Abhaengigkeiten, sonst kaeme onnxruntime mit (EN-033).
+# PyMuPDF ohne Abhaengigkeiten, sonst kaemen pymupdf-layout und pymupdf4llm
+# mit (EN-033).
 COPY tools/paket/sperre/pdf.txt /bau/pdf.txt
 # Was die Laufzeit nie laedt, kommt nach dem Einrichten weg (G22).
 COPY tools/paket/ballast.txt /bau/ballast.txt
 # Die Lizenzen der Bibliotheken, nach dem Ballast erzeugt (seit 2.8.0, Ge26).
 COPY tools/paket/drittlizenzen.py /bau/drittlizenzen.py
 #
-# torch kommt EINZELN vom CPU-Index, ohne Abhaengigkeiten, und wird als
-# Datei mitgegeben; alles andere nur von PyPI. Ein Zusatzindex haette fuer
-# jedes Paket gegolten (Dependency Confusion, Kopf von
-# `requirements-paket.txt`).
-#
-# `kernels` geht wieder hinaus: transformers 5.26 verlangt es, MASCHERA
-# laedt aber mit `use_kernels=False` und `USE_HUB_KERNELS=NO`, und mit dem
-# Paket wollte transformers bei jedem Laden Rechenkerne vom Hub holen
-# (UEBERGABE 12.87). Dieselbe Liste wie `AUSSCHLIESSEN` in windows_bauen.py.
-# Seit 2.8.0 steht es nicht in der Sperrliste und kommt gar nicht erst
-# hinein; die Zeile unten bleibt als Rueckhalt.
-#
-# ⚠️⚠️ Die letzte Zeile SIEHT TROTZDEM NACH, ob es die CPU-Fassung ist.
-# CUDA-Bibliotheken in einem Abbild ohne GPU fielen nicht auf, weil der
-# Dienst damit laeuft. Eine Zusage im Kommentar ist keine Pruefung.
+# Seit 2.10.0 ohne torch und ohne transformers; die letzte Pruefung sieht
+# nach, dass keines von beiden hineingeraten ist und onnxruntime laedt.
 #
 # pip wird nicht mehr aufgefrischt: das waere das einzige Paket ohne
 # Pruefsumme. Das pip aus dem Abbild genuegt und geht am Ende hinaus.
 RUN python -m venv /opt/venv \
- && /opt/venv/bin/pip download --no-cache-dir --no-deps --require-hashes \
-      --index-url https://download.pytorch.org/whl/cpu -r /bau/torch.txt -d /bau/torch \
- && /opt/venv/bin/pip install --no-cache-dir --no-deps --no-index /bau/torch/torch-*.whl \
  && /opt/venv/bin/pip install --no-cache-dir --require-hashes --no-deps -r /bau/sperre.txt \
  && /opt/venv/bin/pip install --no-cache-dir --require-hashes --no-deps -r /bau/pdf.txt \
- && /opt/venv/bin/python -c "import torch, sys; v = torch.__version__; \
-print('torch', v); sys.exit(0 if '+cpu' in v else 1)" \
- && /opt/venv/bin/python -m pip uninstall -y kernels \
+ && /opt/venv/bin/python -c "import importlib.util as u, sys, onnxruntime; \
+fremd = [m for m in ('torch', 'transformers') if u.find_spec(m)]; \
+print('onnxruntime', onnxruntime.__version__, 'fremd:', fremd); sys.exit(1 if fremd else 0)" \
  && /opt/venv/bin/python -m pip uninstall -y pip \
  && cd /opt/venv/lib/python3.13/site-packages \
  && grep -v -e '^#' -e '^$' /bau/ballast.txt | xargs rm -rf \
@@ -115,8 +138,8 @@ USER maschera
 WORKDIR /maschera
 
 # Reihenfolge nach Aenderungshaeufigkeit: das Modell zuerst, damit eine
-# Codeaenderung nicht 329 MB neu schichtet.
-COPY --chown=maschera:maschera runs/ch-v71f/ runs/ch-v71f/
+# Codeaenderung es nicht neu schichtet. Als ONNX aus der Stufe `onnx`.
+COPY --from=onnx --chown=maschera:maschera /onnx/ch-v71f/ onnx/ch-v71f/
 COPY --chown=maschera:maschera packs/ packs/
 COPY --chown=maschera:maschera core/ core/
 # Aus `tools/` nichts: seit 2.7.0 liegen Dokumentleser, Mitschreiber und
@@ -146,7 +169,12 @@ ENV HOME=/home/maschera
 #
 # Docker uebernimmt Inhalt UND Eigentuemer aus dem Abbild, wenn es ein
 # neues benanntes Volumen anlegt — aber nur, wenn dort etwas steht.
-RUN mkdir -p /home/maschera/.config/maschera
+#
+# Das Meldefach (seit 3.0.0-test.24) aus demselben Grund im Abbild: nur die
+# Teststufe haengt dort ein Volumen ein (`compose.meldungen.yaml`), und es
+# soll `maschera` gehoeren. Ohne Volumen bleibt der Ordner leer und
+# unbenutzt; der Endpunkt antwortet ohnehin nur mit `MASCHERA_MELDUNGEN`.
+RUN mkdir -p /home/maschera/.config/maschera /home/maschera/meldungen
 VOLUME ["/home/maschera/.config/maschera"]
 
 EXPOSE 4141
@@ -179,7 +207,7 @@ headers={k: 'healthcheck'} if k else {}), timeout=4)" || exit 1
 #
 # `--timeout 300`: ein grosses PDF braucht auf wenigen CPU-Kernen Minuten.
 # Die Vorgabe von 30 s wuerde den Arbeiter mitten im Dokument abschiessen.
-ENV MASCHERA_MODELL=runs/ch-v71f
+ENV MASCHERA_ONNX=onnx/ch-v71f
 # Keine Telemetrie von onnxruntime (Befund 26.10.2026, siehe app/serve.py).
 ENV ORT_DISABLE_TELEMETRY=1
 # «Systeminfo» im Menue nennt die Paketart (seit 2.6.0).

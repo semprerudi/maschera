@@ -393,6 +393,19 @@ if len(failures) == _n11:
     print("   OK   (xy|xyxy)+! abgelehnt, Abbruch nach der Zeitgrenze, gewoehnliche Regel trifft")
 
 print()
+print("\n12. Beispiel und Anleitung in der Oberflaeche (seit 2.10.0)")
+# Das Beispiel im Regelfeld muss die Pruefung bestehen, und die Anleitung
+# nennt jede Wertform in allen vier Sprachen: kommt eine dazu, faellt es hier
+# auf und nicht erst einer Anwenderin.
+_bsp = user_rules.lade_text(user_rules.BEISPIEL, pack)
+check([r.id for r in _bsp] == ["dossier", "personen_nr"], f"Beispiel: {[r.id for r in _bsp]}")
+_txt = (Path(__file__).resolve().parent.parent / "app/static/js/texte.js").read_text(encoding="utf-8")
+_felder = [z for z in _txt.splitlines() if z.strip().startswith("regelnFelder:")]
+check(len(_felder) == 4, f"Anleitung in {len(_felder)} statt 4 Sprachen")
+for _z in _felder:
+    for _form in user_rules.WERTFORMEN:
+        check(f'["{_form}",' in _z, f"Anleitung ohne Wertform {_form}")
+
 if failures:
     print(f"FEHLGESCHLAGEN — {len(failures)}:")
     for f in failures:

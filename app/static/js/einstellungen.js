@@ -10,6 +10,52 @@
  * Einstellungen
  * ==================================================================== */
 
+/* Die Beschriftungen von Klartext und Regeln, bei jedem Sprachwechsel aus
+ * `zeichneBeschriftung`. Seit 2.10.0 hier und nicht mehr in `kontext.js`:
+ * dort waere die Datei mit dem Titel der Regeln der IT ueber die Grenze der
+ * Wache gegen den Monolithen gewachsen (test_oberflaeche 64).
+ */
+function beschrifteRegeln(s) {
+  $("einst-klartext-titel").textContent = s.klartextT;
+  $("einst-klartext-hilfe").textContent = s.klartextH;
+  $("einst-regeln-titel").textContent = s.regelnT;
+  $("einst-regeln-hilfe").textContent = s.regelnH;
+  $("regeln-wort").textContent = s.regelnWort;
+  $("regeln-anleitung-titel").textContent = s.regelnAnleitung;
+  const liste = $("regeln-anleitung-liste");
+  liste.replaceChildren();
+  // Ein drittes Feld markiert eine Unterzeile (die Formen von value_form).
+  for (const [feld, text, unter] of s.regelnFelder) {
+    const dt = document.createElement("dt");
+    if (unter) dt.className = "unter";
+    dt.textContent = feld;
+    const dd = document.createElement("dd");
+    dd.textContent = text;
+    liste.append(dt, dd);
+  }
+  $("einst-regeln-zentral-titel").textContent = s.regelnZentral;
+  $("regeln-speichern-text").textContent = s.regelnSpeichern;
+}
+
+/* Die Regeln der IT ueber den eigenen (seit 2.10.0, D9-D8).
+ *
+ * Bis dahin erfuhr ein Benutzer von ihnen erst durch eine Absage beim
+ * Speichern (`regeln_kennung_zentral`), und mit abgeschalteten eigenen Regeln
+ * wirkten Regeln weiter, die er nirgends sah. Bezeichnung und Platzhalter
+ * kommen vom Server, deshalb nur `textContent`.
+ */
+function zeichneRegelnZentral(liste) {
+  const regeln = Array.isArray(liste) ? liste : [];
+  const ul = $("einst-regeln-zentral-liste");
+  ul.replaceChildren();
+  regeln.forEach((r) => {
+    const li = document.createElement("li");
+    li.textContent = (r.bezeichnung || r.id || "") + " · [" + (r.platzhalter || "") + "]";
+    ul.appendChild(li);
+  });
+  $("einst-regeln-zentral").hidden = regeln.length === 0;
+}
+
 function zeichneDienstliste() {
   const ziel = $("einst-dienste");
   ziel.replaceChildren();
@@ -308,6 +354,16 @@ function dialogVonOben(huelle, rumpf) {
   rumpf.scrollTop = 0;
 }
 
+/* Eigene Regeln ein und aus (seit 2.10.0, Feedback 10.12.2026). Aus heisst:
+ * der Text bleibt stehen, ist aber nicht bearbeitbar, und nichts davon
+ * wird angewendet. Ohne eigene Datei stehen dort zwei Beispiele. */
+function regelnSchalterZeigen(an) {
+  z.regelnAn = an;
+  $("schalter-regeln").setAttribute("aria-checked", String(an));
+  $("einst-regeln").disabled = !an;
+  $("knopf-regeln-speichern").disabled = !an;
+}
+
 async function einstellungenOeffnen() {
   z.einstMeldung = "";
   dialogVonOben($("einst"), $("einst-rumpf"));
@@ -333,15 +389,20 @@ async function einstellungenOeffnen() {
   } catch (e) { z.klartext = []; }
   try {
     const r = await holeRegeln();
+    zeichneRegelnZentral(r.zentral);
     z.regelnYaml = r.yaml || "";
     $("einst-regeln").value = z.regelnYaml;
+    regelnSchalterZeigen(r.an === true);
     if (r.fehler) {
       const b = $("einst-regeln-befund");
       b.className = "einst-befund schlecht";
       b.textContent = meldungText(r.fehler, r.fehler_schluessel,
                                   r.fehler_werte);
     }
-  } catch (e) { /* Regeln fehlen: leeres Feld ist die richtige Anzeige */ }
+  } catch (e) {
+    /* Regeln fehlen: leeres Feld ist die richtige Anzeige */
+    zeichneRegelnZentral([]);
+  }
   zeichneTagwolke();
   zeichneDienstliste();
   $("einst-suche").value = "";
@@ -543,7 +604,13 @@ async function ladeEinstellungen() {
     // Vorgabe — eine kaputte Einstellungsdatei darf die Bedienung nicht
     // in einer Sprache festsetzen, die es nicht gibt.
     if (typeof d.tray === "boolean") z.tray = d.tray;
+    if (typeof d.schnittstelle_an === "boolean") {
+      z.schnittstelleAn = d.schnittstelle_an;
+    }
     if (Array.isArray(d.marken)) z.marken = d.marken.slice();
+    if (typeof d.dokument_tags === "boolean" && imEigenenFenster()) {
+      z.dokumentTags = d.dokument_tags;
+    }
     if (THEMEN.includes(d.thema)) {
       z.thema = d.thema;
       themaAnwenden();
@@ -643,6 +710,7 @@ async function sichereEinstellungen() {
     fenstermodus: z.fenstermodus,
     thema: z.thema,
     marken: z.marken,
+    dokument_tags: z.dokumentTags,
     // Eine GANZ leere Zeile («Hinzufuegen» geklickt, nichts getippt) faellt
     // still weg (Issue #11). Eine halb ausgefuellte geht mit und wird vom
     // Server abgewiesen — dort fehlt etwas, das gemeint war.
@@ -863,19 +931,84 @@ function vorlagenMenuSetzen() {
   menu.style.maxWidth = "";
   // Nie breiter als das Fenster: eng gilt `width: 100%`, und bei
   // `position: fixed` ist das die ganze Fensterbreite, rechts abgeschnitten.
-  const breite = Math.min(window.innerWidth - 16,
-                          Math.max(k.width, menu.getBoundingClientRect().width));
+  let breite = Math.min(window.innerWidth - 16,
+                        Math.max(k.width, menu.getBoundingClientRect().width));
+  // Symmetrisch zur Karte (seit 3.0.0-test.59, Meldung 19.12.2026): steht
+  // das Menue links vor der Karte, endet es rechts gleich weit dahinter.
+  // Vorher lief es bis an den Fensterrand.
+  const karte = knopf.closest(".bereich");
+  let festLinks = null;
+  if (karte) {
+    const kr = karte.getBoundingClientRect();
+    const l0 = Math.max(8, Math.min(k.right - breite, window.innerWidth - breite - 8));
+    if (kr.width > 0 && l0 < kr.left) {
+      breite = Math.min(breite, kr.width + 2 * (kr.left - l0));
+      festLinks = l0;
+    }
+  }
   menu.style.width = breite + "px";
   // Eng setzt das CSS `min-width: 100%`, und das schlaegt `width`: beide
   // Grenzen mit, sonst bliebe es so breit wie das Fenster.
   menu.style.minWidth = breite + "px";
   menu.style.maxWidth = breite + "px";
   const hoehe = menu.getBoundingClientRect().height;
-  const links = Math.max(8, Math.min(k.right - breite, window.innerWidth - breite - 8));
+  const links = festLinks ?? Math.max(8, Math.min(k.right - breite, window.innerWidth - breite - 8));
   let oben = k.bottom + 4;
   if (oben + hoehe > window.innerHeight - 8 && k.top - 4 - hoehe >= 8) {
     oben = k.top - 4 - hoehe;
   }
   menu.style.left = links + "px";
   menu.style.top = oben + "px";
+}
+
+/* -- Schnittstelle fuer andere Programme (seit 2.10.0, S11) ---------------
+ *
+ * Einschalten und «Neuer Schluessel» holen einen Schluessel vom Dienst. Er
+ * steht danach EINMAL im Dialog, zum Kopieren, und sonst nirgends: nicht in
+ * `z`, nicht im Speicher des Browsers. Der Dienst kennt nur seinen
+ * Fingerabdruck. Wer ihn verliert, holt einen neuen; der alte gilt dann
+ * nicht mehr.
+ */
+function beschrifteSchnittstelle(s) {
+  $("einst-schnittstelle-titel").textContent = s.schnittstelleT;
+  $("einst-schnittstelle-hilfe").textContent = s.schnittstelleH;
+  $("schnittstelle-wort").textContent = s.schnittstelleWort;
+  $("schluessel-kopieren-text").textContent = s.schluesselKopieren;
+  $("schluessel-neu-text").textContent = s.schluesselNeu;
+  $("schnittstelle-einmal").textContent = s.schluesselEinmal;
+}
+
+function schluesselZeigen(schluessel) {
+  $("schnittstelle-schluessel").textContent = schluessel || "";
+  $("schnittstelle-schluesselzeile").hidden = !schluessel;
+  $("schnittstelle-einmal").hidden = !schluessel;
+}
+
+async function schnittstelleSetzen(an) {
+  const befund = $("schnittstelle-befund");
+  befund.className = "einst-befund";
+  befund.textContent = "";
+  try {
+    const a = await fetch("/api/schnittstelle", { method: an ? "POST" : "DELETE" });
+    const d = await a.json().catch(() => ({}));
+    if (!a.ok) throw serverFehler(d, a.status);
+    z.schnittstelleAn = d.schnittstelle_an === true;
+    schluesselZeigen(an ? d.schluessel : "");
+  } catch (e) {
+    befund.className = "einst-befund schlecht";
+    befund.textContent = fehlerText(e);
+  }
+  zeichne();
+}
+
+async function schluesselKopieren() {
+  const befund = $("schnittstelle-befund");
+  try {
+    await navigator.clipboard.writeText($("schnittstelle-schluessel").textContent);
+    befund.className = "einst-befund gut";
+    befund.textContent = t().schluesselKopiert;
+  } catch (e) {
+    befund.className = "einst-befund schlecht";
+    befund.textContent = t().schluesselNichtKopiert;
+  }
 }

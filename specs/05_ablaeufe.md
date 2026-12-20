@@ -3,7 +3,8 @@
 ## Arbeitsweg des Anwenders
 
 Die fünf Schritte sind zugleich die Tab-Reihenfolge der Oberfläche
-([10 Oberfläche](10_oberflaeche.md)).
+([10 Oberfläche](10_oberflaeche.md)). Seit 3.0.0 stehen sie in zwei Ansichten:
+«Maskieren» (01, 02) und «Mit KI weiterarbeiten» (03 bis 05). Oft endet der Weg nach 02.
 
 ```mermaid
 flowchart LR

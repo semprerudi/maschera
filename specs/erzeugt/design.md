@@ -6,11 +6,28 @@ Quelle: `app/static/maschera.css`. Die Bedeutung steht in [11_design.md](../11_d
 
 ## Tokens
 
-111 Tokens, 79 davon im dunklen Thema anders.
+131 Tokens, 81 davon im dunklen Thema anders.
 
 | Token | Hell | Dunkel |
 |---|---|---|
 | `--skala` | `1` | `1` |
+| `--abstand-05` | `0.125rem` | `0.125rem` |
+| `--abstand-1` | `0.25rem` | `0.25rem` |
+| `--abstand-15` | `0.375rem` | `0.375rem` |
+| `--abstand-2` | `0.5rem` | `0.5rem` |
+| `--abstand-3` | `0.75rem` | `0.75rem` |
+| `--abstand-4` | `1rem` | `1rem` |
+| `--abstand-5` | `1.25rem` | `1.25rem` |
+| `--abstand-6` | `1.5rem` | `1.5rem` |
+| `--abstand-8` | `2rem` | `2rem` |
+| `--abstand-9` | `2.25rem` | `2.25rem` |
+| `--abstand-12` | `3rem` | `3rem` |
+| `--rand` | `var(--abstand-4)` | `var(--abstand-4)` |
+| `--spalt` | `var(--abstand-4)` | `var(--abstand-4)` |
+| `--knopf-spalt` | `var(--abstand-2)` | `var(--abstand-2)` |
+| `--karten-abstand` | `var(--abstand-9)` | `var(--abstand-9)` |
+| `--knopf-hoehe` | `1.9375rem` | `1.9375rem` |
+| `--knopf-innen` | `var(--abstand-4)` | `var(--abstand-4)` |
 | `--textgroesse` | `0.84rem` | `0.84rem` |
 | `--textschrift` | `var(--font-body)` | `var(--font-body)` |
 | `--ui-schrift` | `var(--font-body)` | `var(--font-body)` |
@@ -44,9 +61,9 @@ Quelle: `app/static/maschera.css`. Die Bedeutung steht in [11_design.md](../11_d
 | `--space-2` | `0.425rem` | `0.425rem` |
 | `--space-3` | `0.6375rem` | `0.6375rem` |
 | `--space-4` | `0.85rem` | `0.85rem` |
-| `--radius-md` | `4px` | `4px` |
-| `--radius-karte` | `12px` | `12px` |
-| `--radius-feld` | `8px` | `8px` |
+| `--radius-md` | `6px` | `6px` |
+| `--radius-karte` | `6px` | `6px` |
+| `--radius-feld` | `6px` | `6px` |
 | `--radius-pille` | `6px` | `6px` |
 | `--radius-lg` | `7px` | `7px` |
 | `--shadow-sm` | `0 1px 2px color-mix(in srgb, #2b2b2d 14%, transparent)` | `0 1px 2px color-mix(in srgb, #000000 45%, transparent)` |
@@ -70,21 +87,21 @@ Quelle: `app/static/maschera.css`. Die Bedeutung steht in [11_design.md](../11_d
 | `--lupe` | `url("lupe.svg")` | `url("lupe.svg")` |
 | `--bx-schrift` | `oklch(0.48 0.13 45)` | `oklch(0.48 0.13 45)` |
 | `--bx-flaeche` | `oklch(0.5 0.14 42)` | `oklch(0.5 0.14 42)` |
-| `--bx-kante-stark` | `oklch(0.55 0.13 45)` | `oklch(0.55 0.13 45)` |
+| `--bx-kante-stark` | `var(--color-neutral-400)` | `var(--color-neutral-400)` |
 | `--bx-dunkel` | `oklch(0.44 0.13 42)` | `oklch(0.62 0.13 38)` |
-| `--bx-tief` | `oklch(0.44 0.14 42)` | `oklch(0.76 0.13 38)` |
-| `--bx-dunkel2` | `oklch(0.44 0.13 42)` | `oklch(0.62 0.13 38)` |
+| `--bx-tief` | `var(--color-neutral-400); --bx-dunkel: var(--color-neutral-400)` | `oklch(0.76 0.13 38)` |
+| `--bx-dunkel2` | `var(--color-neutral-700); --bx-aus-kante: var(--color-neutral-300)` | `oklch(0.62 0.13 38)` |
 | `--bx-matt` | `oklch(0.58 0.09 38)` | `oklch(0.68 0.08 38)` |
-| `--bx-matt2` | `oklch(0.64 0.07 38)` | `oklch(0.6 0.07 38)` |
+| `--bx-matt2` | `var(--color-neutral-500); --bx-matt3: var(--color-neutral-500)` | `oklch(0.6 0.07 38)` |
 | `--bx-matt3` | `oklch(0.7 0.07 38)` | `oklch(0.55 0.06 38)` |
-| `--bx-aus` | `oklch(0.74 0.05 38)` | `oklch(0.5 0.05 38)` |
-| `--bx-kante` | `oklch(0.8 0.07 38)` | `oklch(0.52 0.08 38)` |
-| `--bx-kante-hell` | `oklch(0.84 0.05 38)` | `oklch(0.45 0.06 38)` |
+| `--bx-aus` | `var(--color-neutral-500); --bx-schrift: var(--color-text)` | `oklch(0.5 0.05 38)` |
+| `--bx-kante` | `var(--color-neutral-400); --bx-kante2: var(--color-neutral-300)` | `oklch(0.52 0.08 38)` |
+| `--bx-kante-hell` | `var(--color-neutral-300); --bx-grund: var(--color-neutral-100)` | `oklch(0.45 0.06 38)` |
 | `--bx-kante2` | `oklch(0.88 0.038 38)` | `oklch(0.36 0.05 38)` |
 | `--bx-grund` | `oklch(0.962 0.026 38)` | `oklch(0.235 0.036 38)` |
-| `--bx-grund4` | `oklch(0.982 0.012 38)` | `oklch(0.21 0.02 38)` |
+| `--bx-grund4` | `var(--papier); --bx-grund5: var(--color-neutral-100)` | `oklch(0.21 0.02 38)` |
 | `--bx-grund5` | `oklch(0.965 0.024 38)` | `oklch(0.24 0.032 38)` |
-| `--bx-hover` | `oklch(0.93 0.045 38)` | `oklch(0.33 0.06 38)` |
+| `--bx-hover` | `var(--color-neutral-200); --bx-matt: var(--color-neutral-500)` | `oklch(0.33 0.06 38)` |
 | `--bx-aus-schrift` | `oklch(0.66 0.038 38)` | `oklch(0.66 0.038 38)` |
 | `--bx-aus-flaeche` | `oklch(0.9 0.026 38)` | `oklch(0.3 0.026 38)` |
 | `--bx-aus-kante` | `oklch(0.86 0.038 38)` | `oklch(0.36 0.038 38)` |
@@ -99,6 +116,8 @@ Quelle: `app/static/maschera.css`. Die Bedeutung steht in [11_design.md](../11_d
 | `--auf-farbe` | `#fff` | `#f4f2ee` |
 | `--auf-hinaus` | `#fff` | `oklch(0.2 0.02 50)` |
 | `--auf-haupt` | `#fff` | `oklch(0.2 0.006 85)` |
+| `--datei-balken` | `#000` | `#000` |
+| `--datei-schrift` | `#fff` | `#fff` |
 | `--ph-gruppe-person-fl` | `oklch(0.95 0.035 300);  --ph-gruppe-person-ra: oklch(0.95 0.035 300);  --ph-gruppe-person-sc: oklch(0.42 0.12 300)` | `oklch(0.33 0.06 300);  --ph-gruppe-person-ra: oklch(0.33 0.06 300);  --ph-gruppe-person-sc: oklch(0.85 0.1 300)` |
 | `--ph-gruppe-origin-fl` | `oklch(0.95 0.035 340);  --ph-gruppe-origin-ra: oklch(0.95 0.035 340);  --ph-gruppe-origin-sc: oklch(0.42 0.12 340)` | `oklch(0.33 0.06 340);  --ph-gruppe-origin-ra: oklch(0.33 0.06 340);  --ph-gruppe-origin-sc: oklch(0.85 0.1 340)` |
 | `--ph-gruppe-address-fl` | `oklch(0.95 0.035 195);  --ph-gruppe-address-ra: oklch(0.95 0.035 195);  --ph-gruppe-address-sc: oklch(0.42 0.12 195)` | `oklch(0.33 0.06 195);  --ph-gruppe-address-ra: oklch(0.33 0.06 195);  --ph-gruppe-address-sc: oklch(0.85 0.1 195)` |
@@ -121,11 +140,13 @@ Quelle: `app/static/maschera.css`. Die Bedeutung steht in [11_design.md](../11_d
 | `--ph-rest-2-fl` | `oklch(0.95 0.035 0);  --ph-rest-2-ra: oklch(0.95 0.035 0);  --ph-rest-2-sc: oklch(0.42 0.12 0)` | `oklch(0.33 0.06 0);  --ph-rest-2-ra: oklch(0.33 0.06 0);  --ph-rest-2-sc: oklch(0.85 0.1 0)` |
 | `--ph-rest-3-fl` | `oklch(0.95 0.035 140);  --ph-rest-3-ra: oklch(0.95 0.035 140);  --ph-rest-3-sc: oklch(0.42 0.12 140)` | `oklch(0.33 0.06 140);  --ph-rest-3-ra: oklch(0.33 0.06 140);  --ph-rest-3-sc: oklch(0.85 0.1 140)` |
 | `--ph-rest-4-fl` | `oklch(0.95 0.035 60);  --ph-rest-4-ra: oklch(0.95 0.035 60);  --ph-rest-4-sc: oklch(0.42 0.12 60)` | `oklch(0.33 0.06 60);  --ph-rest-4-ra: oklch(0.33 0.06 60);  --ph-rest-4-sc: oklch(0.85 0.1 60)` |
+| `--rot-grund` | `var(--bx-grund); --rot-kante-hell: var(--bx-kante-hell)` | `var(--bx-grund); --rot-kante-hell: var(--bx-kante-hell)` |
 
 ## Abfragen
 
 - `@container teilkopf (max-width: 26rem)`
 - `@media (max-width: 81.24em), (max-height: 44em)`
+- `@media (max-height: 30em)`
 - `@media (max-width: 81.24em), (max-height: 44em)`
 - `@media (prefers-color-scheme: dark)`
 - `@container einstfuss (max-width: 18rem)`
@@ -134,7 +155,10 @@ Quelle: `app/static/maschera.css`. Die Bedeutung steht in [11_design.md](../11_d
 - `@media (max-width: 30em)`
 - `@media (max-width: 33em)`
 - `@media (max-width: 39.99em)`
-- `@media (max-width: 81.24em), (max-height: 44em)`
+- `@media (min-width: 81.25em) and (min-height: 44.01em)`
+- `@media (max-width: 25em)`
+- `@media (max-width: 30em)`
+- `@media (max-width: 24em)`
 - `@container feld (max-width: 24rem)`
 - `@container fuss (max-width: 22rem)`
 - `@container fuss (max-width: 9rem)`
@@ -147,5 +171,6 @@ Quelle: `app/static/maschera.css`. Die Bedeutung steht in [11_design.md](../11_d
 - `@media (max-width: 33em)`
 - `@media (max-width: 40em)`
 - `@media (max-width: 81.24em), (max-height: 44em)`
+- `@media (min-width: 48em)`
 - `@media (prefers-color-scheme: dark)`
 - `@media (prefers-reduced-motion: reduce)`

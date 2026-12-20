@@ -130,7 +130,7 @@ def webview_schalter(webview: Any) -> None:
                   f"Herunterladen oder Dienste gehen dann nicht.")
 
 
-def qt_richten(einst: dict, sprache: str) -> None:
+def qt_richten(einst: dict[str, Any], sprache: str) -> None:
     """Die Eingriffe in die Qt-Anzeigeschicht, nur unter Linux.
 
     Der Import allein genuegt nicht: `pywebview` laedt seine Anzeigeschicht
@@ -176,10 +176,10 @@ class Start:
         self.args = args
         self.onboarding: Onboarding | None = None
         self.schritt = "s_laden"
-        self.orte: dict | None = None
+        self.orte: dict[str, Any] | None = None
         self.weiter = threading.Event()
         self.weiter.set()
-        self.einst: dict = {}
+        self.einst: dict[str, Any] = {}
         self.sprache = "de"
         self.wirt = "127.0.0.1"
         self.port = 0
@@ -247,7 +247,10 @@ class Start:
                 _m = _modell.manifest(args.pack)
             except _modell.Abgelehnt as e:
                 ap.error(f"{e}")
-            _gefunden = _modell.suche(_m["name"])
+            # Ohne torch das ONNX-Modell (Flatpak, Arch; seit 3.0.0, S12).
+            _m = _modell.zum_holen(_m)
+            _treffer = _modell.gefunden(_m)
+            _gefunden = None if _treffer is None else _treffer[1]
             _ziel = _modell.modell_ziel(_m["name"])
 
             if _gefunden is None and args.im_browser:
@@ -273,8 +276,8 @@ class Start:
                 self.onboarding = Onboarding(_m, _ziel, self.weiter)
                 self.orte = self._orte(_m, _ziel, _gefunden is None,
                                        _modell.groesse(_m))
-            if _gefunden is not None:
-                args.model = str(_gefunden)
+            if _treffer is not None:
+                setattr(args, _treffer[0], str(_treffer[1]))
 
         # Einmal lesen, mehrfach benutzt: Fenstermass, Ablagefach und die
         # Sprache seiner Eintraege. `lade()` faellt bei einer kaputten Datei
@@ -284,7 +287,7 @@ class Start:
         return None
 
     @staticmethod
-    def _orte(m: dict, ziel: Path, fehlt: bool, groesse: float) -> dict:
+    def _orte(m: dict[str, Any], ziel: Path, fehlt: bool, groesse: float) -> dict[str, Any]:
         """Was der Willkommensschritt zeigt: Quelle und Ziel, lang und kurz."""
         _gb = f"{groesse / 1e9:.1f}".replace(".", ",")
         # ⚠️ Lang UND kurz. Die kurze Form steht auf dem Bildschirm, die lange
@@ -423,10 +426,10 @@ class Start:
             # glauben.
             if not (args.model or args.onnx or args.ohne_modell):
                 from core import modell as _mo
-                _jetzt = _mo.suche(_mo.manifest(args.pack)["name"])
+                _jetzt = _mo.gefunden(_mo.zum_holen(_mo.manifest(args.pack)))
                 if _jetzt is None:
                     raise SystemExit("Das Modell fehlt weiterhin.")
-                args.model = str(_jetzt)
+                setattr(args, _jetzt[0], str(_jetzt[1]))
             self.dienst_starten(self.sitzung)
             warte_auf(self.adresse, self.sitzung)
             # Einmal mit dem Schluessel; der Dienst macht ein Cookie daraus
@@ -551,6 +554,13 @@ class Start:
 
 
 def main() -> int:
+    # MCP-Bruecke (seit 2.10.0, S11): ein eigener, leichter Prozess ohne
+    # Fenster und ohne Modell, der an das laufende MASCHERA weiterreicht.
+    # Vor allem anderen, weil die Standardausgabe dann dem Protokoll gehoert.
+    if "--mcp" in sys.argv[1:]:
+        from app import mcp_bruecke
+        return mcp_bruecke.main()
+
     # Als Erstes, vor jedem `print`: manche Starter haengen eine Pipe an die
     # Ausgabe und beenden sich, waehrend das Modell noch laedt. Siehe
     # `core/ausgabe.py`.

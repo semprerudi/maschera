@@ -30,11 +30,47 @@ leerwoerter: |
   der die das des dem den ein eine einer eines einem einen und oder zu zum zur
   von vom bei mit für an am im in auf aus nach über unter herr herrn frau
   kollege kollegin
+  heimatberechtigt heimatberechtigte geb geboren née né
   le la les l' un une du de d' au aux et ou à mme m mlle monsieur madame
   confrère consœur collègue
   il lo i gli un' una uno del della dei degli delle al alla e o sig sig.ra
   signor signora collega
   the a an all of and or to on at mr mrs ms colleague
+
+# Monatsnamen und die Zeitwoerter davor (seit 2.10.0, S8-B1): «seit Juli»,
+# «depuis août», «since June» nahm das Modell als Vornamen. Nach einem
+# Zeitwort ist ein Monat allein kein Name; ohne Zeitwort bleibt er einer
+# («August Meier», «June Weber»).
+monate: |
+  januar jänner februar märz april mai juni juli august september oktober
+  november dezember
+  janvier février mars avril mai juin juillet août septembre octobre novembre
+  décembre
+  gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre
+  novembre dicembre
+  january february march april may june july august september october november
+  december
+zeitwoerter: |
+  seit ab bis im vom zum anfang ende mitte per
+  depuis dès en début fin mi jusqu'en
+  da dal dallo a ad in fino inizio fine metà entro
+  since from until till by early late mid
+
+# Zimmerzahl einer Wohnung (seit 2.10.0, S8-B1): «3½-Zimmer», «2.5-room flat»,
+# «4,5 pièces». Das Modell nahm die Zahl als Alter oder Parzelle.
+zimmerwoerter: |
+  zimmer zimmerwohnung zi zi.
+  pièces pièce
+  locali locale
+  room rooms bedroom
+# Bindewoerter, die nie eine Firma, Funktion oder Familienrolle sind, auch
+# nicht zwischen zwei Namen («Kelleners and Siegfried Müller» gab
+# `[ORG]` fuer «and»). Als Name bleiben sie, wie das Leerwort in «Tom Le».
+bindewoerter: |
+  und oder sowie
+  et ou du
+  e o ed
+  and or of
 
 # Gliederungswoerter von Sitzungs- und Geschaeftsunterlagen
 gliederwoerter: |
@@ -73,6 +109,12 @@ firmenwoerter: |
 # Verbindungen zwischen zwei Namen im selben Treffer
 und: |
   und et e and
+
+# Woerter innerhalb eines Ortsnamens, klein geschrieben: «Büren an der
+# Aare», «Chavannes près Renens». Zwei Ortstreffer, zwischen denen nur sie
+# stehen, sind ein Ort (seit 2.10.0, S8-B1). «und» gehoert nicht hierher.
+ortsteile: |
+  an der dem am ob bei im sur sous près de di del della
 
 # Nur die Anreden aus `titel`: «Professorin» kann eine Funktion sein
 anreden: |

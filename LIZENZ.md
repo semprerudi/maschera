@@ -61,15 +61,21 @@ Keine Verbindung zum Originalprojekt, keine Rechte an Name oder Marke
 ## Dritte
 
 Die mitgelieferten Bibliotheken behalten ihre eigenen Lizenzen. Die
-wichtigsten: PyTorch (BSD-3-Clause), Flask, Werkzeug und Jinja2
-(BSD-3-Clause), transformers, tokenizers und huggingface_hub
-(Apache-2.0), numpy (BSD-3-Clause), PyMuPDF (AGPL-3.0), PyQt6 (GPL-3.0)
-im Fenster unter Linux, pywebview (BSD-3-Clause) und im Mac-Paket für
-Intel onnxruntime (MIT). Seit 2.8.0 liegt jedem Paket die Datei
+wichtigsten: onnxruntime (MIT), Flask, Werkzeug und Jinja2
+(BSD-3-Clause), tokenizers und huggingface_hub (Apache-2.0), numpy
+(BSD-3-Clause), PyMuPDF (AGPL-3.0), PyQt6 (GPL-3.0) im Fenster der
+AppImage und pywebview (BSD-3-Clause). PyTorch und transformers liegen
+seit 3.0.0 in keinem Paket mehr; sie dienen nur noch dem Training und dem
+Export des Modells. Seit 2.8.0 liegt jedem Paket die Datei
 `lizenzen-dritter.txt` bei, mit Name, Fassung, Lizenz und Lizenztext
 jeder mitgelieferten Python-Bibliothek; sie entsteht beim Bau aus den
 Metadaten (`tools/paket/drittlizenzen.py`). Flatpak und Arch tragen die
 Texte in den Metadaten der einzelnen Pakete.
+
+Die Sprachdaten der Texterkennung (Deutsch, Französisch, Italienisch,
+Englisch) stammen aus `tesseract-ocr/tessdata_fast` und liegen unter der
+Apache License 2.0 (`core/dokumente/tessdata/LICENSE`); sie werden mit
+ausgeliefert und nie nachgeladen.
 
 Die Schriften IBM Plex Sans, IBM Plex Mono und Barlow Condensed liegen
 unter der SIL Open Font License 1.1 (`app/static/schriften/OFL.txt`);

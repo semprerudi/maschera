@@ -47,7 +47,8 @@ description:
       - Deutsch, Französisch, Italienisch und Englisch
       - Läuft lokal auf der CPU, ohne GPU und ohne Netzverbindung
       - Umkehrbar über ein Wörterbuch, auf Wunsch ohne Wörterbuch
-      - PDF mit Textebene, Word, E-Mails (EML, MSG, MBOX) und Textdateien
+      - PDF (auch gescannt), Word, Excel, PowerPoint, OpenDocument, Bilder, E-Mails und Text
+      - Ganze Dokumente im eigenen Format zurück, mit Platzhaltern oder dauerhaft geschwärzt
       - Windows, macOS, Linux und Docker
   fr:
     localisedName: MASCHERA
@@ -85,7 +86,7 @@ description:
       personali nei documenti svizzeri con segnaposto come [FULLNAME_1]. Il
       testo mascherato viene trasmesso a mano a un servizio di IA, la
       risposta torna indietro e MASCHERA reinserisce i valori reali. Il
-      riconoscimento avviene interamente sul Suo dispositivo, su una normale
+      riconoscimento avviene interamente sul proprio dispositivo, su una normale
       CPU: cifre di controllo per gli identificativi svizzeri, schemi con
       parole d'àncora in quattro lingue e un modello linguistico. Non viene
       inviato nulla, salvo la ricerca di aggiornamenti su clic. Si tratta di pseudonimizzazione ai sensi della nLPD:

@@ -31,7 +31,7 @@ concurrency:
 
 jobs:
   tests:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -99,7 +99,7 @@ jobs:
   # hier rot, ist `fish tools/paket/sperren.fish` mit Messung faellig, bevor
   # Dependabot oder ein neues Release die Fassung hineintraegt.
   neueste:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     continue-on-error: true
     # Nicht im Release (`workflow_call` aus `release.yml`, Ereignis dort ein
@@ -123,7 +123,7 @@ jobs:
   # Statische Pruefung mit ruff (Regeln in `pyproject.toml`). Die Fassung ist
   # fest, damit eine neue Regel in ruff den Lauf nicht ueber Nacht rot macht.
   ruff:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1

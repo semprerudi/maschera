@@ -169,7 +169,8 @@ def _maske_schritt(art: str, eingabe: bytes, angaben: dict[str, Any]) -> dict[st
         stellen = [(int(a), int(b), str(c), str(d))
                    for a, b, c, d in angaben["stellen"]]
         aus = {"datei": base64.b64encode(bild.schwaerzen(
-            roh, str(angaben["endung"]), stellen)).decode()}
+            roh, str(angaben["endung"]), stellen,
+            [str(w) for w in angaben.get("werte", [])])).decode()}
     else:
         spannen = [(int(a), int(b), str(c)) for a, b, c in angaben["spannen"]]
         datei, hinweise = docx_maske.schreiben(
@@ -251,10 +252,11 @@ def pdf_schwaerzen(roh: bytes, spannen: list[tuple[int, int, str, str]],
 
 def bild_schwaerzen(roh: bytes, endung: str,
                     spannen: list[tuple[int, int, str, str]],
-                    tags: bool = True) -> bytes:
+                    tags: bool = True, werte: list[str] | None = None) -> bytes:
     """Das geschwaerzte Bild (seit 3.0.0), im Format nach `bild.ausgabe`."""
     import base64
     kopf = json.dumps({"endung": endung, "stellen": spannen, "tags": tags,
+                       "werte": werte or [],
                        "melden": nachlese.sammelt()},
                       ensure_ascii=True).encode()
     aus = _prozess("bild-schwaerzen", kopf + b"\n" + roh)
@@ -306,6 +308,14 @@ def _bild_lesen(quelle: Path | bytes) -> tuple[str, list[Hinweis]]:
 
 
 def _leser_befehl(art: str, pfad: Path | str) -> list[str]:
+    # Nur feste Arten und kein Pfad, der wie eine Option aussieht (CodeQL
+    # py/command-line-injection, C35). Hochgeladenes kommt als «-» ueber
+    # stdin; ein Pfad nur von der Kommandozeile oder aus einer Pruefung. Der
+    # Kindprozess prueft die Art ein zweites Mal (Ende dieser Datei).
+    if art not in LESER_ARTEN + MASKE_ARTEN:
+        raise ValueError(f"unbekannte Leseart: {art!r}")
+    if str(pfad) != "-" and str(pfad).startswith("-"):
+        raise ValueError("Pfad beginnt mit «-»")
     if getattr(sys, "frozen", False):
         return [sys.executable, LESER_SCHALTER, art, str(pfad)]
     # NICHT `-I`: das ignoriert PYTHONPATH, und ueber den bindet die AppImage

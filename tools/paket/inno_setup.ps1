@@ -53,4 +53,10 @@ $sig = Get-AuthenticodeSignature -LiteralPath $Ort
 if ($sig.Status -ne 'Valid') {
     throw "Inno Setup: Signatur von ISCC.exe $($sig.Status)"
 }
+# Wer signiert, nicht nur dass (Gegenpruefung Gemini 20.12.2026, G14): ein
+# kompromittiertes Paket mit irgendeinem gueltigen Zertifikat kaeme sonst
+# durch. Inno Setup signiert seit 6.x als Pyrsys B.V. (Lauf vom 20.12.2026).
+if ($sig.SignerCertificate.Subject -notmatch '(^|, )O=Pyrsys B\.V\.(,|$)') {
+    throw "Inno Setup: ISCC.exe signiert von $($sig.SignerCertificate.Subject), erwartet Pyrsys B.V."
+}
 Write-Output "Inno Setup $ist, signiert von $($sig.SignerCertificate.Subject)"

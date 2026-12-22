@@ -314,9 +314,9 @@ first start?**
 | | Package | Model | For whom |
 |---|---|---|---|
 | **AppImage** | about 1.4 GB | included | one executable file; no installation, no dependencies |
-| **Flatpak** | about 0.4 GB, plus the KDE runtime from Flathub | fetched, 1.2 GB | Debian, Ubuntu, Fedora, openSUSE, Arch, wherever Flatpak runs |
-| **Windows installer** | about 1.5 GB | included | Windows 11, 64-bit; installs without administrator rights |
-| **macOS disk image, Apple silicon** | about 1.5 GB | included | Macs with Apple silicon, macOS 14 Sonoma or newer; not signed |
+| **Flatpak** | about 0.2 GB, plus the KDE runtime from Flathub | fetched, 1.2 GB | Debian, Ubuntu, Fedora, openSUSE, Arch, wherever Flatpak runs |
+| **Windows installer** | about 1.3 GB | included | Windows 11, 64-bit; installs without administrator rights |
+| **macOS disk image, Apple silicon** | about 1.2 GB | included | Macs with Apple silicon, macOS 14 Sonoma or newer; not signed |
 | **macOS disk image, Intel** | about 1.2 GB | included, as ONNX | Intel Macs, macOS 13.4 Ventura or newer; not signed |
 | **Docker** | about 3.1 GB | included | running as a service; interface in the browser |
 
@@ -346,8 +346,8 @@ flatpak run ch.maschera.Maschera
 
 The Flatpak fetches the KDE runtime from Flathub when installed.
 
-On Windows, run `MASCHERA-latest-x64-setup.exe`. The installer is not
-signed, so Windows warns on first start: "More info", then "Run anyway".
+On Windows, run `MASCHERA-latest-x64-setup.exe`. Since 3.1.0 the installer
+and the program are signed with a Certum certificate.
 
 On macOS, open `MASCHERA-latest-arm64.dmg` (Apple silicon) or
 `MASCHERA-latest-x86_64.dmg` (Intel) and drag `MASCHERA` into *Applications*.

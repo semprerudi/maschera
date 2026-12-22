@@ -2548,8 +2548,23 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     pruefe(/<textarea id="final"/.test(html), "Bereich 05 ist kein Textfeld");
     // ⚠️ Der Kasten in 02 kann keines werden — er traegt die Plaketten.
     // Er sagt stattdessen ausdruecklich, dass sein Text markierbar ist.
-    pruefe(/<div id="maskiert" tabindex="0">/.test(html),
+    pruefe(/<div id="maskiert" tabindex="0"[ >]/.test(html),
            "Bereich 02 ist nicht anwaehlbar");
+    // Jedes Hauptfeld traegt den Titel seines Bereichs als Namen fuer
+    // Bildschirmleser (Gegenpruefung Gemini 20.12.2026, G34).
+    for (const [feld, titel] of [["orig", "titel-01"], ["final", "titel-05"],
+      ["maskiert", "titel-02"], ["maskiert-feld", "titel-02"],
+      ["prompt", "titel-prompt"], ["antwort04", "titel-04"]]) {
+      pruefe(new RegExp(`id="${feld}"[^>]*aria-labelledby="${titel}"`).test(html)
+             && html.includes(`id="${titel}"`),
+             `${feld} ohne Namen fuer Bildschirmleser (${titel})`);
+    }
+    pruefe(/\$\("vorlagen-filter"\)\.setAttribute\("aria-label"/.test(js),
+           "Suchfeld der Vorlagen ohne Namen fuer Bildschirmleser");
+    // Seit 3.1.0 (G34 Rest): Wertfeld und Kreuz jeder Vokabularzeile.
+    pruefe(/feld\.setAttribute\("aria-label", ph \+ " · " \+ s\.spalteWert\)/.test(js)
+           && /weg\.setAttribute\("aria-label", ph \+ " · " \+ s\.entfernen\)/.test(js),
+           "Vokabular: Wertfeld oder Kreuz ohne Namen fuer Bildschirmleser");
     const css = fs.readFileSync(
       path.join(WURZEL, "app/static/maschera.css"), "utf8");
     pruefe(/#maskiert \{\s*\n\s*user-select: text/.test(css),
@@ -6370,23 +6385,34 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     // Wert, und sagt in jeder Sprache, dass der Anwender selbst prueft.
     const T = M.I18N;
     for (const sp of ["de", "fr", "it", "en"]) {
-      for (const k of ["dokumentRest", "dokumentRestOhneOrt", "restOrtText", "restOrtAngaben"]) {
-        pruefe(typeof T[sp][k] === "string" && T[sp][k].length > 5, `${sp}.${k} fehlt`);
+      for (const k of ["dokumentRest", "dokumentRestOhneOrt", "restOrtText", "restOrtAngaben",
+                       "dokumentRestWo"]) {
+        pruefe(typeof T[sp][k] === "string" && T[sp][k].length > 2, `${sp}.${k} fehlt`);
       }
-      pruefe(/\{stellen\}/.test(T[sp].dokumentRest), `${sp}.dokumentRest ohne {stellen}`);
+      // Seit 3.1.0 (Meldung 21.12.2026): der Satz ohne Liste, die Stellen
+      // zum Aufklappen, die Teile mit Namen statt Pfad.
+      pruefe(!/\{stellen\}/.test(T[sp].dokumentRest), `${sp}.dokumentRest traegt wieder die Liste`);
+      for (const k of ["blatt", "zellen", "haupt", "kopf", "fuss", "kommentar", "folie",
+                       "notiz", "eigen", "inhalt", "dateieinst"]) {
+        pruefe(T[sp].teilNamen && typeof T[sp].teilNamen[k] === "string",
+               `${sp}.teilNamen.${k} fehlt`);
+      }
     }
     pruefe(/Haftung/.test(T.de.dokumentRest) && /responsabilit/.test(T.fr.dokumentRest)
            && /responsabilit/.test(T.it.dokumentRest) && /liability/.test(T.en.dokumentRest),
            "der Satz zur Haftung fehlt in einer Sprache");
     const grund = fs.readFileSync(path.join(WURZEL, "app/static/js/grund.js"), "utf8");
-    const teil = grund.slice(grund.indexOf("function restSatz"), grund.indexOf("function restSatz") + 900);
+    const teil = grund.slice(grund.indexOf("function restStellen"), grund.indexOf("function restStellen") + 900);
     pruefe(/w\.ort === "text" \? t\(\)\.restOrtText/.test(teil)
            && /w\.ort === "angaben" \? t\(\)\.restOrtAngaben/.test(teil),
-           "restSatz nennt den Ort im PDF nicht");
+           "restStellen nennt den Ort im PDF nicht");
+    pruefe(/const ort = w\.teil \? teilName\(teil\) : teil;/.test(teil),
+           "die Stellen nennen den Pfad statt des Namens");
     pruefe(/headers\.get\("X-Maschera-Rest"\)/.test(grund), "holeDokument liest den Kopf nicht");
     const ans = fs.readFileSync(path.join(WURZEL, "app/static/js/ansicht.js"), "utf8");
-    pruefe(/if \(antwort\.rest\.length\) melde = \(\) => restSatz\(antwort\.rest\);/.test(ans),
-           "nach dem Herunterladen erscheint keine Warnung");
+    pruefe(/melde = \(\) => t\(\)\.dokumentRest;\s*stellen = \(\) => restStellen\(antwort\.rest\);/.test(ans)
+           && /if \(melde\) warteMeldet\(melde, stellen\);/.test(ans),
+           "nach dem Herunterladen erscheint keine Warnung mit Stellen");
     // Word-Knopf (Meldung 15.12.2026): reinigt der Server das Original,
     // muss `dateiText` mitziehen, sonst gilt die Datei nicht mehr als direkt.
     pruefe(/const direkt = dokumentDirekt\(\);[\s\S]{0,1500}if \(direkt\) z\.dateiText = z\.orig;/.test(ans),
@@ -6618,7 +6644,9 @@ console.log("1. Alle Knoepfe sind verdrahtet");
            "der Reiter traegt wieder Ohren, die in die Karte uebergehen");
     pruefe(/main\.raster > \.spalte > \.reiter02 \{[^}]*margin-bottom: calc\(-1 \* var\(--karten-abstand/.test(CSS)
            && /\n\.reiter \{[^}]*border-radius: var\(--radius-karte\) var\(--radius-karte\) 0 0;/.test(CSS)
-           && /\.reiter\[aria-selected="true"\] \{\s*margin-bottom: -0\.1875rem;/.test(CSS),
+           // Wie tief genau, misst seit 21.12.2026 `test_groessen.py` Punkt 2.
+           && /\.reiter\[aria-selected="true"\] \{\s*margin-bottom: 0;/.test(CSS)
+           && /border-bottom: 0; padding: 0\.3125rem 0\.6875rem 0\.875rem; margin-bottom: -0\.125rem;/.test(CSS),
            "die Reiter sind keine Laschen auf der Karte (oben rund, offene geht in die Karte ueber)");
     // Feedback 18.12.2026: Meldungen ruhig. Schrift, Zeichen und Kreuz schwarz,
     // nur die Flaeche farbig; Rundung wie Ablage und «Beispiel»; 0.5rem Abstand.
@@ -6801,10 +6829,23 @@ console.log("1. Alle Knoepfe sind verdrahtet");
       { schluessel: "pdf_seiten", werte: { anzahl: 4 } },
     ]);
     const saetze = ziel._kinder.map((b) => b.className);
-    pruefe(ziel._kinder.length === 2,
-           "aus vier Hinweisen werden " + ziel._kinder.length + " Banner statt zwei");
-    pruefe(/banner-warn/.test(saetze[0] || ""), "der Hinweis zur Texterkennung ist nicht hervorgehoben");
-    pruefe(/banner-info/.test(saetze[1] || ""), "die Sammelzeile ist nicht ruhig");
+    // Seit 3.1.0 (Meldung 21.12.2026, «so viel will niemand lesen»): ab zwei
+    // Hinweisen EIN Banner, orange, sobald einer zu pruefen ist; die
+    // einzelnen hinter «Details».
+    pruefe(ziel._kinder.length === 1,
+           "aus vier Hinweisen werden " + ziel._kinder.length + " Banner statt einem");
+    pruefe(/banner-warn/.test(saetze[0] || ""), "der Sammelbanner mit Texterkennung ist nicht hervorgehoben");
+    const grund = fs.readFileSync(path.join(WURZEL, "app/static/js/grund.js"), "utf8");
+    const gb = (grund.match(/function leseHinweiseZeigen[\s\S]*?\n}/) || [""])[0];
+    pruefe(/zeilen\.length === 1/.test(gb) && /leseSammelWarn/.test(gb) && /leseSammelInfo/.test(gb),
+           "leseHinweiseZeigen fasst nicht zusammen");
+    const mz = (grund.match(/function meldungsZeile[\s\S]*?\n}/) || [""])[0];
+    pruefe(/el\("details", "banner-details"\)/.test(mz) && /details\.push\(\[li, g\]\)/.test(mz),
+           "die einzelnen Hinweise stehen nicht hinter «Details» oder wechseln die Sprache nicht");
+    for (const sp of ["de", "fr", "it", "en"]) {
+      pruefe(["leseSammelWarn", "leseSammelInfo", "details"].every((k) => typeof I18N[sp][k] === "string" && I18N[sp][k]),
+             sp + ": ein Satz des Sammelbanners fehlt");
+    }
     const sammel = ruhigSatz([{ schluessel: "pdf_links" }, { schluessel: "pdf_metadaten" },
                               { schluessel: "nicht_gelesen", werte: { teile: ["t_kopfzeilen"] } }]);
     pruefe(/Links, Angaben des Dokuments, Kopfzeilen/.test(sammel) && !/NICHT/.test(sammel),

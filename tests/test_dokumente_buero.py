@@ -196,8 +196,9 @@ check("Notiz: Peter Probe" in text, f"Textfeld auf dem Blatt fehlt: {text!r}")
 check(k.get("versteckt_gelesen", {}).get("anzahl") == 3,
       f"Blatt, Zeile und Spaltenbereich nicht je einmal gezaehlt: {h}")
 teile = k.get("nicht_gelesen_buero", {}).get("teile", [])
-for t in ("t_kommentare", "t_links", "t_pivot", "t_metadaten"):
+for t in ("t_kommentare", "t_links", "t_pivot"):
     check(t in teile, f"{t} nicht gemeldet: {teile}")
+check("t_metadaten" not in teile, f"Eigenschaften gemeldet, werden aber geleert: {teile}")
 # Seit 3.0.0-test.33 gelesen statt gemeldet, ohne Steuercodes; eine
 # Kopfzeile nur aus Codes bringt keine Zeile.
 check(text.endswith("\n\n## headerFooter\nVertraulich")
@@ -363,9 +364,9 @@ for weg in ("Geloescht", "Fussnote", "Kommentar"):
     check(weg not in text, f"{weg} steht im Text")
 teile = schluessel(h).get("nicht_gelesen_buero", {}).get("teile", [])
 check("t_kopfzeilen" not in str(h), f"gelesene Kopfzeile noch gemeldet: {h}")
-for t in ("t_fussnoten", "t_kommentare", "t_geloescht", "t_links",
-          "t_metadaten"):
+for t in ("t_fussnoten", "t_kommentare", "t_geloescht", "t_links"):
     check(t in teile, f"{t} nicht gemeldet: {teile}")
+check("t_metadaten" not in teile, f"Eigenschaften gemeldet, werden aber geleert: {teile}")
 check(schluessel(h).get("tabellen", {}).get("anzahl") == 1, f"Tabelle nicht gezaehlt: {h}")
 if len(failures) == _v:
     print("   OK   Text wie sichtbar, Nebenteile gemeldet")
@@ -1143,7 +1144,7 @@ if _ocr_da11:
 else:
     print("   (ohne Texterkennung nicht geprueft)")
 
-print("22. Excel-Kopfzeile mit Farbcode; Text in einem SVG wird nachgelesen")
+print("22. Excel-Kopfzeile mit Farbcode; Text in einem SVG wird ersetzt und nachgelesen")
 # Gegenlese vor 3.0.0 (R1): `&KFF0000` und `&K01+000` wurden als `&K`
 # gelesen, die Ziffern klebten am Wert, und «FF0000Hans» blieb stehen, ohne
 # Warnung. (R3): ein SVG ohne geschwaerztes Ersatzbild wurde nie nachgelesen.
@@ -1159,16 +1160,145 @@ for _code22 in ("&amp;KFF0000", "&amp;K01+000", "&amp;K1F4e8C"):
     _n22 = _alles(_bm12.maskieren(_x22, ".xlsx", _wb22))
     check("Hans Muster" not in _n22 and f"&amp;L{_code22}[FULLNAME_1]" in _n22,
           f"Kopfzeile mit {_code22} nicht ersetzt: {_n22[-200:]}")
-_svg22 = b'<svg xmlns="http://www.w3.org/2000/svg"><text>Brief an Hans Muster</text></svg>'
+# Seit 3.1.0 (Gm-G5): ein Wert in einem Textknoten des SVG wird ersetzt,
+# einer ueber zwei Knoten verteilt bleibt und wird weiter gemeldet.
+_svg22 = (b'<svg xmlns="http://www.w3.org/2000/svg"><text>Brief an Hans Muster'
+          b' &amp; Co</text><path d="M 12 12"/></svg>')
+_svg22b = (b'<svg xmlns="http://www.w3.org/2000/svg"><text><tspan>Hans</tspan>'
+           b'<tspan> Muster</tspan></text></svg>')
 _p22 = praesentation({"r1": "slide1.xml"}, ["r1"], extra={
     "ppt/slides/slide1.xml": folie(form("Rueckblick")),
-    "ppt/media/image9.svg": _svg22})
+    "ppt/media/image9.svg": _svg22, "ppt/media/image8.svg": _svg22b})
 with _nl22.melden() as _rest22:
-    _bm12.maskieren(_p22, ".pptx", _wb22)
-check(any(r["werte"].get("teil") == "ppt/media/image9.svg" for r in _rest22),
-      f"Wert im SVG nicht gemeldet: {_rest22}")
+    _z22 = zipfile.ZipFile(io.BytesIO(_bm12.maskieren(_p22, ".pptx", _wb22)))
+_s22 = _z22.read("ppt/media/image9.svg")
+check(b"Hans" not in _s22 and b"[FULLNAME_1] &amp; Co" in _s22 and b'd="M 12 12"' in _s22,
+      f"Wert im SVG nicht ersetzt oder Pfad veraendert: {_s22!r}")
+check(not any(r["werte"].get("teil") == "ppt/media/image9.svg" for r in _rest22),
+      f"ersetzter Wert trotzdem gemeldet: {_rest22}")
+check(any(r["werte"].get("teil") == "ppt/media/image8.svg" for r in _rest22),
+      f"verteilter Wert im SVG nicht gemeldet: {_rest22}")
 if len(failures) == _v:
-    print("   OK   drei Farbcodes ersetzt; Wert im SVG gemeldet")
+    print("   OK   drei Farbcodes ersetzt; Wert im SVG ersetzt, verteilter gemeldet")
+
+print("23. Kommentare, Links mit %20, lange Nummern in Attributen, Formeln in Gueltigkeit")
+# Gegenpruefung Gemini 20.12.2026 (G4, G5): ein Name in einem XML-Kommentar
+# und in einem Link mit `%20` blieb still stehen, eine AHV-Nummer am Stueck
+# in einem Attribut auch; in Excel standen Namen in `formula1` und in einer
+# bedingten Formatierung (dort mit Warnung).
+_v = len(failures)
+_wb23 = {"[FULLNAME_1]": "Hans Muster", "[AHVN13_1]": "7569217076985"}
+_p23 = praesentation({"rId2": "slide1.xml"}, ["rId2"], extra={
+    "ppt/slides/slide1.xml": folie(form("Bericht")).replace(
+        "<p:cSld>", '<!-- Interner Kommentar: Hans Muster --><p:cSld name="7569217076985">'),
+    "ppt/slides/_rels/slide1.xml.rels": (
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '<Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/'
+        'relationships/hyperlink" Target="https://example.ch/akte/Hans%20Muster/%C3%A4rzte" '
+        'TargetMode="External"/></Relationships>')})
+_a23 = _alles(_bm12.maskieren(_p23, ".pptx", _wb23))
+check(not _reste(_a23, ("Muster", "7569217076985")) and "<!--" not in _a23,
+      f"PowerPoint: Kommentar, Link oder Nummer: {_reste(_a23, ('Muster', '7569217076985'))}")
+check("akte/[FULLNAME_1]/%C3%A4rzte" in _a23 and "Hans%20" not in _a23,
+      f"Link nicht sauber wieder verschluesselt: {_a23[_a23.find('akte/'):][:40]!r}")
+check(_dm16._ist_zahl("12") and _dm16._ist_zahl("12192000")
+      and not _dm16._ist_zahl("0793456789"), "Grenze fuer kurze Zahlen verschoben")
+_x23 = mappe([("Blatt", "visible", '<sheetData/><conditionalFormatting sqref="A1"><cfRule '
+               'type="expression" priority="1"><formula>A1="Hans Muster"</formula></cfRule>'
+               '</conditionalFormatting><dataValidations count="1"><dataValidation type="list" '
+               'sqref="B1"><formula1>"Hans Muster,Andere"</formula1></dataValidation>'
+               '</dataValidations>')], [])
+_ax23 = _alles(_bm12.maskieren(_x23, ".xlsx", _wb23))
+check(not _reste(_ax23, ("Muster",)) and "[FULLNAME_1],Andere" in _ax23,
+      f"Excel: Name in Gueltigkeit oder bedingter Formatierung: {_reste(_ax23, ('Muster',))}")
+# Word: die Vorlage behaelt nur die Endung, nicht den Namen der Akte.
+_wd23 = zipbau({"word/document.xml": ('<w:document xmlns:w="http://schemas.openxmlformats.org/'
+                                      'wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Bericht'
+                                      '</w:t></w:r></w:p></w:body></w:document>'),
+                "word/_rels/settings.xml.rels": (
+                    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/'
+                    'relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.'
+                    'org/officeDocument/2006/relationships/attachedTemplate" Target="file:///C:/'
+                    'Akten/Brief_Hans_Muster.dotm" TargetMode="External"/></Relationships>'),
+                "word/settings.xml": '<w:settings xmlns:w="urn:w"/>'})
+_aw23 = _alles(_dm16.schreiben(_wd23, [], "x.docx", _wb23)[0])
+check('Target="Vorlage.dotm"' in _aw23 and "Muster" not in _aw23,
+      f"Word: Vorlage: {_aw23[_aw23.find('Target='):][:40]!r}")
+# Die Nachlese allein sieht beide Stellen, auch ohne Maskierer.
+check(absage(_dm16.gesamtnachlese, zipbau({"a.xml": "<a><!-- an Hans Muster --></a>"}),
+             _wb23, "x") == "x", "Nachlese sieht einen Wert im Kommentar nicht")
+check(absage(_dm16.gesamtnachlese, zipbau({"a.rels": '<R><L T="https://x.ch/Hans%20Muster"/></R>'}),
+             _wb23, "x") == "x", "Nachlese sieht einen Wert mit %20 nicht")
+check(absage(_dm16.gesamtnachlese, zipbau({"a.xml": '<a b="7569217076985"/>'}),
+             _wb23, "x") == "x", "Nachlese sieht eine AHV-Nummer am Stueck nicht")
+if len(failures) == _v:
+    print("   OK   Kommentar weg, Link ersetzt und verschluesselt, Nummer ersetzt, Formeln ersetzt; "
+          "Nachlese sieht alle drei")
+
+print("24. Excel: Lautschrift (rPh) haengt sich nicht an den Zellentext (Meldung 21.12.2026)")
+# Der Leser liest `rPh` nicht, der Maskierer hing es an: «Hans MusterHans
+# Muster» hatte keine Wortgrenze, der Name blieb in sharedStrings.xml.
+_n24 = len(failures)
+_x24 = mappe([("Blatt", "visible", '<sheetData><row r="1"><c r="A1" t="s"><v>0</v></c>'
+               '</row></sheetData>')],
+             ['<t>Hans Muster</t><rPh sb="0" eb="4"><t>Hans Muster</t></rPh>'
+              '<phoneticPr fontId="1"/>'])
+_a24 = _alles(_bm12.maskieren(_x24, ".xlsx", {"[FULLNAME_1]": "Hans Muster"}))
+check("Muster" not in _a24, "Excel: Name blieb ueber die Lautschrift stehen")
+check("[FULLNAME_1]" in _a24 and "rPh" not in _a24,
+      "Excel: Zelle nicht ersetzt oder Lautschrift noch da")
+if len(failures) == _n24:
+    print("   OK   Zelle ersetzt, Lautschrift weg")
+
+print("25. Dokumenteigenschaften: kein Hinweis, weil die Datei sie leert (Meldung 21.12.2026)")
+# Der Hinweis «nicht gelesen: Dokumenteigenschaften … bleibt in der maskierten
+# Datei» ist weg (`gemeinsam.GELEERT`). Dafuer gilt hier die Zusage: ein Name,
+# der NUR in den Eigenschaften steht und in keinem Woerterbuch, ist in der
+# Datei aus jedem Format weg.
+_n25 = len(failures)
+_N25 = "Kaspar Gunten"
+_EIG25 = {
+    "docProps/core.xml": ('<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/'
+                          'package/2006/metadata/core-properties" xmlns:dc="http://purl.org/'
+                          f'dc/elements/1.1/"><dc:creator>{_N25}</dc:creator><dc:title>Akte '
+                          f'{_N25}</dc:title></cp:coreProperties>'),
+    "docProps/app.xml": (f'<Properties xmlns="urn:a"><Company>{_N25} AG</Company>'
+                         f'<Manager>{_N25}</Manager></Properties>'),
+    "docProps/custom.xml": ('<Properties xmlns="urn:c" xmlns:vt="urn:vt"><property pid="2" '
+                            f'name="Kunde"><vt:lpwstr>{_N25}</vt:lpwstr></property></Properties>'),
+    "customXml/item1.xml": f"<daten><kunde>{_N25}</kunde></daten>",
+}
+_wb25 = {"[X_1]": "nirgends"}
+from core.dokumente import docx_maske as _dm25
+_W25 = ('<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+        '<w:body><w:p><w:r><w:t>Text</w:t></w:r></w:p><w:sectPr/></w:body></w:document>')
+_wort25 = zipbau({"word/document.xml": _W25, **_EIG25, "word/settings.xml": (
+    '<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+    f'<w:docVars><w:docVar w:name="Kunde" w:val="{_N25}"/></w:docVars></w:settings>'
+)})
+_dateien25 = {
+    "docx": _dm25.schreiben(_wort25, [], woerterbuch=_wb25)[0],
+    "xlsx": _bm12.maskieren(mappe([("Blatt", "visible", "<sheetData/>")], ["a"], extra=_EIG25),
+                            ".xlsx", _wb25),
+    "pptx": _bm12.maskieren(praesentation({"rId1": "s1.xml"}, ["rId1"], {
+        "ppt/slides/s1.xml": folie(form("Text")), **_EIG25}), ".pptx", _wb25),
+    "odt": _bm12.maskieren(odf("text", "<office:text><text:p>Text</text:p></office:text>",
+                               extra={"meta.xml": (
+                                   '<office:document-meta xmlns:office="urn:oasis:names:tc:'
+                                   'opendocument:xmlns:office:1.0" xmlns:meta="urn:oasis:names:'
+                                   'tc:opendocument:xmlns:meta:1.0" xmlns:dc="http://purl.org/dc/'
+                                   f'elements/1.1/"><office:meta><dc:creator>{_N25}</dc:creator>'
+                                   f'<meta:initial-creator>{_N25}</meta:initial-creator>'
+                                   f'<meta:user-defined meta:name="Kunde">{_N25}</meta:user-defined>'
+                                   '</office:meta></office:document-meta>')}), ".odt", _wb25),
+}
+for _art25, _roh25 in _dateien25.items():
+    _z25 = zipfile.ZipFile(io.BytesIO(_roh25))
+    _rest25 = [n for n in _z25.namelist()
+               if any("Gunten" in _z25.read(n).decode(k, "replace") for k in ("utf-8", "utf-16"))]
+    check(not _rest25, f"{_art25}: Name aus den Eigenschaften blieb in {_rest25}")
+if len(failures) == _n25:
+    print("   OK   Word, Excel, PowerPoint, OpenDocument leeren die Eigenschaften")
 
 print()
 if failures:

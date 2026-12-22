@@ -446,7 +446,8 @@ def registriere(app: Flask, z: Zustand,
                 gestrafft = absaetze_straffen(text)
                 neu = bild_schwaerzen(roh, endung, [
                     (a, b, ph, gestrafft[a:b])
-                    for a, b, ph in wert_spannen(gestrafft, wb, leerraum=True)], tags)
+                    for a, b, ph in wert_spannen(gestrafft, wb, leerraum=True)], tags,
+                    list(wb.values()))
             except (Exception, SystemExit) as e:  # noqa: BLE001
                 return begruendet(e, "Bild nicht geschwaerzt",
                                   schluessel="bild_nicht_geschrieben")

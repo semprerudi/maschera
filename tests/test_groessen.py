@@ -1,4 +1,4 @@
-"""Die Oberflaeche in elf Bildschirmgroessen (seit 3.0.0-test.48).
+"""Die Oberflaeche in zwoelf Bildschirmgroessen (seit 3.0.0-test.48).
 
 Anlass (Meldung 18.12.2026): auf dem Handy quer blieben dem Textfeld 16 px,
 man konnte nicht einmal hineinschreiben. Keine Pruefung hatte je eine
@@ -46,6 +46,9 @@ GROESSEN = [
     ("Tablet hoch", 768, 1024, False),
     ("Tablet quer", 1024, 768, False),
     ("Laptop", 1280, 800, False),
+    # Knapp ueber der Grenze zu nebeneinander: der Sendehinweis bricht ueber
+    # den Knopf um (Meldung 21.12.2026, Fenster des Anwenders).
+    ("PC schmal", 1304, 1040, False),
     ("PC", 1440, 900, False),
     ("PC gross", 1920, 1080, False),
 ]
@@ -103,6 +106,17 @@ MESSEN = """(o) => {
   return p;
 }"""
 
+LINIEN = """() => {
+  const sicht = e => e && e.offsetParent !== null;
+  const karten = ['b01', 'b02', 'bvok', 'b03', 'b04', 'b05'].map(i => document.getElementById(i))
+    .filter(sicht).map(e => Math.round(e.getBoundingClientRect().bottom));
+  const knoepfe = [...document.querySelectorAll(
+      'main.raster .unterleiste button.tat, #weiterleiste > button.tat')]
+    .filter(sicht).map(b => Math.round(b.getBoundingClientRect().bottom));
+  return {karten, knoepfe, gestapelt: document.querySelector('.reiter02') !== null
+          && getComputedStyle(document.querySelector('.reiter02')).display !== 'none'};
+}"""
+
 failures: list[str] = []
 
 
@@ -121,7 +135,7 @@ with tempfile.TemporaryDirectory() as konf:
             except PwFehler as e:
                 print(f"UEBERSPRUNGEN: Chromium fehlt ({str(e).splitlines()[0]})")
                 raise SystemExit(0) from None
-            print("1. Elf Bildschirmgroessen, je beide Ansichten und vier Sprachen")
+            print("1. Zwoelf Bildschirmgroessen, je beide Ansichten und vier Sprachen")
             for titel, w, h, handy in GROESSEN:
                 print(f"   {titel} ({w} x {h})")
                 vor = len(failures)
@@ -159,9 +173,99 @@ with tempfile.TemporaryDirectory() as konf:
                         for befund in seite.evaluate(
                                 MESSEN, {"w": w, "h": h, "felder": FELDER[ansicht]}):
                             check(False, f"{titel}, {ansicht}, {sprache}: {befund}")
+                # Nebeneinander: alle Karten enden auf einer Hoehe, alle
+                # Hauptknoepfe darunter auf einer Linie, in beiden Ansichten
+                # gleich (Meldung 21.12.2026).
+                for sprache in SPRACHEN:
+                    seite.evaluate(f"() => spracheWaehlen('{sprache}')")
+                    seite.wait_for_function(f"() => z.sprache === '{sprache}'")
+                    hoehen = {}
+                    for ansicht in ("maske", "ki"):
+                        seite.evaluate(f"() => ansichtWaehlen('{ansicht}')")
+                        seite.wait_for_timeout(120)
+                        hoehen[ansicht] = seite.evaluate(LINIEN)
+                    if hoehen["maske"]["gestapelt"]:
+                        break
+                    for ansicht, h in hoehen.items():
+                        check(len(set(h["karten"])) == 1 and len(set(h["knoepfe"])) == 1,
+                              f"{titel}, {sprache}, {ansicht}: Karten oder Knoepfe nicht "
+                              f"auf einer Linie: {h}")
+                    check(hoehen["maske"]["karten"][:1] == hoehen["ki"]["karten"][:1],
+                          f"{titel}, {sprache}: Karten enden je Ansicht anders: {hoehen}")
                 ktx.close()
                 if len(failures) == vor:
                     print("      OK")
+            print("2. Die offene Lasche endet genau am Rand bzw. Ring der Karte")
+            # Meldung 21.12.2026 (test.62): an der Ecke der Lasche stand eine
+            # Nase von 1px unter dem Ring. Gerechnet, nicht geschaetzt: ohne
+            # Ring deckt die Lasche den Rand (1px), mit Ring genau den Ring.
+            vor = len(failures)
+            ktx = browser.new_context(viewport={"width": 492, "height": 1100})
+            ktx.add_init_script(
+                "try { localStorage.setItem('maschera.willkommenAus', '1');"
+                " localStorage.setItem('maschera.anleitungAus', '1'); } catch (e) {}")
+            seite = ktx.new_page()
+            seite.goto(adresse)
+            seite.wait_for_function(
+                "() => typeof z !== 'undefined' && Object.keys(z.tags).length > 0",
+                timeout=30000)
+            seite.evaluate("() => { try { willkommenSchliessen(false); } catch (e) {} }")
+            LASCHE = """() => {
+              const t = document.querySelector('.reiter[aria-selected="true"]');
+              const k = document.querySelector('#b02');
+              const a = getComputedStyle(k, '::after');
+              const ring = parseFloat((a.boxShadow.match(/(\\d+(?:\\.\\d+)?)px inset/) || [0, 0])[1]);
+              const farbig = !/rgba\\(0, 0, 0, 0\\)|transparent/.test(a.boxShadow);
+              const kt = k.getBoundingClientRect().top;
+              return {tief: t.getBoundingClientRect().bottom - kt,
+                      ringEnde: farbig ? parseFloat(a.top) + ring : null,
+                      rand: parseFloat(getComputedStyle(k).borderTopWidth)};
+            }"""
+            m = seite.evaluate(LASCHE)
+            check(m["ringEnde"] is None and abs(m["tief"] - m["rand"]) < 0.5,
+                  f"Lasche ohne Ring: {m}")
+            seite.click("#knopf-beispiel")
+            seite.click("#knopf-maskieren")
+            seite.wait_for_function("() => z.antwort && z.antwort.spans", timeout=60000)
+            seite.wait_for_timeout(400)
+            m = seite.evaluate(LASCHE)
+            check(m["ringEnde"] is not None and abs(m["tief"] - m["ringEnde"]) < 0.5,
+                  f"Lasche mit Ring: {m}")
+            ktx.close()
+            if len(failures) == vor:
+                print("   OK   ohne Ring bis zum Rand, mit Ring bis zum Ende des Rings")
+
+            print("3. Waehrend des Wartens ist der Rest der Seite gesperrt")
+            # Meldung 21.12.2026 (M2): waehrend «PDF wird erstellt» liess sich
+            # weiterklicken. Nebeneinander sitzt der Dialog in der Karte,
+            # untereinander auf der Seite; in beiden bleibt nur er bedienbar.
+            vor = len(failures)
+            SPERRE = """() => {
+              const frei = (s) => { const e = document.querySelector(s); return !!e && !e.closest('[inert]'); };
+              warteAuf('b02', 'x', 'dokument');
+              const r = {neu: frei('.neu-oben'), kopf: frei('header button'), b01: frei('#b01'),
+                         ab: frei('#knopf-warten-ab')};
+              warteAbbrechen(); warteZu();
+              r.nachher = frei('.neu-oben') && frei('header button') && frei('#b01');
+              return r;
+            }"""
+            for breite, hoehe in ((1440, 900), (412, 915)):
+                ktx = browser.new_context(viewport={"width": breite, "height": hoehe})
+                ktx.add_init_script(
+                    "try { localStorage.setItem('maschera.willkommenAus', '1');"
+                    " localStorage.setItem('maschera.anleitungAus', '1'); } catch (e) {}")
+                seite = ktx.new_page()
+                seite.goto(adresse)
+                seite.wait_for_function(
+                    "() => typeof z !== 'undefined' && Object.keys(z.tags).length > 0",
+                    timeout=30000)
+                seite.evaluate("() => { try { willkommenSchliessen(false); } catch (e) {} }")
+                m = seite.evaluate(SPERRE)
+                check(not m["neu"] and not m["kopf"] and not m["b01"] and m["ab"] and m["nachher"],
+                      f"Sperre {breite}x{hoehe}: {m}")
+                ktx.close()
+            if len(failures) == vor:
+                print("   OK   nebeneinander und untereinander, danach wieder frei")
             browser.close()
     finally:
         dienst.terminate()

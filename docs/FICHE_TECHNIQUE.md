@@ -56,7 +56,7 @@ Service d'IA (choisi par l'informatique)
 
 | | |
 |---|---|
-| Documents, textes masqués, dictionnaire | **jamais.** Un document téléversé reste en mémoire vive ; PDF et Word passent par l'entrée standard dans un processus de lecture séparé et ne touchent pas le répertoire temporaire (`T-API-43`). Le dictionnaire à télécharger est créé dans le navigateur |
+| Documents, textes masqués, dictionnaire | **jamais.** Un document téléversé reste en mémoire vive ; fichiers Office, PDF et images passent par l'entrée standard dans un processus de lecture séparé et ne touchent pas le répertoire temporaire (`T-API-43`). Le dictionnaire à télécharger est créé dans le navigateur |
 | Journal d'accès | **aucun.** Sans `--access-logfile`, journal de Werkzeug désactivé. Le journal du conteneur reçoit les messages de démarrage et d'erreur, jamais le contenu d'un document |
 | Réglages | uniquement sur ordre exprès de la personne : modèles, règles personnelles, préférences de texte en clair, réglages. Dans le volume `/home/maschera/.config/maschera`, un dossier par utilisateur avec droits 0700, fichiers 0600 (`T-API-39`, `T-API-44`) |
 | Événements d'erreur | les cinq derniers, uniquement en mémoire : heure, clé, type d'exception, jamais son texte. Vide sous un nom non local (`T-API-41`) |
@@ -119,10 +119,12 @@ Ainsi, une règle n'est jamais ignorée en silence.
   publication et s'arrête sur un résultat corrigeable de niveau « élevé » ou
   « critique ».
 - **Dépendances** fixées avec somme de contrôle (`--require-hashes`), aucun index de
-  paquets supplémentaire hormis celui de PyTorch pour la version CPU.
+  paquets supplémentaire hormis celui de PyTorch pour la version CPU, utilisé seulement à la construction
+  (export ONNX) ; les paquets fonctionnent sans PyTorch.
 - **Modèle** en version fixe, somme de contrôle par fichier, uniquement `safetensors`,
   uniquement via https (`T-MODELL-12`, `T-MODELL-15`, `T-MODELL-16`).
-- **Entrées :** Word et PDF sont lus dans des processus séparés avec limites de temps
+- **Entrées :** les fichiers Office (Word, Excel, PowerPoint, OpenDocument), les PDF et
+  les images sont lus et écrits dans des processus séparés avec limites de temps
   et de mémoire, les e-mails (`.eml`, `.msg`, `.mbox`) dans le service lui-même, avec
   la limite de taille du téléversement ; DTD, bombes ZIP et imbrications profondes
   sont refusées. Les lecteurs sont testés par fuzzing (`T-VARIANTEN-6`).
@@ -141,7 +143,7 @@ relecture avant transmission reste obligatoire.
 
 - Signalement privé via GitHub (onglet **Security**, **Report a vulnerability**),
   première réponse dans les 7 jours. Détails : [SECURITY.md](../SECURITY.md).
-- Seule la série la plus récente est prise en charge (aujourd'hui 2.9.x).
+- Seule la série la plus récente est prise en charge ; les séries plus anciennes ne reçoivent plus de corrections.
 - Pas de contrat de maintenance, pas de disponibilité garantie. Si vous en avez
   besoin, adressez-vous au développeur au préalable.
 

@@ -98,7 +98,8 @@ WERKZEUGE: list[dict[str, Any]] = [
             "to a NEW local file. The clear text is never returned to you; "
             "you get the path and how many placeholders were replaced. "
             "Placeholders you changed (e.g. [Name_1] for [NAME_1]) are "
-            "reported as not found."),
+            "reported as not found. Only .txt, .md, .csv or .json, never "
+            "in a hidden folder or as a hidden file."),
         "inputSchema": {
             "type": "object",
             "required": ["text", "path"],
@@ -114,6 +115,25 @@ WERKZEUGE: list[dict[str, Any]] = [
         },
     },
 ]
+
+
+# Was `unmask_to_file` schreiben darf (Gegenpruefung Gemini 20.12.2026, G16).
+# Den Text bestimmt das Modell; ueber eine eingeschleuste Anweisung in einem
+# maskierten Dokument koennte es sonst eine Startdatei anlegen
+# (`~/.config/autostart/*.desktop`, `~/.profile`, `~/.ssh/authorized_keys`,
+# ein `.bat` im Autostart-Ordner). Ein Klartext braucht nichts davon.
+ENDUNGEN_ERLAUBT = (".txt", ".md", ".csv", ".json")
+
+
+def _ziel_erlaubt(ziel: Path) -> None:
+    if ziel.suffix.lower() not in ENDUNGEN_ERLAUBT:
+        raise Fehler("Nur " + ", ".join(ENDUNGEN_ERLAUBT) + " werden geschrieben.")
+    for pfad in (ziel, ziel.parent.resolve() / ziel.name):
+        if any(t.startswith(".") and t not in (".", "..") for t in pfad.parts):
+            raise Fehler("In versteckte Ordner oder Dateien wird nichts geschrieben.")
+        if any(t.lower() in ("startup", "autostart", "launchagents", "launchdaemons")
+               for t in pfad.parts):
+            raise Fehler("In einen Autostart-Ordner wird nichts geschrieben.")
 
 
 class Fehler(Exception):
@@ -232,6 +252,7 @@ class Bruecke:
         ziel = Path(str(args.get("path") or "")).expanduser()
         if not ziel.is_absolute():
             raise Fehler("`path` muss ein absoluter Pfad sein.")
+        _ziel_erlaubt(ziel)
         if ziel.exists():
             raise Fehler(f"{ziel} gibt es schon; es wird nichts "
                          f"ueberschrieben.")

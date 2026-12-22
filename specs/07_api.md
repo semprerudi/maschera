@@ -354,8 +354,10 @@ sonst 400 `als_nur_docx`.
 
 ### `POST /api/dokument`
 
-Das maskierte Dokument im Format der abgelegten Datei (seit 3.0.0): Word
-, PowerPoint, Excel und OpenDocument maskiert, PDF und Bilder geschwärzt. Multipart mit der Datei und dem Feld
+Das maskierte Dokument im Format der abgelegten Datei (seit 3.0.0): Word,
+PowerPoint, Excel und OpenDocument maskiert, PDF und Bilder geschwärzt. Endungen samt
+Vorlagen: `.docx` `.dotx`, `.pptx` `.potx`, `.xlsx` `.xlsm` `.xltx` `.xltm`, `.odt` `.ods`
+`.odp` `.ott` `.ots` `.otp` (`core/dokumente/gemeinsam.py`). Multipart mit der Datei und dem Feld
 `woerterbuch` (JSON, Platzhalter → Wert), wie die Oberfläche es **gerade** hat:
 Masken, die in 02 von Hand gesetzt, entfernt oder umbenannt wurden, gelten
 auch in der Datei. Jeder Wert wird überall ersetzt, an Wortgrenzen (Buchstaben
@@ -889,8 +891,11 @@ KI-Programm sie beendet) und wird nie ausgegeben; von Hinweisen geht nur der Sch
 mit, weil der Satz einen Wert nennen kann. `unmask_to_file` schreibt den Klartext in
 eine **neue** Datei mit absolutem Pfad und überschreibt nie (Prüfung vorher und
 `O_EXCL`, auch gegen einen Verweis), seit 3.0.0 nur für den Anwender lesbar (`0600`).
-Einen festen Zielordner gibt es nicht: das KI-Programm läuft mit den Rechten des
-Anwenders und könnte jede Datei auch selbst schreiben. Der Dateiname einer maskierten Datei geht nicht an MASCHERA, nur die Endung. Den
+Einen festen Zielordner gibt es nicht. Seit 3.1.0 (Gegenprüfung Gemini 20.12.2026, G16)
+schreibt es nur `.txt`, `.md`, `.csv` und `.json`, nie in einen versteckten Ordner, als
+versteckte Datei oder in einen Autostart-Ordner (`Startup`, `autostart`, `LaunchAgents`):
+den Text bestimmt das Modell, und eine eingeschleuste Anweisung in einem maskierten
+Dokument könnte sonst eine Startdatei anlegen (T-SCHNITTSTELLE-4). Der Dateiname einer maskierten Datei geht nicht an MASCHERA, nur die Endung. Den
 Grundsatz «Nichts wird geschrieben» hält der Dienst weiter; die Datei schreibt das
 Werkzeug auf den Befehl im KI-Programm (T-SCHNITTSTELLE-4).
 

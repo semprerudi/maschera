@@ -78,6 +78,10 @@ _TEXT = {"t", "text", "v", "oddHeader", "evenHeader", "firstHeader",
 # gleicher Laenge, sonst laege vor «Amt» keine Wortgrenze; geschrieben wird
 # der Originaltext, die Codes bleiben (seit 3.0.0-test.33).
 _KOPF = KOPF_ELEMENTE
+# Formeln ausserhalb der Zellen: Namen, Gueltigkeit (`formula1/2`) und
+# bedingte Formate (`formula`). Die zwei letzten trugen Namen im Klartext
+# (Gegenpruefung Gemini 20.12.2026, G5).
+_FORMELN = {"definedName", "formula", "formula1", "formula2"}
 
 
 # Absaetze: ihre Textelemente werden zusammen gelesen.
@@ -293,9 +297,17 @@ def _gruppen(wurzel: Any, familie: str,
         if id(p) in im_absatz or not (n in _ABSATZ_OOXML or (n == "text" and p.kinder)):
             continue
         folge = []
+        lautschrift: set[int] = set()
         for k in p.iter():
             im_absatz.add(id(k))
             m = _lokal(k.tag)
+            # Die Lautschrift (`rPh`) liest der Leser nicht (`xlsx.py`); hier
+            # haengte sie sich an den Zellentext, «Hans MusterHans Muster»
+            # hatte keine Wortgrenze mehr, und der Name blieb (Meldung
+            # 21.12.2026). Sie faellt in `_teil_maskieren` ganz weg.
+            if m == "rPh" or (k.eltern is not None and id(k.eltern) in lautschrift):
+                lautschrift.add(id(k))
+                continue
             if m in _TEXT and k is not p and not k.kinder:
                 folge.append(("t", k.a1, k.e0, k.text or ""))
             elif m in _TRENNER:
@@ -598,13 +610,25 @@ def _teil_maskieren(karte: dm.Karte, teil: str, roh: bytes, wurzel: Any,
     blatt = lauf.familie == "ooxml" and _lokal(wurzel.tag) == "worksheet"
     if blatt:
         ganz = _excel_zellen(karte, teil, roh, wurzel, lauf)
+    lautschrift: set[int] = set()
     for k in wurzel.iter():
         n = _lokal(k.tag)
         if id(k) in ganz or (k.eltern is not None and id(k.eltern) in ganz):
             continue
+        if k.eltern is not None and id(k.eltern) in lautschrift:
+            lautschrift.add(id(k))
+            continue
+        if n == "rPh" and lauf.familie == "ooxml":
+            # Lautschrift einer Excel-Zelle (`<rPh>`): eine Lesehilfe, die den
+            # Text der Zelle wiederholt und nicht mit ihm ersetzt wurde
+            # (Meldung 21.12.2026, Wert in sharedStrings.xml). Sie faellt weg;
+            # Excel baut sie bei Bedarf neu.
+            lautschrift.add(id(k))
+            karte.aendern(teil, k.a0, k.e1, b"")
+            continue
         if n in _AUTOR_TEXT and not k.kinder and k.text and k.text != "MASCHERA":
             karte.aendern(teil, k.a1, k.e0, b"MASCHERA")
-        elif (n == "definedName" or (n == "f" and not blatt)
+        elif (n in _FORMELN or (n == "f" and not blatt)
               or n == "config-item") and not k.kinder and k.text:
             # Formeln ausserhalb der Zellen, Namen, Einstellungen: ein
             # Blattname allein (ActiveTable) wird umbenannt.
@@ -733,7 +757,7 @@ def maskieren(roh: bytes, endung: str, wb: dict[str, str]) -> bytes:
     karte, paket = _karte(roh, endung, wb)
     dm.svg_zum_ersatzbild(karte, paket)
     dm.bilder_ohne_angaben(karte, paket)
-    neu = dm._zip_neu(roh, paket, karte)
+    neu = dm._zip_neu(roh, paket, karte, wb)
     _nachlese(neu, endung, wb)
     dm.gesamtnachlese(neu, wb, "buero_nachlese", dm._EIGENSCHAFT_BLEIBT | _META_BLEIBT)
     return neu

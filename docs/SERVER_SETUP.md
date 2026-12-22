@@ -72,7 +72,7 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
-    mem_limit: 3g
+    mem_limit: 4g
 
   login:
     image: quay.io/oauth2-proxy/oauth2-proxy:latest
@@ -92,6 +92,10 @@ services:
 volumes:
   maschera-config:
 ```
+
+**Memory:** `mem_limit: 4g` leaves room for the service with the model (about 2 GB)
+and one document reader, which may use up to 3 GB of address space for a large scanned
+PDF. With less, the kernel ends the container instead of the reader stopping in order.
 
 And `.env`, with the values from the app registration at your identity provider:
 

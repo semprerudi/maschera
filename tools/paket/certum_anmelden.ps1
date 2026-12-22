@@ -80,32 +80,10 @@ $stellen = if ($teile['digits']) { [int]$teile['digits'] } else { 6 }
 $takt = if ($teile['period']) { [int]$teile['period'] } else { 30 }
 Write-Host "TOTP: $verfahren, $stellen Stellen, $takt s"
 
-function Base32-Bytes([string]$s) {
-    $abc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
-    $s = $s.ToUpper().TrimEnd('=').Replace(' ', '')
-    $bits = 0; $wert = 0; $aus = New-Object System.Collections.Generic.List[byte]
-    foreach ($c in $s.ToCharArray()) {
-        $i = $abc.IndexOf($c); if ($i -lt 0) { throw 'secret ist kein Base32' }
-        $wert = ($wert -shl 5) -bor $i; $bits += 5
-        if ($bits -ge 8) { $bits -= 8; $aus.Add([byte](($wert -shr $bits) -band 0xFF)) }
-    }
-    return , $aus.ToArray()
-}
+. (Join-Path $PSScriptRoot 'totp.ps1')
+Totp-Selbsttest
 $schluessel = Base32-Bytes $teile['secret']
-
-function Code([long]$zaehler) {
-    $hm = switch ($verfahren) {
-        'SHA1' { [Security.Cryptography.HMACSHA1]::new($schluessel) }
-        'SHA256' { [Security.Cryptography.HMACSHA256]::new($schluessel) }
-        'SHA512' { [Security.Cryptography.HMACSHA512]::new($schluessel) }
-        default { throw "TOTP-Verfahren $verfahren unbekannt" }
-    }
-    $b = [BitConverter]::GetBytes($zaehler); [Array]::Reverse($b)
-    $h = $hm.ComputeHash($b); $hm.Dispose()
-    $o = $h[$h.Length - 1] -band 0x0F
-    $n = (($h[$o] -band 0x7F) -shl 24) -bor ($h[$o + 1] -shl 16) -bor ($h[$o + 2] -shl 8) -bor $h[$o + 3]
-    return ([long]$n % [long][math]::Pow(10, $stellen)).ToString().PadLeft($stellen, '0')
-}
+function Code([long]$zaehler) { return Totp-Code $schluessel $zaehler $verfahren $stellen }
 
 function Zertifikat {
     @(Get-ChildItem Cert:\CurrentUser\My -ErrorAction SilentlyContinue | Where-Object {
@@ -142,6 +120,48 @@ function Warte-Zertifikat([int]$sekunden) {
 function Zeige-Fenster {
     Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match 'SimplySign' } |
         ForEach-Object { Write-Host "  Prozess $($_.ProcessName) ($($_.Id)), Fenster: '$($_.MainWindowTitle)'" }
+}
+
+# Diagnose, wenn nichts kam: was SimplySign in seinen Fenstern sagt und was in
+# seinen Protokollen steht. Mail und sechsstellige Zahlen werden ersetzt, bevor
+# etwas ins (oeffentliche) Protokoll geht.
+function Ohne-Geheimes([string]$t) {
+    if ($Email) { $t = $t.Replace($Email, '<mail>') }
+    return ($t -replace '\b\d{6}\b', '<code>')
+}
+function Zeige-Diagnose {
+    Write-Host '-- Diagnose SimplySign --'
+    try {
+        Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+        $wurzel = [System.Windows.Automation.AutomationElement]::RootElement
+        $alle = [System.Windows.Automation.Condition]::TrueCondition
+        foreach ($p in @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match 'SimplySign' })) {
+            $bed = New-Object System.Windows.Automation.PropertyCondition(
+                [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $p.Id)
+            foreach ($f in @($wurzel.FindAll([System.Windows.Automation.TreeScope]::Children, $bed))) {
+                Write-Host "  Fenster: '$(Ohne-Geheimes $f.Current.Name)'"
+                foreach ($e in @($f.FindAll([System.Windows.Automation.TreeScope]::Descendants, $alle))) {
+                    $n = $e.Current.Name
+                    if ($n -and $n.Trim()) { Write-Host "    [$($e.Current.ControlType.ProgrammaticName)] $(Ohne-Geheimes $n)" }
+                }
+            }
+        }
+    } catch { Write-Host "  UI-Automation: $($_.Exception.Message)" }
+    foreach ($d in @("$env:APPDATA\Certum", "$env:LOCALAPPDATA\Certum", "$env:ProgramData\Certum", "$env:TEMP")) {
+        if (-not (Test-Path $d)) { continue }
+        Get-ChildItem $d -Recurse -File -Include *.log, *.txt -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -match 'Certum|SimplySign|proCertum' } | Select-Object -First 5 | ForEach-Object {
+                Write-Host "  Protokoll $($_.FullName):"
+                Get-Content $_.FullName -Tail 25 -ErrorAction SilentlyContinue |
+                    ForEach-Object { Write-Host "    $(Ohne-Geheimes $_)" }
+            }
+    }
+    foreach ($dienst in 'SCardSvr', 'CertPropSvc') {
+        $sv = Get-Service $dienst -ErrorAction SilentlyContinue
+        Write-Host "  Dienst ${dienst}: $(if ($sv) { $sv.Status } else { 'fehlt' })"
+    }
+    Write-Host "  Zertifikate CurrentUser\My: $(@(Get-ChildItem Cert:\CurrentUser\My).Count)"
+    Write-Host "  Uhrzeit UTC: $([DateTime]::UtcNow.ToString('HH:mm:ss'))"
 }
 
 # Erst ohne Argumente starten, damit der Dienst im Hintergrund laeuft; die
@@ -200,10 +220,14 @@ for ($versuch = 1; $versuch -le 2 -and $gefunden.Count -eq 0; $versuch++) {
     $gefunden = Warte-Zertifikat 45
     if ($gefunden.Count -eq 0) {
         Zeige-Fenster
+        Zeige-Diagnose
         [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
     }
 }
-if ($gefunden.Count -eq 0) { throw 'Nach allen Anmeldungen kein Certum-Zertifikat im Speicher' }
+if ($gefunden.Count -eq 0) {
+    Zeige-Diagnose
+    throw 'Nach allen Anmeldungen kein Certum-Zertifikat im Speicher'
+}
 
 $daumen = $env:CERTUM_THUMBPRINT
 if ($daumen) {

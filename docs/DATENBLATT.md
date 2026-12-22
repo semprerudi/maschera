@@ -50,7 +50,7 @@ KI-Dienst (von der IT festgelegt)
 
 | | |
 |---|---|
-| Dokumente, maskierte Texte, Wörterbuch | **nie.** Ein hochgeladenes Dokument bleibt im Arbeitsspeicher; PDF und Word gehen über die Standardeingabe in einen eigenen Leseprozess und berühren das temporäre Verzeichnis nicht (`T-API-43`). Das Wörterbuch zum Herunterladen entsteht im Browser |
+| Dokumente, maskierte Texte, Wörterbuch | **nie.** Ein hochgeladenes Dokument bleibt im Arbeitsspeicher; Office-Dateien, PDF und Bilder gehen über die Standardeingabe in einen eigenen Leseprozess und berühren das temporäre Verzeichnis nicht (`T-API-43`). Das Wörterbuch zum Herunterladen entsteht im Browser |
 | Zugriffsprotokoll | **keines.** Ohne `--access-logfile`, Werkzeug-Protokoll abgeschaltet. Ins Containerprotokoll gehen Start- und Fehlermeldungen, nie ein Dokumentinhalt |
 | Einstellungen | nur auf ausdrücklichen Befehl der Person: Vorlagen, eigene Regeln, Klartext-Vorlieben, Einstellungen. Im Volumen `/home/maschera/.config/maschera`, je Benutzer ein eigener Ordner mit Rechten 0700, Dateien 0600 (`T-API-39`, `T-API-44`) |
 | Fehlerereignisse | die letzten fünf, nur im Speicher: Uhrzeit, Schlüssel, Art der Ausnahme, nie ihr Text. Unter einem nicht lokalen Namen leer (`T-API-41`) |
@@ -111,9 +111,11 @@ So gilt nie still eine Vorgabe nicht.
 - **Schwachstellensuche:** trivy prüft das Abbild im Release-Ablauf und hält bei einem
   behebbaren Befund «hoch» oder «kritisch» an.
 - **Abhängigkeiten** fest mit Prüfsumme (`--require-hashes`), kein zusätzlicher
-  Paketindex ausser dem von PyTorch für die CPU-Fassung.
+  Paketindex ausser dem von PyTorch für die CPU-Fassung, nur beim Bauen (ONNX-Export);
+  die Pakete laufen ohne PyTorch.
 - **Modell** mit fester Fassung, Prüfsumme je Datei, nur `safetensors`, nur über https (`T-MODELL-12`, `T-MODELL-15`, `T-MODELL-16`).
-- **Eingaben:** Word und PDF werden in eigenen Prozessen mit Zeit- und
+- **Eingaben:** Office-Dateien (Word, Excel, PowerPoint, OpenDocument), PDF und Bilder
+  werden in eigenen Prozessen mit Zeit- und
   Speichergrenze gelesen, Mails (`.eml`, `.msg`, `.mbox`) im Dienst selbst, mit der
   Grössengrenze des Uploads; DTD, ZIP-Bomben und tiefe Verschachtelung werden abgewiesen.
   Die Leser werden mit Fuzzing geprüft (`T-VARIANTEN-6`).
@@ -130,7 +132,7 @@ ausfallen. Darum bleibt die Durchsicht vor dem Weitergeben Pflicht.
 
 - Meldung privat über GitHub (Reiter **Security**, **Report a vulnerability**),
   erste Antwort innerhalb von 7 Tagen. Einzelheiten: [SECURITY.md](../SECURITY.md).
-- Unterstützt ist die neueste Reihe (heute 2.9.x).
+- Unterstützt ist die neueste Reihe; ältere Reihen bekommen keine Korrekturen.
 - Kein Wartungsvertrag, keine zugesicherte Verfügbarkeit. Wer das braucht, spricht
   vorher mit dem Entwickler.
 

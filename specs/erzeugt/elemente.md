@@ -177,6 +177,9 @@ Alle Elemente mit Kennung aus `app/static/index.html`, in der Reihenfolge der Da
 | `rollwort` | `div` | rollwort |
 | `warten` | `div` | warten |
 | `warten-text` | `p` |  |
+| `warten-details` | `details` | warten-details |
+| `warten-details-titel` | `summary` |  |
+| `warten-details-text` | `p` |  |
 | `lauf` | `div` | lauf unbestimmt |
 | `lauf-fuellung` | `i` |  |
 | `lauf-wort` | `div` | lauf-wort |

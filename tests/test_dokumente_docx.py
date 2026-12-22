@@ -341,6 +341,12 @@ _t13, _h13 = docx_zu_text(baue("trennlinien.docx", p("A"),
                                      ' Target="footnotes.xml"/></Relationships>'}))
 check(not any(h["schluessel"] == "nicht_gelesen" for h in _h13),
       f"leere Fussnoten, Endnoten oder Angaben werden gemeldet: {_h13}")
+# Seit 3.1.0 (R7): ein anderes Praefix fuer denselben Namensraum.
+_t13, _h13 = docx_zu_text(baue("praefix.docx", p("A"),
+    {"word/footnotes.xml": "<x:footnotes><x:footnote><x:p><x:r><x:t>Fussnote Hans Muster"
+                           "</x:t></x:r></x:p></x:footnote></x:footnotes>"}))
+check(any("t_fussnoten" in str(h.get("werte")) for h in _h13),
+      f"Fussnote mit anderem Praefix verschwiegen: {_h13}")
 _ohne = TMP / "ohne_body.docx"
 with zipfile.ZipFile(_ohne, "w") as z:
     z.writestr("word/document.xml", f"<w:document {NS}/>")
@@ -416,9 +422,11 @@ _t14, _h14 = docx_zu_text(baue("teile.docx",
     {"docProps/core.xml": "<cp:coreProperties><dc:creator>Hans</dc:creator></cp:coreProperties>", "word/embeddings/a.xlsx": "x", "word/Header1.xml": "<x/>",
      "word/media/scan.png": "x", "word/charts/c.xml": "<x/>", "word/Comments.xml": "<x/>"}))
 _teile14 = next((h["werte"]["teile"] for h in _h14 if h["schluessel"] == "nicht_gelesen"), [])
-for _s in ("t_kopfzeilen", "t_kommentare", "t_metadaten", "t_einbettungen", "t_bilder",
+for _s in ("t_kopfzeilen", "t_kommentare", "t_einbettungen", "t_bilder",
            "t_diagramme", "t_geloescht"):
     check(_s in _teile14, f"{_s} nicht gemeldet: {_teile14}")
+# Eigenschaften werden in der Datei geleert, kein Hinweis (Meldung 21.12.2026).
+check("t_metadaten" not in _teile14, f"Eigenschaften noch gemeldet: {_teile14}")
 check("Geloescht" not in _t14 and "Sichtbar" in _t14, f"geloeschter Text im Auszug: {_t14!r}")
 # Ueber `lies()` laeuft Word in einem eigenen Prozess, mit demselben Ergebnis.
 _d14 = lies(baue("prozess.docx", p("Im Prozess gelesen")))[0]
@@ -433,7 +441,7 @@ _t15, _h15 = docx_zu_text(baue("feld.docx",
      "word/glossary/document.xml": "<x/>", "word/_rels/document.xml.rels": '<Relationships><Relationship Target="mailto:y@b.example" TargetMode="External"/></Relationships>'}))
 check("Formel Erfunden" in _t15, f"Formeltext fehlt: {_t15!r}")
 _teile15 = next((h["werte"]["teile"] for h in _h15 if h["schluessel"] == "nicht_gelesen"), [])
-for _s in ("t_feldbefehle", "t_metadaten", "t_einbettungen"):
+for _s in ("t_feldbefehle", "t_einbettungen"):
     check(_s in _teile15, f"{_s} nicht gemeldet: {_teile15}")
 _strict15 = TMP / "strict_form.docx"
 with zipfile.ZipFile(_strict15, "w") as z:
@@ -492,7 +500,7 @@ for _name, _rels, _soll in (
         check(_soll in _t, f"{_name} ({_kod}) nicht gemeldet: {_t}")
 _t = _teile17("docvar16.docx", {"word/settings.xml": '<w:settings><w:docVars><w:docVar w:name="x" '
               'w:val="Erfunden"/></w:docVars></w:settings>'.encode("utf-16")})
-check("t_metadaten" in _t, f"docVar in UTF-16 nicht gemeldet: {_t}")
+check("t_metadaten" not in _t, f"docVar in UTF-16 gemeldet, wird aber geleert: {_t}")
 _t = _teile17("ins_autor.docx", {}, '<w:p><w:ins w:author="Erfunden Muster" w:id="1"><w:r><w:t>neu'
               '</w:t></w:r></w:ins></w:p>')
 check("t_autoren" in _t, f"Autor bei w:ins nicht gemeldet: {_t}")

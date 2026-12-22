@@ -321,9 +321,9 @@ Start geholt?**
 | | Paket | Modell | Für wen |
 |---|---|---|---|
 | **AppImage** | rund 1,4 GB | fährt mit | eine einzige ausführbare Datei; keine Installation, keine Abhängigkeiten |
-| **Flatpak** | rund 0,4 GB, dazu die KDE-Laufzeit von Flathub | wird geholt, 1,2 GB | Debian, Ubuntu, Fedora, openSUSE, Arch, überall, wo Flatpak läuft |
-| **Windows-Installer** | rund 1,5 GB | fährt mit | Windows 11, 64 Bit; installiert ohne Administratorrechte |
-| **macOS-Abbild, Apple-Chip** | rund 1,5 GB | fährt mit | Macs mit Apple-Chip, ab macOS 14 Sonoma; nicht signiert |
+| **Flatpak** | rund 0,2 GB, dazu die KDE-Laufzeit von Flathub | wird geholt, 1,2 GB | Debian, Ubuntu, Fedora, openSUSE, Arch, überall, wo Flatpak läuft |
+| **Windows-Installer** | rund 1,3 GB | fährt mit | Windows 11, 64 Bit; installiert ohne Administratorrechte |
+| **macOS-Abbild, Apple-Chip** | rund 1,2 GB | fährt mit | Macs mit Apple-Chip, ab macOS 14 Sonoma; nicht signiert |
 | **macOS-Abbild, Intel** | rund 1,2 GB | fährt mit, als ONNX | Intel-Macs ab macOS 13.4 Ventura; nicht signiert |
 | **Docker** | rund 3,1 GB | fährt mit | Betrieb als Dienst; Oberfläche im Browser |
 
@@ -353,9 +353,8 @@ flatpak run ch.maschera.Maschera
 
 Das Flatpak holt die KDE-Laufzeit beim Installieren von Flathub.
 
-Unter Windows `MASCHERA-latest-x64-setup.exe` starten. Der Installer ist
-nicht signiert, deshalb warnt Windows beim ersten Start: «Weitere
-Informationen», dann «Trotzdem ausführen».
+Unter Windows `MASCHERA-latest-x64-setup.exe` starten. Seit 3.1.0 sind
+Installer und Programm mit einem Certum-Zertifikat signiert.
 
 Unter macOS `MASCHERA-latest-arm64.dmg` (Apple-Chip) oder
 `MASCHERA-latest-x86_64.dmg` (Intel) öffnen und `MASCHERA` in *Programme* ziehen.

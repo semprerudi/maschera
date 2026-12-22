@@ -475,6 +475,15 @@ _ANREDEN = _LISTEN["anreden"]
 _VERBINDER = frozenset({"of", "at", "von", "bei", "de", "du", "des", "chez",
                         "di", "del", "della", "presso"})
 
+# «Zuhanden» vor einer Person, in vier Sprachen (Meldung 21.12.2026). Bleibt
+# davon und von der Anrede nur das als ORG uebrig («z.H. Frau»), faellt es
+# weg wie eine Anrede allein; sonst trug die Propagation «Frau» als ORG in
+# jede Anrede des Briefs.
+_ZUHANDEN = frozenset({"z.h.", "z.", "h.", "hd.", "z.hd.", "zhd.", "zuhanden", "z.hdn.",
+                       "attn.", "attn", "attn:", "att.", "à", "a", "l’att.", "l'att.",
+                       "all’att.", "all'att.", "de", "della", "del", "dello",
+                       "dell’", "dell'", "c/o"})
+
 # Anreden, die auch ohne Punkt abgekuerzt sind und nie ein Vorname.
 _ANREDE_KURZ = frozenset({"hr", "hrn", "fr", "mme", "mlle", "mr", "mrs", "ms",
                           "mx", "sig", "sigg", "sig.ra"})
@@ -614,7 +623,13 @@ def _namen_nach_titel(text: str, a: int, b: int) -> list[tuple[int, int]]:
         if mehrzahl and wort.lower() in _UND:
             schliessen()
             continue
-        if titel_offen and _namenswort(text[x:y]) and len(lauf) < 3 \
+        # Eine Initiale mit Punkt vor einem Namen: «Frau T. Meier», «Mme T.
+        # Rochat» (Meldung 21.12.2026). Als Kuerzel («HFP») beendete sie den
+        # Namen, und die ganze Zeile blieb ORG.
+        initiale = (len(text[x:y]) == 1 and text[x:y].isupper()
+                    and text[y:y + 1] == "." and i < len(woerter)
+                    and _namenswort(woerter[i].group()))
+        if titel_offen and (_namenswort(text[x:y]) or initiale) and len(lauf) < 3 \
                 and not _leerwort(text[x:y]) and not _firma([text[x:y]]):
             lauf.append((x, y))
             if wort.endswith((",", ";", ":")):
@@ -776,6 +791,24 @@ def _org_kette_teilen(text: str, s: Span, personen: set[str]) -> list[Span]:
                                    for p, q in stuecke[1:]))
         if belegt or (kette and not allein_vorn):
             namen.append(lauf)
+    # Mitten in der Spanne (Gegenpruefung Gemini 20.12.2026, G28): «Hans
+    # Meier ist Patient» kam ganz als ORG, im naechsten Satz «Hans Meier» als
+    # Person. Zwei und mehr Woerter hintereinander, die das Dokument als
+    # Person kennt, sind ein Name, wo immer sie in der Spanne stehen.
+    lauf_w: list[re.Match[str]] = []
+    for m in [*_WORT.finditer(text, s.start, s.end), None]:
+        w = m.group().strip(_SCHLUSS + "(«\"„“") if m else ""
+        if m and w in personen and not _orgwort(w) and not _firma([w]):
+            lauf_w.append(m)
+            continue
+        if len(lauf_w) >= 2:
+            x, y = lauf_w[0].start(), lauf_w[-1].end()
+            while y > x and text[y - 1] in _SCHLUSS:
+                y -= 1
+            if not any(x < q and p < y for p, q in namen):
+                namen.append((x, y))
+        lauf_w = []
+    namen.sort()
     if not namen:
         return [s]
     aus: list[Span] = []
@@ -879,7 +912,8 @@ def formen_pruefen(text: str, spans: list[Span]) -> list[Span]:
     # Nachname.
     def nur_anrede(s: Span) -> bool:
         return s.tag in ("ORG", "JOBTITLE") and all(
-            _anredewort(w) for w in text[s.start:s.end].split())
+            _anredewort(w) or w.lower() in _ZUHANDEN
+            for w in text[s.start:s.end].split())
     gesaeubert = [s for s in gesaeubert
                   if not (_gliederwort(text[s.start:s.end]) or nur_anrede(s)
                           or (_leerwort(text[s.start:s.end]) and allein(s))
@@ -1018,7 +1052,10 @@ def orte_und_vornamen(text: str, spans: list[Span]) -> list[Span]:
        «Aare»), sind ein Ort.
     3. Ein einzelnes grosses Wort zwischen Vor- und Nachname ist ein
        zweiter Vorname («Emil [Georg] Bührle»).
-    Alle drei maskieren nur mehr, nie weniger.
+    4. Eine Initiale mit Punkt direkt vor einem Namen gehoert dazu, wenn
+       davor eine Anrede oder der Zeilenanfang steht («Mme [T.] Rochat»,
+       seit 3.1.0: im ganzen Brief fand das Modell nur «Rochat»).
+    Alle vier maskieren nur mehr, nie weniger.
     """
     def belegt(a: int, b: int) -> bool:
         return any(x.start < b and a < x.end for x in spans)
@@ -1067,7 +1104,25 @@ def orte_und_vornamen(text: str, spans: list[Span]) -> list[Span]:
         if m and v.end + m.end() in nach and "." not in m.group(1):
             namen.append(Span("GIVENNAME", v.end + 1, v.end + 1 + len(m.group(1)),
                               source=v.source))
+
+    for k, s in enumerate(namen):
+        if s.tag not in ("FULLNAME", "GIVENNAME") or s.start < 3:
+            continue
+        m = _INITIALE_DAVOR.search(text, max(0, s.start - 40), s.start)
+        # «M. Hoxha»: «M.» ist Monsieur, keine Initiale (Messung frei).
+        if m is None or m.end() != s.start or belegt(m.start(1), m.end(1)) \
+                or _titelwort(m.group(1)):
+            continue
+        vorher = text[max(0, m.start(1) - 30):m.start(1)]
+        wort = re.search(r"(\S+)\s*$", vorher)
+        zeilenanfang = not vorher.strip() or vorher.rstrip(" ").endswith("\n")
+        if zeilenanfang or (wort is not None and _titelwort(wort.group(1))):
+            namen[k] = Span(s.tag, m.start(1), s.end, source=s.source)
     return sorted(namen, key=lambda x: (x.start, x.end))
+
+
+# «T. » direkt vor einem Namen (Regel 4 in `orte_und_vornamen`).
+_INITIALE_DAVOR = re.compile(r"(?<![\w.])([A-ZÄÖÜÀÂÉÈÊÎÔÛÇ]\.) $")
 
 
 def _modell_filtern(text: str, model_spans: list[Scored], pack: Pack,
@@ -1459,8 +1514,9 @@ class OnnxScorer:
 
 
 # ---------------------------------------------------------------------------
-# Der torch-Laeufer (ausgeliefert, EN-012). Seit 2.7.0 hier und nicht mehr in
-# `tools/evaluate_model.py`; torch und transformers laedt erst `__init__`.
+# Der torch-Laeufer: fuer Training, Messung und den Vergleich mit ONNX; die
+# Pakete liefern seit 3.0.0 ONNX aus (EN-039). Seit 2.7.0 hier und nicht mehr
+# in `tools/evaluate_model.py`; torch und transformers laedt erst `__init__`.
 # ---------------------------------------------------------------------------
 
 class TorchScorer:

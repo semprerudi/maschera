@@ -3449,8 +3449,119 @@ except SystemExit as _e60:
 if len(failures) == _n60:
     print("   OK   Datei mit Kopf (Platzhalter, Teil), ohne Rest kein Kopf, direkt weiter Abbruch")
 
+print("\n61. PDF: Haftnotiz mit Popup, Fotoangaben und Ebenennamen gehen nicht mit")
+# Gegenpruefung Gemini 20.12.2026, G1 bis G3. Eine Haftnotiz verlor beim
+# Entfernen des Randtexts den Verweis auf ihr Popup und blieb darueber in der
+# Datei; ein Foto ohne Text trug EXIF und Kommentar; eine Ebene hiess wie
+# die Akte. Alle drei still, ohne Warnung.
+_n61 = len(failures)
+if _pm50 is not None:
+    from core.dokumente import pdf_maske as _pdfm61
+    _d61 = _pm50.open()
+    _s61 = _d61.new_page()
+    _s61.insert_text((72, 100), "Brief an Firma Muster.", fontsize=11)
+    _s61.insert_text((560, 200), "Randtext ueber die Kante 14.03.1978", fontsize=11)
+    _s61.add_text_annot((100, 300), "Notiz: Sandro Bernasconi")
+    _px61 = _pm50.Pixmap(_pm50.csRGB, _pm50.IRect(0, 0, 64, 64))
+    _px61.set_rect(_px61.irect, (200, 120, 50))
+    _jp61 = _px61.tobytes("jpeg")
+    _ex61 = b"Exif\x00\x00Kaspar Gunten"
+    _ko61 = b"Ferienfoto Bern"
+    _jp61 = (_jp61[:2] + b"\xff\xe1" + (len(_ex61) + 2).to_bytes(2, "big") + _ex61
+             + b"\xff\xfe" + (len(_ko61) + 2).to_bytes(2, "big") + _ko61 + _jp61[2:])
+    _s61.insert_image(_pm50.Rect(72, 400, 136, 464), stream=_jp61)
+    _d61.add_ocg("Akte Kaspar Gunten")
+    _ROH61 = _d61.tobytes()
+    _r61 = _pdf50({"[PERSON_1]": "Sandro Bernasconi", "[PERSON_2]": "Kaspar Gunten"},
+                  roh=_ROH61)
+    check(_r61.status_code == 200, f"nicht geschwaerzt: {_r61.status_code}")
+    for _w61 in (b"Sandro", b"Kaspar", b"Ferienfoto"):
+        check(_w61 not in _r61.data, f"{_w61!r} steht noch in der Datei")
+    check("X-Maschera-Rest" not in _r61.headers, "Rest gemeldet (X-Maschera-Rest)")
+    with _pm50.open(stream=_r61.data, filetype="pdf") as _x61:
+        check(_x61[0].get_images() and _x61.extract_image(_x61[0].get_images()[0][0])
+              .get("ext") == "jpeg", "das Foto ist kein JPEG mehr")
+        check(list((_x61.get_ocgs() or {}).values())[0].get("name") == "Ebene 1",
+              f"Ebene: {_x61.get_ocgs()}")
+    # Gegenprobe der Nachlese: jede der drei Stellen allein schlaegt an.
+    for _was61 in ("notiz", "foto", "ebene"):
+        _e61 = _pm50.open()
+        _p61 = _e61.new_page()
+        if _was61 == "notiz":
+            _a61 = _p61.add_text_annot((100, 300), "x")
+            _e61.xref_set_key(_p61.xref, "Annots", "null")
+        elif _was61 == "foto":
+            _p61.insert_image(_pm50.Rect(72, 400, 136, 464), stream=_jp61)
+        else:
+            _e61.add_ocg("Akte")
+        _y61 = _pm50.open(stream=_e61.tobytes(), filetype="pdf")
+        check(_pdfm61._angaben_uebrig(_y61), f"Nachlese blind fuer {_was61}")
+        _y61.close()
+if len(failures) == _n61:
+    print("   OK   Notiz, Fotoangaben und Ebenenname weg, Foto bleibt JPEG; Nachlese sieht jede Stelle")
+
+print("\n62. Bild: die Nachlese sucht jeden Wert des Woerterbuchs, nicht nur die gefundenen")
+# Gegenpruefung Gemini 20.12.2026, G6 (Register R4): `bild.schwaerzen` gab
+# `alle` nicht weiter. Ein Wert, den das Lesen verfehlte, stand ungeprueft
+# im fertigen Bild.
+_n62 = len(failures)
+if _pm50 is not None:
+    from core.dokumente import bild as _bild62
+    from core.dokumente import ocr as _ocr62
+    _q62 = _pm50.open()
+    _s62 = _q62.new_page(width=420, height=80)
+    _s62.insert_text((20, 45), "Termin mit Hans Muster", fontsize=22, fontname="helv")
+    _png62 = _s62.get_pixmap(dpi=150).tobytes("png")
+    if _ocr62.verfuegbar():
+        _bild62.schwaerzen(_png62, ".png", [])      # Gegenprobe: ohne Wert kein Befund
+        try:
+            _bild62.schwaerzen(_png62, ".png", [], ["Hans Muster"])
+            check(False, "Wert im Bild, nicht unter den Stellen: Nachlese still")
+        except SystemExit as _e62:
+            check(getattr(_e62, "schluessel", "") == "pdf_nachlese", f"falscher Abbruch: {_e62}")
+    _src62 = (WURZEL / "app" / "dienst_maskieren.py").read_text(encoding="utf-8")
+    _b62 = _src62[_src62.index("neu = bild_schwaerzen("):]
+    check("list(wb.values())" in _b62[:_b62.index("except")],
+          "der Dienst gibt dem Bild das Woerterbuch nicht mit")
+if len(failures) == _n62:
+    print("   OK   Wert nur im Woerterbuch: Bild-Nachlese schlaegt an; der Dienst gibt alle Werte mit")
+
 print()
 if failures:
     print(f"{len(failures)} Pruefung(en) fehlgeschlagen.")
     raise SystemExit(1)
+print("\n63. Word: Leerzeichen am Rand einer Tabellenzelle (Meldung 21.12.2026)")
+# Eine Word-Datei mit Tabelle gab es nach dem Maskieren nur noch als Text:
+# der Leser streift den Rand einer Zelle ab, die Zuordnung suchte das
+# Textelement samt Leerzeichen und fand es nicht (`docx_karte`). Der Rand
+# bleibt jetzt in der Datei stehen, der Name wird ersetzt.
+_n63 = len(failures)
+_D63 = (f'<w:document {_NS49}><w:body><w:p><w:r><w:t>Planung</w:t></w:r></w:p>'
+        '<w:tbl><w:tr><w:tc><w:p><w:r><w:t xml:space="preserve"> Lukas Brülhart </w:t></w:r></w:p></w:tc>'
+        '<w:tc><w:p><w:r><w:t xml:space="preserve">Bern </w:t></w:r></w:p></w:tc>'
+        '<w:tc><w:p><w:r><w:t xml:space="preserve">  </w:t></w:r></w:p></w:tc></w:tr></w:tbl>'
+        '<w:sectPr/></w:body></w:document>')
+_b63 = io.BytesIO()
+with _zf49.ZipFile(_b63, "w") as _z:
+    _z.writestr("word/document.xml", _D63)
+_r63 = c.post("/api/anonymisieren", data={"datei": (io.BytesIO(_b63.getvalue()), "plan.docx"),
+                                          "als": "docx"},
+              content_type="multipart/form-data")
+_a63 = _r63.get_json() or {}
+check(_a63.get("word") is True, f"Word mit Zellenrand nur als Text: {_a63.get('hinweise')}")
+_wb63 = {"[FULLNAME_1]": "Lukas Brülhart"}
+_o63 = c.post("/api/dokument", data={"datei": (io.BytesIO(_b63.getvalue()), "plan.docx"),
+                                     "woerterbuch": _json49.dumps(_wb63)},
+              content_type="multipart/form-data")
+check(_o63.status_code == 200, f"/api/dokument: {_o63.status_code} {_o63.get_json(silent=True)}")
+if _o63.status_code == 200:
+    _x63 = _zf49.ZipFile(io.BytesIO(_o63.data)).read("word/document.xml").decode()
+    check("Brülhart" not in _x63, "Name blieb in der Tabelle")
+    import re as _re63
+    _zelle63 = _x63[_x63.find("<w:tc>"):_x63.find("</w:tc>")]
+    _text63 = "".join(_re63.findall(r"<w:t[^>]*>([^<]*)</w:t>", _zelle63))
+    check(_text63 == " [FULLNAME_1] ", f"Rand der Zelle nicht erhalten: {_text63!r}")
+if len(failures) == _n63:
+    print("   OK   Word bleibt Word, Name ersetzt, Zellenrand erhalten")
+
 print("OK: Endpunkte entsprechen specs/07_api.md.")

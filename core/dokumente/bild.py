@@ -102,8 +102,11 @@ def zurueck(pdf: bytes, faktor: float, endung: str) -> bytes:
 
 
 def schwaerzen(roh: bytes, endung: str,
-               stellen: list[tuple[int, int, str, str]]) -> bytes:
-    """Das geschwaerzte Bild; `stellen` wie bei `pdf_maske.schwaerzen`."""
+               stellen: list[tuple[int, int, str, str]],
+               alle: list[str] | None = None) -> bytes:
+    """Das geschwaerzte Bild; `stellen` und `alle` wie bei
+    `pdf_maske.schwaerzen`: die Nachlese sucht jeden Wert des Woerterbuchs
+    (Gegenpruefung Gemini 20.12.2026, G6)."""
     from core.dokumente import pdf_maske
     pdf, faktor = als_pdf(roh)
-    return zurueck(pdf_maske.schwaerzen(pdf, stellen), faktor, endung)
+    return zurueck(pdf_maske.schwaerzen(pdf, stellen, alle), faktor, endung)

@@ -624,6 +624,23 @@ if uebersprungen:
     print("  das ist keine Entwarnung, sondern eine fehlende Messung.")
     print()
 
+print("\nZY. Erkennung der HTML-Seite laeuft linear (CodeQL py/redos, 20.12.2026)")
+# Vorher `(?:<!--.*?-->\\s*)*` in einem regulaeren Ausdruck: 2000 offene
+# `<!--` hielten den Server ueber fuenf Minuten fest.
+import time as _t_zy
+from core.dokumente.mail import sieht_aus_wie_html as _zy
+_n_zy = len(failures)
+for _s_zy, _soll_zy in (("<!DOCTYPE html><p>", True), ("  <!-- a -->\n<html>", True),
+                        ("<!--x--><!--y--> <body>", True), ("<head>", True),
+                        ("Hallo <html>", False), ("<!-- offen", False), ("<header>", False)):
+    check(_zy(_s_zy) is _soll_zy, f"sieht_aus_wie_html({_s_zy!r}) nicht {_soll_zy}")
+_a_zy = _t_zy.perf_counter()
+_zy("<!--" * 200_000)
+_zy("<!-- -->" * 200_000 + "x")
+check(_t_zy.perf_counter() - _a_zy < 2, "200 000 Kommentaranfaenge brauchen ueber 2 s")
+if len(failures) == _n_zy:
+    print("   OK   sieben Faelle richtig, 200 000 Kommentare unter 2 s")
+
 if failures:
     print(f"{len(failures)} Pruefung(en) fehlgeschlagen.")
     raise SystemExit(1)

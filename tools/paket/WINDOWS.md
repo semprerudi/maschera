@@ -187,7 +187,7 @@ hinsehen nicht. Dafür RustDesk oder jemand an der Maschine:
 
 | | erwartet |
 |---|---|
-| Installieren | ohne Administratorrechte; seit 3.0.0 signiert (Certum), vorher warnte SmartScreen |
+| Installieren | ohne Administratorrechte; seit 3.1.0 signiert (Certum), vorher warnte SmartScreen |
 | Start | Startbildschirm, dann die Oberfläche — kein Download-Angebot |
 | Beispiel → Maskieren → Übernahme | Fundstellen farbig, Prompt übernommen |
 | Kopieren, Herunterladen, Rechtsklick | funktionieren unter Edge ohne eigene Eingriffe — einzeln zu bestätigen |
@@ -239,9 +239,10 @@ Punkt 10 lässt beide Wege auf Linux durchlaufen.
 | **winget** | machbar: ein YAML-Manifest als Pull Request gegen `microsoft/winget-pkgs`, das auf den Installer samt Prüfsumme zeigt |
 | **Microsoft Store** | braucht ein Partner-Center-Konto und MSIX; bringt gegenüber winget wenig |
 
-Seit 3.0.0 signiert der Release-Lauf Programm und Installer mit einem
+Seit 3.1.0 signiert der Release-Lauf Programm und Installer mit einem
 Certum-Zertifikat (`certum_anmelden.ps1`, `windows_bauen.py --signieren`).
-Bis 2.9 war der Installer unsigniert, und SmartScreen warnte beim ersten Start.
+Bis zum ersten Release der Fassung 3 war der Installer unsigniert, und
+SmartScreen warnte beim ersten Start.
 
 ---
 

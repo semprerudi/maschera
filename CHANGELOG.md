@@ -1,5 +1,54 @@
 # Änderungen
 
+## Unveröffentlicht (für 3.1.0)
+
+- Der Windows-Installer ist wieder signiert (Certum). In 3.0.0 rechnete das Anmeldeskript
+  den Code falsch, und Certum lehnte ab; jetzt rechnet `tools/paket/totp.ps1` und prüft sich
+  vor jeder Anmeldung gegen die Normwerte (T-FENSTER-50). Der Signierschritt bekommt auch die
+  Lizenzliste der Fremdbibliotheken, die der Installer braucht.
+- Mail: Eine Nachricht aus lauter offenen HTML-Kommentaren konnte den Server minutenlang
+  aufhalten (CodeQL py/redos). Die Erkennung läuft jetzt linear (test_mail ZY).
+- Geschwärzte PDF: Eine Haftnotiz blieb über ihr Popup in der Datei, wenn auf derselben
+  Seite Text über den Rand ragte; Fotos ohne Text behielten EXIF und Kommentar; Ebenen
+  behielten ihren Namen. Alle drei fallen jetzt weg, und die Nachlese meldet jede dieser
+  Stellen (T-API-61). Ein Bild bekommt für die Nachlese jeden Wert des Wörterbuchs (T-API-62).
+- Office-Dateien: XML-Kommentare fallen weg und werden nachgelesen; ein Name in
+  Prozent-Schreibweise in einem Link (`Hans%20Muster`) wird ersetzt; die Vorlage einer
+  Word-Datei heisst nur noch «Vorlage»; eine AHV- oder Telefonnummer am Stück wird auch in
+  Attributen ersetzt; in Excel auch die Formeln der Gültigkeitsprüfung und der bedingten
+  Formatierung (T-DOKUMENTE-BUERO-23).
+- Erkennung mit Organisationen im Klartext: Ein Name, den das Dokument anderswo als Person
+  kennt, wird auch mitten in einem Organisationstreffer maskiert; «Mmes» und «Mlles» zählen
+  als Anrede (T-INFERENCE-Z13). Messung unverändert.
+- MCP: `unmask_to_file` schreibt nur `.txt`, `.md`, `.csv` und `.json`, nie versteckt und
+  nie in einen Autostart-Ordner (T-SCHNITTSTELLE-4).
+- Paketgrössen überall richtig (Flatpak 0,2 GB, Windows 1,3 GB, macOS Apple-Chip 1,2 GB),
+  geprüft für alle fünf Pakete auch auf der Release-Seite und der Webseite (T-SPECS-16).
+  Datenblätter und publiccode.yml nachgeführt; der Bau prüft, wer Inno Setup signiert hat.
+- Rückmeldungen vom Testserver: «Word direkt» ging nicht, wenn eine Tabellenzelle mit
+  Leerzeichen begann oder endete (T-API-63). In Excel fällt die Lautschrift weg, an der ein
+  Name sonst stehen blieb (T-DOKUMENTE-BUERO-24). Der Hinweis, Dokumenteigenschaften seien
+  nicht gelesen, entfällt: sie werden in jedem Format geleert (T-DOKUMENTE-BUERO-25).
+- Der Dialog nach dem Herunterladen ist kürzer und in normaler Schrift; die Stellen stehen
+  zum Aufklappen darunter, mit Namen wie «Tabellenblatt 1» statt Dateipfaden.
+- Nebeneinander enden die drei Karten auf derselben Höhe und die Knöpfe stehen auf einer
+  Linie; mehr Luft um «Neu» und die Schritte; die offene Lasche hat keine Nase mehr am
+  Kartenrand (T-GROESSEN-2). Die Webseite nennt auch Bilder als lesbares Format.
+- Während eine Datei entsteht, ist der Rest der Seite gesperrt; nur «Abbrechen» bleibt
+  bedienbar (T-GROESSEN-3).
+- Nach dem Einlesen einer Datei steht statt mehrerer Hinweiskästen ein einziger mit einem Satz;
+  die einzelnen Hinweise klappen unter «Details» auf.
+- Erkennung: «z.H. Frau T. Meier» und dasselbe auf Französisch, Italienisch und Englisch
+  wird als Person erkannt, nicht als Firma; «Frau» in der Anrede bleibt lesbar
+  (T-INFERENCE-Z24). Gemessen: keine neuen Lecks.
+- Erkennung: Eine Initiale vor einem Namen wird mitmaskiert, wenn eine Anrede davor steht
+  («Mme T. Rochat»), auch wenn das Modell nur den Nachnamen findet (T-INFERENCE-Z25).
+- Dateien: Ein Name im Text eines SVG-Bilds (etwa ein Logo in PowerPoint) wird ersetzt, nicht
+  mehr nur gemeldet (T-DOKUMENTE-BUERO-22).
+- Bildschirmleser: Jedes Wertfeld im Vokabular sagt, zu welchem Platzhalter es gehört.
+- Sicherheit: Der Leseprozess nimmt nur feste Lesearten an, auch auf der aufrufenden Seite
+  (T-SCAN-PDF-14).
+
 ## 3.0.0 (20.12.2026; enthält alles aus 2.10.0, das nicht separat erschien)
 
 - Das Hauptfenster ist einfacher: zwei Ansichten statt fünf Schritten. Oben in der Mitte

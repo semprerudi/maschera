@@ -25,7 +25,7 @@ from __future__ import annotations
 from typing import Any
 
 from core.dokumente import ocr
-from core.dokumente.gemeinsam import TEIL_NAMEN
+from core.dokumente.gemeinsam import GELEERT, TEIL_NAMEN
 from core.dokumente.paket import (HOECHSTENS, TIEFE, Paket, Tabellenform, attr,
                                   lokal, unten, zu_gross, zu_tief)
 from core.hinweise import Abbruch, Hinweis, hinweis
@@ -314,7 +314,7 @@ def odf_zu_text(roh: bytes, name: str = "eingabe.odt"
             "bilder_gelesen",
             f"Text in {bilder_gelesen} Bild(ern) mit Texterkennung gelesen; er "
             f"steht am Ende, je unter dem Namen des Bilds.", anzahl=bilder_gelesen))
-    teile = [k for k in TEIL_NAMEN if k in les.gesehen]
+    teile = [k for k in TEIL_NAMEN if k in les.gesehen and k not in GELEERT]
     if teile:
         hinweise.append(hinweis(
             "nicht_gelesen_buero",

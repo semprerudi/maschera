@@ -25,7 +25,7 @@ from datetime import date, datetime, timedelta
 from typing import Any
 
 from core.dokumente import ocr
-from core.dokumente.gemeinsam import TEIL_NAMEN
+from core.dokumente.gemeinsam import GELEERT, TEIL_NAMEN
 from core.dokumente.paket import (HOECHSTENS, KOPFCODE, Paket, Tabellenform, attr, lokal,
                                   ooxml_text, rid, unten, vml_texte, zu_gross)
 from core.hinweise import Abbruch, Hinweis, hinweis
@@ -356,7 +356,7 @@ def xlsx_zu_text(roh: bytes, name: str = "eingabe.xlsx"
             "bilder_gelesen",
             f"Text in {bilder_gelesen} Bild(ern) mit Texterkennung gelesen; er "
             f"steht am Ende, je unter dem Namen des Bilds.", anzahl=bilder_gelesen))
-    teile = _nicht_gelesen(p, aussen)
+    teile = [k for k in _nicht_gelesen(p, aussen) if k not in GELEERT]
     if teile:
         hinweise.append(hinweis(
             "nicht_gelesen_buero",

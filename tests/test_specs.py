@@ -353,23 +353,59 @@ for _d16, _zeilen in (("README.md", {"AppImage": r"\| \*\*AppImage", "Docker": r
     for _art, _z in _zeilen.items():
         check(_gb16(_t16, _z) == _soll16[_art],
               f"{_d16}: {_art} {_gb16(_t16, _z)} statt {_soll16[_art]} wie in Kapitel 12")
-if "seit 3.0.0 signiert" in _k16:
+# Gegenpruefung Gemini 20.12.2026 (G23): nur AppImage und Docker wurden
+# verglichen; Flatpak, Windows und macOS standen ueberall zu gross, auch auf
+# der Release-Seite und der Webseite. Jetzt alle fuenf, auch dort.
+_alle16 = {"AppImage": r"\| AppImage", "Flatpak": r"\| Flatpak", "Windows": r"\| Windows-Installer",
+           "arm64": r"\| macOS arm64", "Intel": r"\| macOS Intel"}
+_q16 = {a: _gb16(_k16, z) for a, z in _alle16.items()}
+check(all(len(v) == 1 for v in _q16.values()), f"Kapitel 12 ohne Groesse: {_q16}")
+for _d16, _zeilen in (
+        ("README.md", {"Flatpak": r"\| \*\*Flatpak", "Windows": r"\| \*\*Windows installer",
+                       "arm64": r"\| \*\*macOS disk image, Apple", "Intel": r"\| \*\*macOS disk image, Intel"}),
+        ("README.de.md", {"Flatpak": r"\| \*\*Flatpak", "Windows": r"\| \*\*Windows-Installer",
+                          "arm64": r"\| \*\*macOS-Abbild, Apple", "Intel": r"\| \*\*macOS-Abbild, Intel"})):
+    _t16 = (WURZEL / _d16).read_text(encoding="utf-8")
+    for _art, _z in _zeilen.items():
+        check(_gb16(_t16, _z) == _q16[_art],
+              f"{_d16}: {_art} {_gb16(_t16, _z)} statt {_q16[_art]} wie in Kapitel 12")
+_ru16 = (WURZEL / "tools/paket/release-unten.md").read_text(encoding="utf-8")
+for _art, _datei in (("AppImage", "x86_64.AppImage`"), ("Flatpak", "x86_64.flatpak`"),
+                     ("Windows", "x64-setup.exe`"), ("arm64", "arm64.dmg`"), ("Intel", "x86_64.dmg`")):
+    _m16 = re.search(re.escape(_datei) + r"[^\n]*?\| (\d+[.,]\d) GB", _ru16)
+    check(bool(_m16) and {_m16.group(1).replace(".", ",")} == _q16[_art],
+          f"release-unten.md: {_art} {_m16 and _m16.group(1)} statt {_q16[_art]}")
+for _s16 in ("site/index.html", "site/fr/index.html", "site/it/index.html", "site/en/index.html"):
+    _t16 = (WURZEL / _s16).read_text(encoding="utf-8")
+    for _art, _datei in (("AppImage", "appimage"), ("Flatpak", "flatpak"), ("Windows", "windows"),
+                         ("arm64", "macos"), ("Intel", "macos-intel")):
+        _m16 = re.search(rf'data-datei="{_datei}">.*?class="groesse">(\d+[.,]\d) G', _t16)
+        check(bool(_m16) and {_m16.group(1).replace(".", ",")} == _q16[_art],
+              f"{_s16}: {_art} {_m16 and _m16.group(1)} statt {_q16[_art]}")
+if re.search(r"seit \d+\.\d+\.\d+ signiert", _k16):
     for _d16 in ("README.md", "README.de.md", "docs/THREAT_MODEL.md", "tools/paket/RELEASE-NOTES.md"):
         _t16 = (WURZEL / _d16).read_text(encoding="utf-8")
         check(not re.search(r"(?i)(Windows[- ]installer|installer)[^.]{0,40}(is not|ist|sind weiter)\s+"
                             r"(nicht )?(not )?signed|Windows-Installer[^.]{0,30}nicht signiert", _t16),
               f"{_d16}: Windows-Installer noch als unsigniert beschrieben")
+    # Gegenpruefung Gemini 20.12.2026 (G24): WINDOWS.md nannte eine
+    # Fassung als signiert, die unsigniert hinausging.
+    _seit16 = set(re.findall(r"seit (\d+\.\d+\.\d+) signiert", _k16))
+    _win16 = (WURZEL / "tools/paket/WINDOWS.md").read_text(encoding="utf-8")
+    check(set(re.findall(r"[Ss]eit (\d+\.\d+\.\d+) signier", _win16)) <= _seit16,
+          f"WINDOWS.md nennt eine andere Fassung als Kapitel 12 ({_seit16})")
 else:
     # Umgekehrt (3.0.0): solange Kapitel 12 «nicht signiert» sagt, behauptet
     # kein Text fuer Leser das Gegenteil.
     for _d16 in ("README.md", "README.de.md", "docs/THREAT_MODEL.md", "tools/paket/RELEASE-NOTES.md",
-                 "tools/paket/RELEASE-NOTES.fr.md", "tools/paket/RELEASE-NOTES.it.md"):
+                 "tools/paket/RELEASE-NOTES.fr.md", "tools/paket/RELEASE-NOTES.it.md",
+                 "tools/paket/release-unten.md", "tools/paket/WINDOWS.md"):
         _t16 = (WURZEL / _d16).read_text(encoding="utf-8")
         check(not re.search(r"(?i)(installer|installateur|installazione)[^.]{0,40}"
                             r"(is signed|ist signiert|sind[^.]{0,20}signiert|est signé|è firmato)"
                             r"|signed with a Certum|mit einem Certum-Zertifikat signiert", _t16),
               f"{_d16}: Windows-Installer als signiert beschrieben, Kapitel 12 sagt nicht signiert")
-print("   AppImage und Docker gleich gross, Windows-Signatur ueberall gleich beschrieben")
+print("   alle fuenf Pakete gleich gross, auch Release-Seite und Webseite; Windows-Signatur ueberall gleich")
 
 print()
 if failures:

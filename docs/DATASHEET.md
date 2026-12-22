@@ -50,7 +50,7 @@ AI service (chosen by IT)
 
 | | |
 |---|---|
-| Documents, masked texts, dictionary | **never.** An uploaded document stays in memory; PDF and Word files go through stdin into a separate reader process and never touch the temporary directory (`T-API-43`). The dictionary download is created in the browser |
+| Documents, masked texts, dictionary | **never.** An uploaded document stays in memory; Office files, PDF and images go through stdin into a separate reader process and never touch the temporary directory (`T-API-43`). The dictionary download is created in the browser |
 | Access log | **none.** No `--access-logfile`, the Werkzeug log is off. The container log gets start and error messages, never document content |
 | Settings | only on an explicit command of the person: templates, own rules, plain-text preferences, settings. In the volume `/home/maschera/.config/maschera`, one folder per user with mode 0700, files 0600 (`T-API-39`, `T-API-44`) |
 | Error events | the last five, in memory only: time, key, type of exception, never its text. Empty under a non-local host name (`T-API-41`) |
@@ -110,9 +110,11 @@ never silently fails to apply.
 - **Vulnerability scan:** trivy scans the image in the release workflow and stops on a
   fixable finding rated high or critical.
 - **Dependencies** pinned with hashes (`--require-hashes`), no extra package index
-  except PyTorch's for the CPU build.
+  except PyTorch's for the CPU build, used only while building (ONNX export); the
+  packages run without PyTorch.
 - **Model** at a fixed revision, checksum per file, `safetensors` only, https only (`T-MODELL-12`, `T-MODELL-15`, `T-MODELL-16`).
-- **Input:** Word and PDF are read in separate processes with time and memory
+- **Input:** Office files (Word, Excel, PowerPoint, OpenDocument), PDF and images are
+  read and written in separate processes with time and memory
   limits, mail (`.eml`, `.msg`, `.mbox`) in the service itself, within the upload size
   limit; DTDs, ZIP bombs and deep nesting are refused. The readers are fuzzed
   (`T-VARIANTEN-6`).
@@ -129,7 +131,7 @@ text before passing it on therefore remains mandatory.
 
 - Report privately through GitHub (tab **Security**, **Report a vulnerability**); first
   answer within 7 days. Details: [SECURITY.md](../SECURITY.md).
-- The latest series is supported (currently 2.9.x).
+- The latest series is supported; older series get no fixes.
 - No maintenance contract, no guaranteed availability. If you need either, talk to the
   developer first.
 

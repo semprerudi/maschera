@@ -47,7 +47,9 @@ without capabilities (T-FENSTER-43).
 No document content, no dictionary, no log. An uploaded file stays in memory:
 PDF, Word, Excel, PowerPoint and OpenDocument files go through stdin into a
 separate reader process and never
-touch the temporary directory (T-API-43). The dictionary download is created in
+touch the temporary directory (T-API-43). Since 3.1.0 the command for that
+process accepts only the fixed reader kinds and no path that looks like an option
+(T-SCAN-PDF-14). The dictionary download is created in
 the browser (`Blob`); the service never sees it. A model fetched on first start
 is stored under `~/.local/share/maschera/modelle/`.
 
@@ -91,6 +93,7 @@ is stored under `~/.local/share/maschera/modelle/`.
 
 - Pseudonymisation is not anonymisation. A value the detection misses goes out
   with the text. The user checks the masked text before copying it.
-- The Windows installer and the macOS app are not signed.
+- The macOS app is not signed. Since 3.1.0 the release workflow signs the
+  Windows installer with a Certum certificate.
 - Before productive use in an organisation, the responsible data protection
   office should assess it.

@@ -180,7 +180,11 @@ und es nennt die Handlung zuerst («Bitte den Text … prüfen»; seit 3.0.0-tes
 Ähnliches), kommen zusammen in eine graue Zeile ohne «NICHT» (`leseHinweiseZeigen`). Der
 Hinweis, dass das Layout beim Auslesen verloren geht, entfällt. Ungelesene Teile in Excel,
 PowerPoint und OpenDocument bleiben orange: dort bliebe ein Name, der nur in ihnen steht, in
-der maskierten Datei. Seit 18.12.2026 tragen nur die Flächen Farbe: Schrift, Zeichen und Kreuz
+der maskierten Datei. Seit 3.1.0 (Meldung 21.12.2026: vier Kästen nach einer PowerPoint, «so
+viel will niemand lesen») werden zwei und mehr Lesehinweise zu einem Banner mit einem Satz
+(«Datei gelesen. Einige Teile prüfen Sie besser selbst …», orange, sobald einer zu prüfen
+ist, sonst «Datei gelesen.» in Grau); die einzelnen stehen darunter hinter «Details» und
+wechseln mit der Sprache (`T-OBERFLAECHE-121`). Seit 18.12.2026 tragen nur die Flächen Farbe: Schrift, Zeichen und Kreuz
 sind schwarz, gerundet wie Ablage und «Beispiel» (`--radius-md`), 0.5rem Abstand darüber, dazwischen
 und darunter (`test_oberflaeche.js` Punkt 115). Hinter jedem Dialog liegt ein Glas-Effekt (`backdrop-filter`). Die
 Restzeit im Fortschritt ist der Durchschnitt seit Beginn, erscheint erst nach 2 Sekunden und
@@ -315,6 +319,9 @@ schwarze Schrift der roten Spalte nimmt sie aus (`T-OBERFLAECHE-97`).
   in der Höhe mittig, gestapelt über dem Fenster, dreispaltig über der Kachel, die
   arbeitet. «Abbrechen» und nach 15 Minuten die Zeitgrenze brechen die Anfrage ab
   (`T-OBERFLAECHE-107`). Bei PDF zählt er Seiten (`T-SCAN-PDF-12`).
+  Solange er steht, ist der Rest der Seite gesperrt (`inert`) und blasser; nur der
+  Dialog bleibt bedienbar, auch wenn er in einer Kachel sitzt (seit 3.1.0, Meldung
+  21.12.2026: während «PDF wird erstellt» liess sich weiterklicken; `T-GROESSEN-3`).
 - Nach einer Datei steht unter 02 ein Splitknopf: links die Datei, wie zuletzt gewählt
   und immer ausgeschrieben («Word mit Tags», «Word geschwärzt»), im Pfeil «mit Tags»
   und «geschwärzt». Er ist hellgrün, die Nebenhandlung von 02, das Quadrat mit dem Pfeil weiss wie beim
@@ -473,6 +480,11 @@ Ein Knopf mit Zeichen und Wort bekommt sein Wort nur dann als Tooltip (und als
 Behälterabfrage ausgeblendet oder durch einen kurzen Text ersetzt. Steht das Wort da,
 kein Tooltip (seit 3.0.0-test.26, Entscheid 16.12.2026, `T-OBERFLAECHE-45`).
 `fussEinpassen` setzt die Tooltips nach jedem Kürzen neu.
+
+Jedes Hauptfeld (01, 02 als Kasten und als Feld, Prompt, 04, 05) trägt den Titel seines
+Bereichs als Namen für Bildschirmleser (`aria-labelledby`), das Suchfeld der Vorlagen
+ein übersetztes `aria-label` (seit 3.1.0, Gegenprüfung Gemini 20.12.2026, G34,
+`T-OBERFLAECHE-55`).
 
 ## Ansichten nach Breite
 

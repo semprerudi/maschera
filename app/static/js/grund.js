@@ -347,6 +347,10 @@ const z = {
   warteUhr: null,
   warteArt: "",
   warteMeldung: null,
+  // Die Stellen zur Warnung nach dem Herunterladen, zum Aufklappen.
+  warteStellen: null,
+  // Was der Wartedialog gesperrt hat (`inert`), zum Freigeben.
+  gesperrt: [],
   willkommenSeite: 0,
   anleitungSeite: 0,
   anleitungFaellig: false,
@@ -672,14 +676,26 @@ function ruhigSatz(ruhig) {
  * aus (die Doppelung mit einer Fehlerzeile). */
 function leseHinweiseZeigen(liste, weg) {
   const ruhig = [];
+  const zeilen = [];   // [gib, stufe] je Hinweis
   for (const h of (liste || [])) {
     if (weg && weg(h)) continue;
     if (STILLE_HINWEISE.has(hinweisSchluessel(h))) continue;
     if (istRuhig(h)) { ruhig.push(h); continue; }
-    $("fehler").append(meldungsZeile("hinweis", () => hinweisText(h), hinweisStufe(h)));
+    if (!hinweisText(h)) continue;
+    zeilen.push([() => hinweisText(h), hinweisStufe(h)]);
   }
-  if (ruhig.length) {
-    $("fehler").append(meldungsZeile("hinweis", () => ruhigSatz(ruhig), "info"));
+  if (ruhig.length) zeilen.push([() => ruhigSatz(ruhig), "info"]);
+  // Seit 3.1.0 (Meldung 21.12.2026: vier Kaesten nach einer PowerPoint, «so
+  // viel will niemand lesen»): ab zwei Hinweisen EIN Banner mit einem Satz,
+  // orange, sobald einer davon zu pruefen ist; die einzelnen Hinweise stehen
+  // darunter hinter «Details». Ein einzelner Hinweis bleibt, wie er ist.
+  if (zeilen.length === 1) {
+    $("fehler").append(meldungsZeile("hinweis", zeilen[0][0], zeilen[0][1]));
+  } else if (zeilen.length > 1) {
+    const warn = zeilen.some(([, s]) => s === "warn");
+    $("fehler").append(meldungsZeile(
+      "hinweis", () => (warn ? t().leseSammelWarn : t().leseSammelInfo),
+      warn ? "warn" : "info", zeilen.map(([gib]) => gib)));
   }
 }
 
@@ -695,7 +711,7 @@ const BANNER_ZEICHEN = {
   zu: ["M18 6 6 18", "M6 6l12 12"],
 };
 
-function meldungsZeile(klasse, gib, stufe) {
+function meldungsZeile(klasse, gib, stufe, einzeln) {
   const art = stufe || (/fehler-text/.test(klasse) ? "fehler" : "info");
   const banner = el("div", "banner banner-" + art + " " + klasse);
   banner.setAttribute("role", art === "fehler" ? "alert" : "status");
@@ -705,13 +721,32 @@ function meldungsZeile(klasse, gib, stufe) {
   zu.setAttribute("aria-label", t().schliessen);
   zu.append(zeichenSinnbild("zu", BANNER_ZEICHEN));
   zu.addEventListener("click", () => banner.remove());
-  banner.append(zeichenSinnbild(art, BANNER_ZEICHEN), satz, zu);
+  // Die einzelnen Saetze hinter «Details» (seit 3.1.0), je einer eine Zeile,
+  // jede mit eigenem `gib`, damit auch sie die Sprache wechseln.
+  const details = [];
+  let rumpf = satz;
+  if (einzeln && einzeln.length) {
+    rumpf = el("div", "banner-rumpf");
+    const auf = el("details", "banner-details");
+    const titel = el("summary", "", t().details);
+    details.push([titel, () => t().details]);
+    const liste = el("ul");
+    for (const g of einzeln) {
+      const li = el("li", "", g());
+      details.push([li, g]);
+      liste.append(li);
+    }
+    auf.append(titel, liste);
+    rumpf.append(satz, auf);
+  }
+  banner.append(zeichenSinnbild(art, BANNER_ZEICHEN), rumpf, zu);
   // Abgehaengte Zeilen fallen heraus; die Attrappe der Pruefung kennt
   // `isConnected` nicht und behaelt alle.
   for (let i = MELDUNGSZEILEN.length - 1; i >= 0; i--) {
     if (MELDUNGSZEILEN[i][2].isConnected === false) MELDUNGSZEILEN.splice(i, 1);
   }
   MELDUNGSZEILEN.push([satz, gib, banner, zu]);
+  for (const [e, g] of details) MELDUNGSZEILEN.push([e, g, banner, zu]);
   return banner;
 }
 function meldungenNeuSetzen() {
@@ -793,18 +828,42 @@ async function holeDokument(datei, woerterbuch, tags, signal) {
   return { blob: await a.blob(), name: name, rest: rest };
 }
 
-/* Der Satz zur Warnung: «TIME_2 (word/document.xml)», je Eintrag einer.
- * Nur Platzhalter und Teil, wie der Server sie meldet; nie ein Wert. */
-function restSatz(rest) {
-  const stellen = rest.map((r) => {
+/* Der Teil der Datei in Worten (Meldung 21.12.2026: «xl/worksheets/
+ * sheet1.xml» war unleserlich). Unbekannte Teile bleiben, wie sie heissen. */
+function teilName(teil) {
+  const n = t().teilNamen || {};
+  const nr = (/(\d+)\.xml$/i.exec(teil) || ["", ""])[1];
+  const art = /worksheets\/sheet/i.test(teil) ? "blatt" : /sharedstrings/i.test(teil) ? "zellen"
+    : /^word\/document\.xml$/i.test(teil) ? "haupt" : /header/i.test(teil) ? "kopf"
+    : /footer/i.test(teil) ? "fuss" : /comment/i.test(teil) ? "kommentar"
+    : /slides\/slide/i.test(teil) ? "folie" : /notesslides/i.test(teil) ? "notiz"
+    : /^docprops\/|^meta\.xml$/i.test(teil) ? "eigen" : /^content\.xml$/i.test(teil) ? "inhalt"
+    : /settings\.xml$/i.test(teil) ? "dateieinst" : "";
+  return art && n[art] ? n[art].replace("{n}", nr) : teil;
+}
+
+/* Die Stellen zur Warnung: «TIME_2 (Haupttext)», je Eintrag eine, zum
+ * Aufklappen unter dem Satz (seit 3.1.0). Nur Platzhalter und Teil, wie der
+ * Server sie meldet; nie ein Wert. */
+function restStellen(rest) {
+  // Je Platzhalter eine Zeile mit allen Orten (Meldung 21.12.2026: derselbe
+  // Platzhalter stand zweimal da, einmal je Teil).
+  const orte = new Map();
+  for (const r of rest) {
     const w = (r && r.werte) || {};
     const ph = typeof w.platzhalter === "string" ? w.platzhalter : "";
     const teil = typeof w.teil === "string" ? w.teil
       : w.ort === "text" ? t().restOrtText : w.ort === "angaben" ? t().restOrtAngaben : "";
-    return ph && teil ? `${ph} (${teil})` : ph || teil;
-  }).filter(Boolean);
-  const liste = [...new Set(stellen)].join(", ");
-  return t().dokumentRest.replace("{stellen}", liste || t().dokumentRestOhneOrt);
+    const ort = w.teil ? teilName(teil) : teil;
+    if (!ph && !ort) continue;
+    if (!orte.has(ph)) orte.set(ph, new Set());
+    if (ort) orte.get(ph).add(ort);
+  }
+  const zeilen = [...orte].map(([ph, o]) => {
+    const liste = [...o].join(", ");
+    return ph && liste ? `${ph} (${liste})` : ph || liste;
+  });
+  return zeilen.join("\n") || t().dokumentRestOhneOrt;
 }
 
 // Eine Datei wird ueber `/api/lesen` gelesen, nicht ueber

@@ -262,16 +262,20 @@ T-BROWSER-5, T-BROWSER-6.
 
 ### NFA-087 Bildschirmgrössen
 
-Die Oberfläche ist in elf Grössen bedienbar: Handy hoch (360 × 740, 390 × 844,
+Die Oberfläche ist in zwölf Grössen bedienbar: Handy hoch (360 × 740, 390 × 844,
 412 × 915), Handy quer (740 × 360, 844 × 390, 915 × 412), Tablet hoch und quer
-(768 × 1024, 1024 × 768) und PC (1280 × 800, 1440 × 900, 1920 × 1080). In jeder
+(768 × 1024, 1024 × 768) und PC (1280 × 800, 1304 × 1040, 1440 × 900, 1920 × 1080). In jeder
 Grösse, in beiden Ansichten und allen vier Sprachen ragt nichts seitlich hinaus,
 das Originaltextfeld und das Antwortfeld zeigen mindestens acht Zeilen, die
 Kopfzeile belegt höchstens ein Viertel der Höhe, kein Knopf ragt aus dem Fenster
 oder überlappt einen anderen und keine Beschriftung ist abgeschnitten. Unter
 30em Höhe (Handy quer) rollen Kopfzeile und Schrittleiste mit, und jede Karte ist
 mindestens 25rem hoch (seit 3.0.0-test.48). Die Prüfung steht in der Prüfreihe,
-läuft also vor jeder Teststufe. Status `verbindlich`. Prüfung: T-GROESSEN-1.
+läuft also vor jeder Teststufe. Nebeneinander enden seit 3.1.0 (Meldung 21.12.2026) die
+drei Karten in beiden Ansichten auf derselben Höhe, und ihre Hauptknöpfe stehen auf
+einer Linie, auch wenn ein Hinweis darunter umbricht. Untereinander endet die offene
+Lasche genau am Rand der Karte, mit Ring genau am Ring, ohne Nase (T-GROESSEN-2).
+Status `verbindlich`. Prüfung: T-GROESSEN-1, T-GROESSEN-2.
 
 ### NFA-052 Skalierbare Grössen
 

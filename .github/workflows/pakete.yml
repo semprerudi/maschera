@@ -417,11 +417,17 @@ jobs:
           compression-level: 0   # das Modell liegt ohnehin unkomprimiert drin
 
       # Der fertige PyInstaller-Ordner fuer das Signieren, nur im Release.
+      # Dazu `lizenzen-dritter.txt`: maschera.iss nimmt sie aus dist/windows-bau,
+      # und der Signier-Job kann sie nicht neu erzeugen (Probelauf 20.12.2026,
+      # ISCC brach mit "Source file ... does not exist" ab). Zwei Pfade, damit
+      # der Ordner der gemeinsame Stamm ist: dist/windows-bau.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: inputs.signieren
         with:
           name: MASCHERA-Windows-ordner
-          path: dist/windows-bau/dist/MASCHERA
+          path: |
+            dist/windows-bau/dist/MASCHERA
+            dist/windows-bau/lizenzen-dritter.txt
           retention-days: 1
           compression-level: 0
 
@@ -446,7 +452,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
           name: MASCHERA-Windows-ordner
-          path: dist/windows-bau/dist/MASCHERA
+          path: dist/windows-bau
       - name: Certum SimplySign anmelden
         shell: pwsh
         env:

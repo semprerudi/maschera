@@ -55,7 +55,7 @@ Servizio di IA (stabilito dall'informatica)
 
 | | |
 |---|---|
-| Documenti, testi mascherati, dizionario | **mai.** Un documento caricato resta in memoria; PDF e Word passano dall'input standard a un processo di lettura separato e non toccano la directory temporanea (`T-API-43`). Il dizionario da scaricare nasce nel browser |
+| Documenti, testi mascherati, dizionario | **mai.** Un documento caricato resta in memoria; file Office, PDF e immagini passano dall'input standard a un processo di lettura separato e non toccano la directory temporanea (`T-API-43`). Il dizionario da scaricare nasce nel browser |
 | Registro degli accessi | **nessuno.** Senza `--access-logfile`, registro di Werkzeug disattivato. Nel registro del container finiscono i messaggi di avvio e di errore, mai il contenuto di un documento |
 | Impostazioni | solo su comando esplicito della persona: modelli, regole proprie, preferenze per il testo in chiaro, impostazioni. Nel volume `/home/maschera/.config/maschera`, una cartella per utente con permessi 0700, file 0600 (`T-API-39`, `T-API-44`) |
 | Eventi di errore | gli ultimi cinque, solo in memoria: ora, chiave, tipo di eccezione, mai il suo testo. Vuoto sotto un nome non locale (`T-API-41`) |
@@ -117,10 +117,12 @@ una regola non viene mai ignorata in silenzio.
 - **Ricerca di vulnerabilità:** trivy analizza l'immagine nel processo di rilascio e
   si ferma su un risultato correggibile di livello «alto» o «critico».
 - **Dipendenze** fissate con somma di controllo (`--require-hashes`), nessun indice
-  di pacchetti aggiuntivo oltre a quello di PyTorch per la versione CPU.
+  di pacchetti aggiuntivo oltre a quello di PyTorch per la versione CPU, usato solo durante la costruzione
+  (esportazione ONNX); i pacchetti funzionano senza PyTorch.
 - **Modello** in versione fissa, somma di controllo per file, solo `safetensors`,
   solo tramite https (`T-MODELL-12`, `T-MODELL-15`, `T-MODELL-16`).
-- **Input:** Word e PDF vengono letti in processi separati con limiti di tempo e di
+- **Input:** file Office (Word, Excel, PowerPoint, OpenDocument), PDF e immagini
+  vengono letti e scritti in processi separati con limiti di tempo e di
   memoria, le e-mail (`.eml`, `.msg`, `.mbox`) nel servizio stesso, con il limite di
   dimensione del caricamento; DTD, bombe ZIP e annidamenti profondi vengono respinti.
   I lettori sono verificati con fuzzing (`T-VARIANTEN-6`).
@@ -138,7 +140,7 @@ diversi. Per questo il controllo prima della trasmissione resta obbligatorio.
 - Segnalazione privata tramite GitHub (scheda **Security**, **Report a
   vulnerability**), prima risposta entro 7 giorni. Dettagli:
   [SECURITY.md](../SECURITY.md).
-- È supportata solo la serie più recente (oggi 2.9.x).
+- È supportata solo la serie più recente; le serie precedenti non ricevono più correzioni.
 - Nessun contratto di manutenzione, nessuna disponibilità garantita. Se Le serve,
   si rivolga prima allo sviluppatore.
 

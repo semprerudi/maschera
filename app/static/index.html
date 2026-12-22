@@ -168,7 +168,7 @@
       <div id="warnbereich"></div>
       <div id="fehler"></div>
       <div class="rumpf" id="rumpf01">
-        <textarea id="orig" spellcheck="false" autofocus
+        <textarea id="orig" aria-labelledby="titel-01" spellcheck="false" autofocus
           autocomplete="off"
           placeholder="Originaltext hier einfügen …"></textarea>
       </div>
@@ -229,7 +229,7 @@
         <p class="leer" id="leer-05">Hier landet der fertige Text, sobald Sie
           das Vokabular einpflegen.</p>
         <!-- A real textarea: plain text must be selectable in the app window. -->
-        <textarea id="final" spellcheck="false" autocomplete="off"
+        <textarea id="final" aria-labelledby="titel-05" spellcheck="false" autocomplete="off"
                   hidden></textarea>
       </div>
       <div class="fuss fuss-05">
@@ -318,10 +318,10 @@
       </div>
       <div id="hinweise"></div>
       <div class="rumpf">
-        <div id="maskiert" tabindex="0"></div>
+        <div id="maskiert" tabindex="0" role="region" aria-labelledby="titel-02"></div>
         <!-- Same box, editable. A textarea, not contenteditable: the badges are
              elements, and typing between them would produce markup. -->
-        <textarea id="maskiert-feld" spellcheck="false" autocomplete="off"
+        <textarea id="maskiert-feld" aria-labelledby="titel-02" spellcheck="false" autocomplete="off"
           hidden></textarea>
       </div>
       <div class="fuss fuss-02" id="fuss02">
@@ -501,7 +501,7 @@
             </div>
           </div>
           <div class="feldbox">
-            <textarea id="prompt" spellcheck="false" autocomplete="off"
+            <textarea id="prompt" aria-labelledby="titel-prompt" spellcheck="false" autocomplete="off"
               placeholder="Ihr Prompt …"></textarea>
           </div>
           <div class="promptknoepfe">
@@ -584,7 +584,7 @@
           d="M9 21H3v-6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/></svg></button>
       </div>
       <div class="rumpf">
-        <textarea id="antwort04" spellcheck="false" autocomplete="off"
+        <textarea id="antwort04" aria-labelledby="titel-04" spellcheck="false" autocomplete="off"
           placeholder="Antwort Ihres KI-Werkzeugs hier einfügen (Ctrl+V) …"
           ></textarea>
       </div>
@@ -651,6 +651,10 @@
   <div class="einst warten-kasten" role="alertdialog" aria-modal="true"
        aria-labelledby="warten-text" aria-busy="true">
     <p id="warten-text"></p>
+    <details class="warten-details" id="warten-details" hidden>
+      <summary id="warten-details-titel">Wo?</summary>
+      <p id="warten-details-text"></p>
+    </details>
     <div class="lauf unbestimmt" id="lauf">
       <div class="lauf-balken"><i id="lauf-fuellung"></i></div>
       <div class="lauf-wort" id="lauf-wort"></div>

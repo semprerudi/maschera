@@ -17,9 +17,9 @@ from typing import Any
 class Onboarding:
     """Was der Startbildschirm nach Python zurueckrufen darf.
 
-    Fuenf Methoden und sonst nichts — `tests/test_fenster.py` Punkt 23 zaehlt
-    sie (hier stand bis zum 16.10.2026 «Vier», seit `neustart` dazukam; die
-    Wache stimmte, der Satz nicht). `js_api` macht jede oeffentliche Methode
+    Die Methoden unten und sonst nichts — `tests/test_fenster.py` Punkt 23
+    zaehlt sie. Hier steht bewusst keine Zahl: zweimal stimmte die Wache und
+    der Satz nicht (Gegenpruefung Gemini 20.12.2026, G11). `js_api` macht jede oeffentliche Methode
     dieser Klasse fuer die Seite aufrufbar; was hier steht, ist die ganze
     Angriffsflaeche. Deshalb keine Bequemlichkeitsmethoden und kein
     Durchreichen von Pfaden — die Seite nennt nichts, sie loest nur aus.

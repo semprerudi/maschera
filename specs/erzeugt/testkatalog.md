@@ -7,46 +7,46 @@ Jede Prüfung mit ihren Punkten. Die Kennung `T-<DATEI>-<PUNKT>` ist stabil, sol
 | Prüfung | Punkte | Meldungen |
 |---|---:|---:|
 | `tests/test_alignment.py` | 9 | 21 |
-| `tests/test_api.py` | 66 | 496 |
+| `tests/test_api.py` | 69 | 509 |
 | `tests/test_app.py` | 26 | 120 |
 | `tests/test_befunde.py` | 7 | 8 |
 | `tests/test_browser.py` | 8 | 20 |
 | `tests/test_ch_checksums.py` | 4 | 10 |
 | `tests/test_dist_frisch.py` | 4 | 4 |
-| `tests/test_dokumente_buero.py` | 22 | 140 |
-| `tests/test_dokumente_docx.py` | 20 | 81 |
+| `tests/test_dokumente_buero.py` | 25 | 155 |
+| `tests/test_dokumente_docx.py` | 20 | 83 |
 | `tests/test_evaluate.py` | 9 | 27 |
-| `tests/test_fenster.py` | 51 | 379 |
+| `tests/test_fenster.py` | 51 | 387 |
 | `tests/test_gold_berufe.py` | 3 | 14 |
 | `tests/test_gold_ersetzen.py` | 7 | 17 |
 | `tests/test_gold_markup.py` | 7 | 15 |
 | `tests/test_goldpfad.py` | 7 | 10 |
-| `tests/test_groessen.py` | 1 | 2 |
-| `tests/test_inference.py` | 29 | 110 |
+| `tests/test_groessen.py` | 3 | 7 |
+| `tests/test_inference.py` | 31 | 120 |
 | `tests/test_injector.py` | 10 | 18 |
 | `tests/test_jslint.py` | 2 | 3 |
 | `tests/test_labelvertrag_eingefroren.py` | 5 | 8 |
 | `tests/test_langes_dokument.py` | 4 | 8 |
-| `tests/test_mail.py` | 15 | 88 |
+| `tests/test_mail.py` | 15 | 90 |
 | `tests/test_masking.py` | 12 | 18 |
 | `tests/test_modell.py` | 20 | 90 |
-| `tests/test_oberflaeche.js` | 143 | 846 |
+| `tests/test_oberflaeche.js` | 143 | 852 |
 | `tests/test_pack.py` | 4 | 12 |
 | `tests/test_patterns.py` | 13 | 26 |
 | `tests/test_rauschen.py` | 7 | 15 |
 | `tests/test_regressionen.py` | 1 | 14 |
-| `tests/test_scan_pdf.py` | 13 | 56 |
-| `tests/test_schnittstelle.py` | 5 | 50 |
+| `tests/test_scan_pdf.py` | 14 | 58 |
+| `tests/test_schnittstelle.py` | 5 | 52 |
 | `tests/test_schreibweisen.py` | 1 | 0 |
 | `tests/test_schriften.py` | 6 | 15 |
-| `tests/test_specs.py` | 16 | 48 |
+| `tests/test_specs.py` | 16 | 52 |
 | `tests/test_streuung.py` | 4 | 12 |
 | `tests/test_typen.py` | 0 | 0 |
 | `tests/test_user_rules.py` | 14 | 60 |
 | `tests/test_varianten.py` | 6 | 24 |
 | `tests/test_vertrauen.py` | 9 | 17 |
 | `tests/test_vorlieben.py` | 7 | 18 |
-| **Summe** | **597** | **2920** |
+| **Summe** | **608** | **2989** |
 
 ## `tests/test_alignment.py`
 
@@ -798,6 +798,28 @@ Die Endpunkte aus `specs/07_api.md`.
 - direkter Aufruf bricht nicht mehr ab
 - falscher Abbruch: …
 
+### T-API-61: PDF: Haftnotiz mit Popup, Fotoangaben und Ebenennamen gehen nicht mit
+
+- nicht geschwaerzt: …
+- … steht noch in der Datei
+- Rest gemeldet (X-Maschera-Rest)
+- das Foto ist kein JPEG mehr
+- Ebene: …
+- Nachlese blind fuer …
+
+### T-API-62: Bild: die Nachlese sucht jeden Wert des Woerterbuchs, nicht nur die gefundenen
+
+- Wert im Bild, nicht unter den Stellen: Nachlese still
+- falscher Abbruch: …
+- der Dienst gibt dem Bild das Woerterbuch nicht mit
+
+### T-API-63: Word: Leerzeichen am Rand einer Tabellenzelle (Meldung 21.12.2026)
+
+- Word mit Zellenrand nur als Text: …
+- /api/dokument: … …
+- Name blieb in der Tabelle
+- Rand der Zelle nicht erhalten: …
+
 ## `tests/test_app.py`
 
 Auslieferung der Oberflaeche, C1.
@@ -1159,6 +1181,7 @@ Excel, PowerPoint und OpenDocument einlesen (seit 2.10.0, S14).
 - Textfeld auf dem Blatt fehlt: …
 - Blatt, Zeile und Spaltenbereich nicht je einmal gezaehlt: …
 - … nicht gemeldet: …
+- Eigenschaften gemeldet, werden aber geleert: …
 - Kopf- und Fusszeile nicht gelesen: … …
 - Steuercodes nicht entfernt: …
 - leere Mappe nicht als leer gemeldet: … …
@@ -1180,6 +1203,7 @@ Excel, PowerPoint und OpenDocument einlesen (seit 2.10.0, S14).
 - … steht im Text
 - gelesene Kopfzeile noch gemeldet: …
 - … nicht gemeldet: …
+- Eigenschaften gemeldet, werden aber geleert: …
 - Tabelle nicht gezaehlt: …
 
 ### T-DOKUMENTE-BUERO-6: OpenDocument Tabelle und Praesentation, Wiederholungen ohne Ausrollen
@@ -1331,11 +1355,33 @@ Excel, PowerPoint und OpenDocument einlesen (seit 2.10.0, S14).
 - SVG neben dem geschwaerzten Bild noch verknuepft: …
 - das SVG neben dem geschwaerzten Bild nicht geleert, oder das andere veraendert
 
-### T-DOKUMENTE-BUERO-22: Excel-Kopfzeile mit Farbcode; Text in einem SVG wird nachgelesen
+### T-DOKUMENTE-BUERO-22: Excel-Kopfzeile mit Farbcode; Text in einem SVG wird ersetzt und nachgelesen
 
 - Farbcode im Lesetext: …
 - Kopfzeile mit … nicht ersetzt: …
-- Wert im SVG nicht gemeldet: …
+- Wert im SVG nicht ersetzt oder Pfad veraendert: …
+- ersetzter Wert trotzdem gemeldet: …
+- verteilter Wert im SVG nicht gemeldet: …
+
+### T-DOKUMENTE-BUERO-23: Kommentare, Links mit %20, lange Nummern in Attributen, Formeln in Gueltigkeit
+
+- PowerPoint: Kommentar, Link oder Nummer: …
+- Link nicht sauber wieder verschluesselt: …
+- Grenze fuer kurze Zahlen verschoben
+- Excel: Name in Gueltigkeit oder bedingter Formatierung: …
+- Word: Vorlage: …
+- Nachlese sieht einen Wert im Kommentar nicht
+- Nachlese sieht einen Wert mit %20 nicht
+- Nachlese sieht eine AHV-Nummer am Stueck nicht
+
+### T-DOKUMENTE-BUERO-24: Excel: Lautschrift (rPh) haengt sich nicht an den Zellentext (Meldung 21.12.2026)
+
+- Excel: Name blieb ueber die Lautschrift stehen
+- Excel: Zelle nicht ersetzt oder Lautschrift noch da
+
+### T-DOKUMENTE-BUERO-25: Dokumenteigenschaften: kein Hinweis, weil die Datei sie leert (Meldung 21.12.2026)
+
+- …: Name aus den Eigenschaften blieb in …
 
 ## `tests/test_dokumente_docx.py`
 
@@ -1427,6 +1473,7 @@ DOCX einlesen, ohne neue Abhaengigkeit, ohne Word, ohne Beispieldatei.
 - Text in <w:sdt> faellt still weg: …
 - Endnoten werden nicht gemeldet: …
 - leere Fussnoten, Endnoten oder Angaben werden gemeldet: …
+- Fussnote mit anderem Praefix verschwiegen: …
 - ohne <w:body>: Hinweis ist kein Objekt: …
 
 ### T-DOKUMENTE-DOCX-14: Gegenpruefung 28.11.2026 (Schwerpunkt word)
@@ -1444,6 +1491,7 @@ DOCX einlesen, ohne neue Abhaengigkeit, ohne Word, ohne Beispieldatei.
 - ein kaputter Deflate-Strom wird gelesen
 - kaputter Deflate-Strom stuerzt ab: …
 - … nicht gemeldet: …
+- Eigenschaften noch gemeldet: …
 - geloeschter Text im Auszug: …
 - lies(): …
 
@@ -1465,7 +1513,7 @@ DOCX einlesen, ohne neue Abhaengigkeit, ohne Word, ohne Beispieldatei.
 
 - einziges word/Document.xml abgewiesen
 - … (…) nicht gemeldet: …
-- docVar in UTF-16 nicht gemeldet: …
+- docVar in UTF-16 gemeldet, wird aber geleert: …
 - Autor bei w:ins nicht gemeldet: …
 - Alternativtext nicht gemeldet: …
 - Stile als nicht gelesen gemeldet: …
@@ -1821,6 +1869,7 @@ Das eigene Fenster: Adresse, Port und dass die Wahl bleibt.
 - das macOS-Symbol misst …x…
 - macos_bauen.py gibt PyInstaller kein Symbol mit (--icon, iconutil)
 - unerwartete Workflows: …
+- …: ein Job laeuft auf einem *-latest-Laeufer
 - … darf mehr als lesen: …
 - … nutzt pull_request_target, das liehe Beitraegen von aussen Geheimnisse und Schreibrechte
 - …: nur … Actions gefunden, die Wache sucht an der falschen Stelle
@@ -2059,6 +2108,7 @@ Das eigene Fenster: Adresse, Port und dass die Wahl bleibt.
 - Workflow: Inno Setup ohne feste Fassung
 - pakete.yml: ein Windows-Job holt Inno Setup nicht ueber inno_setup.ps1
 - inno_setup.ps1: ohne feste Fassung, Fassungspruefung oder Signaturpruefung
+- inno_setup.ps1: Aussteller von ISCC.exe nicht geprueft
 - windows_bauen.py: Signatur ohne Zeitstempel oder ohne Nachpruefung
 - maschera.iss: Installer oder Deinstallierer unsigniert
 
@@ -2074,6 +2124,12 @@ Das eigene Fenster: Adresse, Port und dass die Wahl bleibt.
 - inno_setup.ps1: Fassung nur aus ProductVersion oder nur am Anfang verglichen
 - maschera.iss sucht das Modell unter …, windows_bauen.py legt es unter … ab
 - release.yml ruft pakete.yml mit signieren, aber ohne secrets: inherit
+- Signier-Job bekommt nicht alles, was maschera.iss liest: … gegen …
+- Signier-Job laedt den Ordner nicht nach dist/windows-bau
+- certum_anmelden.ps1: TOTP nicht aus totp.ps1 oder ohne Selbsttest vor dem ersten Code
+- TOTP-Rechnung doppelt oder wieder mit -shl (Typregeln von PowerShell)
+- totp.ps1: Normwerte … stimmen nicht
+- totp.ps1: nicht drei Verfahren im Selbsttest
 - certum_anmelden.ps1: Zertifikat ohne @(...) zugewiesen, .Count scheitert unter StrictMode
 
 ## `tests/test_gold_berufe.py`
@@ -2222,12 +2278,23 @@ Wo die Golddokumente liegen, eine Stelle, allgemein, und laut, wenn leer.
 
 ## `tests/test_groessen.py`
 
-Die Oberflaeche in elf Bildschirmgroessen (seit 3.0.0-test.48).
+Die Oberflaeche in zwoelf Bildschirmgroessen (seit 3.0.0-test.48).
 
-### T-GROESSEN-1: Elf Bildschirmgroessen, je beide Ansichten und vier Sprachen
+### T-GROESSEN-1: Zwoelf Bildschirmgroessen, je beide Ansichten und vier Sprachen
 
 - …: Beispiel oder Maskieren nicht klickbar (…)
 - …, …, …: …
+- …, …, …: Karten oder Knoepfe nicht auf einer Linie: …
+- …, …: Karten enden je Ansicht anders: …
+
+### T-GROESSEN-2: Die offene Lasche endet genau am Rand bzw. Ring der Karte
+
+- Lasche ohne Ring: …
+- Lasche mit Ring: …
+
+### T-GROESSEN-3: Waehrend des Wartens ist der Rest der Seite gesperrt
+
+- Sperre …x…: …
 
 ## `tests/test_inference.py`
 
@@ -2355,6 +2422,9 @@ Test der Stufenzusammenfuehrung (SPEC §3, §4).
 - «…» steht mit ORG im Klartext da: …
 - belegter Name blieb ORG: …
 - belegter Doppelname steht mit ORG im Klartext da: …
+- belegter Name mitten in ORG steht im Klartext da: …
+- ein einzelnes belegtes Wort teilt die Firma: …
+- Name nach «Mmes» im Klartext: …
 - Amt geteilt: …
 
 ### T-INFERENCE-Z14: Anrede im Briefkopf, abgekuerzte Anrede als Vorname, Person vor «of … AG» (seit 2.9.0, O8-G12)
@@ -2429,6 +2499,19 @@ Test der Stufenzusammenfuehrung (SPEC §3, §4).
 
 - … nicht ganz als DATE: …
 - kein Datum, trotzdem DATE: … …
+
+### T-INFERENCE-Z24: «z.H. Frau T. Meier»: Initiale nach Anrede ist Person, «z.H. Frau» faellt weg (seit 3.1.0)
+
+- … nicht als Person: …
+- Anrede … bleibt ORG: …
+- … steht mit ORG im Klartext da: …
+- Kuerzel wurde Person: …
+
+### T-INFERENCE-Z25: Initiale vor einem gefundenen Namen gehoert dazu (seit 3.1.0)
+
+- Initiale bleibt stehen: …
+- Anrede «M.» mitmaskiert: …
+- Initiale ohne Anrede mitgenommen: …
 
 ## `tests/test_injector.py`
 
@@ -2682,6 +2765,8 @@ Der Mail-Einleser: nur der Textinhalt, und nichts, was nur so aussieht.
 - Inhalt der falsch erklaerten HTML-Seite fehlt: …
 - HTML-Seite als text/plain bleibt roh: …
 - Klartext wurde entkleidet: …
+- sieht_aus_wie_html(…) nicht …
+- 200 000 Kommentaranfaenge brauchen ueber 2 s
 
 ## `tests/test_masking.py`
 
@@ -3323,6 +3408,8 @@ Die Oberflaechenlogik gegen eine strenge DOM-Attrappe.
 
 - Bereich 05 ist kein Textfeld
 - Bereich 02 ist nicht anwaehlbar
+- … ohne Namen fuer Bildschirmleser (…)
+- Vokabular: Wertfeld oder Kreuz ohne Namen fuer Bildschirmleser
 - `finalText()` fehlt
 - Herunterladen nimmt nicht den Feldinhalt
 - Kopieren nimmt nicht den Feldinhalt
@@ -3960,11 +4047,13 @@ Die Oberflaechenlogik gegen eine strenge DOM-Attrappe.
 ### T-OBERFLAECHE-110: Seit 3.0.0-test.26: Datei immer geliefert, Warnung mit Ort und Haftung
 
 - ….… fehlt
-- ….dokumentRest ohne {stellen}
+- ….dokumentRest traegt wieder die Liste
+- ….teilNamen.… fehlt
 - der Satz zur Haftung fehlt in einer Sprache
-- restSatz nennt den Ort im PDF nicht
+- restStellen nennt den Ort im PDF nicht
+- die Stellen nennen den Pfad statt des Namens
 - holeDokument liest den Kopf nicht
-- nach dem Herunterladen erscheint keine Warnung
+- nach dem Herunterladen erscheint keine Warnung mit Stellen
 - der Word-Knopf verschwindet, wenn der Server das Original reinigt
 
 ### T-OBERFLAECHE-111: Seit 3.0.0-test.26: nur eine Ablage, Schiene ueber der Fusszeile
@@ -4064,9 +4153,11 @@ Die Oberflaechenlogik gegen eine strenge DOM-Attrappe.
 
 ### T-OBERFLAECHE-121: Seit 3.0.0-test.54: beim Lesen ein Banner nur, wo es etwas zu tun gibt; Schritt 2 erst nach dem Maskieren
 
-- Banner statt zwei
-- der Hinweis zur Texterkennung ist nicht hervorgehoben
-- die Sammelzeile ist nicht ruhig
+- Banner statt einem
+- der Sammelbanner mit Texterkennung ist nicht hervorgehoben
+- leseHinweiseZeigen fasst nicht zusammen
+- die einzelnen Hinweise stehen nicht hinter «Details» oder wechseln die Sprache nicht
+- : ein Satz des Sammelbanners fehlt
 - Excel, PowerPoint, OpenDocument: ungelesene Teile sind ruhig, obwohl ein Name dort stehen bleibt
 - : ein Wort der Sammelzeile fehlt
 - : ein Hinweis mit Handlung schreit noch
@@ -4431,6 +4522,11 @@ Ein gescanntes PDF ohne Textebene, der stille Nullbefund.
 - zwei Byte je Zeichen: …
 - unbekannte Codierung zerlegt: …
 
+### T-SCAN-PDF-14: Der Leserbefehl nimmt nur feste Arten und keinen Pfad wie eine Option (seit 3.1.0)
+
+- Leserbefehl nimmt … …
+- stdin-Lauf geht nicht mehr
+
 ## `tests/test_schnittstelle.py`
 
 Die Schnittstelle fuer andere Programme: `/v1` und die MCP-Bruecke (seit 2.10.0, S11).
@@ -4492,6 +4588,8 @@ Die Schnittstelle fuer andere Programme: `/v1` und die MCP-Bruecke (seit 2.10.0,
 - eine bestehende Datei wurde ueberschrieben
 - ein relativer Pfad wurde angenommen
 - unbekannte mask_id schrieb eine Datei
+- unmask_to_file schrieb …
+- eine .md wurde abgewiesen
 - unbekannte Methode
 - ein Wert ging an das Modell: ……
 - Woerterbuch oder Original in einer Ausgabe der Bruecke
@@ -4641,7 +4739,11 @@ Der Anforderungskatalog in `specs/` bleibt wahr.
 
 - Kapitel 12 uneinig: …
 - …: … … statt … wie in Kapitel 12
+- Kapitel 12 ohne Groesse: …
+- release-unten.md: … … statt …
+- …: … … statt …
 - …: Windows-Installer noch als unsigniert beschrieben
+- WINDOWS.md nennt eine andere Fassung als Kapitel 12 (…)
 - …: Windows-Installer als signiert beschrieben, Kapitel 12 sagt nicht signiert
 
 ## `tests/test_streuung.py`

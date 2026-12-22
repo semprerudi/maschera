@@ -84,11 +84,11 @@ jobs:
     needs: [pruefen, tests]
     uses: ./.github/workflows/pakete.yml
     with:
-      # Windows mit Certum (S10): gebaut, in 3.0.0 abgeschaltet. Im Probelauf
-      # vom 20.12.2026 nahm SimplySign die Anmeldung auf dem Laeufer nicht an.
-      # Wieder `true`, sobald `pakete.yml` mit `signieren` gruen ist; dann
-      # auch Kapitel 12 (T-FENSTER-48 haelt beide gleich).
-      signieren: false
+      # Windows mit Certum (S10). 3.0.0 ging unsigniert hinaus: die TOTP-Rechnung
+      # in PowerShell war falsch, und Certum lehnte die Anmeldung ab. Seit
+      # totp.ps1 mit Selbsttest gruen (Probelauf 20.12.2026). Kapitel 12 sagt
+      # dasselbe, T-FENSTER-48 haelt beide gleich.
+      signieren: true
     # Ohne `inherit` kamen CERTUM_EMAIL und CERTUM_OTPAUTH im aufgerufenen
     # Workflow leer an, obwohl der Job in der Umgebung `signatur` steht
     # (Probelauf 3.0.0). Auf Ebene des Repositorys liegt kein Geheimnis; in

@@ -14,7 +14,7 @@ import re
 from pathlib import Path
 
 from core.hinweise import Abbruch, Hinweis, hinweis
-from core.dokumente.gemeinsam import TEIL_NAMEN
+from core.dokumente.gemeinsam import GELEERT, TEIL_NAMEN
 from core.dokumente.paket import Paket
 
 
@@ -260,7 +260,9 @@ def _docx_haupt(pfad: Path | bytes, anzeige: str) -> tuple[bytes, Paket]:
 
 # Text in einem Teil: ein `w:t` mit Inhalt. Die Trennlinien der Fussnoten
 # (`w:separator`) tragen keinen.
-_W_TEXT = re.compile(rb"<w:t(?:\s[^>]*)?>[^<]*[^<\s]", re.I)
+# Jedes Praefix, nicht nur `w:` (seit 3.1.0, Gegenlese R7): ein Programm,
+# das den Namensraum anders nennt, verschwieg sonst Fuss- und Endnoten.
+_W_TEXT = re.compile(rb"<(?:\w+:)?t(?:\s[^>]*)?>[^<]*[^<\s]", re.I)
 _KERN_ANGABE = re.compile(
     rb"<(?:\w+:)?(?:creator|lastmodifiedby|title|subject|description|keywords"
     rb"|category|contentstatus|identifier)(?:\s[^>]*)?>[^<]*[^<\s]", re.I)
@@ -465,7 +467,7 @@ def docx_zu_text(pfad: Path | bytes, name: str = "eingabe.docx"
     # `text` und fuer die Kommandozeile.
     # Ohne Ruecksicht auf Gross- und Kleinschreibung: `word/Header1.xml` und
     # `word/Comments.xml` sind ebenso gueltig (Gegenpruefung 28.11.2026).
-    aussen = _docx_nicht_gelesen(paket, gesehen)
+    aussen = [k for k in _docx_nicht_gelesen(paket, gesehen) if k not in GELEERT]
     if aussen:
         deutsch = ", ".join(TEIL_NAMEN[k] for k in aussen)
         hinweise.append(hinweis(

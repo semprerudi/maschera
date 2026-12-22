@@ -154,8 +154,8 @@ def bildtexte(paket: Any, ordner: str) -> tuple[list[str], int, bool]:
     der erkannte Text. Dazu die Zahl der gelesenen Bilder und ob eines
     blieb, das nichts hergab (Foto, Unterschrift, anderes Format).
 
-    Nur gelesen: fuer diese Formate gibt es keine maskierte Datei, der Text
-    geht maskiert hinaus wie der Rest."""
+    Der Text geht in den Lesetext; die maskierte Datei schwaerzt die Bilder
+    danach selbst (`buero_maske.py`)."""
     zeilen: list[str] = []
     gelesen = 0
     uebrig = False

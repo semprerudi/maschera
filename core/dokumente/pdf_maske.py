@@ -256,11 +256,62 @@ def _aufraeumen(dok: Any) -> None:
             seite.delete_annot(a)
         for link in seite.get_links():
             seite.delete_link(link)
+        # Die Liste selbst weg: eine Haftnotiz, deren Verweis auf ihr Popup
+        # beim Entfernen am Rand verloren ging, blieb ueber das Popup in der
+        # Datei (Gegenpruefung Gemini 20.12.2026, G1).
+        dok.xref_set_key(seite.xref, "Annots", "null")
+    # Ebenen behalten ihre Wirkung, aber nicht ihren Namen (G3).
+    for n, xref in enumerate(sorted(dok.get_ocgs() or {}), 1):
+        dok.xref_set_key(xref, "Name", _pdf_text(f"Ebene {n}"))
+    _fotos_ohne_angaben(dok)
     dok.scrub(attached_files=True, clean_pages=False, embedded_files=True,
               hidden_text=False, javascript=True, metadata=True,
               redactions=False, redact_images=0, remove_links=True,
               reset_fields=False, reset_responses=True, thumbnails=True,
               xml_metadata=True)
+
+
+def _pdf_text(text: str) -> str:
+    """Ein PDF-Textobjekt fuer `xref_set_key`, nur aus sicheren Zeichen."""
+    return "(" + re.sub(r"[^A-Za-z0-9 ]", "", text) + ")"
+
+
+def _jpeg_bilder(dok: Any) -> list[int]:
+    """Jedes JPEG der Datei (DCTDecode), auch in Formularen und Mustern."""
+    aus = []
+    for xref in range(1, dok.xref_length()):
+        if (dok.xref_get_key(xref, "Subtype")[1] == "/Image"
+                and dok.xref_get_key(xref, "Filter")[1] == "/DCTDecode"):
+            aus.append(xref)
+    return aus
+
+
+def _fotos_ohne_angaben(dok: Any) -> None:
+    """Jedes JPEG ohne EXIF, XMP und Kommentar, die Bildpunkte Byte fuer
+    Byte gleich, wie in Office-Dateien (G2: ein Foto ohne Text trug Name,
+    Ort und Kamera unveraendert ins geschwaerzte PDF)."""
+    from core.dokumente.docx_maske import angaben_entfernen
+    for xref in _jpeg_bilder(dok):
+        roh = dok.xref_stream_raw(xref)
+        neu = angaben_entfernen(roh)
+        if neu != roh:
+            dok.update_stream(xref, neu, compress=False)
+            dok.xref_set_key(xref, "Filter", "/DCTDecode")
+            dok.xref_set_key(xref, "DecodeParms", "null")
+
+
+def _angaben_uebrig(dok: Any) -> bool:
+    """Was nach dem Aufraeumen nicht mehr in der Datei stehen darf, gleich
+    wo: jede Anmerkung (auch ohne Seite), Ebenennamen, Fotoangaben."""
+    from core.dokumente.docx_maske import angaben_entfernen
+    for xref in range(1, dok.xref_length()):
+        if dok.xref_get_key(xref, "Type")[1] == "/Annot":
+            return True
+    for nr, ocg in enumerate(sorted((dok.get_ocgs() or {}).items()), 1):
+        if ocg[1].get("name") != f"Ebene {nr}":
+            return True
+    return any(angaben_entfernen(r) != r
+               for r in (dok.xref_stream_raw(x) for x in _jpeg_bilder(dok)))
 
 
 def _nachlese(neu: bytes, werte: set[str], erkannt: set[int]) -> None:
@@ -284,7 +335,8 @@ def _nachlese(neu: bytes, werte: set[str], erkannt: set[int]) -> None:
                       or (dok.get_xml_metadata() or "").strip()
                       or dok.get_toc() or dok.embfile_count()
                       or any(list(s.annots() or ()) or s.get_links()
-                             or list(s.widgets() or ()) for s in dok))
+                             or list(s.widgets() or ()) for s in dok)
+                      or _angaben_uebrig(dok))
     rest = _PLATZHALTER.sub(" ", text)
     # Wo, so genau es geht (seit 3.0.0-test.26): im lesbaren Text oder in den
     # Angaben der Datei (Metadaten, Lesezeichen, Links, Anmerkungen, Felder).

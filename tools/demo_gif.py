@@ -74,6 +74,38 @@ def vorfuehren(seite, sprache: str) -> None:
     seite.wait_for_selector("#knopf-final-kopieren:not([disabled])",
                             timeout=60_000)
     seite.wait_for_selector(".blitz", state="detached")
+    pause(seite, 3000)
+    vokabular_zeigen(seite)
+
+
+# Zum Schluss das Vokabular (Meldung 21.12.2026): zurueck zu «Maskieren»,
+# Rechtsklick auf einen Eintrag, anderen Typ waehlen, dann einen Eintrag
+# loeschen. Gezeigt an der Unterschrift (Vorname als ganzer Name) und an der
+# Antwortfrist (kein Personendatum).
+def vok_zeile(ph: str) -> str:
+    return f"#bvok table.vokabular tbody tr:has(span.ph:text-is('[{ph}]'))"
+
+
+def vokabular_zeigen(seite) -> None:
+    klick(seite, "#ansicht-maske")
+    seite.wait_for_selector("#bvok table.vokabular tbody tr", state="visible")
+    pause(seite, 1500)
+    zeile = vok_zeile("GIVENNAME_2")
+    seite.locator(zeile).first.scroll_into_view_if_needed()
+    zeige_klick(seite, f"{zeile} td:first-child span.ph", rechts=True)
+    seite.locator(f"{zeile} td:first-child span.ph").first.click(button="right")
+    seite.wait_for_selector("#kontext button.tagwahl", state="visible")
+    pause(seite, 1200)
+    klick(seite, "#kontext button.tagwahl:has-text('FULLNAME')")
+    pause(seite, 2200)
+    zeile = vok_zeile("DATE_2")
+    seite.locator(zeile).first.scroll_into_view_if_needed()
+    pause(seite, 600)
+    klick(seite, f"{zeile} button.vok-weg")
+    # Weg vom naechsten Loeschknopf: sonst steht er rot unter dem Zeiger.
+    x, y = mitte(seite, "#b02")
+    seite.mouse.move(x, y)
+    seite.evaluate("([x, y]) => window.__zeiger.bewege(x, y)", [x, y])
     pause(seite, 3500)
 
 

@@ -785,7 +785,9 @@ footer {
  * der zwei Ansichten (vorher fuenf Schrittpillen und «Neu»). */
 .schritte {
   flex: none; display: flex; align-items: center; justify-content: center;
-  padding: var(--abstand-3) var(--abstand-4) var(--abstand-2); background: var(--color-bg);
+  /* Mehr Luft ueber und unter «Neu» und den Schritten (Meldung 21.12.2026:
+     «alles sehr eng»): 16px statt 12 oben und 8 unten, wie untereinander. */
+  padding: var(--abstand-4); background: var(--color-bg);
 }
 /* INNEN, nicht aussen: die Spalte schneidet mit `overflow: hidden` einen
    aeusseren Schatten an drei Seiten ab — bei 01, 02 und 05 blieb nur ein
@@ -1378,6 +1380,14 @@ button.tat > svg:first-child:not([class*="rand-"]) + span {
   color: var(--color-text);
 }
 .banner-text { flex: 1; min-width: 0; margin: 0; text-wrap: pretty; }
+/* Mehrere Lesehinweise in einem Banner, die einzelnen hinter «Details»
+   (seit 3.1.0, Meldung 21.12.2026). */
+.banner-rumpf { flex: 1; min-width: 0; }
+.banner-rumpf > .banner-text { flex: none; }
+.banner-details { margin-top: var(--abstand-1); }
+.banner-details summary { cursor: pointer; font-weight: 600; width: fit-content; }
+.banner-details ul { margin: var(--abstand-1) 0 0; padding-left: var(--abstand-5); }
+.banner-details li + li { margin-top: var(--abstand-1); }
 .banner-zu {
   flex: none; display: grid; place-items: center;
   width: 1.375rem; height: 1.375rem; margin: -0.125rem 0;
@@ -2007,6 +2017,8 @@ html[data-schiene] .bereich:hover *::-webkit-scrollbar-thumb {
 @starting-style { .warten { opacity: 0; } }
 .warten.im-feld { position: absolute; z-index: 25; padding: var(--abstand-4); }
 .bereich.wartet { position: relative; }
+/* Gesperrt, solange der Dialog steht (seit 3.1.0): sichtbar blasser. */
+.gesperrt[inert] { opacity: .55; transition: opacity .15s ease; }
 .einst.warten-kasten {
   width: min(24rem, 100%); padding: var(--abstand-6) var(--abstand-6) var(--abstand-5);
   display: flex; flex-direction: column; gap: var(--abstand-4);
@@ -2025,6 +2037,19 @@ html[data-schiene] .bereich:hover *::-webkit-scrollbar-thumb {
   color: var(--bx-schrift); font-family: inherit; letter-spacing: 0; font-weight: 600;
 }
 .einst.warten-kasten .warten-ab { align-self: flex-end; }
+/* Nach dem Herunterladen (die Datei ist da): normaler Text statt Orange,
+   die Stellen darunter zum Aufklappen, mit Namen statt Pfaden (Meldung
+   21.12.2026, seit 3.1.0). */
+.warten.meldet.nachweis .einst.warten-kasten > p {
+  color: var(--color-text); font-weight: 400; line-height: 1.5;
+}
+.warten-details { font-size: 0.875rem; color: var(--color-text-muted, var(--color-neutral-700)); }
+.warten-details[hidden] { display: none; }
+.warten-details summary { cursor: pointer; font-weight: 600; }
+.warten.meldet.nachweis .warten-details p {
+  margin: var(--abstand-2) 0 0; overflow-wrap: anywhere; color: inherit; font-weight: 400;
+  white-space: pre-line;
+}
 @media (prefers-reduced-motion: reduce) {
   .einst.warten-kasten, .warten[hidden] .einst.warten-kasten { transform: none; transition: none; }
 }
@@ -4707,14 +4732,19 @@ pre.systeminfo {
      dick sind: 1px (Leiste) + 3px = 4px ab der Kante. Mit 0.25rem waren es
      5px, und die Seitenraender standen als Nasen in die Karte (Meldung
      19.12.2026, test.59). */
+  /* Gemessen am 21.12.2026 (Meldung: Ecke unsauber): der Ring der Karte
+     (`::after`, inset -1px) liegt von 1px ueber bis 3px unter der Kante. Mit
+     -0.1875rem reichte die Lasche 4px darunter, eine Nase von 1px unter dem
+     Ring. Ohne Ring deckt sie nur den Rand der Karte (1px), mit Ring genau
+     den Ring (3px). `test_oberflaeche.js` Punkt 110 rechnet das nach. */
   .reiter[aria-selected="true"] {
-    margin-bottom: -0.1875rem; padding-bottom: 0.875rem; box-shadow: none;
+    margin-bottom: 0; padding-bottom: 0.875rem; box-shadow: none;
   }
   /* Am Zug traegt die offene Lasche den Ring der Karte als echten Rand von
      4px an drei Seiten; unten geht sie gerade in die Karte ueber. */
   main.raster:has(> .spalte > .bereich.amzug:is(#b02, #bvok)) .reiter[aria-selected="true"] {
     border: 4px solid color-mix(in srgb, var(--gr-flaeche) 55%, var(--papier));
-    border-bottom: 0; padding: 0.3125rem 0.6875rem 0.875rem;
+    border-bottom: 0; padding: 0.3125rem 0.6875rem 0.875rem; margin-bottom: -0.125rem;
   }
   #b02, #bvok, #b02::after, #bvok::after { border-top-left-radius: 0; }
   #b02, #bvok { order: 3; }
@@ -4936,7 +4966,6 @@ html[data-feldschiene] :is(#orig, #maskiert, #maskiert-feld, .vokabular-rollen,
   .schritte { position: relative; }
   .schritte > button.tat.neu-oben {
     position: absolute; left: var(--abstand-4); top: 50%; transform: translateY(-50%);
-    margin-top: calc((var(--abstand-3) - var(--abstand-2)) / 2);
   }
   .schritte > button.tat.neu-oben + .schritt { margin-left: 0; }
   .schritte > .schritt:last-child { margin-right: 0; }
@@ -5002,6 +5031,19 @@ html[data-ansicht="ki"] main.raster > .spalte-01 {
 html[data-ansicht="ki"] main.raster > .spalte-03 {
   flex: 2 1 0; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto; column-gap: var(--spalt);
+}
+/* Nebeneinander enden alle Karten auf einer Hoehe, und alle Hauptknoepfe
+ * stehen darunter auf einer Linie (Meldung 21.12.2026): jede Leiste ist so
+ * hoch wie die hoechste, die unter 03 mit dem Hinweis «Verlaesst Ihr Geraet»
+ * ueber dem Knopf, und ihr Inhalt sitzt unten. Vorher endete 05 um die
+ * Hoehe des Hinweises tiefer, und 04 stand mittig. Dasselbe in der Ansicht
+ * «Maskieren», damit beim Umschalten nichts springt. `test_groessen.py` misst. */
+@media (min-width: 81.25em) and (min-height: 44.01em) {
+  main.raster :is(.unterleiste, .weiterleiste) {
+    align-items: flex-end; align-content: flex-end;
+    min-height: calc(0.8125rem * 1.25 + var(--knopf-spalt) + var(--knopf-hoehe));
+  }
+  html[data-ansicht="ki"] .unterleiste > .onlinewarnung { line-height: 1.25; }
 }
 /* Nebeneinander je Karte ihre Leiste darunter, in derselben Spalte. */
 html[data-ansicht="ki"] main.raster > .spalte-03 > #b03 { grid-area: 1 / 1; }

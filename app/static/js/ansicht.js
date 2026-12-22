@@ -634,8 +634,10 @@ function warteAuf(kachel, text, art) {
   if (ziel !== document.body) ziel.classList.add("wartet");
   $("warten-text").textContent = text;
   $("warten-ab-text").textContent = t().wartenAb;
-  w.classList.remove("meldet");
+  w.classList.remove("meldet", "nachweis");
+  $("warten-details").hidden = true;
   z.warteMeldung = null;
+  z.warteStellen = null;
   z.warteArt = art || "";
   const lauf = $("lauf");
   lauf.hidden = false;
@@ -652,7 +654,29 @@ function warteAuf(kachel, text, art) {
     abbruch.abort();
   }, WARTEN_HOECHSTENS);
   w.hidden = false;
+  seiteSperren(w);
   return abbruch.signal;
+}
+
+/* Solange der Dialog steht, ist der Rest der Seite gesperrt (Meldung
+ * 21.12.2026, M2: waehrend «PDF wird erstellt» liess sich weiterklicken).
+ * `inert` auf allem neben dem Weg vom Dialog zur Seite: der Dialog selbst
+ * bleibt bedienbar, auch wenn er in einer Karte sitzt. */
+function seiteSperren(w) {
+  seiteFrei();
+  for (let k = w; k && k !== document.body && k.parentElement; k = k.parentElement) {
+    for (const g of k.parentElement.children) {
+      if (g === k || g.inert || g.tagName === "SCRIPT") continue;
+      g.inert = true;
+      g.classList.add("gesperrt");
+      z.gesperrt.push(g);
+    }
+  }
+}
+
+function seiteFrei() {
+  for (const g of z.gesperrt) { g.inert = false; g.classList.remove("gesperrt"); }
+  z.gesperrt = [];
 }
 
 function warteZu() {
@@ -660,18 +684,27 @@ function warteZu() {
   z.warteUhr = null;
   z.warteAbbruch = null;
   $("warten").hidden = true;
+  seiteFrei();
 }
 
 /* Der Dialog bleibt stehen und meldet, was schiefging (seit 3.0.0-test.24,
  * Rueckmeldung 14.12.2026): eine Word-Datei, die die Nachlese zurueckhielt,
  * meldete sich in 01 unter der Ablage, und wer in 02 geklickt hatte, sah
  * «gar nichts». `satz` ist eine Funktion, wie bei `meldungsZeile`. */
-function warteMeldet(satz) {
+function warteMeldet(satz, stellen) {
   const w = $("warten");
   z.warteMeldung = satz;
+  z.warteStellen = stellen || null;
   w.classList.add("meldet");
+  // Eine Warnung nach dem Herunterladen (die Datei ist da) liest sich als
+  // Text, nicht als Fehler in Orange (Meldung 21.12.2026: «unleserlich»).
+  w.classList.toggle("nachweis", !!stellen);
   $("lauf").hidden = true;
   $("warten-text").textContent = satz();
+  $("warten-details").hidden = !stellen;
+  $("warten-details").open = false;
+  $("warten-details-titel").textContent = t().dokumentRestWo;
+  $("warten-details-text").textContent = stellen ? stellen() : "";
   $("warten-ab-text").textContent = t().schliessen;
   w.hidden = false;
 }
@@ -1198,6 +1231,7 @@ async function dokumentHerunter() {
   if (!z.antwort || !dokumentDirekt() || z.laeuft) return;
   $("fehler").replaceChildren();
   let melde = null;
+  let stellen = null;
   const endung = dateiIstPdf() ? ".pdf" : dateiIstBild() ? bildEndung()
     : dateiIstBuero() ? "." + bueroEndung()
     : /\.dotx$/i.test(z.datei.name || "") ? ".dotx" : ".docx";
@@ -1218,7 +1252,10 @@ async function dokumentHerunter() {
     setTimeout(() => URL.revokeObjectURL(url), 0);
     protokoll("dokument", { ok: true, rest: antwort.rest.length });
     // Die Datei ist da, aber nicht alles ist ersetzt: sagen, was und wo.
-    if (antwort.rest.length) melde = () => restSatz(antwort.rest);
+    if (antwort.rest.length) {
+      melde = () => t().dokumentRest;
+      stellen = () => restStellen(antwort.rest);
+    }
   } catch (e) {
     if (istAbbruch(e)) {
       $("fehler").append(meldungsZeile("hinweis", abbruchSatz()));
@@ -1231,7 +1268,7 @@ async function dokumentHerunter() {
     laufAus();
     zeichne();
   }
-  if (melde) warteMeldet(melde);
+  if (melde) warteMeldet(melde, stellen);
 }
 
 /* Gibt es das maskierte Dokument im Format der abgelegten Datei? Nur,

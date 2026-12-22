@@ -71,7 +71,7 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
-    mem_limit: 3g
+    mem_limit: 4g
 
   anmeldung:
     image: quay.io/oauth2-proxy/oauth2-proxy:latest
@@ -91,6 +91,10 @@ services:
 volumes:
   maschera-config:
 ```
+
+**Speicher:** `mem_limit: 4g` lässt Platz für den Dienst samt Modell (rund 2 GB) und
+einen Dokumentleser, der für ein grosses gescanntes PDF bis 3 GB Adressraum nutzen darf.
+Mit weniger beendet der Kernel den Container, statt dass der Leser geordnet abbricht.
 
 Und `.env`, mit den Werten aus der App-Registrierung bei Ihrem Anmeldedienst:
 

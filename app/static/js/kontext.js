@@ -1112,6 +1112,9 @@ function zeichneVokabular() {
     const feld = document.createElement("input");
     feld.value = w[ph];
     feld.spellcheck = false;
+    // Ein Name fuer Bildschirmleser (Gegenpruefung Gemini G34): die Spalte
+    // allein sagt nicht, zu welchem Platzhalter das Feld gehoert.
+    feld.setAttribute("aria-label", ph + " · " + s.spalteWert);
     feld.addEventListener("change", (e) => {
       z.antwort.woerterbuch[ph] = e.target.value;
     });
@@ -1249,6 +1252,7 @@ function zeichneBeschriftung() {
     $(kid).setAttribute("data-autotitel", "0");
   }
   $("vorlagen-filter").placeholder = s.tplSuchen;
+  $("vorlagen-filter").setAttribute("aria-label", s.tplSuchen);
   $("vorlage-sichern-text").textContent = s.spalteSichern;
   // Der Tooltip sagt, was der Knopf tut, und warnt: wird die Spalte eng,
   // bleibt nur das Zeichen. Seit 3.0.0-test.57 (Meldung 19.12.2026) kurz:

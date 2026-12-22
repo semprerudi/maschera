@@ -12,6 +12,13 @@ from dataclasses import dataclass
 from core.hinweise import Hinweis
 
 
+# Teile, die nicht gelesen, aber in der maskierten Datei ganz geleert werden:
+# kein Hinweis, denn dort bleibt nichts stehen (Meldung 21.12.2026: «warum
+# liest MASCHERA sie nicht? … einfach alles rausloeschen» — das tat sie schon,
+# der Hinweis sagte das Gegenteil). Geprueft in test_dokumente_buero 25.
+GELEERT = frozenset({"t_metadaten"})
+
+
 # Die deutschen Namen der Word-Teile, die nicht gelesen werden. Sie stehen
 # hier fuer `hinweis(..., text=...)`; die vier uebrigen Sprachen stehen
 # unter denselben Schluesseln in `app/static/js/`.

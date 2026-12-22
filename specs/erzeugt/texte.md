@@ -4,7 +4,7 @@
 
 Quelle: `I18N` in `app/static/js/texte.js`. Hilfe und Impressum stehen in `app/static/seiten.js`.
 
-588 Schlüssel in 4 Sprachen.
+603 Schlüssel in 4 Sprachen.
 
 | Schlüssel | de | fr | it | en |
 |---|---|---|---|---|
@@ -268,7 +268,22 @@ Quelle: `I18N` in `app/static/js/texte.js`. Hilfe und Impressum stehen in `app/s
 | `mGithub` | Quellcode auf GitHub | Code source sur GitHub | Codice sorgente su GitHub | Source code on GitHub |
 | `mDownload` | Herunterladen | Télécharger | Scaricare | Download |
 | `mFehler` | Fehler melden | Signaler un problème | Segnalare un problema | Report an issue |
-| `dokumentRest` | Die Datei ist heruntergeladen. MASCHERA konnte nicht alles ersetzen: {stellen}. MASCHERA übernimmt keine Haftung. Bitte prüfen Sie selbst, ob alles Nötige geschwärzt ist, und schwärzen Sie wenn nötig selbst fertig. | Le fichier est téléchargé. MASCHERA n’a pas pu tout remplacer : {stellen}. MASCHERA décline toute responsabilité. Veuillez vérifier vous-même que tout le nécessaire est caviardé et terminer le caviardage si besoin. | Il file è scaricato. MASCHERA non ha potuto sostituire tutto: {stellen}. MASCHERA non si assume alcuna responsabilità. Verificare che tutto il necessario sia annerito e, se serve, completare l’annerimento. | The file has been downloaded. MASCHERA could not replace everything: {stellen}. MASCHERA accepts no liability. Please check yourself that everything necessary is redacted, and finish the redaction yourself if needed. |
+| `dokumentRest` | Die Datei wurde heruntergeladen. Bitte beachten: Nicht alles liess sich ersetzen. MASCHERA übernimmt keine Haftung. Überprüfen Sie selbst, ob alles Nötige geschwärzt wurde, und schwärzen Sie gegebenenfalls selbst nach. | Le fichier a été téléchargé. Attention : tout n’a pas pu être remplacé. MASCHERA décline toute responsabilité. Vérifiez vous-même que tout le nécessaire est caviardé et complétez le caviardage si besoin. | Il file è stato scaricato. Attenzione: non tutto è stato sostituito. MASCHERA non si assume alcuna responsabilità. Verificare che tutto il necessario sia annerito e, se serve, completare l’annerimento. | The file has been downloaded. Please note: not everything could be replaced. MASCHERA accepts no liability. Check yourself that everything necessary is redacted, and finish the redaction if needed. |
+| `dokumentRestWo` | Wo? | Où ? | Dove? | Where? |
+| `leseSammelWarn` | Datei gelesen. Einige Teile prüfen Sie besser selbst, bevor Sie die maskierte Fassung weitergeben. | Fichier lu. Vérifiez vous-même certaines parties avant de transmettre la version masquée. | File letto. Prima di inoltrare la versione mascherata è meglio verificare di persona alcune parti. | File read. Please check some parts yourself before passing on the masked version. |
+| `leseSammelInfo` | Datei gelesen. | Fichier lu. | File letto. | File read. |
+| `details` | Details | Détails | Dettagli | Details |
+| `teilNamen.blatt` | Tabellenblatt {n} | feuille {n} | foglio {n} | sheet {n} |
+| `teilNamen.zellen` | Zellentexte | textes des cellules | testi delle celle | cell texts |
+| `teilNamen.haupt` | Haupttext | texte principal | testo principale | main text |
+| `teilNamen.kopf` | Kopfzeile | en-tête | intestazione | header |
+| `teilNamen.fuss` | Fusszeile | pied de page | piè di pagina | footer |
+| `teilNamen.kommentar` | Kommentare | commentaires | commenti | comments |
+| `teilNamen.folie` | Folie {n} | diapositive {n} | diapositiva {n} | slide {n} |
+| `teilNamen.notiz` | Notizen | notes | note | notes |
+| `teilNamen.eigen` | Eigenschaften | propriétés | proprietà | properties |
+| `teilNamen.inhalt` | Inhalt | contenu | contenuto | content |
+| `teilNamen.dateieinst` | Einstellungen der Datei | paramètres du fichier | impostazioni del file | file settings |
 | `dokumentRestOhneOrt` | an einer Stelle, die MASCHERA nicht benennen kann | à un endroit que MASCHERA ne peut pas indiquer | in un punto che MASCHERA non sa indicare | in a place MASCHERA cannot name |
 | `restOrtText` | im lesbaren Text | dans le texte lisible | nel testo leggibile | in the readable text |
 | `restOrtAngaben` | in den Angaben der Datei (Metadaten, Lesezeichen, Links oder Anmerkungen) | dans les informations du fichier (métadonnées, signets, liens ou annotations) | nelle informazioni del file (metadati, segnalibri, link o annotazioni) | in the file details (metadata, bookmarks, links or annotations) |

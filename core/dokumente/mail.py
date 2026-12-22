@@ -241,7 +241,7 @@ def _mail_teil(teil: Any, bloecke: list[str], hinweise: list[Hinweis], arten: se
     # eine Bestellbestaetigung mit `text/plain` im Kopf und `<!DOCTYPE html>`
     # im Rumpf). Roh kamen 34 000 Zeichen Tags und Stilangaben in den Text,
     # die Erkennung brauchte 30 s und hielt Attribute fuer Personendaten.
-    if typ == "text/plain" and _SIEHT_AUS_WIE_HTML.match(text):
+    if typ == "text/plain" and sieht_aus_wie_html(text):
         typ = "text/html"
     if typ == "text/html":
         text = html_zu_text(text)
@@ -260,9 +260,26 @@ def _mail_teil(teil: Any, bloecke: list[str], hinweise: list[Hinweis], arten: se
         bloecke.append(text)
 
 
-_SIEHT_AUS_WIE_HTML = re.compile(
-    r"\A\s*(?:<!--.*?-->\s*)*(?:<!doctype\s+html|<html[\s>]|<head[\s>]|<body[\s>])",
-    re.I | re.S)
+# Ohne Wiederholung um `.*?`: `(?:<!--.*?-->\s*)*` lief bei einer Mail aus
+# lauter `<!--` ohne Ende ueber Minuten (CodeQL py/redos, 20.12.2026), und
+# Mails liest der Server selbst, nicht im Leseprozess mit Zeitgrenze.
+# Kommentare am Anfang werden deshalb von Hand uebersprungen, linear.
+_HTML_ANFANG = re.compile(r"<!doctype\s+html|<html[\s>]|<head[\s>]|<body[\s>]", re.I)
+
+
+def sieht_aus_wie_html(text: str) -> bool:
+    """Beginnt der Text, nach Leerraum und HTML-Kommentaren, wie eine Seite?"""
+    i, n = 0, len(text)
+    while True:
+        while i < n and text[i].isspace():
+            i += 1
+        if not text.startswith("<!--", i):
+            break
+        ende = text.find("-->", i + 4)
+        if ende < 0:
+            return False
+        i = ende + 3
+    return _HTML_ANFANG.match(text, i, min(n, i + 64)) is not None
 
 
 def mail_zu_text(nachricht: Message) -> tuple[str, list[Hinweis]]:

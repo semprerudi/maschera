@@ -5,9 +5,9 @@
 | Paket | Grösse | Modell | Für wen |
 |---|---|---|---|
 | AppImage x86_64 | rund 1,4 GB | fährt mit | Linux, eine Datei ohne Installation, mit zsync-Aktualisierung; die Update-Angabe steht seit 2.6.0 als `gh-releases-zsync`, damit Gear Lever und der CachyOS-Paketinstaller die GitHub-Quelle kennen (T-FENSTER-38) |
-| Flatpak x86_64 | rund 0,4 GB, dazu die KDE-Laufzeit | wird nach Zustimmung geholt, 1,2 GB | Debian, Ubuntu, Fedora, openSUSE und andere |
-| Windows-Installer x64 | rund 1,5 GB | fährt mit | Windows 11, ohne Administratorrechte, nicht signiert |
-| macOS arm64 | rund 1,5 GB | fährt mit | Macs mit Apple-Chip ab macOS 14, nicht signiert |
+| Flatpak x86_64 | rund 0,2 GB, dazu die KDE-Laufzeit | wird nach Zustimmung geholt, 1,2 GB | Debian, Ubuntu, Fedora, openSUSE und andere |
+| Windows-Installer x64 | rund 1,3 GB | fährt mit | Windows 11, ohne Administratorrechte, seit 3.1.0 signiert (Certum) |
+| macOS arm64 | rund 1,2 GB | fährt mit | Macs mit Apple-Chip ab macOS 14, nicht signiert |
 | macOS Intel | rund 1,2 GB | fährt mit, als ONNX FP32 | Intel-Macs ab macOS 13.4, nicht signiert, onnxruntime statt torch ([EN-037](15_entscheide.md)), PyMuPDF 1.28.2 statt 2.2 ([EN-033](15_entscheide.md)) |
 | Docker | rund 3,1 GB | fährt mit | Betrieb als Dienst, Port nur auf `127.0.0.1` |
 | Arch | Bauanleitung, vorerst nur im Entwicklungsbaum und nicht im veröffentlichten Quellcode; `aur_vorbereiten.py` setzt Fassung und Prüfsumme eines Releases ein und erzeugt `.SRCINFO` für das AUR | wird nach Zustimmung geholt | `tools/paket/PKGBUILD`, System-Python |
@@ -42,10 +42,10 @@ Trainingsartefakte und Pickle-Dateien fahren nicht mit (`T-FENSTER-25`).
 
 Das Vorgehen als Diagramm steht in [05 Abläufe](05_ablaeufe.md).
 
-**Windows-Signatur (gebaut, abgeschaltet).** Bis auf Weiteres steht `signieren: false` in
-`release.yml`: im Probelauf vom 20.12.2026 nahm SimplySign die Anmeldung auf dem Läufer nicht an
-(`/autologin` und Anmeldefenster, je mehrmals). Eingeschaltet wird sie, sobald ein Probelauf von
-`pakete.yml` mit `signieren` grün ist. Dann signiert der Release-Lauf `MASCHERA.exe`, den Installer
+**Windows-Signatur (seit 3.1.0).** Das erste Release der Fassung 3 ging unsigniert hinaus: die TOTP-Rechnung in PowerShell
+lieferte falsche Codes, und Certum lehnte die Anmeldung ab («Invalid user name or token»). Seither
+rechnet `tools/paket/totp.ps1` und prüft sich vor dem ersten Code gegen die Normwerte von RFC 6238.
+Der Release-Lauf signiert `MASCHERA.exe`, den Installer
 und den Deinstallierer mit dem Certum-Zertifikat (Open Source Code Signing, Schlüssel in
 der Cloud bei SimplySign), SHA-256 mit Zeitstempel von `time.certum.pl`, und prüft die
 Signatur danach mit `signtool verify`. Das geschieht in einem eigenen Job
@@ -125,8 +125,12 @@ Gesamtanalyse G21/G23):
 
 ## Woraus eine AppImage besteht
 
-Die Aufteilung stammt aus einer älteren Messung bei 1,55 GB. Die aktuelle Grösse steht
-oben, das Verhältnis der Posten gilt weiter.
+⚠️ **Die Aufteilung unten ist Geschichte.** Sie stammt aus einer Messung bei 1,55 GB,
+als die Pakete noch PyTorch mitbrachten. Seit dem Wechsel auf ONNX (EN-039) rechnet
+ONNX Runtime (rund 20 MB), PyTorch braucht es nur noch beim Bauen für den Export; die
+Posten PyTorch, sympy und networkx fehlen in den Paketen. Sie steht hier als Herleitung
+dieses Entscheids («Der grosse Hebel»). Die aktuellen Grössen stehen oben
+(Gegenprüfung Gemini 20.12.2026, G22).
 
 Gemessen an der AppImage für x86-64.
 
@@ -138,7 +142,7 @@ der alles in einer Datei steckt. Zum Vergleich:
 | | Paket | Modell | Bibliotheken |
 |---|---|---|---|
 | **AppImage** | rund 1,4 GB | fährt mit | eigene |
-| **Flatpak** | rund 0,4 GB | wird geholt | eigene, plus Laufzeit von Flathub |
+| **Flatpak** | rund 0,2 GB | wird geholt | eigene, plus Laufzeit von Flathub |
 | **Docker** | rund 3,1 GB | fährt mit | eigene |
 
 ⚠️ **Hier steht bewusst keine Fassungsnummer.** Sie hat genau eine Quelle

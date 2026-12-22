@@ -9,9 +9,9 @@ package). Never paste a real document or real names into an issue.
 | File | For | Size | Model |
 |---|---|---|---|
 | `MASCHERA-latest-x86_64.AppImage` | Linux, any distribution | 1.4 GB | included |
-| `MASCHERA-latest-x86_64.flatpak` | Linux with Flatpak | 0.4 GB + KDE runtime | fetched once on first start (1.2 GB), after you agree |
-| `MASCHERA-latest-x64-setup.exe` | Windows 11, 64-bit | 1.5 GB | included |
-| `MASCHERA-latest-arm64.dmg` | macOS 14 or newer, Apple silicon | 1.5 GB | included |
+| `MASCHERA-latest-x86_64.flatpak` | Linux with Flatpak | 0.2 GB + KDE runtime | fetched once on first start (1.2 GB), after you agree |
+| `MASCHERA-latest-x64-setup.exe` | Windows 11, 64-bit | 1.3 GB | included |
+| `MASCHERA-latest-arm64.dmg` | macOS 14 or newer, Apple silicon | 1.2 GB | included |
 | `MASCHERA-latest-x86_64.dmg` | macOS 13.4 or newer, Intel | 1.2 GB | included, as ONNX |
 | `ghcr.io/semprerudi/maschera:{FASSUNG}` | Docker, server | 3.1 GB | included |
 

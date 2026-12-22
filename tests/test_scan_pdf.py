@@ -719,6 +719,18 @@ check(_aus13 == b"/C 9 Tf <00410042> Tj", f"unbekannte Codierung zerlegt: {_aus1
 print("   OK   Tj, Identity-H und TJ: «Frau» bleibt stehen; der Zerleger laesst Bild, "
       "Kommentar und Unbekanntes")
 
+print("\n14. Der Leserbefehl nimmt nur feste Arten und keinen Pfad wie eine Option (seit 3.1.0)")
+# CodeQL py/command-line-injection (C35): die Liste galt bisher nur im Kind.
+from core.dokumente import leser as _l14
+for _art14, _pfad14 in (("pdf; rm", "-"), ("python", "-"), ("pdf", "--help")):
+    try:
+        _l14._leser_befehl(_art14, _pfad14)
+        check(False, f"Leserbefehl nimmt {_art14!r} {_pfad14!r}")
+    except ValueError:
+        pass
+check(_l14._leser_befehl("pdf", "-")[-2:] == ["pdf", "-"], "stdin-Lauf geht nicht mehr")
+print("   OK   fremde Art und Optionspfad abgewiesen, «-» geht")
+
 print()
 if failures:
     print(f"{len(failures)} Pruefung(en) fehlgeschlagen.")

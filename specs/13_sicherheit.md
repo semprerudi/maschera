@@ -39,6 +39,8 @@ Wörterbuch, kein Protokoll. Eine hochgeladene Datei bleibt im Speicher: der Die
 sie nicht über eine temporäre Datei an (Werkzeug legte jede über 500 KB auf die Platte), und
 PDF und Word gehen über stdin in den eigenen Leseprozess (seit 2.9.0, O8-G5, T-API-43), seit 3.0.0
 auch Excel, PowerPoint und OpenDocument.
+Der Befehl für den Leseprozess nimmt seit 3.1.0 nur die festen Lesearten und keinen Pfad,
+der mit «-» beginnt; vorher prüfte nur der Kindprozess die Art (CodeQL, T-SCAN-PDF-14).
 Bis 2.8 lag sie für die Dauer des Lesens im temporären Verzeichnis, und ein Absturz liess
 sie dort liegen. Ein weiterer Fall, der
 Text anfasst, ist durch diese Formulierung **nicht** gedeckt.
@@ -99,7 +101,7 @@ die aktuelle Fassungsreihe.
 
 - Die Pseudonymisierung ist keine Anonymisierung. Ein übersehener Wert geht
   hinaus. Der Anwender prüft vor dem Kopieren.
-- Der Windows-Installer und die macOS-App sind nicht signiert. Die Signatur des
-  Windows-Installers mit Certum ist gebaut, aber noch abgeschaltet (siehe [12 Pakete](12_pakete_release.md)).
+- Die macOS-App ist nicht signiert. Den Windows-Installer signiert seit 3.1.0 der
+  Release-Lauf mit einem Certum-Zertifikat (siehe [12 Pakete](12_pakete_release.md)).
 - Vor dem produktiven Einsatz in einer Organisation gehört eine Beurteilung der
   zuständigen Datenschutzstelle dazu ([01 Ziele](01_ziele.md)).

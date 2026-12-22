@@ -1870,6 +1870,10 @@ else:
           f"unerwartete Workflows: {sorted(_wf.name for _wf in _wfs)}")
     for _wf in _wfs:
         _w = _yaml26.safe_load(_wf.read_text(encoding="utf-8"))
+        # Feste Laeufer, kein `*-latest` (Gegenpruefung Gemini 20.12.2026, G13).
+        check(all(not str(_j.get("runs-on", "")).endswith("-latest")
+                  for _j in (_w.get("jobs") or {}).values()),
+              f"{_wf.name}: ein Job laeuft auf einem *-latest-Laeufer")
         _aus = _w.get(True, _w.get("on"))   # YAML liest `on` als True
         _ausl = set(_aus if isinstance(_aus, (list, dict)) else [_aus])
         check(_w.get("permissions") == {"contents": "read"},
@@ -2892,7 +2896,7 @@ _rel48 = (WURZEL / ".github/workflows/release.yml").read_text(encoding="utf-8")
 # Ob der Release-Lauf signiert, sagt Kapitel 12; release.yml folgt ihm
 # (3.0.0 ging unsigniert hinaus, weil die Anmeldung bei Certum scheiterte).
 _k12_48 = (WURZEL / "specs/12_pakete_release.md").read_text(encoding="utf-8")
-_soll48 = "true" if "seit 3.0.0 signiert" in _k12_48 else "false"
+_soll48 = "true" if re.search(r"seit \d+\.\d+\.\d+ signiert", _k12_48) else "false"
 _ist48 = (_yaml37.safe_load(_rel48)["jobs"]["pakete"].get("with") or {}).get("signieren")
 check(str(_ist48).lower() == _soll48,
       f"release.yml signieren: {_ist48}, Kapitel 12 sagt {_soll48}")
@@ -2913,6 +2917,13 @@ check(re.search(r"\$Fassung = '\d+\.\d+\.\d+'", _in48) is not None
       and "--version=$Fassung" in _in48 and "Get-AuthenticodeSignature" in _in48
       and "throw \"Inno Setup: Fassung" in _in48,
       "inno_setup.ps1: ohne feste Fassung, Fassungspruefung oder Signaturpruefung")
+# Gegenpruefung Gemini 20.12.2026 (G14): auch WER signiert, und vor der Ausgabe.
+_sg48 = re.search(r"Subject -notmatch '([^']+)'\) \{\s*throw", _in48)
+check(_sg48 is not None
+      and re.search(_sg48.group(1), "CN=Pyrsys B.V., O=Pyrsys B.V., S=Noord-Holland, C=NL")
+      and not re.search(_sg48.group(1), "CN=Boese, O=Pyrsys BXVX, C=DE")
+      and _in48.index("Subject -notmatch") < _in48.index("Write-Output \"Inno Setup $ist"),
+      "inno_setup.ps1: Aussteller von ISCC.exe nicht geprueft")
 _wb48 = (WURZEL / "tools/paket/windows_bauen.py").read_text(encoding="utf-8")
 check('"/tr", ZEITSTEMPEL' in _wb48 and '"verify", "/pa", "/tw"' in _wb48,
       "windows_bauen.py: Signatur ohne Zeitstempel oder ohne Nachpruefung")
@@ -2975,6 +2986,38 @@ _pak50 = _yaml37.safe_load(_rel50)["jobs"]["pakete"]
 check(_pak50.get("with", {}).get("signieren") is not True
       or _pak50.get("secrets") == "inherit",
       "release.yml ruft pakete.yml mit signieren, aber ohne secrets: inherit")
+# Was maschera.iss aus dist/windows-bau liest, muss der Signier-Job mitbekommen:
+# er schnuert den Installer neu, ohne den Bau (Probelauf 20.12.2026: die
+# Drittlizenzen fehlten, ISCC brach ab).
+_iss50 = (WURZEL / "tools/paket/maschera.iss").read_text(encoding="utf-8")
+_pak50 = (WURZEL / ".github/workflows/pakete.yml").read_text(encoding="utf-8")
+_hoch50 = re.search(r"name: MASCHERA-Windows-ordner\n\s+path: \|\n((?:\s+dist/\S+\n)+)", _pak50)
+_pfade50 = set(re.findall(r"dist/windows-bau/(\S+)", _hoch50.group(1))) if _hoch50 else set()
+_iss_bau50 = set(re.findall(r'Source: "\.\.\\\.\.\\dist\\windows-bau\\([^"]+)"', _iss50))
+check(_hoch50 is not None and "dist/MASCHERA" in _pfade50
+      and {x.replace("\\", "/") for x in _iss_bau50} <= _pfade50,
+      f"Signier-Job bekommt nicht alles, was maschera.iss liest: {_iss_bau50} gegen {_pfade50}")
+check(re.search(r"name: MASCHERA-Windows-ordner\n\s+path: dist/windows-bau\n", _pak50) is not None,
+      "Signier-Job laedt den Ordner nicht nach dist/windows-bau")
+# Die TOTP-Rechnung (20.12.2026): in PowerShell lieferte sie fuer die Normwerte
+# 38197582 statt 46119246, und Certum lehnte jede Anmeldung ab. Seither in
+# totp.ps1, vom Anmeldeskript eingebunden und vor dem ersten Code gegen RFC 6238
+# geprueft; Python rechnet hier dieselben Normwerte nach, damit die Tabelle stimmt.
+_cert50_vorab = (WURZEL / "tools/paket/certum_anmelden.ps1").read_text(encoding="utf-8")
+_totp = (WURZEL / "tools/paket/totp.ps1").read_text(encoding="utf-8")
+check(". (Join-Path $PSScriptRoot 'totp.ps1')" in _cert50_vorab
+      and _cert50_vorab.index("Totp-Selbsttest") < _cert50_vorab.index("Base32-Bytes $teile"),
+      "certum_anmelden.ps1: TOTP nicht aus totp.ps1 oder ohne Selbsttest vor dem ersten Code")
+check("function Base32-Bytes" not in _cert50_vorab and "-shl" not in _totp,
+      "TOTP-Rechnung doppelt oder wieder mit -shl (Typregeln von PowerShell)")
+import base64 as _b64t, hmac as _hmt, struct as _stt
+for _v, _sec, _a, _b in re.findall(r"'(SHA\d+)'\s*= @\('([A-Z2-7]+)', '(\d{8})', '(\d{8})'\)", _totp):
+    _k = _b64t.b32decode(_sec + "=" * (-len(_sec) % 8))
+    def _c(z, _k=_k, _v=_v):
+        h = _hmt.new(_k, _stt.pack(">Q", z), _v.lower()).digest(); o = h[-1] & 15
+        return str((_stt.unpack(">I", h[o:o + 4])[0] & 0x7FFFFFFF) % 10**8).zfill(8)
+    check(_c(1) == _a and _c(37037036) == _b, f"totp.ps1: Normwerte {_v} stimmen nicht")
+check(len(re.findall(r"'(SHA\d+)'\s*= @\(", _totp)) == 3, "totp.ps1: nicht drei Verfahren im Selbsttest")
 # certum_anmelden.ps1 laeuft unter StrictMode: ein Funktionsergebnis, dessen
 # .Count gelesen wird, steht in @(...), sonst ist es leer $null.
 _cert50 = (WURZEL / "tools/paket/certum_anmelden.ps1").read_text(encoding="utf-8")

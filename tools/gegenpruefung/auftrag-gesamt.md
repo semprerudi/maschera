@@ -3,7 +3,9 @@
 Du prüfst MASCHERA als zweites, unabhängiges Modell. Diesmal nicht einzelne
 Bereiche, sondern **das ganze Projekt**: Code, Architektur, Tests,
 Dokumentation, Bau- und Release-Ablauf, die Auslieferung nach GitHub und
-Hugging Face, und den Entwicklungsprozess selbst.
+Hugging Face, den Entwicklungsprozess selbst, dazu **Strategie und Kohärenz**
+des Projekts, die **Webseite** www.maschera.ch, die **Bedienbarkeit** (UX) der
+App und die **Auffindbarkeit** (SEO) von Webseite, GitHub und Hugging Face.
 
 Steht im Kopf des Berichts `Kandidat`, prüfst du den **Stand vor einem
 Release**: er ist noch nicht veröffentlicht. GitHub, Hugging Face und die
@@ -77,7 +79,7 @@ hat. Der oberste Abschnitt in `CHANGELOG.md` listet alles.
 | PDF schwärzen | `pdf_maske.py` | Ist der Text wirklich entfernt oder nur verdeckt? Schriften ohne Breiten, gedrehter Text, Formulare, Anhänge |
 | Texterkennung | `core/dokumente/ocr.py`, `tessdata/` | Herkunft und Prüfsummen der Sprachdaten, Bildpunkte unter dem Balken, Bilder auf Textseiten |
 | ONNX statt PyTorch in Paketen | `core/inference.py`, `core/modell.py` (`zum_holen`), `packs/ch/modell.json` (Teil `onnx`) | Prüfsummen beim Holen und beim Start; was passiert bei einer vertauschten oder halben Datei |
-| Windows-Signatur | `.github/workflows/pakete.yml` (Job zum Signieren), `tools/paket/certum_anmelden.ps1` | Nur lesen: Geheimnisse, Rechte, wer den Job auslösen kann, was ins Protokoll gelangt |
+| Windows-Signatur | `.github/workflows/pakete.yml` (Job zum Signieren), `tools/paket/certum_anmelden.ps1` | Nur lesen: Geheimnisse, Rechte, wer den Job auslösen kann, was ins Protokoll gelangt. Das erste Release der Fassung 3 ging **unsigniert** hinaus (bekannt, Ursache gefunden, kommt mit der nächsten Fassung); das ist kein Befund, wohl aber jede Stelle, die für dieses erste Release trotzdem «signiert» sagt |
 | Arch und Flatpak ohne PyTorch | `tools/paket/PKGBUILD`, `tools/paket/ch.maschera.Maschera.yml` | Abhängigkeiten, Herkunft, gepinnt oder nicht |
 
 **Leckproben mit Dateien (Pflicht):** Baue mit fiktiven Daten je ein
@@ -112,9 +114,10 @@ suche das, was dort noch nicht steht.
 - Nichts installieren, nichts hochladen, kein `git push`, keine Konten, keine
   Anmeldung. Keine Issues, Kommentare oder Pull Requests auf GitHub, nichts
   auf Hugging Face.
-- **Netz nur lesend** und nur für Teil H (GitHub, Hugging Face, Webseite):
+- **Netz nur lesend** und nur für die Teile H, J und K (GitHub, Hugging
+  Face, Webseite, öffentliche Seiten zu Mitbewerbern):
   öffentliche Seiten und die öffentliche GitHub-API ohne Anmeldung. Hast du
-  kein Netz, überspringe Teil H und nenne das in der Liste «nicht geprüft».
+  kein Netz, überspringe die Netzteile von H, J und K und nenne das in der Liste «nicht geprüft».
 - Keine echten Personendaten verwenden oder erfinden, die echt aussehen
   könnten. Für Proben fiktive Namen, Adressen und Nummern.
 
@@ -150,7 +153,7 @@ suche das, was dort noch nicht steht.
 3. Den Server starten (`../venv/bin/python app/serve.py --model runs/ch-v71f`,
    Adresse steht in
    der Ausgabe), gezielt bedienen, danach wieder beenden.
-4. Abschnitt 1a (Neues und Leckproben mit Dateien), dann die Teile A bis I
+4. Abschnitt 1a (Neues und Leckproben mit Dateien), dann die Teile A bis L
    unten nacheinander abarbeiten. **Nach jedem Teil den
    Zwischenstand in den Bericht schreiben**, damit bei einem Abbruch nichts
    verloren ist.
@@ -158,8 +161,8 @@ suche das, was dort noch nicht steht.
    (Abschnitt 5) schreiben.
 
 Arbeite alles in einem Zug ab, ohne Rückfrage. Reicht dein Kontext nicht für
-alles, arbeite in der Reihenfolge 1a, C, A, B, D, I, E, H, F, G ab und
-nenne die ausgelassenen.
+alles, arbeite in der Reihenfolge 1a, C, A, B, D, J, K, L, I, E, H, F, G ab
+und nenne die ausgelassenen.
 
 ## 4. Die Teile
 
@@ -362,6 +365,85 @@ von sich selbst verlangt?
   Begründung. Vergleiche mit dem, was ein kleines professionelles Team
   ausliefern würde.
 
+### J. Strategie und Kohärenz
+
+- **Strategie:** Was will MASCHERA sein (Werkzeug für Einzelne, Server für
+  Organisationen, Bibliothek, Vorzeigeprojekt)? Lies dazu README, Webseite,
+  `specs/01_ziele.md`, `specs/15_entscheide.md` und `CHANGELOG.md` der letzten
+  Fassungen. Passt das, was gebaut wird, zu diesem Ziel? Wo verzettelt sich
+  das Projekt (Pakete, Plattformen, Funktionen), wo fehlt etwas Wesentliches?
+  Nenne die drei Dinge, die der Betreiber als Nächstes tun sollte, und die drei,
+  die er lassen sollte, je mit Begründung.
+- **Positionierung:** Womit konkurriert MASCHERA (andere Pseudonymisierer,
+  eingebaute Funktionen der KI-Dienste, Microsoft Presidio, kommerzielle
+  Werkzeuge)? Was ist das echte Alleinstellungsmerkmal, und kommt es in
+  Webseite, README und Modellkarte zuerst?
+- **Kohärenz:** Sagen App, Hilfe, Versionshinweise, README (de/en), Webseite
+  (vier Sprachen), Release-Notes, Modellkarte und `specs/` dasselbe? Gesucht
+  sind Widersprüche bei Zahlen (Leckrate, Paketgrössen, Sprachen, Tags,
+  Formate), Begriffen (Pseudonymisierung, Maskieren, Platzhalter, Wörterbuch),
+  Namen von Knöpfen und Ansichten, Anrede (de «Sie», fr «vous», it ohne Lei
+  und ohne tu) und Versprechen. Je Widerspruch beide Stellen nennen.
+- **Begriffe und Ton:** Ist die Sprache für Laien verständlich? Wo steht
+  Fachjargon, wo fehlt eine Erklärung?
+
+### K. Webseite www.maschera.ch (Netz, nur lesend)
+
+Prüfe die vier Sprachfassungen (`/`, `/fr/`, `/it/`, `/en/`) und die
+Unterseiten, die von dort verlinkt sind. Der Quelltext der Seite liegt nicht im
+öffentlichen Repository; prüfe das, was der Server ausliefert.
+
+- **Inhalt:** Versteht man in zehn Sekunden, was MASCHERA ist, für wen, was es
+  kostet und wie man es installiert? Stimmen Fassung, Zahlen, Downloads und
+  Bildschirmfotos mit dem Release auf GitHub? Funktionieren alle Links und
+  Downloads (HTTP-Status je Link)?
+- **SEO, technisch:** `<title>` und `meta description` je Sprache (Länge,
+  Schlüsselbegriffe wie «anonymisieren», «pseudonymisieren», «KI», «Datenschutz»,
+  «ChatGPT»), `hreflang` mit `x-default`, `canonical`, `robots.txt`,
+  `sitemap.xml` (alle Sprachen, gültig), strukturierte Daten (JSON-LD,
+  `SoftwareApplication`), Open Graph und Twitter-Karten, Überschriftenfolge
+  (genau ein `h1`), Alternativtexte der Bilder, sprechende URLs.
+- **SEO, inhaltlich:** Nach welchen Suchanfragen würde jemand MASCHERA suchen
+  (de, fr, it, en)? Deckt die Seite sie ab? Fehlen Inhalte, die Suchende
+  erwarten (Anleitung, Vergleich, häufige Fragen, Datenschutzerklärung)?
+  Auffindbarkeit in KI-Suchen (klar zitierbare Sätze, Fakten, FAQ).
+- **Leistung:** Seitengrösse, Bildformate und -grössen, Anzahl Anfragen,
+  Schriften, Caching-Header, Komprimierung. Wenn `lighthouse` oder ein
+  Headless-Browser verfügbar ist, die Werte messen; sonst aus den Antworten
+  schätzen und so kennzeichnen.
+- **Zugänglichkeit (WCAG 2.2 AA):** Kontraste, Tastaturbedienung, Fokus,
+  Sprachattribut, Bewegung (`prefers-reduced-motion`), Textgrösse.
+- **Sicherheit der Seite:** HTTPS, HSTS, `Content-Security-Policy` und die
+  übrigen Sicherheitskopfzeilen, eingebundene fremde Dienste (Tracker,
+  Schriften von Dritten). Die Seite wirbt mit Datenschutz: lädt sie selbst
+  etwas von Dritten?
+- **Recht:** Impressum und Datenschutzerklärung nach Schweizer Recht vorhanden
+  und auffindbar (Hinweis, keine Rechtsberatung).
+
+### L. Bedienbarkeit der App (UX)
+
+Starte den Server (Schritt 3.2.3) und bediene die App im Browser, wenn ein
+Headless-Browser verfügbar ist (Playwright, Chromium); sonst aus `index.html`,
+`maschera.css`, `app/static/js/` und den Bildschirmfotos auf der Webseite.
+
+- **Erster Eindruck:** Versteht eine Person ohne Vorwissen, was zu tun ist
+  (Willkommen, leeres Feld, erster Klick)? Wie viele Schritte bis zum ersten
+  maskierten Text, bis zur maskierten Datei, bis zur zurückverwandelten Antwort?
+- **Heuristiken nach Nielsen:** Rückmeldung bei langen Läufen, Fehlermeldungen
+  in Alltagssprache mit Ausweg, Rückgängig, Konsistenz der Begriffe, Erkennen
+  statt Erinnern. Je Befund die Stelle in der App.
+- **Fehler mit Folgen:** Wo kann eine Person aus Versehen etwas Unmaskiertes
+  kopieren oder einen übersehenen Namen nicht bemerken? Wie deutlich zeigt die
+  App, was sie **nicht** gefunden haben könnte?
+- **Handy und schmale Fenster:** Layout bei 375 px, Hochformat und Querformat,
+  Tastatur auf dem Handy, Ziehen und Ablegen von Dateien.
+- **Zugänglichkeit (WCAG 2.2 AA):** Tab-Reihenfolge, sichtbarer Fokus,
+  Beschriftungen für Bildschirmleser, Kontraste hell und dunkel, Zoom auf 200 %.
+- **Sprachen:** Alle vier Fassungen der Oberfläche: fehlende oder abgeschnittene
+  Texte, falsche Anrede, Mischsprache.
+- Schlage die fünf Änderungen vor, die die Bedienung am meisten verbessern
+  würden, je mit Aufwand.
+
 ## 5. Der Bericht
 
 **Die ersten Zeilen der Berichtsdatei bleiben, wie sie sind** (Titel,
@@ -408,14 +490,19 @@ dieser Reihenfolge:
    | Dev | | |
    | Sec | | |
    | Ops | | |
+   | UX | | |
+   | Webseite und SEO | | |
    | KI-Prozess | | |
 
-8. **Urteil über die KI-Werkzeuge** in fünf bis zehn Sätzen: Wo haben sie
+8. **Strategie in Kürze** (aus Teil J): drei Dinge tun, drei lassen.
+   Dazu je fünf Vorschläge für UX (Teil L) und SEO (Teil K), nach Nutzen
+   sortiert.
+9. **Urteil über die KI-Werkzeuge** in fünf bis zehn Sätzen: Wo haben sie
    gute Arbeit geliefert, wo nicht, und was sollte ein Mensch bei diesem
    Vorgehen immer selbst prüfen?
-9. **Nicht geprüft**: was du ausgelassen hast und warum (Kontext, Netz,
+10. **Nicht geprüft**: was du ausgelassen hast und warum (Kontext, Netz,
    fehlendes Werkzeug, Zeit).
-10. **Eigene Grenzen**: welche deiner Aussagen am unsichersten sind.
+11. **Eigene Grenzen**: welche deiner Aussagen am unsichersten sind.
 
 Regeln für den Bericht:
 

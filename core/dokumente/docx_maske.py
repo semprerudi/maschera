@@ -136,6 +136,11 @@ class Stelle:
     # Der Lauf um das Textelement: dort wird ein Platzhalter schwarz
     # hinterlegt (`schwarz.py`). None ausserhalb von Laeufen.
     lauf: schwarz.Lauf | None = None
+    # Leerraum am Rand des Elements, den der Leser weggelassen hat (Rand
+    # einer Tabellenzelle, `strip()`): er steht nicht im Lesetext, bleibt in
+    # der Datei unveraendert stehen und zaehlt nicht zu `text`.
+    vorn: str = ""
+    hinten: str = ""
 
 
 @dataclass
@@ -207,15 +212,35 @@ def _ausrichten(text: str, knoten: list[Any], teil: str, roh: bytes,
     stellen, pos = [], 0
     for k in knoten:
         t = k.text or ""
-        i = text.find(t, pos)
-        if i < 0 or any(c not in _TRENNER for c in text[pos:i]):
+        vorn = hinten = ""
+        i = _finden(text, t, pos)
+        if i < 0:
+            # Der Leser streift den Rand einer Tabellenzelle ab (Meldung
+            # 21.12.2026: eine Word-Datei mit Leerzeichen am Zellenrand gab es
+            # nur noch als Text). Der Rest des Elements muss dann genau dort
+            # stehen; der abgestreifte Leerraum bleibt in der Datei.
+            kern = t.strip()
+            vorn = t[:len(t) - len(t.lstrip())]
+            hinten = t[len(t.rstrip()):]
+            i = _finden(text, kern, pos) if kern else pos
+            t = kern
+        if i < 0:
             raise Abbruch("Word-Datei: Text und Datei passen nicht zusammen",
                           schluessel="docx_karte")
         stellen.append(Stelle(teil, k.a1, k.e0, t, i,
                               preserve_bei=_preserve_bei(roh, k, w),
-                              lauf=schwarz.lauf(roh, k)))
+                              lauf=schwarz.lauf(roh, k), vorn=vorn, hinten=hinten))
         pos = i + len(t)
     return stellen
+
+
+def _finden(text: str, t: str, pos: int) -> int:
+    """Wo `t` nach `pos` steht, wenn dazwischen nur Trenner des Lesers liegen;
+    sonst -1."""
+    i = text.find(t, pos)
+    if i < 0 or any(c not in _TRENNER for c in text[pos:i]):
+        return -1
+    return i
 
 
 def _gefuehrt(wurzel: Any, w: str, roh: bytes, teil: str
@@ -406,7 +431,10 @@ def _beziehungen(karte: Karte, teil: str, roh: bytes, wurzel: Any) -> None:
         if typ == "thumbnail" or _THUMB.match(ziel.lstrip("/").lower()):
             karte.aendern(teil, k.a0, k.e1, b"")
         elif typ == "attachedTemplate":
-            kurz = re.split(r"[\\/]", ziel)[-1]
+            # Nur die Endung bleibt: der Ordner fehlt ohnehin, und der Name
+            # trug den Namen der Akte (Gegenpruefung Gemini 20.12.2026, G5).
+            endung = re.split(r"[\\/]", ziel)[-1].rpartition(".")[2][:5]
+            kurz = "Vorlage." + re.sub(r"[^A-Za-z0-9]", "", endung or "dotx")
             karte.aendern(teil, lage[0], lage[1],
                           xmlbaum.attr_maskieren(kurz).encode())
         elif (k.get("TargetMode") or "").lower() == "external" and ziel.strip():
@@ -678,7 +706,7 @@ def schreiben(roh: bytes, spannen: list[tuple[int, int, str]],
                            if st.lauf is not None else ph)
             elif i not in weg:
                 neu.append(c)
-        text = "".join(neu)
+        text = st.vorn + "".join(neu) + st.hinten
         if st.lauf is not None and schwarz.hat_marke(text):
             roh_neu, rand = schwarz.geteilt(text, st.lauf)
         else:
@@ -703,15 +731,20 @@ def schreiben(roh: bytes, spannen: list[tuple[int, int, str]],
     _attribute_ueberall(karte, paket, wb)
     svg_zum_ersatzbild(karte, paket)
     bilder_ohne_angaben(karte, paket)
-    datei = _zip_neu(roh, paket, karte)
+    datei = _zip_neu(roh, paket, karte, wb)
     gesamtnachlese(datei, wb, "docx_nachlese", _EIGENSCHAFT_BLEIBT)
     return datei, _hinweise(karte)
 
 
 def _ist_zahl(wert: str) -> bool:
-    """Nur Ziffern: Masse, Kennungen, Zaehler. Ein Wert wie eine
-    Postleitzahl steht sonst in jedem dritten Attribut."""
-    return wert.strip().isdigit()
+    """Eine kurze Zahl: Masse, Zaehler, Hausnummer, Postleitzahl. Ein Wert
+    wie eine Postleitzahl steht sonst in jedem dritten Attribut.
+
+    Ab neun Ziffern nicht mehr (Gegenpruefung Gemini 20.12.2026, G4): eine
+    AHV-Nummer ohne Punkte oder eine Telefonnummer am Stueck ist eine
+    Kennung, und Masse in Office-Dateien haben hoechstens acht Ziffern."""
+    w = wert.strip()
+    return w.isdigit() and len(w) < 9
 
 
 def _ohne_zahlen(wb: dict[str, str]) -> dict[str, str]:
@@ -796,6 +829,8 @@ def gesamtnachlese(neu: bytes, wb: dict[str, str], schluessel: str,
     Ausgenommen: in den Eigenschaften die Elemente in `bleibt` (Daten,
     Zaehler, Programm, absichtlich stehen gelassen) und in Attributen Werte
     aus reinen Ziffern, wie beim Ersetzen."""
+    from urllib.parse import unquote
+
     from core.dokumente.paket import KOPF_ELEMENTE, kopf_getarnt, vml_lesbar
     werte = {ph: w for ph, w in wb.items() if w.strip()}
     attr_werte = _ohne_zahlen(wb)
@@ -810,6 +845,11 @@ def gesamtnachlese(neu: bytes, wb: dict[str, str], schluessel: str,
             if klein.endswith(".vml"):
                 daten = vml_lesbar(daten)
             wurzel = xmlbaum.lesen(daten)
+            for notiz in xmlbaum.kommentare(daten):
+                for sp in wert_spannen(notiz, werte, leerraum=True):
+                    nachlese.befund(
+                        f"In der maskierten Datei stand noch ein Wert ({teil})",
+                        schluessel=schluessel, platzhalter=sp[2].strip("[]"), teil=teil)
             zaehler = klein.startswith("docprops/") or klein == "meta.xml"
             for k in wurzel.iter():
                 stuecke = []
@@ -819,11 +859,14 @@ def gesamtnachlese(neu: bytes, wb: dict[str, str], schluessel: str,
                 if _lokal(k.tag) in KOPF_ELEMENTE and k.text:
                     # Excel-Kopfzeile: roh hat «&LHans» keine Wortgrenze.
                     stuecke.append(kopf_getarnt(k.text))
-                if _lokal(k.tag) in _ABSAETZE:
+                if _lokal(k.tag) in _ABSAETZE or (
+                        klein.endswith(".svg") and _lokal(k.tag) == "text"):
+                    # SVG seit 3.1.0: ein Name ueber zwei `<tspan>` verteilt.
                     stuecke.append(_alles_text(k))
                 treffer = [sp for s in stuecke for sp in wert_spannen(s, werte, leerraum=True)]
                 treffer += [sp for v in k.attrib.values() if not _ist_zahl(v)
-                            for sp in wert_spannen(v, attr_werte, leerraum=True)]
+                            for w in {v, unquote(v)}
+                            for sp in wert_spannen(w, attr_werte, leerraum=True)]
                 if treffer:
                     # Platzhalter und Teil, nie der Wert (seit 3.0.0-test.24):
                     # ohne die Datei war sonst nicht zu finden, was stehen
@@ -837,7 +880,59 @@ def gesamtnachlese(neu: bytes, wb: dict[str, str], schluessel: str,
                             schluessel=schluessel, platzhalter=sp[2].strip("[]"), teil=teil)
 
 
-def _zip_neu(roh: bytes, paket: Paket, karte: Karte) -> bytes:
+def _svg_ersetzen(daten: bytes, wb: dict[str, str]) -> bytes:
+    """Werte im Text eines SVG-Bilds (`<text>`, `<tspan>`, `<title>`) durch
+    ihre Platzhalter (seit 3.1.0, Gm-G5). Ein SVG mit geschwaerztem PNG daneben
+    ist schon leer (`svg_zum_ersatzbild`); eines ohne blieb stehen und wurde nur
+    gemeldet. Nur Text zwischen den Tags, keine Attribute: Pfade und Masse
+    bestehen aus Zahlen. Werte aus reinen Ziffern bleiben aussen vor, wie in
+    Attributen. Ein Wert, der ueber zwei Textknoten verteilt ist, bleibt
+    stehen; die Nachlese meldet ihn dann weiter."""
+    import html
+    if not wb:
+        return daten
+
+    def ein(m: re.Match[bytes]) -> bytes:
+        try:
+            klar = html.unescape(m.group(1).decode("utf-8"))
+        except UnicodeDecodeError:
+            return m.group(0)
+        neu = attr_ersetzt(klar, wb)
+        if neu is None:
+            return m.group(0)
+        return b">" + xmlbaum.maskieren(neu).encode("utf-8") + b"<"
+    return re.sub(rb">([^<>]+)<", ein, daten)
+
+
+def _prozent_ersetzen(daten: bytes, wb: dict[str, str]) -> bytes:
+    """Werte in Prozent-Schreibweise (`von%20Gunten` in einem Link-Ziel):
+    entschluesselt gesucht, wieder verschluesselt geschrieben. Die Kette
+    liest das Ziel, wie es steht, und fand den Namen mit `%20` nicht
+    (Gegenpruefung Gemini 20.12.2026, G5)."""
+    from urllib.parse import quote, unquote
+    if b"%" not in daten or not wb:
+        return daten
+    try:
+        wurzel = xmlbaum.lesen(daten)
+    except Abbruch:
+        return daten
+    aenderungen = []
+    for k in wurzel.iter():
+        for voll, wert in k.attrib.items():
+            klar = unquote(wert) if "%" in wert else wert
+            if klar == wert:
+                continue
+            neu = attr_ersetzt(klar, wb)
+            lage = xmlbaum.attr_lage(daten, k, _lokal(voll))
+            if neu is None or lage is None:
+                continue
+            neu = quote(neu, safe=":/?#[]@!$&'()*+,;=~")
+            aenderungen.append((lage[0], lage[1], xmlbaum.attr_maskieren(neu).encode()))
+    return _anwenden(daten, aenderungen) if aenderungen else daten
+
+
+def _zip_neu(roh: bytes, paket: Paket, karte: Karte,
+             wb: dict[str, str] | None = None) -> bytes:
     # Die Grenze fuer das ganze Paket gilt je Durchgang; gelesen wurde schon
     # einmal fuer die Karte.
     paket.gelesen = 0
@@ -851,6 +946,10 @@ def _zip_neu(roh: bytes, paket: Paket, karte: Karte) -> bytes:
             aenderungen = karte.fest.get(info.filename)
             if aenderungen:
                 daten = _anwenden(daten, aenderungen)
+            if info.filename.lower().endswith(_XMLTEILE):
+                daten = _prozent_ersetzen(xmlbaum.ohne_kommentare(daten), wb or {})
+            if info.filename.lower().endswith(".svg"):
+                daten = _svg_ersetzen(daten, wb or {})
             ziel = zipfile.ZipInfo(info.filename, info.date_time)
             ziel.compress_type = info.compress_type
             ziel.external_attr = info.external_attr

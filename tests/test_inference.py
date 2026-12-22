@@ -667,6 +667,28 @@ _r13 = filter_text(_t13, PACK, _Fest([
     Scored("FULLNAME", _b13, _b13 + 14, 0.9)]), excluded={"ORG"})
 check("Ferrari-Bodmer" not in _r13.masked,
       f"belegter Doppelname steht mit ORG im Klartext da: {_r13.masked!r}")
+# Mitten in der Spanne (Gegenpruefung Gemini 20.12.2026, G28): «Hans Meier
+# ist Patient» kam ganz als ORG, derselbe Name im naechsten Satz als Person.
+_t13 = "Hans Meier ist Patient. Rueckfragen bitte an Hans Meier."
+_b13 = _t13.rindex("Hans")
+_r13 = filter_text(_t13, PACK, _Fest([
+    Scored("ORG", 0, len("Hans Meier ist Patient"), 0.6),
+    Scored("GIVENNAME", _b13, _b13 + 4, 0.9),
+    Scored("FULLNAME", _b13 + 5, _b13 + 10, 0.9)]), excluded={"ORG"})
+check("Meier" not in _r13.masked and "ist Patient" in _r13.masked,
+      f"belegter Name mitten in ORG steht im Klartext da: {_r13.masked!r}")
+# Ein Wort allein reicht nicht: «Meier Treuhand» bleibt ganz ORG.
+_t13 = "Meier Treuhand. Herr Meier kommt."
+_w13, _ = merge(_t13, [Scored("ORG", 0, 14, 0.6),
+                       Scored("FULLNAME", _t13.rindex("Meier"), _t13.rindex("Meier") + 5, 0.9)],
+                PACK)
+check(any(x.tag == "ORG" and _t13[x.start:x.end] == "Meier Treuhand" for x in _w13),
+      f"ein einzelnes belegtes Wort teilt die Firma: {[(x.tag, _t13[x.start:x.end]) for x in _w13]}")
+# Mehrzahl-Anrede «Mmes»/«Mlles» (G28): der Name danach ist eine Person.
+_t13 = "Mmes Sophie Rochat et Claire Favre ont signé."
+_r13 = filter_text(_t13, PACK, _Fest([Scored("ORG", 0, len("Mmes Sophie Rochat"), 0.6)]),
+                   excluded={"ORG"})
+check("Rochat" not in _r13.masked, f"Name nach «Mmes» im Klartext: {_r13.masked!r}")
 # Aemter und Abteilungen bleiben ganz ORG, auch an Kommas.
 for _t13 in ("Kantonspolizei Bern, Abteilung Verkehr",
              "Tribunal cantonal, Cour civile",
@@ -998,6 +1020,59 @@ for _t23 in ("Preis CHF 12.25", "Version 10.12", "Kapitel 3.50 lesen",
           f"kein Datum, trotzdem DATE: {_t23!r} {[(s.tag, _t23[s.start:s.end]) for s in _s23]}")
 if len(failures) == _n23:
     print("   OK   12/2026, 09.26 mit Etikett ganz als DATE; Preis und Fassung bleiben")
+
+print("\nZ24. «z.H. Frau T. Meier»: Initiale nach Anrede ist Person, «z.H. Frau» faellt weg (seit 3.1.0)")
+# Meldung 21.12.2026: das Modell nahm die ganze Zeile «z.H. Frau T. Meier»
+# als ORG. Die Initiale «T» galt als Kuerzel und beendete den Namen; mit ORG
+# im Klartext stand die Person da, und «Frau» wanderte als ORG in die Anrede.
+_n24 = len(failures)
+_faelle24 = [
+    ("Aare AG\nz.H. Frau T. Meier\nMarktgasse 5", "z.H. Frau T. Meier", "T. Meier", "Frau"),
+    ("Régie SA\nÀ l’att. de Mme T. Rochat\nRue Centrale 14", "Mme T. Rochat", "T. Rochat", "Mme"),
+    ("Ceresio SA\nAll’att. della signora T. Pedrazzini\nVia Nassa 20",
+     "All’att. della signora T. Pedrazzini", "T. Pedrazzini", "signora"),
+    ("Limmat Ltd\nAttn. Ms T. Meier\nBahnhofstrasse 40", "Attn. Ms T. Meier", "T. Meier", "Ms"),
+]
+for _t24, _org24, _name24, _anrede24 in _faelle24:
+    _s24, _ = merge(_t24, _orte(_t24, ("ORG", _org24, 0.6)), PACK)
+    _st24 = [(s.tag, _t24[s.start:s.end]) for s in _s24]
+    check(("FULLNAME", _name24) in _st24, f"{_name24!r} nicht als Person: {_st24}")
+    check(not any(_anrede24 in w and tag == "ORG" for tag, w in _st24),
+          f"Anrede {_anrede24!r} bleibt ORG: {_st24}")
+    _r24 = filter_text(_t24, PACK, _Fest(_orte(_t24, ("ORG", _org24, 0.6))),
+                       excluded={"ORG", "JOBTITLE"})
+    check(_name24.split()[-1] not in _r24.masked,
+          f"{_name24!r} steht mit ORG im Klartext da: {_r24.masked!r}")
+# Ohne Namen danach bleibt ein Grossbuchstabe ein Kuerzel.
+_t24 = "z.H. Abteilung HR. Danke"
+_s24, _ = merge(_t24, _orte(_t24, ("ORG", "z.H. Abteilung HR", 0.6)), PACK)
+check(not any(s.tag == "FULLNAME" for s in _s24),
+      f"Kuerzel wurde Person: {[(s.tag, _t24[s.start:s.end]) for s in _s24]}")
+if len(failures) == _n24:
+    print("   OK   de, fr, it, en: Person statt ORG, kein «Frau» als ORG")
+
+print("\nZ25. Initiale vor einem gefundenen Namen gehoert dazu (seit 3.1.0)")
+# Im ganzen Beispielbrief fand das Modell nur «Rochat», und «Mme T.» blieb
+# stehen; einzeln fand es «T. Rochat». Regel 4 in `orte_und_vornamen`.
+_n25 = len(failures)
+for _t25, _ganz25 in [("À l’att. de Mme T. Rochat\nRue Centrale 14", "T. Rochat"),
+                      ("Sehr geehrte Frau T. Meier", "T. Meier"),
+                      ("Régie SA\nT. Rochat\nRue Centrale 14", "T. Rochat")]:
+    _s25, _ = merge(_t25, _orte(_t25, ("FULLNAME", _ganz25.split()[-1], 0.9)), PACK)
+    _st25 = [(s.tag, _t25[s.start:s.end]) for s in _s25]
+    check(("FULLNAME", _ganz25) in _st25, f"Initiale bleibt stehen: {_st25}")
+# «M.» am Zeilenanfang ist Monsieur, keine Initiale (Messung frei, 22.12.2026).
+_t25 = "Dossier 12\nM. Hoxha a signé"
+_s25, _ = merge(_t25, _orte(_t25, ("FULLNAME", "Hoxha", 0.9)), PACK)
+check(("FULLNAME", "Hoxha") in [(s.tag, _t25[s.start:s.end]) for s in _s25],
+      f"Anrede «M.» mitmaskiert: {[(s.tag, _t25[s.start:s.end]) for s in _s25]}")
+# Kein Titel, kein Zeilenanfang: die Initiale bleibt draussen.
+_t25 = "Siehe Anhang B. Meier hat unterschrieben"
+_s25, _ = merge(_t25, _orte(_t25, ("FULLNAME", "Meier", 0.9)), PACK)
+check(("FULLNAME", "Meier") in [(s.tag, _t25[s.start:s.end]) for s in _s25],
+      f"Initiale ohne Anrede mitgenommen: {[(s.tag, _t25[s.start:s.end]) for s in _s25]}")
+if len(failures) == _n25:
+    print("   OK   nach Anrede und am Zeilenanfang dabei, sonst nicht")
 
 if failures:
     print(f"FEHLGESCHLAGEN — {len(failures)}:")

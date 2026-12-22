@@ -87,10 +87,12 @@ titel: |
   me maître maitre avv avvocato avvocata dott dott.ssa arch
   herr herrn frau monsieur madame mme mlle signor signora sig sig.ra
   mr mrs ms herren damen messieurs mesdames signori signore
+  mmes mlles
 
 # Anreden in der Mehrzahl: danach geht der Name ueber «und» weiter
 mehrzahl: |
   MM. Messrs. Sigg. Dres. Mes herren damen messieurs mesdames signori signore
+  mmes mlles
 
 # Abgekuerzte Anreden, genau in dieser Schreibweise
 titel_form: |

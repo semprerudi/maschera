@@ -161,6 +161,40 @@ def lesen(roh: bytes) -> Knoten:
     return wurzel[0]
 
 
+def _kommentare(roh: bytes) -> list[tuple[int, int, str]]:
+    """Jeder XML-Kommentar als (Anfang, Ende, Text) in Bytes. Liest sich der
+    Teil nicht, keiner: dann liest ihn auch sonst niemand als XML."""
+    p = expat.ParserCreate("utf-8")
+    p.SetParamEntityParsing(expat.XML_PARAM_ENTITY_PARSING_NEVER)
+    aus: list[tuple[int, int, str]] = []
+
+    def kommentar(text: str) -> None:
+        a = p.CurrentByteIndex
+        aus.append((a, roh.index(b"-->", a + 4) + 3, text))
+
+    p.CommentHandler = kommentar
+    try:
+        p.Parse(roh, True)
+    except (expat.ExpatError, ValueError):
+        return []
+    return aus
+
+
+def kommentare(roh: bytes) -> list[str]:
+    """Der Text jedes XML-Kommentars, fuer die Nachlese."""
+    return [t for _, _, t in _kommentare(roh)]
+
+
+def ohne_kommentare(roh: bytes) -> bytes:
+    """Der Teil ohne XML-Kommentare. Kein Office-Programm liest sie, aber sie
+    reisen mit der Datei (Gegenpruefung Gemini 20.12.2026, G5: ein Name in
+    einem Kommentar blieb still stehen)."""
+    stellen = _kommentare(roh)
+    for a, b, _ in reversed(stellen):
+        roh = roh[:a] + roh[b:]
+    return roh
+
+
 def maskieren(text: str) -> str:
     """Text fuer den Inhalt eines Elements."""
     return (text.replace("&", "&amp;").replace("<", "&lt;")

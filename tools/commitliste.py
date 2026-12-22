@@ -34,9 +34,25 @@ from verboten import ALLGEMEIN, interne_liste, treffer  # noqa: E402
 BAU = re.compile(r"\s*\(([^()]*\b(v\d+)\b[^()]*)\)\s*$")
 
 
-def zeilen(seit: str, log: list[str], muster: list) -> list[str]:
-    """`log`: Titel, der juengste zuerst. Ergebnis: Kopf, Leerzeile, Liste."""
-    grenze = next((i for i, t in enumerate(log) if t.rstrip().endswith(f", {seit})")), None)
+def _bau(titel: str) -> int | None:
+    m = BAU.search(titel)
+    return int(m.group(2)[1:]) if m else None
+
+
+def zeilen(seit: str, log: list[str], muster: list,
+           nach_bau: int | None = None) -> list[str]:
+    """`log`: Titel, der juengste zuerst. Ergebnis: Kopf, Leerzeile, Liste.
+
+    `nach_bau` (seit 22.12.2026): die hoechste Baunummer im letzten
+    oeffentlichen Commit. Dann ist die Grenze der juengste Commit mit dieser
+    oder einer kleineren Nummer, nicht der Titel mit der Fassung: blieb die
+    Fassung nach einem Release stehen, endete der juengste Commit selbst auf
+    «, X.Y.Z)», und die Liste waere leer gewesen."""
+    if nach_bau is not None:
+        grenze = next((i for i, t in enumerate(log)
+                       if (b := _bau(t)) is not None and b <= nach_bau), None)
+    else:
+        grenze = next((i for i, t in enumerate(log) if t.rstrip().endswith(f", {seit})")), None)
     if grenze is None:
         raise SystemExit(f"ABBRUCH — kein Commit endet auf «, {seit})». Ohne Grenze "
                          "wuerde die ganze Geschichte aufgelistet.")
@@ -66,15 +82,20 @@ def zeilen(seit: str, log: list[str], muster: list) -> list[str]:
 
 
 def main() -> None:
-    if len(sys.argv) != 2 or not re.fullmatch(r"\d+\.\d+\.\d+(-[\w.]+)?", sys.argv[1]):
-        raise SystemExit("Aufruf: commitliste.py LETZTE_FASSUNG (etwa X.Y.Z)")
+    argv = sys.argv[1:]
+    nach_bau = None
+    if len(argv) == 3 and argv[1] == "--nach-bau" and argv[2].isdigit():
+        nach_bau = int(argv[2])
+        argv = argv[:1]
+    if len(argv) != 1 or not re.fullmatch(r"\d+\.\d+\.\d+(-[\w.]+)?", argv[0]):
+        raise SystemExit("Aufruf: commitliste.py LETZTE_FASSUNG [--nach-bau NNN]")
     intern = interne_liste(WURZEL)
     if intern is None:
         raise SystemExit("ABBRUCH — VERBOTEN_INTERN.txt fehlt; ohne die persoenlichen "
                          "Muster ist der Text nicht geprueft.")
     log = subprocess.run(["git", "-C", str(WURZEL), "log", "--format=%s"],
                          capture_output=True, text=True, check=True).stdout.splitlines()
-    print("\n".join(zeilen(sys.argv[1], log, list(ALLGEMEIN) + intern[0])))
+    print("\n".join(zeilen(argv[0], log, list(ALLGEMEIN) + intern[0], nach_bau)))
 
 
 if __name__ == "__main__":

@@ -50,7 +50,8 @@ ihrer Zeile, nicht doppelt. Text in Inhaltssteuerelementen (`w:sdt`), auch ganze
 und in Textfeldern wird gelesen, ein Absatz je Zeile, ohne die zweite Fassung aus
 `mc:Fallback`. Strict Open XML wird gelesen. Kopf- und Fusszeilen, Kommentare, Fuss- und
 Endnoten, Dokumenteigenschaften, eingebettete Dateien, Diagramme, Bilder, gelöschter
-Text und Feldbefehle werden gemeldet, auch bei abweichender Schreibweise der Teilnamen.
+Text und Feldbefehle werden gemeldet, auch bei abweichender Schreibweise der Teilnamen
+und seit 3.1.0 auch, wenn eine Fussnote ihren Namensraum nicht `w:` nennt.
 `.doc` wird abgewiesen, ZIP-Bomben ebenso, auch mit gefälschter Grössenangabe, dazu zwei
 gleichnamige `word/document.xml`, mehr als 200 Ebenen Schachtelung und eine DTD an jeder
 Stelle des Dokumentteils, auch in UTF-16. Kaputtes XML, verschlüsselte oder beschädigte
@@ -83,6 +84,15 @@ Schreibrichtung, auch bei senkrechtem Text. Das fertige PDF wird nachgelesen, au
 ausserhalb der sichtbaren Seite, mit jedem Wert des Wörterbuchs; steht noch einer darin,
 kommt die Datei trotzdem, mit einer Warnung (siehe unten, «Datei immer mit Warnung»).
 Läuft im eigenen Leseprozess. Prüfung: T-API-50, T-API-57, T-API-60.
+
+Seit 3.1.0 (Gegenprüfung Gemini 20.12.2026, G1 bis G3): die Liste der Anmerkungen
+jeder Seite fällt ganz weg, nicht nur jede Anmerkung darin; eine Haftnotiz, die beim
+Entfernen am Rand den Verweis auf ihr Popup verlor, blieb sonst über das Popup in der
+Datei. Ebenen behalten ihre Wirkung, heissen aber «Ebene 1», «Ebene 2» und so weiter.
+Jedes JPEG verliert EXIF, XMP und Kommentar, die Bildpunkte bleiben Byte für Byte, wie
+in Office-Dateien. Die Nachlese meldet jede Anmerkung in der Datei (auch ohne Seite),
+jeden anderen Ebenennamen und jedes JPEG mit Angaben (T-API-61). Ein Bild bekommt für
+die Nachlese ebenfalls jeden Wert des Wörterbuchs, nicht nur die gefundenen (T-API-62).
 
 Der Rest einer Zeile bleibt nach dem Balken stehen, wo er war (seit 3.0.0-test.48).
 PyMuPDF ab 2.0 rückt ihn beim Entfernen um das erste entfernte Zeichen nach links,
@@ -162,7 +172,24 @@ Amtsname, der allein im Folienmaster stand, kam nie ins Wörterbuch und blieb in
 maskierten Datei stehen (Meldung 17.12.2026). Beim Ersetzen in Excel-Kopfzeilen zählen die
 Steuercodes als Leerraum, auch die Farbe (`&KFF0000`, Thema `&K01+000`), sonst läge vor dem
 Wert keine Wortgrenze (T-DOKUMENTE-BUERO-19, -22). Die Gesamtnachlese liest Kopfzeilen ebenso
-und liest auch SVG-Bilder: ein Wert darin gibt eine Warnung (T-DOKUMENTE-BUERO-22).
+und liest auch SVG-Bilder. Seit 3.1.0 wird ein Wert im Text eines SVG ersetzt wie im
+Dokument (nur Text, keine Attribute); einer, der über zwei `<tspan>` verteilt ist, gibt
+weiter eine Warnung, weil die Nachlese den ganzen `<text>` liest (T-DOKUMENTE-BUERO-22).
+Seit 3.1.0 (Gegenprüfung Gemini 20.12.2026, G4, G5) fallen XML-Kommentare in allen
+Teilen weg, und die Nachlese liest sie; ein Wert in Prozent-Schreibweise
+(`Hans%20Muster` in einem Link) wird entschlüsselt gesucht, ersetzt und wieder
+verschlüsselt; die Vorlage einer Word-Datei heisst nur noch «Vorlage» mit ihrer Endung;
+reine Zahlen bleiben in Attributen nur bis acht Ziffern aussen vor, eine AHV-Nummer
+oder Telefonnummer am Stück wird ersetzt und nachgelesen; in Excel werden auch die
+Formeln der Gültigkeit (`formula1`, `formula2`) und der bedingten Formatierung
+(`formula`) ersetzt (T-DOKUMENTE-BUERO-23).
+Seit 3.1.0 (Meldungen vom Testserver 21.12.2026) fällt in Excel die Lautschrift (`rPh`)
+weg: sie hing ohne Wortgrenze am Namen («Hans MusterHans Muster») und blieb sonst
+stehen (T-DOKUMENTE-BUERO-24). Dokumenteigenschaften, eigene XML-Teile und
+Dokumentvariablen werden in jedem Büroformat geleert, nicht nur gemeldet; ein Name nur
+dort bleibt in keinem Teil stehen (T-DOKUMENTE-BUERO-25), und der Lesehinweis nennt sie
+deshalb nicht mehr. Word direkt geht auch, wenn eine Tabellenzelle mit Leerzeichen
+beginnt oder endet; diese bleiben in der Datei, wie sie waren (T-API-63).
 Vorlagen (`.potx`, `.xltx`, `.xltm`, `.ott`, `.ots`, `.otp`, Word `.dotx`) werden wie ihr
 Format gelesen und als Vorlage desselben Typs maskiert (T-DOKUMENTE-BUERO-20); der Knopf
 heisst nach dem Programm, eine `.potx` also «PowerPoint mit Tags» (seit 3.0.0-test.45). Die Läufe eines Absatzes
@@ -247,8 +274,12 @@ OpenDocument noch einen Wert, gibt `/api/dokument` die Datei trotzdem zurück un
 Kopf `X-Maschera-Rest`, was stehen blieb: Platzhalter und Teil der Datei, beim PDF «im
 lesbaren Text» oder «in den Angaben der Datei», nie den Wert. Nach dem Herunterladen
 sagt der Dialog das und dazu: MASCHERA übernimmt keine Haftung; bitte selbst prüfen und
-wenn nötig fertig schwärzen. Wer den Maskierer direkt aufruft (Kommandozeile, Werkzeuge),
-bekommt weiter einen Abbruch. Prüfung: T-API-60, T-OBERFLAECHE-110.
+wenn nötig fertig schwärzen. Seit 3.1.0 (Meldung 21.12.2026: «unleserlich») steht der
+Satz ohne Liste in normaler Schrift; die Stellen stehen darunter zum Aufklappen («Wo?»),
+je Platzhalter eine Zeile mit allen Orten, die Teile mit Namen statt Pfad
+(«Tabellenblatt 1» statt `xl/worksheets/sheet1.xml`). Wer den Maskierer direkt aufruft
+(Kommandozeile, Werkzeuge), bekommt weiter einen Abbruch. Prüfung: T-API-60,
+T-OBERFLAECHE-110.
 
 ### FA-006 Sicher hochladen
 
@@ -288,8 +319,7 @@ allen Formaten nur maskierter Text, keine bearbeitete Datei.
   sichtbar, Textfelder als eigene Zeile, Tabellen zeilenweise.
 - **Ausgeblendete** Blätter, Zeilen, Spalten und Folien werden mitgelesen und gezählt.
 - **Gemeldet, nicht gelesen:** Kommentare, Fussnoten, gelöschter Text, Kopf- und
-  Fusszeilen (in Excel nur mit eigenem Text, nicht aus Steuercodes), Dokumenteigenschaften,
-  Einbettungen, Diagramme, Bilder, Link-Adressen, Pivot-Zwischenspeicher und Folienmaster
+  Fusszeilen (in Excel nur mit eigenem Text, nicht aus Steuercodes), Einbettungen, Diagramme, Bilder, Link-Adressen, Pivot-Zwischenspeicher und Folienmaster
   mit eigenem Text.
 - **Abgewiesen mit Grund in vier Sprachen:** `.xls` und `.ppt` (mit dem neuen Format als
   Ausweg), Passwortschutz, doppelte Teilnamen auch in anderer Schreibweise, ZIP-Bomben
@@ -365,6 +395,25 @@ Dokument anderswo als Person kennt («Rapporto su Ferrari-Bodmer», weiter unten
 Ferrari-Bodmer»), ist er `FULLNAME`. Gemessen an 2000 Übungstexten: Namen unter `ORG` von 368
 auf 262, Lecks gleich, F1 0.900 auf 0.899, Gold in vier Arten ohne neues Leck. Prüfung:
 T-INFERENCE-Z13.
+Seit 3.1.0 (Gegenprüfung Gemini 20.12.2026, G28) auch mitten in der Spanne: zwei und mehr
+Wörter hintereinander, die das Dokument anderswo als Person kennt, werden herausgelöst
+(«Hans Meier ist Patient», weiter unten «Hans Meier»); ein einzelnes belegtes Wort teilt
+nicht («Meier Treuhand»). «Mmes» und «Mlles» zählen als Anrede in der Mehrzahl. Gemessen
+an frei, wiki und 300 Übungstexten: Lecks und Übermaskierung unverändert, auch mit `ORG`
+im Klartext (T-INFERENCE-Z13).
+Seit 3.1.0 (Meldung 21.12.2026) zählt eine Initiale mit Punkt nach einer Anrede zum
+Namen («z.H. Frau T. Meier», «À l’att. de Mme T. Rochat», «Attn. Ms T. Meier»): die
+Person wird `FULLNAME` statt Teil einer `ORG`-Zeile, und was davon übrig bleibt («z.H.
+Frau», «All’att. della signora») fällt weg wie eine Anrede allein, statt als `ORG` in jede
+Anrede des Briefs zu wandern. Ein Grossbuchstabe ohne Namen danach bleibt ein Kürzel.
+Gemessen an frei, wiki und 300 Übungstexten: Lecks unverändert, zweimal «z. H.» weniger
+übermaskiert (T-INFERENCE-Z24).
+Findet das Modell nur den Nachnamen («Rochat»), gehört eine Initiale mit Punkt direkt davor
+dazu, wenn vor ihr eine Anrede oder der Zeilenanfang steht (Regel 4 in
+`orte_und_vornamen`, seit 3.1.0; im ganzen Beispielbrief blieb sonst «Mme T.» stehen). Ohne
+Anrede bleibt sie draussen («Anhang B. Meier»), ebenso «M.», das als Monsieur selbst eine
+Anrede ist. Gemessen an frei, wiki und 300 Übungstexten: kein Unterschied
+(T-INFERENCE-Z25).
 Seit 2.9.0 bleibt eine Anrede auch dann lesbar, wenn das Modell sie mit dem Namen als eine
 `ORG`-Spanne liefert («Madame Sandrine Pittet-Rochat» im Adressblock); vorher stand sie im
 ganzen Brief als `[ORG_1]`. Eine abgekürzte Anrede, die das Modell als Vornamen meldet

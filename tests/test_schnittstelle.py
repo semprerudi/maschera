@@ -251,6 +251,17 @@ try:
     _, fehler = werkzeug(8, "unmask_to_file", text="x", mask_id="erfunden",
                          path=str(arbeit / "neu.txt"))
     check(fehler and not (arbeit / "neu.txt").exists(), "unbekannte mask_id schrieb eine Datei")
+    # Gegenpruefung Gemini 20.12.2026 (G16): keine Startdatei, nichts Verstecktes.
+    (arbeit / ".config" / "autostart").mkdir(parents=True)
+    (arbeit / "Startup").mkdir()
+    for _nr, _ziel in enumerate((arbeit / "x.desktop", arbeit / ".profile.txt",
+                                 arbeit / ".config" / "autostart" / "a.txt",
+                                 arbeit / "Startup" / "a.txt", arbeit / "a.bat"), 20):
+        _, fehler = werkzeug(_nr, "unmask_to_file", mask_id=kennung, text="x", path=str(_ziel))
+        check(fehler and not _ziel.exists(), f"unmask_to_file schrieb {_ziel.name}")
+    _, fehler = werkzeug(30, "unmask_to_file", mask_id=kennung, text="x",
+                         path=str(arbeit / "antwort.md"))
+    check(not fehler and (arbeit / "antwort.md").exists(), "eine .md wurde abgewiesen")
     check(rpc(9, "erfunden").get("error", {}).get("code") == -32601, "unbekannte Methode")
     alles = "".join(ausgaben)
     for g in GEHEIM:

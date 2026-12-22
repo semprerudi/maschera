@@ -82,3 +82,9 @@ __pycache__/
 # Maschine.
 tools/paket/.env
 
+
+# Entwuerfe, nicht oeffentlich (reisen mit PROJEKTE END, nicht ueber Git)
+/scratchpad/
+/docs/funktionen-entwurf.md
+/docs/systemskizze.html
+/docs/systemskizze/

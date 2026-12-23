@@ -265,6 +265,47 @@ patterns:
     pattern: '(?:Ausweis|Bewilligung|permis|permesso|permit)\s+(?:Ci|[BCLGFNS])(?![\w])'
     flags: i
 
+  # Der einzelne Buchstabe nach einem Formularetikett («Ausweiskategorie: B»,
+  # «Permis de séjour (C)», «Permit type: L»). Nur nach Doppelpunkt, «=» oder
+  # Klammer und nur gross; «Permis: L'office» ist ein Wort. Seit 3.1.0: ein
+  # einzelner Buchstabe hat fuer das Modell kaum Kontext. Ein Tabulator trennt
+  # Etikett und Wert in Tabellen. Nicht gemeint sind Seitenzahlen («S. 3»), «N/A»
+  # und Verweise («Punkt (B)»).
+  PERMIT_TYPE_ETIKETT:
+    tag: PERMIT_TYPE
+    stage: 2
+    pattern: '(?:(?<=[:=(\t])|(?<=[:=(\t]\s)|(?<=[:=(\t]\s\s))(?<!Punkt \()(?<!Ziff\. \()(?<!lit\. \()(?<!point \()(?<!punto \()(?<!item \()(?:Ci|[BCLGFNS])(?![\w''’/]|\.\s*\d)'
+    anchor_window: 40
+    # nicht `anchor_same_line`: im Fliesstext bricht die Zeile vor der Klammer um
+    anchor_max_distance: 14
+    anchor:
+      required: true
+      words:
+        - Ausweis
+        - Ausweiskategorie
+        - Ausweisart
+        - Bewilligung
+        - Bewilligungsart
+        - Bewilligungskategorie
+        - permis
+        - permis de séjour
+        - permis d'établissement
+        - autorisation de séjour
+        - permesso
+        - permesso di soggiorno
+        - permesso di dimora
+        - permesso di domicilio
+        - permit
+        - Schutzstatus
+        - Aufenthaltstitel
+        - Ausländerkategorie
+        - statut de protection
+        - titre de séjour
+        - statuto di protezione
+        - titolo di soggiorno
+        - protection status
+        - residence title
+
   IDDOC:
     stage: 2
     pattern: '(?<![A-Z0-9])[A-Z]\d{7}(?![A-Z0-9])'

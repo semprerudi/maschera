@@ -181,10 +181,29 @@ das Feld `lehrer_frei` ohne Meldung weg, und der Lehrer wirkt überall. Ist
 
 ## Der ausgelieferte Lauf
 
-Das ausgelieferte Modell heisst `ch-v71f` (seit 2.5). Die Gewichte selbst sind
+Das ausgelieferte Modell heisst `ch-v74b` (seit 3.1.0). Die Gewichte selbst sind
 nicht Teil dieses Katalogs; `packs/ch/modell.json` nennt Quelle, festen Commit,
 Grössen und Prüfsummen. Die Werte unten stammen aus den Trainingsargumenten und dem
 Protokoll dieses Laufs.
+
+`ch-v74b` setzt `ch-v71f` fort, mit `ch-v71f` als Lehrer (Gewicht 4). 6000 der 46 000
+Beispiele kommen aus den Zusatzvorlagen (`packs/ch/templates/zusatz/`, nur mit
+`generate_dataset.py --zusatz`; die gewöhnlichen Vorlagen und die Messung bleiben gleich). In
+ihnen schweigt der Lehrer bei `GIVENNAME`, `FULLNAME`, `CITY` und `ORG`
+([EN-040](15_entscheide.md)).
+
+```sh
+python3 tools/generate_dataset.py --n 6000 --zusatz --rauschen 0.08 \
+        --zone training --seed 1291 --out zusatz.jsonl
+(cat dataset.jsonl; tail -n +2 zusatz.jsonl) > alles.jsonl
+python3 train.py --data alles.jsonl \
+        --out runs/eigenes --start-von runs/ch-v71f \
+        --lehrer runs/ch-v71f --lehrer-gewicht 4 --lehrer-frei _zusatz_ \
+        --lehrer-frei-tags GIVENNAME,FULLNAME,CITY,ORG \
+        --epochs 1 --lr 1.5e-5 --seed 4711
+```
+
+`train.py` übernimmt `kopf_alt` aus dem Modell, von dem es startet. Vorher:
 
 `ch-v71f` setzt `ch-v63b` fort (bis 2.4 das ausgelieferte Modell, 3 Epochen, lr
 3e-5, Keim 4711, sonst dieselben Werte). Der Kopf wurde um `JOBTITLE` und
@@ -259,7 +278,7 @@ wird nicht laufend nachgemessen. Die Anwendung braucht keine GPU.
 ⚠️ Ein Neulauf ergibt **nicht** dieselben Gewichte. Der ursprüngliche Datensatz
 ist nicht veröffentlicht, Vorlagen und Erzeuger haben sich seither weiterbewegt,
 und die Streuung zwischen zwei Keimen kann grösser sein als der Unterschied
-zwischen zwei Bedingungen. `ch-v63b`, der Ausgangspunkt von `ch-v71f`, war eine
+zwischen zwei Bedingungen. `ch-v63b`, der Ausgangspunkt von `ch-v71f` und damit von `ch-v74b`, war eine
 günstige Ziehung aus seiner Bedingung, nicht ein typischer Lauf.
 
 Daraus folgen die Anforderungen an ein neues Modell:

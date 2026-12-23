@@ -3,7 +3,7 @@
 
     # 1. Vormarkieren — die Kette schlaegt vor, du korrigierst
     python3 tools/gold_from_markup.py --vormarkieren /pfad/brief.txt \\
-        --model runs/ch-v71f --out /pfad/brief.markiert.txt
+        --model runs/ch-v74b --out /pfad/brief.markiert.txt
 
     # 2. Im Editor: Tags korrigieren UND Werte ersetzen, in EINEM Durchgang
 

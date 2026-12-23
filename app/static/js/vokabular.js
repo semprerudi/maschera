@@ -1,10 +1,15 @@
 /* MASCHERA, Oberflaeche: Vokabular sichern und einlesen.
  *
- * Teil von `app/static/js/`; Reihenfolge und Begruendung in
- * `grund.js` und `index.html`.
+ * Teil von `app/static/js/`; Begruendung in
+ * `grund.js`.
  */
 
 "use strict";
+
+import { $, el, frage, t, z } from "./grund.js";
+import { KNOPFBILDER, zeichenSinnbild } from "./sinnbilder.js";
+import { zeichne } from "./ansicht.js";
+import { hatWoerterbuch, verwerfenOk } from "./verbinde.js";
 
 /* ========================================================================
  * Vokabular sichern und einlesen
@@ -108,6 +113,35 @@ function meldeVok(text) {
   zeichne();
 }
 
+/* Ein Schritt zurueck nach dem Entfernen (Gemini G29): ein Fehlklick legte
+ * sonst einen Namen frei. Nur solange seither nichts am Text geschah, sonst
+ * ginge die neuere Aenderung verloren. */
+function entferntesZurueck() {
+  const e = z.entfernt;
+  return e && e.antwort === z.antwort && e.stand === z.antwort.maskiert ? e : null;
+}
+
+function zeichneRueckgaengig(ziel) {
+  const e = entferntesZurueck();
+  if (!e) return;
+  const zeile = el("p", "hinweis rueckgaengig");
+  const knopf = el("button", "tat neben klein");
+  knopf.type = "button";
+  knopf.id = "knopf-rueckgaengig" + (ziel.id === "hinweise" ? "" : "-vok");
+  knopf.append(zeichenSinnbild("rueckgaengig", KNOPFBILDER), el("span", null, t().rueckgaengig));
+  knopf.addEventListener("click", () => {
+    // Werte, die seither von Hand geaendert wurden, bleiben (Gemini N7).
+    if (entferntesZurueck() === e) {
+      Object.assign(z.antwort, e.vorher,
+                    { woerterbuch: { ...e.vorher.woerterbuch, ...z.antwort.woerterbuch } });
+    }
+    z.entfernt = null;
+    zeichne();
+  });
+  zeile.append(el("span", null, t().entferntHinweis.replace("{}", e.ph)), knopf);
+  ziel.append(zeile);
+}
+
 async function vokabularSichern() {
   if (!hatWoerterbuch()) return;
   const n = Object.keys(z.antwort.woerterbuch).length;
@@ -185,9 +219,12 @@ function vokabularEinlesen(datei) {
     // ⚠️ Neu zeichnen. `meldeKopf()` zeichnet nicht (anders als frueher
     // `meldeVok()`): ohne diese Zeile stand das Vokabular im Speicher und
     // erschien erst beim naechsten zufaelligen Neuzeichnen, 10 bis 17
-    // Sekunden spaeter (Feedback 26.10.2026).
+    // Sekunden spaeter.
     zeichne();
     meldeKopf("meldung-vok", t().vokGeladen.replace("{}", String(n)));
   };
   leser.readAsText(datei);
 }
+
+export { meldeKopf, meldeVok, textHerunter, vokabularEinlesen, vokabularSichern,
+  zeichneRueckgaengig, zeitstempel };

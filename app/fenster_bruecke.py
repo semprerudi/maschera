@@ -18,7 +18,7 @@ Parameter gehen verloren; die Bruecke liest nur `arguments`.
 
 Findet der Eingriff die Stelle nicht (neue pywebview-Fassung), sagt er es
 und laesst den Text, wie er ist. Dann fehlt der Neustart wie vorher, mehr
-nicht. `tests/test_fenster.py` prueft die Ersetzung gegen die installierte
+nicht. `tests/test_bruecke.py` prueft die Ersetzung gegen die installierte
 pywebview-Fassung.
 """
 from __future__ import annotations

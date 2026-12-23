@@ -41,15 +41,15 @@ from core.dokumente.gemeinsam import (  # noqa: F401
 from core.dokumente.mail import (  # noqa: F401
     KOPFFELDER, MAIL_TIEFE, _kopfzeile, mail_zu_text, msg_zu_text)
 from core.dokumente.pdf import (  # noqa: F401
-    PDF_AUSGEPACKT_HOECHSTENS, inhalt_brotli_verdacht, pdf_entschaerfen, pdf_pruefen,
+    PDF_AUSGEPACKT_HOECHSTENS, inhalt_brotli_verdacht, pdf_entschaerfen, pdf_oeffnen, pdf_pruefen,
     pdf_verdeckter_filter)
 from core.dokumente.leser import (  # noqa: F401
     LESER_ARTEN, LESER_MARKE, LESER_SCHALTER, MASKE_ARTEN, PDF_SPEICHER,
-    PDF_ZEITLIMIT, _im_prozess, bild_schwaerzen, bild_zu_text, buero_maskieren,
+    PDF_ZEITLIMIT, _im_prozess, bild_maskieren, bild_zu_text, buero_maskieren,
     lese_kind,
-    pdf_schwaerzen, pdf_zu_text,
+    pdf_maskieren, pdf_zu_text,
     word_lesetext,
-    word_schreiben)
+    word_maskieren, word_schreiben)
 from core.dokumente.docx import DOCX_HOECHSTENS, docx_zu_text  # noqa: F401
 from core.dokumente.odf import odf_zu_text  # noqa: F401
 from core.dokumente.pptx import pptx_zu_text  # noqa: F401

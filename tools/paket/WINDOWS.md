@@ -20,14 +20,13 @@ Workflow tut. Die Sichtprüfung aus Abschnitt 5 kann GitHub nicht.
 
 | | |
 |---|---|
-| `dist\MASCHERA-<fassung>-x64-setup.exe` | ein Installer, rund 1,4 GB |
+| `dist\MASCHERA-<fassung>-x64-setup.exe` | ein Installer, rund 1,3 GB |
 | installiert | ohne Administratorrechte in den Benutzerordner |
-| enthält | Python, das Modell `ch-v71f` als ONNX FP32 mit onnxruntime, die Anzeigeschicht Edge (WebView2) |
+| enthält | Python, das Modell `ch-v74b` als ONNX FP32 mit onnxruntime, die Anzeigeschicht Edge (WebView2) |
+| lädt im Betrieb | **nichts**, dieselbe Zusage wie bei der AppImage |
 
 **Seit 2.10.0 ohne PyTorch** (S12 Schritt 3), wie AppImage, Docker und beide
-Macs. Bis 2.9 waren es rund 1,4 GB Installer und 1,7 GB installiert; die neuen
-Grössen stehen nach dem ersten Bau in `specs/`.
-| lädt im Betrieb | **nichts** — dieselbe Zusage wie bei der AppImage |
+Macs. Die Grössen stehen in `specs/12_pakete_release.md`.
 
 ⚠️ **Die Gewichte fahren mit**, wie bei der AppImage: das Werkzeug ist nach
 der Installation vollständig und war nie im Netz.
@@ -38,6 +37,41 @@ Plattformen 0 Lecks bei 2978 Goldspannen, Micro-F1 0.996 und 10
 Übermaskierungen — Tabelle für Tabelle gleich. Einzelne Etiketten können
 an einer knappen Schwelle anders ausfallen (die CPU-Rechenbibliotheken
 runden anders); an der Leckrate ändert das nichts.
+
+### Für Organisationen: ein Rechner, alle Konten (seit 3.1.0)
+
+Derselbe Installer, aus einer erhöhten Sitzung (Intune, SCCM, Gruppenrichtlinie):
+
+```powershell
+MASCHERA-latest-x64-setup.exe /ALLUSERS /VERYSILENT /NORESTART
+```
+
+Er installiert nach `C:\Program Files\MASCHERA`, ohne Fenster und ohne
+Neustart. Entfernen: `"C:\Program Files\MASCHERA\unins000.exe" /VERYSILENT`.
+Ohne `/ALLUSERS` bleibt es beim Benutzerordner, ohne Administratorrechte.
+Zentrale Vorgaben (Pflicht-Tags, erlaubte KI-Dienste, eigene Regeln) legt die
+IT nach `%ProgramData%\MASCHERA`, siehe `docs/DATENBLATT.md`.
+
+⚠️ **Hat jemand MASCHERA schon selbst installiert, kommt diese Fassung zuerst
+weg.** Windows führt die Installation im Benutzerordner und die für alle Konten
+getrennt: sonst stehen zwei Einträge im Startmenü, und die alte Verknüpfung
+startet weiter die alte Fassung. Einmal je Konto, in dessen Sitzung (in Intune
+ein Skript «mit den Anmeldeinformationen des angemeldeten Benutzers»):
+
+```powershell
+$alt = "$env:LOCALAPPDATA\Programs\MASCHERA\unins000.exe"
+if (Test-Path $alt) { Start-Process $alt "/VERYSILENT /NORESTART" -Wait }
+```
+
+Einstellungen, Regeln und Vorlagen liegen unter `%APPDATA%\maschera` und bleiben.
+
+**Neue Fassungen:** MASCHERA fragt von sich aus nie nach. Wer sie verteilt, abonniert
+die Releases auf GitHub: im Repository «Watch», dann «Custom» und «Releases», oder den
+Feed `https://github.com/semprerudi/maschera/releases.atom`.
+
+Eine MSI-Datei gibt es bewusst nicht: Intune und SCCM verteilen die
+signierte EXE genauso, und ein zweites Paket von 1,3 GB müsste eigens
+gebaut, signiert und geprüft werden.
 
 ---
 
@@ -124,7 +158,7 @@ Modell selbst:
 ```powershell
 py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install huggingface_hub
-.\.venv\Scripts\hf.exe download semprerudi/maschera-ch-v71f --local-dir runs\ch-v71f
+.\.venv\Scripts\hf.exe download semprerudi/maschera-ch-v74b --local-dir runs\ch-v74b
 ```
 
 ---
@@ -169,7 +203,7 @@ Das Skript:
    nichts, was in `tools/paket/draussen.txt` steht (Nomenklaturen,
    Vorlagen, Generatoren, Messdokumente, `packs/ch/generators/injector.py`) — dieselbe
    Auswahl wie Server, AppImage, Flatpak und Arch
-   (`tests/test_fenster.py` Punkt 12);
+   (`tests/test_verpackung.py` Punkt 12);
 4. schnürt mit Inno Setup (`tools/paket/maschera.iss`) den Installer.
 
 Dauer auf einer schnellen Maschine: rund sechs Minuten.
@@ -236,7 +270,7 @@ Punkt 10 lässt beide Wege auf Linux durchlaufen.
 | Kanal | Stand |
 |---|---|
 | **GitHub-Releases** | der Weg für den Anfang |
-| **winget** | machbar: ein YAML-Manifest als Pull Request gegen `microsoft/winget-pkgs`, das auf den Installer samt Prüfsumme zeigt |
+| **winget** | bewusst nicht (Entscheid vom Dezember 2026); machbar wäre ein YAML-Manifest als Pull Request gegen `microsoft/winget-pkgs`, das auf den Installer samt Prüfsumme zeigt |
 | **Microsoft Store** | braucht ein Partner-Center-Konto und MSIX; bringt gegenüber winget wenig |
 
 Seit 3.1.0 signiert der Release-Lauf Programm und Installer mit einem

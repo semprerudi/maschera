@@ -273,6 +273,15 @@ Deshalb werden jetzt drei Stufen genutzt:
    So fallen auch Inline-Bilder und PDF auf, die wirklich Brotli nutzen. Die Ströme einer
    Seite werden zusätzlich zusammen geprüft, denn für MuPDF sind sie ein Strom: Ein
    Inline-Bild kann über die Grenze laufen. Das fand die wöchentliche Prüfung in 2.3.0.
+
+Seit 3.1.0 öffnen Lesen und Schwärzen auf demselben Weg (`pdf_oeffnen`). In vielen Megabyte
+Bilddaten kommt die Zeichenfolge `/Br` zufällig vor; ein Scan von 76 MB wurde deshalb gelesen, aber
+nicht geschwärzt, und beim Lesen drei Bytes im Bild überschrieben. MuPDF bekommt weiterhin immer die
+entschärfte Fassung. Erst im geprüft offenen Dokument werden die ursprünglichen Bildbytes
+zurückgelegt, danach folgt dieselbe Prüfung noch einmal. Liegt ein Fund ausserhalb eines Bildes,
+lehnt das Schwärzen ab. Ein erster Entwurf öffnete stattdessen das Original, wenn jeder Fund in
+Stromdaten zu liegen schien; die Gegenprüfung täuschte ihn mit einer Datei von 600 Bytes
+(T-SCAN-PDF-21).
    Geprüft wird ab dem ersten `BI` bis zum Ende, damit ein `EI` in einem String die Suche
    nicht vorzeitig beendet.
 
@@ -301,11 +310,13 @@ Angriff durch. Entscheid des Anwenders: zwei Schichten dahinter.
    trifft nur den Leseprozess), dazu CVE-2026-82035 und CVE-2026-3029 (Pfad-Traversal im
    Kommandozeilenwerkzeug von PyMuPDF, nicht erreichbar). Alle vier stehen mit Begründung im
    Kopf der Datei (seit 2.8.0).
-2. **Eigener Prozess** für jedes PDF, mit 120 s Zeitlimit und 3 GB Adressraum (Linux;
+2. **Eigener Prozess** für jedes PDF, mit 300 s Zeitlimit (seit 3.1.0 je MB acht Sekunden mehr, höchstens 840 s) und 3 GB Adressraum (Linux;
    macOS setzt es nicht durch, Windows kennt es nicht). Ein kaputter Strom lässt auch 2.2
    noch hängen (gemessen am 28.11.2026, ohne Wache, nach 20 s abgebrochen); jetzt bricht
    der Leser ab und nicht der Dienst. Dazu höchstens 256 MB ausgepackter Inhalt in
-   `pdf_pruefen()`.
+   `pdf_pruefen()`, Bilder seit 3.1.0 getrennt gezählt (6 GB Bildpunkte, nacheinander gelesen):
+   ein Scan mit 30 Seiten kam vorher nicht durch. Ein einzelnes Bild über 300 MB wird vor dem
+   Auspacken abgewiesen, nach Kopf und nach gezählter Länge (T-API-67).
 
 Die Wache bleibt als erste Schicht. Ihre bekannten Fehlalarme bleiben auch: `/Br` in
 unkomprimiertem Text wird zu `/~b`, und ein Stromkopf mit `/Br` in einem String wird
@@ -388,3 +399,20 @@ nehmen den ganzen ONNX-Ordner mit und prüfen ihn gleich gegen `pruefsummen.json
 Bau abbricht und nicht der Start; der Rauchtest prüft, dass das Paket mit ONNX rechnet.
 Flatpak und Arch folgten, als die ONNX-Fassung auf Hugging Face lag, weil sie das Modell
 beim ersten Start dort holen (seit 3.0.0-test.9).
+
+### EN-040 `ch-v74b` wird das Arbeitsmodell (seit 3.1.0)
+
+Bleiben Firmen im Klartext, stand ein Name neben einer Firma zu oft offen. `ch-v74b` setzt
+`ch-v71f` mit 6000 Zusatzbeispielen für diese Formen fort ([08](08_synthese_training.md)).
+Zwei Keime (1291, 4711) ergaben fast dieselben Zahlen; genommen wurde 4711. Gegen `ch-v71f`:
+synthetisch 18 statt 28 Lecks, Micro-F1 0.910 statt 0.900; Golddokumente 0 wie bisher, 0.718
+statt 0.712; Protokoll-Prüfset 0.791 statt 0.762; Wikipedia 45 statt 49 von 770 lesbar; eigene
+Testsätze für die schwachen Stellen: Firma 8 statt 57 von 700, Name 2 statt 52 von 400, Ort 4
+statt 13 von 200. Diese Testsätze ähneln den Zusatzvorlagen, sie zeigen den Gewinn zu günstig.
+Ohne die Regeln aus T-INFERENCE-Z29 bliebe je Keim eine Goldspanne offen; die Regeln entstanden
+an diesen zwei Stellen, die Golddokumente sind dafür kein unabhängiger Test mehr. Mit den
+Erkennungsregeln aus der Gegenprüfung vom 22.12.2026 (T-INFERENCE-Z30) sind es synthetisch
+16 Lecks und Micro-F1 0.909, sonst dieselben Zahlen. Frühere
+Versuche (`ch-v72a`, `ch-v72b`, `ch-v73a`, `ch-v73b`) leckten auf den Golddokumenten und
+wurden verworfen.
+

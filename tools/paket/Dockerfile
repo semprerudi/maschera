@@ -12,7 +12,7 @@
 # Begruendung im Kopf von `tools/paket/requirements-paket.txt`.
 
 # Fest auf den Digest (seit 2.6.0, Gesamtanalyse G15), wie unten.
-FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS onnx
+FROM python:3.13-slim@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534 AS onnx
 
 # Dieselben Schritte wie `tools/paket/onnx_bauen.fish` und der Job
 # `onnx-export` in pakete.yml: torch EINZELN vom CPU-Index, ohne
@@ -31,7 +31,7 @@ RUN python -m venv /opt/export \
  && /opt/export/bin/python -c "import torch, sys; v = torch.__version__; \
 print('torch', v); sys.exit(0 if '+cpu' in v else 1)"
 WORKDIR /export
-COPY runs/ch-v71f/ runs/ch-v71f/
+COPY runs/ch-v74b/ runs/ch-v74b/
 COPY packs/ packs/
 COPY core/ core/
 COPY tools/build_release.py tools/onnx_vergleich.py tools/evaluate_model.py tools/
@@ -41,18 +41,18 @@ COPY tools/build_release.py tools/onnx_vergleich.py tools/evaluate_model.py tool
 ENV HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1 \
     ORT_DISABLE_TELEMETRY=1 PYTHONDONTWRITEBYTECODE=1
 RUN /opt/export/bin/python -c "import sys; from pathlib import Path; \
-from core import modell; s = modell.pruefe(Path('runs/ch-v71f'), modell.manifest('ch')); \
+from core import modell; s = modell.pruefe(Path('runs/ch-v74b'), modell.manifest('ch')); \
 print(s or 'Gewichte wie im Manifest'); sys.exit(1 if s else 0)" \
- && /opt/export/bin/python tools/build_release.py --checkpoint runs/ch-v71f \
-      --out /onnx/ch-v71f --no-trim --no-quantize \
- && /opt/export/bin/python tools/onnx_vergleich.py --torch runs/ch-v71f \
-      --onnx /onnx/ch-v71f --streng
+ && /opt/export/bin/python tools/build_release.py --checkpoint runs/ch-v74b \
+      --out /onnx/ch-v74b --no-trim --no-quantize \
+ && /opt/export/bin/python tools/onnx_vergleich.py --torch runs/ch-v74b \
+      --onnx /onnx/ch-v74b --streng
 
 # Fest auf den Digest (seit 2.6.0, Gesamtanalyse G15): derselbe Tag kann
 # morgen ein anderes Abbild sein. Dependabot (`docker` in dependabot.yml)
 # schlaegt neue Digests vor; der Bau holt mit `apt-get upgrade` trotzdem die
 # Sicherheitsupdates von Debian.
-FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS bau
+FROM python:3.13-slim@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534 AS bau
 
 # Die Laufzeit des Pakets aus `requirements-paket.txt`, nicht
 # `requirements.txt`. Warum es zwei Listen gibt, sagt ihr eigener Kopf.
@@ -85,7 +85,7 @@ print('onnxruntime', onnxruntime.__version__, 'fremd:', fremd); sys.exit(1 if fr
  && /opt/venv/bin/python /bau/drittlizenzen.py --aus /bau/lizenzen-dritter.txt
 
 
-FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
+FROM python:3.13-slim@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534
 
 COPY --from=bau /opt/venv /opt/venv
 # pip wird im Betrieb nie aufgerufen. Es bringt eigene Kopien von urllib3,
@@ -139,11 +139,11 @@ WORKDIR /maschera
 
 # Reihenfolge nach Aenderungshaeufigkeit: das Modell zuerst, damit eine
 # Codeaenderung es nicht neu schichtet. Als ONNX aus der Stufe `onnx`.
-COPY --from=onnx --chown=maschera:maschera /onnx/ch-v71f/ onnx/ch-v71f/
+COPY --from=onnx --chown=maschera:maschera /onnx/ch-v74b/ onnx/ch-v74b/
 COPY --chown=maschera:maschera packs/ packs/
 COPY --chown=maschera:maschera core/ core/
 # Aus `tools/` nichts: seit 2.7.0 liegen Dokumentleser, Mitschreiber und
-# torch-Laeufer in `core/`. `tests/test_fenster.py` Punkt 12 haelt fest, dass
+# torch-Laeufer in `core/`. `tests/test_verpackung.py` Punkt 12 haelt fest, dass
 # `app/` nichts aus `tools/` importiert.
 COPY --chown=maschera:maschera app/ app/
 # Die Lizenztexte — das Abbild steht unter AGPL-3.0.
@@ -207,7 +207,7 @@ headers={k: 'healthcheck'} if k else {}), timeout=4)" || exit 1
 #
 # `--timeout 300`: ein grosses PDF braucht auf wenigen CPU-Kernen Minuten.
 # Die Vorgabe von 30 s wuerde den Arbeiter mitten im Dokument abschiessen.
-ENV MASCHERA_ONNX=onnx/ch-v71f
+ENV MASCHERA_ONNX=onnx/ch-v74b
 # Keine Telemetrie von onnxruntime (Befund 26.10.2026, siehe app/serve.py).
 ENV ORT_DISABLE_TELEMETRY=1
 # «Systeminfo» im Menue nennt die Paketart (seit 2.6.0).

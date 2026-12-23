@@ -1,10 +1,21 @@
 /* MASCHERA, Oberflaeche: Der Dialog Einstellungen: Befunde, Abbrechen, Suche, Dienste, Schrift und Fenster, Prompt-Vorlagen.
  *
- * Teil von `app/static/js/`; Reihenfolge und Begruendung in
- * `grund.js` und `index.html`.
+ * Teil von `app/static/js/`; Begruendung in
+ * `grund.js`.
  */
 
 "use strict";
+
+import { I18N } from "./texte.js";
+import { $, DIENSTE, eingabe, el, entwerteteReste, farbe, fehlerText, frage, holeEinstellungen,
+  holeRegeln, holeVorlagen, holeVorlieben, markdownZurueck, meldungText, serverFehler,
+  setzeEinstellungen, setzeVorlagen, setzeVorlieben, t, TAG_GRUPPEN, themaAnwenden, vorgaben,
+  warnungText, z, zerschlageneErgaenzen } from "./grund.js";
+import { KNOPFBILDER, zeichenSinnbild } from "./sinnbilder.js";
+import { imEigenenFenster, zeichneDienstmenu } from "./menue.js";
+import { fokusOhneSprung, spracheMarkieren, zeichne } from "./ansicht.js";
+import { meldeKopf } from "./vokabular.js";
+import { suchStand } from "./start.js";
 
 /* ========================================================================
  * Einstellungen
@@ -197,6 +208,7 @@ async function tagUmlegen(tag, meta) {
     const d = await setzeVorlieben(neu, true);
     z.klartext = d.klartext;
     z.bspdTags = d.bspd;
+    zeichne();              // die Zeile ueber dem Sendeknopf nennt die Tags
     befund.className = "einst-befund gut";
     befund.textContent = warnungText(d);
   } catch (e) {
@@ -354,7 +366,7 @@ function dialogVonOben(huelle, rumpf) {
   rumpf.scrollTop = 0;
 }
 
-/* Eigene Regeln ein und aus (seit 2.10.0, Feedback 10.12.2026). Aus heisst:
+/* Eigene Regeln ein und aus. Aus heisst:
  * der Text bleibt stehen, ist aber nicht bearbeitbar, und nichts davon
  * wird angewendet. Ohne eigene Datei stehen dort zwei Beispiele. */
 function regelnSchalterZeigen(an) {
@@ -362,6 +374,16 @@ function regelnSchalterZeigen(an) {
   $("schalter-regeln").setAttribute("aria-checked", String(an));
   $("einst-regeln").disabled = !an;
   $("knopf-regeln-speichern").disabled = !an;
+}
+
+/* Beim Start, nicht erst beim Oeffnen der Einstellungen: sonst fehlte nach dem
+ * Neuladen ueber dem Sendeknopf, was lesbar bleibt (Gemini G4). */
+async function ladeVorlieben() {
+  try {
+    const v = await holeVorlieben();
+    z.klartext = v.klartext || [];
+    z.bspdTags = v.bspd || [];
+  } catch (e) { /* die Einstellungen melden es beim Oeffnen */ }
 }
 
 async function einstellungenOeffnen() {
@@ -570,7 +592,10 @@ async function merkeFenster() {
 async function merkeSprache() {
   try {
     const d = await holeEinstellungen();
-    if (d.sprache === z.sprache) return;
+    // Solange nichts gespeichert ist, nennt der Server nur die Vorgabe: auch
+    // dieselbe Sprache ist dann eine Wahl, sonst galt beim naechsten Start
+    // wieder die des Geraets (Gemini G5).
+    if (d.eigene !== false && d.sprache === z.sprache) return;
     d.sprache = z.sprache;
     await setzeEinstellungen(d);
   } catch (e) { /* nicht gemerkt — die Bedienung laeuft trotzdem */ }
@@ -618,8 +643,9 @@ async function ladeEinstellungen() {
     if (d.fenstermodus === "voll" || d.fenstermodus === "widget") {
       z.fenstermodus = d.fenstermodus;
     }
-    if (d.sprache && I18N[d.sprache]) {
-      z.sprache = d.sprache;
+    const sprache = d.eigene === false ? spracheDesGeraets(d.sprache) : d.sprache;
+    if (sprache && I18N[sprache]) {
+      z.sprache = sprache;
       spracheMarkieren();
     }
     if (d.adresse) $("einst-adresse").value = d.adresse;
@@ -635,6 +661,16 @@ async function ladeEinstellungen() {
     // leer, und das saehe aus wie ein kaputtes Werkzeug statt wie ein
     // fehlender Server.
   }
+}
+
+/* Beim ersten Start die erste Sprache des Geraets, die MASCHERA spricht.
+ * Gespeichert wird sie erst mit der naechsten Einstellung. */
+function spracheDesGeraets(sonst) {
+  for (const l of navigator.languages || [navigator.language || ""]) {
+    const kurz = l.slice(0, 2).toLowerCase();
+    if (I18N[kurz]) return kurz;
+  }
+  return sonst;
 }
 
 function portFeld() {
@@ -918,8 +954,7 @@ function vorlagenAuf(offen) {
 
 /* Das Vorlagenmenue liegt seit 2.1 frei ueber der Seite (`position: fixed`)
  * und wird an den Knopf gesetzt: rechtsbuendig darunter, bei Platzmangel
- * darueber, nie ueber den Fensterrand (Feedback 21.10.2026: in der Spalte
- * rechts schnitt die Kachel es ab).
+ * darueber, nie ueber den Fensterrand.
  */
 function vorlagenMenuSetzen() {
   const menu = $("vorlagen-menu");
@@ -933,7 +968,7 @@ function vorlagenMenuSetzen() {
   // `position: fixed` ist das die ganze Fensterbreite, rechts abgeschnitten.
   let breite = Math.min(window.innerWidth - 16,
                         Math.max(k.width, menu.getBoundingClientRect().width));
-  // Symmetrisch zur Karte (seit 3.0.0-test.59, Meldung 19.12.2026): steht
+  // Symmetrisch zur Karte: steht
   // das Menue links vor der Karte, endet es rechts gleich weit dahinter.
   // Vorher lief es bis an den Fensterrand.
   const karte = knopf.closest(".bereich");
@@ -1012,3 +1047,12 @@ async function schluesselKopieren() {
     befund.textContent = t().schluesselNichtKopiert;
   }
 }
+
+export { adresseGeaendert, antwortEinfuegen, antwortUebernehmen, befundeLeeren, befundFuer,
+  beschrifteRegeln, beschrifteSchnittstelle, dialogVonOben, dienstAlphabetisch, dienstJetzt,
+  einstellungenAbbrechen, einstellungenOeffnen, einstellungenSchliessen, einstFiltern,
+  einstMomentaufnahme, feldMarkieren, gesendeteDienste, GROESSEN, kannNeuStarten,
+  ladeEinstellungen, ladeVorlagen, ladeVorlieben, merkeFenster, merkeSprache,
+  regelnSchalterZeigen, schluesselKopieren, schnittstelleSetzen, schriftAnwenden, SCHRIFTEN,
+  sichereEinstellungen, THEMEN, vorlagenAuf, vorlageNehmen, vorlagenMenuSetzen, vorlageSpeichern,
+  zeichneDienstliste, zeichnePruefknopf, zeichneVorlagen };

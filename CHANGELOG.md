@@ -1,10 +1,10 @@
 # Änderungen
 
-## Unveröffentlicht (für 3.1.0)
+## 3.1.0 (23.12.2026)
 
 - Der Windows-Installer ist wieder signiert (Certum). In 3.0.0 rechnete das Anmeldeskript
   den Code falsch, und Certum lehnte ab; jetzt rechnet `tools/paket/totp.ps1` und prüft sich
-  vor jeder Anmeldung gegen die Normwerte (T-FENSTER-50). Der Signierschritt bekommt auch die
+  vor jeder Anmeldung gegen die Normwerte (T-RELEASE-50). Der Signierschritt bekommt auch die
   Lizenzliste der Fremdbibliotheken, die der Installer braucht.
 - Mail: Eine Nachricht aus lauter offenen HTML-Kommentaren konnte den Server minutenlang
   aufhalten (CodeQL py/redos). Die Erkennung läuft jetzt linear (test_mail ZY).
@@ -12,6 +12,50 @@
   Seite Text über den Rand ragte; Fotos ohne Text behielten EXIF und Kommentar; Ebenen
   behielten ihren Namen. Alle drei fallen jetzt weg, und die Nachlese meldet jede dieser
   Stellen (T-API-61). Ein Bild bekommt für die Nachlese jeden Wert des Wörterbuchs (T-API-62).
+- Erkennung, wichtig für alle, die Firmen im Klartext lassen: Hielt das Modell einen Namen für
+  eine Firma, blieb er lesbar. Jetzt zählt auch, wie nahe «Person» lag. Auf 56 von Hand
+  markierten Texten bleiben 4 statt 15 von 308 Namen offen; dafür werden etwas mehr Firmen
+  mitmaskiert (T-INFERENCE-Z26).
+- Bleiben Firmen im Klartext, blieb auch mancher Ort lesbar: «Frau Brunner lebt in Aarau,
+  E-Mail …» las das Modell als eine Firma. Der Ort wird jetzt abgetrennt und maskiert, auch hinter
+  einer Firma («Helvetia Treuhand AG in Bern»). Auf 56 von
+  Hand markierten Texten bleiben 7 statt 23 von 221 Orten offen (T-INFERENCE-Z31).
+- Bleiben Firmen im Klartext, wird eine Person vor ihrer Firma jetzt abgetrennt («Sandro
+  Bernasconi bei Muster Treuhand AG»), ebenso ein Name nach einem Titel in Grossbuchstaben
+  («DR. MED. …»). Eine Foliennummer gilt nicht mehr als Firma (T-INFERENCE-Z26).
+- Französisch: Der Platzhalter heisst überall «marqueur», nicht mehr an acht Stellen
+  «espace réservé» oder «substitut».
+- Beim ersten Start beginnt MASCHERA in der Sprache des Geräts (de, fr, it, en) statt
+  immer auf Deutsch. Eine gewählte Sprache bleibt (T-BROWSER-9).
+- Besser lesbar: Sprachwahl, Schritte und leeres Vokabular haben genug Kontrast, und die
+  Punkte im Willkommensschirm lassen sich auf dem Handy leichter treffen.
+- In der Anleitung stand unter dem offenen Reiter bei manchen Bildschirmgrössen eine feine
+  Linie. Sie ist weg, wie schon in der App.
+- Ein halbes Emoji im Text (ein Programm hat mitten im Zeichen abgeschnitten) ergab
+  «Unerwarteter Fehler», und nichts wurde maskiert. Jetzt läuft der Text durch (T-API-65).
+- Scans und Fotos: Seiten, die quer oder auf dem Kopf liegen, schief eingezogen sind, im
+  Schatten fotografiert oder blass gedruckt sind, werden gelesen und geschwärzt. Bis 3.0.0
+  fand die Texterkennung auf gedrehten Seiten keinen einzigen Wert. An 60 selbst gestörten
+  Briefseiten in vier Sprachen liest sie jetzt 535 von 540 Angaben richtig, vorher 383. Die
+  Balken folgen der Schrift, auch schräg, und der Platzhalter dreht mit (T-SCAN-PDF-15).
+- Scans auf Französisch und Italienisch: Akzente stimmen («Hélène», «Libertà»).
+- Nachkontrolle: Auf blassen Seiten las sie neben den schwarzen Balken nichts mehr und hätte
+  einen übersehenen Wert nicht gemeldet. Jetzt liest sie auch dort.
+- Erkennung: Ein unsichtbares Zeichen in einem Wert (weiches Trennzeichen aus Word,
+  Richtungszeichen um eine kopierte Telefonnummer) trennte ihn, und AHV-Nummer, IBAN,
+  Telefon oder Adresse blieben ganz stehen. Diese Zeichen fallen jetzt vor der Erkennung weg,
+  in Text, Word, Excel, PowerPoint, OpenDocument und PDF (T-VARIANTEN-1B).
+- Office-Dateien: Ein Name als Kennung (`Rudolf_Zumsteg` als Textmarke oder Namensbereich)
+  wird ersetzt, Seriendruck-Angaben fallen weg, unbekannte Teile werden gemeldet
+  (T-DOKUMENTE-BUERO-26).
+- Geschwärzte PDF: Ein Name im Alternativtext eines Bildes, in einem benannten Ziel, einer
+  Seitenbeschriftung, einem Formularrest oder den Daten des schreibenden Programms blieb
+  ohne Warnung in der Datei. Behalten wird jetzt nur, was die Anzeige braucht, und die
+  Nachlese liest jedes Textobjekt (T-API-64). Die Gliederung für Vorlesehilfen (Überschriften,
+  Absätze, Listen, Tabellen) bleibt, ohne Texte und ohne eigene Namen (T-SCAN-PDF-18).
+- «Verlässt Ihr Gerät» steht als Tooltip am Sendeknopf statt als eigene Zeile darüber; der
+  Abstand zum Hauptknopf ist überall gleich (T-GROESSEN-1). Keine feine Linie mehr unter dem
+  offenen Reiter (T-GROESSEN-2).
 - Office-Dateien: XML-Kommentare fallen weg und werden nachgelesen; ein Name in
   Prozent-Schreibweise in einem Link (`Hans%20Muster`) wird ersetzt; die Vorlage einer
   Word-Datei heisst nur noch «Vorlage»; eine AHV- oder Telefonnummer am Stück wird auch in
@@ -43,11 +87,137 @@
   (T-INFERENCE-Z24). Gemessen: keine neuen Lecks.
 - Erkennung: Eine Initiale vor einem Namen wird mitmaskiert, wenn eine Anrede davor steht
   («Mme T. Rochat»), auch wenn das Modell nur den Nachnamen findet (T-INFERENCE-Z25).
+- Word-Dateien: Eine maskierte Datei liess sich in Word nicht mehr öffnen, wenn ein Wert wie
+  «CH», «IT» oder ein Datum auch in den technischen Angaben der Datei stand (Sprache `de-CH`,
+  Datum einer Änderung), wenn ein Link maskiert wurde oder ein Feldname zu lang geriet. Ohne
+  Platzhalter hiessen zudem alle Einträge einer Auswahlliste gleich. Technische Angaben bleiben
+  jetzt unverändert, Links sind gültige Adressen, Namen eindeutig (T-DOKUMENTE-DOCX-20). Das
+  versteckte Datum eines Datumsfelds fällt weg.
+- Word-Dateien mit nachverfolgten Formatänderungen: Wurde im geänderten Text ein Wert ersetzt,
+  blieb der Name des Bearbeiters unsichtbar in der Datei stehen, ohne Warnung. Er fällt jetzt
+  weg (T-DOKUMENTE-DOCX-20).
+- Excel, PowerPoint und OpenDocument, dieselbe Klasse wie bei Word: Ein Wert wie die
+  Hausnummer «12», «CH» oder «A1» wurde auch in Zellbezügen (`$A$12`), Zahlenformaten
+  (`[$-de-CH]`), Druckbereichen und Diagrammzahlen ersetzt; Tabellenköpfe passten nicht mehr
+  zur Kopfzelle, Kopfzeilen und Hinweistitel wurden zu lang. Alles davon ergibt eine defekte
+  Datei. Neu in `core/dokumente/formel.py`. Eine Formel, die einen Wert ausserhalb einer
+  Zeichenkette nennt, wird zu `#REF!` oder fällt weg. In OpenDocument blieb zudem das Datum eines
+  Felds im Attribut stehen; Zahlen und Daten im Pivot-Zwischenspeicher bleiben und werden
+  gemeldet (T-DOKUMENTE-BUERO-27).
+- Word-Dateien mit Bildern oder alten Formen: Eine lange Bildnummer (ab neun Ziffern) galt als
+  Ausweis- oder AHV-Nummer und wurde durch einen Platzhalter ersetzt; dasselbe geschah zufällig
+  in der kodierten Kopie einer Form (`o:gfxdata`). Beides macht die Datei für Word unlesbar.
+  Laufnummern bleiben jetzt stehen, die Kopie fällt weg, auch in PowerPoint und Excel
+  (T-DOKUMENTE-DOCX-20).
+- Word-Dateien mit Inhaltsverzeichnis: Die unsichtbaren Sprungmarken von Word
+  (`_Toc233380547`) galten als Datum, füllten das Vokabular und wurden in der Datei durch
+  Platzhalter ersetzt, die Word dort nicht annimmt. Sie bleiben jetzt unberührt; ein Name in
+  einer eigenen Textmarke wird ohne Klammern ersetzt (T-DOKUMENTE-DOCX-20).
+- Erkennung: Dieselbe Person hat im ganzen Text denselben Platzhalter. Bisher konnte «Markus
+  Muster» im Briefkopf andere Platzhalter haben als unter dem Gruss, und «Frau T. Meier» und
+  «Frau Meier» galten als zwei Personen (T-INFERENCE-Z27). Gemessen: kein Zeichen weniger
+  maskiert.
+- Hilfe, Abschnitt 01: eine bewegte Skizze zeigt, wie ein Text durch MASCHERA läuft und was
+  auf dem Gerät bleibt; sie lässt sich anhalten (T-APP-26). Sie steht auch im README.
 - Dateien: Ein Name im Text eines SVG-Bilds (etwa ein Logo in PowerPoint) wird ersetzt, nicht
   mehr nur gemeldet (T-DOKUMENTE-BUERO-22).
 - Bildschirmleser: Jedes Wertfeld im Vokabular sagt, zu welchem Platzhalter es gehört.
 - Sicherheit: Der Leseprozess nimmt nur feste Lesearten an, auch auf der aufrufenden Seite
   (T-SCAN-PDF-14).
+- Maskierte Word-Dateien entstehen deutlich schneller: Ein Protokoll mit 138 Werten brauchte
+  beim Schreiben 11,4 Sekunden, jetzt 1,8 (gleicher Rechner). Die Suchmuster werden einmal
+  gebaut statt für jede Angabe der Datei neu; das Ergebnis ist dasselbe (T-DOKUMENTE-BUERO-28).
+- Der Balken beim Erstellen einer Datei zeigt für jedes Format den gemessenen Stand, darunter
+  den Schritt, bei PDF mit der Seite («Werte werden geschwärzt · Seite 12 von 60»). Statt
+  einer geschätzten Restzeit läuft dort die verstrichene Zeit mit (T-OBERFLAECHE-36).
+- Word, Excel und PowerPoint: Daten anderer Programme in der Datei (`customXml`) fallen ganz
+  weg. Bisher blieb eine leere Hülle, und ein Zusatzprogramm in Word meldete beim Öffnen, die
+  Metadaten seien ungültig (T-DOKUMENTE-BUERO-29).
+- Ein Link mit `%20` bekommt auch ohne Tags eine gültige Adresse (T-DOKUMENTE-BUERO-27).
+- Dateien mit Bildern entstehen viel schneller: Jedes Bild wird einmal gelesen statt drei- bis
+  viermal, bis zu vier Bilder gleichzeitig, und ein Bildschirmfoto zuerst aufrecht. Ein
+  Word-Testdokument mit fünf Bildern brauchte 39 Sekunden, jetzt 6, mit demselben Ergebnis
+  (T-DOKUMENTE-BUERO-30).
+- Gescannte PDF und Bilder: Bis zu vier Seiten werden gleichzeitig gelesen, und beim Schwärzen
+  geht jede Seite einmal weniger durch die Texterkennung. Acht gescannte Seiten brauchten auf
+  dem Testserver 189 Sekunden zum Schwärzen, jetzt 44, zum Einlesen 36, jetzt 12, mit demselben
+  Ergebnis (T-SCAN-PDF-16).
+- PDF: Ein quer oder kopfstehend eingefügtes Bild (etwa ein Ausweis in einem Brief) wird gelesen
+  und geschwärzt; bisher blieb ein Name darin unerkannt (T-SCAN-PDF-17).
+- PDF: Auf Seiten mit Drehvermerk (oft Querformat) und einem Bild sassen die schwarzen Balken an
+  der falschen Stelle. Die Nachkontrolle meldete es; jetzt sitzen sie richtig (T-SCAN-PDF-17).
+- Ein Alter in Klammern direkt hinter einem Namen («Deniz (7)») wird immer maskiert
+  (T-INFERENCE-Z28).
+- Gegenprüfung vom 22.12.2026, Dokumente: Ein kleines Bild mit nur einem Namen wird viel öfter
+  auch quer oder auf dem Kopf gelesen (T-SCAN-PDF-19). In geschwärzten PDF bleiben keine Namen
+  mehr in den Angaben zur Gliederung, zur Sprache und zu den Ebenen (T-SCAN-PDF-20). Unbekannte
+  Teile in Word, Excel, PowerPoint und OpenDocument werden beim Einlesen gemeldet und nach dem
+  Maskieren durchsucht (T-DOKUMENTE-BUERO-32).
+- Gegenprüfung vom 22.12.2026, Erkennung: Ein Name, bei dem das Modell zwischen zwei Arten
+  schwankt, wird maskiert statt verworfen; ein Vorname direkt vor dem Nachnamen gilt nicht mehr
+  als Firma; die Ausweiskategorie wird auch in einer Tabellenzelle erkannt (T-INFERENCE-Z30).
+- Dateien bis 80 MB statt 25 MB. Gescannte PDF ab etwa 22 Seiten wurden bisher auch darunter
+  abgewiesen («ausgepackt grösser als 256 MB»); jetzt gehen sie durch (T-API-67). Wer einen eigenen
+  Proxy davor hat, hebt dessen Grenze auf 100 MB.
+- Versteckte Angaben eines PDF: Einstellungen, Ebenen und Gliederung behalten nur noch, was
+  ausdrücklich erlaubt ist, und entfernte Einträge verschwinden samt Schlüssel. Kurze Namen («Hans»)
+  meldet die Nachlese jetzt auch dort (T-SCAN-PDF-20).
+- Bleiben Firmen im Klartext, werden Personen zwischen zwei Firmen («Banque Romande SA, et Mme Claire
+  Rochat chez Migros SA») einzeln verdeckt: in 120 neuen Sätzen mit 240 Namen bleibt keiner offen, auch bei «Beat Lüthi und Muster Bau GmbH» (T-INFERENCE-Z32).
+- Grosse Scans wurden gelesen, aber manchmal nicht geschwärzt («PDF mit Brotli-Kompression
+  abgelehnt»): Die gesperrte Zeichenfolge kam zufällig in den Bilddaten vor, je grösser die Datei,
+  desto öfter. Jetzt werden die Bilddaten erhalten, ohne dass die Sperre schwächer wird. Probe mit 76 MB und 37 Seiten:
+  gelesen in 20, geschwärzt in 54 Sekunden (T-SCAN-PDF-21).
+- Gegenprüfung vom 22.12.2026, Bedienung: Was lesbar hinausgeht, steht auch nach dem Neuladen über
+  dem Sendeknopf, und die gewählte Sprache bleibt (T-BROWSER-10). Ctrl+Enter maskiert und setzt
+  Werte ein, eine entfernte Maske lässt sich mit «Rückgängig» zurückholen, auch im Vokabular auf dem Handy, und der erste Start zeigt
+  vier statt acht Seiten (T-OBERFLAECHE-143).
+- «Abbrechen» beendet die Arbeit auch auf dem Server. Bisher las ein abgebrochener Scan dort
+  weiter. Auf einem gemeinsamen Server zeigt der Balken nur noch die eigene Arbeit
+  (T-API-66, T-BROWSER-11).
+- MCP: `mask_file` liest nichts aus versteckten Ordnern; `MASCHERA_MCP_ORDNER` grenzt Lesen und
+  Schreiben auf eigene Ordner ein (T-SCHNITTSTELLE-4). Dateien über 80 MB werden nicht erst gelesen. Konfiguration und Tokenizer des Modells
+  werden vor dem Laden geprüft, nicht mehr daneben.
+- PDF: Ein kleines PDF, dessen Bild sich zu Hunderten Megabyte auspackt, wird abgewiesen, bevor es
+  Speicher braucht (T-API-67). Die Servervorlagen erlauben jetzt 6 statt 3 oder 4 GB
+  Arbeitsspeicher: Ein Scan von 76 MB braucht samt Modell 5 GB.
+- Anleitungen: Wer MASCHERA für alle Konten verteilt, entfernt eine selbst installierte Fassung
+  zuerst; der Befehl steht in `tools/paket/WINDOWS.md`. Dort und in `docs/SERVER_SETUP.md` steht auch,
+  wie die IT von neuen Fassungen erfährt. Herkunft der Schriften und Sprachdaten mit Fassung und
+  Prüfsumme, veraltete Zahlen in README und Datenblättern berichtigt (T-SPECS-16).
+- Innen aufgeräumt, ohne Wirkung auf das Ergebnis: `core/inference.py` ist in vier Dateien geteilt,
+  und alle Wörter der Nachbearbeitung kommen aus dem Länderpaket, auch bei einem zweiten im selben
+  Prozess (T-PACK-4). Geprüft an 6260 Texten: jeder Treffer gleich.
+- Neues Sprachmodell `ch-v74b`: Namen neben einer Firma, in Grossbuchstaben oder mit dem Nachnamen
+  zuerst und kleine Orte bleiben viel seltener stehen. Übungstexte 16 statt 28 Lecks, zusammen mit den neuen Regeln, die neun
+  echten Prüfdokumente weiter ohne Leck (EN-040).
+- Ausweiskategorie nach einem Formularetikett («Ausweiskategorie: B», «Permit type: L») in vier
+  Sprachen; eine Webadresse wird nie mehr nur in Teilen maskiert (T-INFERENCE-Z29).
+- Word ohne Tags: Stand hinter einem maskierten Wert im selben Textlauf noch etwas (ein
+  Tabulator, der Rest der Zeile), war es schwarz auf schwarz. Es bleibt jetzt lesbar
+  (T-DOKUMENTE-BUERO-31).
+- Bleiben Arten wie Firmen im Klartext, stehen sie über dem Sendeknopf, mit der Bitte,
+  nach Namen zu sehen. Auf Geräten ohne Maus steht dort auch, dass der Text das Gerät
+  verlässt; bisher nur im Tooltip (T-OBERFLAECHE-142).
+- Willkommen: eine Seite «Im Vergleich» mit denselben Zahlen wie auf maschera.ch
+  (T-OBERFLAECHE-90).
+- Windows: `setup.exe /ALLUSERS /VERYSILENT` installiert für alle Konten eines Rechners, für
+  Intune, SCCM oder eine Gruppenrichtlinie. Ohne den Schalter bleibt es beim Benutzerordner
+  ohne Administratorrechte (T-RELEASE-51, WINDOWS.md).
+- Webseite: Die Startseite ist knapper, die ganze Funktionsliste steht auf einer eigenen
+  Seite in vier Sprachen. Sie sagte noch, ein Scan ergebe einen Fehler; MASCHERA liest ihn
+  seit 3.0.0. Neu steht oben, wann eine Maskierung umkehrbar ist und wann nicht (test_webseite 9b).
+- Unter der Haube: `formen_pruefen()` in benannte Schritte geteilt (gleiches Ergebnis in
+  17 994 Vergleichen), 49 wirkungslose CSS-Angaben entfernt, Bausteine angehoben (PyMuPDF 2.3,
+  onnx 1.24.0, protobuf 7.37.1, huggingface-hub 2.8.0 und weitere).
+- Unter der Haube: Auch die Dateien sind neu aufgeteilt. Was Word, Excel, PowerPoint und
+  OpenDocument gemeinsam brauchen, liegt in eigenen Modulen, und kein Modul in `core/` lädt
+  sich mehr im Kreis (T-APP-27). Verglichen an den Dateien der Prüfungen: vor und nach dem
+  Umbau dasselbe Ergebnis. Die Prüfungen für Fenster, Pakete und Release sind getrennt; fehlt
+  pywebview, gilt nur noch die eine Prüfung als übersprungen, die es braucht (T-BRUECKE-39).
+- Unter der Haube: Die Oberfläche besteht jetzt aus echten Modulen statt aus Skripten, die
+  sich alle Namen teilen. Jeder Teil sagt, was er von den anderen braucht. Bündler und
+  Fremdbibliotheken gibt es weiterhin keine (T-JSLINT-2, T-OBERFLAECHE-100).
 
 ## 3.0.0 (20.12.2026; enthält alles aus 2.10.0, das nicht separat erschien)
 
@@ -127,7 +297,7 @@
   ist der Rand gleich.
 - Die Signatur des Windows-Installers mit Certum ist gebaut (Job `windows-signieren`),
   aber in 3.0.0 abgeschaltet: auf dem Läufer nahm SimplySign die Anmeldung nicht an.
-  Installer und macOS-Apps bleiben unsigniert (T-FENSTER-48, T-SPECS-16).
+  Installer und macOS-Apps bleiben unsigniert (T-RELEASE-48, T-SPECS-16).
 - Die Hilfe ist neu gegliedert, mit Inhaltsverzeichnis: je Format, was mit der Datei
   passiert, «Mit Tags oder geschwärzt», die Platzhalter nach Gruppen und die Grenzen.
   Die Versionshinweise nennen nur noch das Wichtigste und verweisen hierher. In der App
@@ -197,7 +367,7 @@
   (T-MODELL-18). Die zurückgewandelte Datei aus MCP ist nur für den Anwender lesbar
   (T-SCHNITTSTELLE-4). Inno Setup in fester Fassung mit Signaturprüfung, das
   Flatpak-Bauabbild auf einem Digest, das Flatpak ohne 95 MB Ballast und mit SBOM
-  (T-FENSTER-26, T-FENSTER-48). Text in Bildern einer Word- oder Bürodatei wird gleich
+  (T-VERPACKUNG-26, T-RELEASE-48). Text in Bildern einer Word- oder Bürodatei wird gleich
   vergrössert wie in einer abgelegten Bilddatei. README, Datenblätter, Webseite und
   Kapitel 12 nennen dieselben Paketgrössen und dieselbe Angabe zur Windows-Signatur
   (T-SPECS-16); das Architekturkapitel zeigt `/v1`, MCP und den Weg der Datei zurück.
@@ -313,7 +483,7 @@
   Paketen auf 1.0.0 gestiegen, während die Prüfungen auf 0.23 liefen, und 1.0 hätte die
   Erkennung beim Start abstürzen lassen. Die ausgelieferten Sperrlisten werden seither
   gegen die Liste der Prüfungen gesperrt, eine Wache hält gleiche Fassungen fest
-  (T-FENSTER-49); `sperren.fish --hoch` stuft ausdrücklich hoch.
+  (T-VERPACKUNG-49); `sperren.fish --hoch` stuft ausdrücklich hoch.
 - Behoben, bevor es jemand traf: Die Pakete für Windows und macOS hätten Excel,
   PowerPoint und OpenDocument beim Einlesen abgebrochen, weil der Startcode nur PDF und
   Word an den Leseprozess liess (T-FENSTER-28).
@@ -322,7 +492,7 @@
 
 - `publiccode.yml` wieder gültig: `genericName` (veraltet, in fr und it über 35 Zeichen)
   entfernt, Ländercode `CH` gross. Die Prüfung auf GitHub war seit dem 8.12.2026 rot;
-  `test_fenster.py` Punkt 26 prüft das jetzt lokal.
+  `test_verpackung.py` Punkt 26 prüft das jetzt lokal.
 
 - Eigene Regeln ein- und ausschalten, ohne sie zu löschen: ein Schalter unter dem
   Regelfeld, in der Datei die Zeile `active: false`. Ausgeschaltet gelten sie auch über

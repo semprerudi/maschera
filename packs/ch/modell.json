@@ -1,6 +1,6 @@
 {
-  "name": "ch-v71f",
-  "quelle": "https://huggingface.co/semprerudi/maschera-ch-v71f/resolve/8dc1d9f3b3bde185c17cd997775bf2d397347552/{datei}",
+  "name": "ch-v74b",
+  "quelle": "https://huggingface.co/semprerudi/maschera-ch-v74b/resolve/d839b0c51772bc60b05c929adc1ed520df34d70e/{datei}",
   "bytes": 1264799350,
   "dateien": {
     "config.json": {
@@ -9,7 +9,7 @@
     },
     "model.safetensors": {
       "bytes": 1230427500,
-      "sha256": "7f95281a5c4b60278024095c522c4eeab974018af89de05693d25b93bc9645e2"
+      "sha256": "cbb79da3b6f24e02171cbec034f7c1643c9d07de9fbd81992aba8def985d7b83"
     },
     "tokenizer.json": {
       "bytes": 34363286,
@@ -21,20 +21,20 @@
     },
     "pack.json": {
       "bytes": 1677,
-      "sha256": "e045717462d7e72a59bdb069e626f6ef8685deb4e83bc1f5801accbf186e04a4"
+      "sha256": "4c4eed2fdb45b892caff483b757ad05af54041a5f1408fa554ec7317b3d47f26"
     }
   },
   "onnx": {
-    "quelle": "https://huggingface.co/semprerudi/maschera-ch-v71f/resolve/57f94c8436d0965f82bedbbd7fbef7ef0608715d/onnx/{datei}",
+    "quelle": "https://huggingface.co/semprerudi/maschera-ch-v74b/resolve/256ed825cd31c06cf2ac6759d6f1b3d98cdb4ba6/onnx/{datei}",
     "bytes": 1266831577,
     "dateien": {
       "model.onnx": {
         "bytes": 2052913,
-        "sha256": "8c3d2cd8db65d2e2db77dc240a08ef3446784064f8cc17b69e3a850c9fa7c5c3"
+        "sha256": "dd896d4b937b03162bf7a9506a68be7055158be42bcf2eeaad237cca1acc9ae6"
       },
       "model.onnx.data": {
         "bytes": 1230413180,
-        "sha256": "c07c1e6848287932ebd88718841ed88fe1ff1692a841aedd9a33c1dce27e194d"
+        "sha256": "0631bd1ff0c1d032f1bd022454d384442c849d7d934d40975cd334504ce49a1d"
       },
       "pack.json": {
         "bytes": 1517,

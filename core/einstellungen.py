@@ -98,7 +98,7 @@ WIDGET_RAHMEN = 32
 WIDGET_BREITE = GEMESSENE_MINDESTBREITE + WIDGET_RAHMEN
 
 # Die einzige Quelle fuer den Vorgabeport. Keine andere Datei nennt die
-# Zahl; `tests/test_fenster.py` Punkt 6 haelt das fest.
+# Zahl; `tests/test_verpackung.py` Punkt 6 haelt das fest.
 #
 # Warum 4141: 5005 ist in `/etc/services` `avt-profile-2` und in der Praxis
 # der uebliche Port fuer Java-Fernfehlersuche (JDWP). 5555 waere

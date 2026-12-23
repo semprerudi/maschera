@@ -13,13 +13,17 @@
  *
  * Farben, Quellenstriche und Tag-Plaketten stammen aus dem Entwurf.
  *
- * Seit 2.7.0 in Teilen unter `app/static/js/`. `index.html` laedt
- * sie als gewoehnliche Skripte in fester Reihenfolge; sie teilen
- * sich den globalen Raum wie vorher die eine Datei. Die Reihenfolge
- * steht nur dort.
+ * Die Teile unter `app/static/js/` sind Module ohne Buendler: jeder nennt
+ * oben, was er von den anderen braucht, und unten, was er hergibt. Beim
+ * Laden darf kein Teil einen anderen schon benutzen, nur in Funktionen:
+ * sie beziehen sich im Kreis aufeinander. `start()` ruft allein `haupt.js`.
  */
 
 "use strict";
+
+import { I18N } from "./texte.js";
+import { zeichenSinnbild } from "./sinnbilder.js";
+import { THEMEN } from "./einstellungen.js";
 
 /* --- Aus dem Entwurf uebernommen ---------------------------------------- */
 
@@ -302,9 +306,9 @@ const z = {
   sprache: "de",
   // Filter im Vokabular (seit 2.0): «alle» oder eine Gruppe aus TAG_GRUPPEN.
   vokFilter: "alle",
-  // Offener Reiter in 02, untereinander (seit 3.0.0-test.27): «text» | «vok».
+  // Offener Reiter in 02, untereinander: «text» | «vok».
   reiter: "text",
-  ansicht: "maske",       // «maske» oder «ki», seit 3.0.0-test.37
+  ansicht: "maske",       // «maske» oder «ki», seit 3.0.0
   bearbeiten: false,
   tray: true,
   fenstermodus: "widget",
@@ -341,7 +345,7 @@ const z = {
   // Mit oder ohne Tags in der heruntergeladenen Datei (seit 3.0.0); gemerkt
   // wie die Marken (`tagsMerken`).
   dokumentTags: true,
-  // Der Ladedialog (seit 3.0.0-test.19): Abbruch, Grund, Zeitgrenze.
+  // Der Ladedialog: Abbruch, Grund, Zeitgrenze.
   warteAbbruch: null,
   warteGrund: null,
   warteUhr: null,
@@ -352,6 +356,10 @@ const z = {
   // Was der Wartedialog gesperrt hat (`inert`), zum Freigeben.
   gesperrt: [],
   willkommenSeite: 0,
+  willkommenKurz: false,
+  laufKennung: "",
+  // Was «Rückgängig» nach dem Entfernen einer Maske wiederherstellt.
+  entfernt: null,
   anleitungSeite: 0,
   anleitungFaellig: false,
   beispielGeprueft: false,
@@ -441,7 +449,7 @@ function meldungText(text, schluessel, werte) {
     fertig = fertig.split("{" + name + "}").join(String(wert));
   }
   // Eine Klammer, deren Wert der Server nicht mitschickt, faellt weg (seit
-  // 3.0.0-test.24): «(FULLNAME_3, word/settings.xml)» steht nur, wo die
+  // 3.0.0): «(FULLNAME_3, word/settings.xml)» steht nur, wo die
   // Nachlese den Ort kennt.
   return fertig.replace(/\s*\([^()]*\{[a-z_]+\}[^()]*\)/g, "");
 }
@@ -557,6 +565,7 @@ function $(id) { return document.getElementById(id); }
 let frageOffen = null;
 // Schon im eigenen Dialog bestaetigt — dann nicht nochmals im Browser.
 let neuladenErlaubt = false;
+function neuladenErlauben() { neuladenErlaubt = true; }
 
 function frageZeigen(text, opt) {
   const o = opt || {};
@@ -596,8 +605,8 @@ function frageSchliessen(ja) {
   }
 }
 
+// `let`: `tests/test_oberflaeche.js` antwortet hier selbst, statt zu klicken.
 let frageWeg = frageZeigen;
-function frageErsetzen(fn) { frageWeg = fn || frageZeigen; }
 
 function frage(text) { return frageWeg(text, {}); }
 function eingabe(text, vorschlag) {
@@ -624,7 +633,7 @@ function el(tag, klasse, text) {
 // aktuellen Sprache; `meldungenNeuSetzen()` ruft es beim Sprachwechsel.
 const MELDUNGSZEILEN = [];
 
-/* Seit 3.0.0-test.33 ist jede Meldung ein Banner (Meldung vom 17.12.2026):
+/* Seit 3.0.0 ist jede Meldung ein Banner:
  * Zeichen vorne, Satz, X zum Schliessen. Drei Stufen, je hell hinterlegt:
  * grau `info` (gelesen, gezaehlt), orange `warn` (ein Teil ist NICHT
  * geprueft, ein leerer Befund, eine Datei, die es nicht gibt), rot `fehler`.
@@ -636,9 +645,7 @@ const WICHTIGE_HINWEISE = new Set([
   "docx_nicht_maskiert", "word_direkt_nicht", "docx_leer", "bild_erkannt",
   "bild_ohne_text"]);
 
-/* Hinweise beim Lesen einer Datei (seit 3.0.0-test.54, Meldung 19.12.2026:
- * nach einer PDF standen vier Banner da, drei davon mit «NICHT», und keiner
- * sagte, was zu tun ist). Ein Banner nur, wo es etwas zu tun gibt.
+/* Hinweise beim Lesen einer Datei. Ein Banner nur, wo es etwas zu tun gibt.
  *
  * STILL: das Layout geht im Text verloren; die maskierte Datei behaelt es.
  * RUHIG: Teile, die nicht im Text stehen, also nicht an die KI gehen, und die
@@ -685,8 +692,7 @@ function leseHinweiseZeigen(liste, weg) {
     zeilen.push([() => hinweisText(h), hinweisStufe(h)]);
   }
   if (ruhig.length) zeilen.push([() => ruhigSatz(ruhig), "info"]);
-  // Seit 3.1.0 (Meldung 21.12.2026: vier Kaesten nach einer PowerPoint, «so
-  // viel will niemand lesen»): ab zwei Hinweisen EIN Banner mit einem Satz,
+  // Seit 3.1.0: ab zwei Hinweisen EIN Banner mit einem Satz,
   // orange, sobald einer davon zu pruefen ist; die einzelnen Hinweise stehen
   // darunter hinter «Details». Ein einzelner Hinweis bleibt, wie er ist.
   if (zeilen.length === 1) {
@@ -770,11 +776,34 @@ async function holeTags(sprache) {
   return a.json();
 }
 
+/* Die Kennung des laufenden Durchgangs (gewuerfelt in `warteAuf`). Damit
+ * zeigt der Balken den eigenen Stand, nicht den des Nachbarn auf demselben
+ * Server, und «Abbrechen» beendet genau diese Arbeit (Gemini G6). */
+function laufKopf(mehr) {
+  return Object.assign(z.laufKennung ? { "X-Maschera-Lauf": z.laufKennung } : {}, mehr || {});
+}
+
+function neueKennung() {
+  // Kein `randomUUID`: das gibt es nur ueber https oder auf dem eigenen Geraet.
+  const zahlen = window.crypto.getRandomValues(new Uint8Array(16));
+  return [...zahlen].map((n) => n.toString(16).padStart(2, "0")).join("");
+}
+
+function laufBeenden(kennung) {
+  if (!kennung) return;
+  // `keepalive`: auch beim Schliessen der Seite kommt es noch an.
+  fetch("/api/abbruch", {
+    method: "POST", keepalive: true,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ lauf: kennung }),
+  }).catch(() => { /* der Server ist weg; dann laeuft dort auch nichts */ });
+}
+
 async function maskiere(text, signal) {
   const a = await fetch("/api/anonymisieren", {
     signal: signal,
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: laufKopf({ "Content-Type": "application/json" }),
     body: JSON.stringify({ text: text, woerterbuch: true,
                            regeln: true })
   });
@@ -792,7 +821,7 @@ async function maskiereWord(datei, signal) {
   f.append("als", "docx");
   f.append("woerterbuch", "true");
   f.append("regeln", "true");
-  const a = await fetch("/api/anonymisieren", { method: "POST", body: f, signal: signal });
+  const a = await fetch("/api/anonymisieren", { method: "POST", headers: laufKopf(), body: f, signal: signal });
   const d = await a.json().catch(() => ({}));
   if (!a.ok) throw serverFehler(d, a.status);
   return d;
@@ -806,12 +835,12 @@ async function holeDokument(datei, woerterbuch, tags, signal) {
   f.append("datei", datei);
   f.append("woerterbuch", JSON.stringify(woerterbuch || {}));
   f.append("tags", tags === false ? "0" : "1");
-  const a = await fetch("/api/dokument", { method: "POST", body: f, signal: signal });
+  const a = await fetch("/api/dokument", { method: "POST", headers: laufKopf(), body: f, signal: signal });
   if (!a.ok) {
     const d = await a.json().catch(() => ({}));
     throw serverFehler(d, a.status);
   }
-  // Der Name kommt vom Server (seit 3.0.0-test.22): wie die abgelegte Datei,
+  // Der Name kommt vom Server: wie die abgelegte Datei,
   // maskiert, mit `_tags` oder `_black`. `filename*` traegt ihn in UTF-8.
   const kopf = a.headers.get("Content-Disposition") || "";
   const utf = /filename\*=UTF-8''([^;]+)/i.exec(kopf);
@@ -819,7 +848,7 @@ async function holeDokument(datei, woerterbuch, tags, signal) {
   let name = "";
   try { name = utf ? decodeURIComponent(utf[1]) : einfach ? einfach[1] : ""; }
   catch (e) { name = ""; }
-  // Was die Nachlese noch fand (seit 3.0.0-test.26): die Datei kommt
+  // Was die Nachlese noch fand: die Datei kommt
   // trotzdem, und die Oberflaeche sagt, welcher Platzhalter wo stehen blieb.
   let rest = [];
   try { rest = JSON.parse(a.headers.get("X-Maschera-Rest") || "[]"); }
@@ -828,8 +857,7 @@ async function holeDokument(datei, woerterbuch, tags, signal) {
   return { blob: await a.blob(), name: name, rest: rest };
 }
 
-/* Der Teil der Datei in Worten (Meldung 21.12.2026: «xl/worksheets/
- * sheet1.xml» war unleserlich). Unbekannte Teile bleiben, wie sie heissen. */
+/* Der Teil der Datei in Worten. Unbekannte Teile bleiben, wie sie heissen. */
 function teilName(teil) {
   const n = t().teilNamen || {};
   const nr = (/(\d+)\.xml$/i.exec(teil) || ["", ""])[1];
@@ -846,8 +874,7 @@ function teilName(teil) {
  * Aufklappen unter dem Satz (seit 3.1.0). Nur Platzhalter und Teil, wie der
  * Server sie meldet; nie ein Wert. */
 function restStellen(rest) {
-  // Je Platzhalter eine Zeile mit allen Orten (Meldung 21.12.2026: derselbe
-  // Platzhalter stand zweimal da, einmal je Teil).
+  // Je Platzhalter eine Zeile mit allen Orten.
   const orte = new Map();
   for (const r of rest) {
     const w = (r && r.werte) || {};
@@ -875,7 +902,7 @@ async function liesDatei(datei, signal) {
   // Kette fahren. Siehe die Begruendung an `/api/lesen` in `app/serve.py`.
   const f = new FormData();
   f.append("datei", datei);
-  const a = await fetch("/api/lesen", { method: "POST", body: f, signal: signal });
+  const a = await fetch("/api/lesen", { method: "POST", headers: laufKopf(), body: f, signal: signal });
   const d = await a.json().catch(() => ({}));
   if (!a.ok) {
     // Der Grund ist wichtiger als der Status: ein gescanntes PDF ohne
@@ -966,3 +993,12 @@ async function setzeVorlagen(liste) {
   if (!a.ok) throw serverFehler(d, a.status);
   return d;
 }
+
+export { $, BEISPIEL, DIENSTE, eingabe, el, entwerteteReste, farbe, fehlerText, frage,
+  frageSchliessen, FREQUENT, GRUPPE_VON, gruppenSetzen, hinweisSchluessel, hinweisText,
+  holeDokument, holeEinstellungen, holeRegeln, holeTags, holeVorlagen, holeVorlieben, holeZustand,
+  laufBeenden, leseHinweiseZeigen, liesDatei, markdownZurueck, maskeAdresse, maskiere,
+  maskiereWord, meldungenNeuSetzen, meldungsZeile, meldungText, neueKennung, neuladenErlauben,
+  neuladenErlaubt, oberflaecheSetzen, PH_RE, restStellen, serverFehler, setzeEinstellungen,
+  setzeRegeln, setzeVorlagen, setzeVorlieben, SRC_STYLE, t, TAG_GRUPPEN, themaAnwenden, typOf,
+  vorgaben, warnungText, z, zerschlageneErgaenzen, zurueckwandeln };

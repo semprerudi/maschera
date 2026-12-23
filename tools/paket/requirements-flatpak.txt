@@ -6,7 +6,7 @@
 # dann neben der Zwischendatei, findet nichts und bricht ab.
 #
 # Damit stehen die Pakete an zwei Orten. Deshalb haelt
-# `tests/test_fenster.py` Punkt 22 fest, dass diese Datei und
+# `tests/test_verpackung.py` Punkt 22 fest, dass diese Datei und
 # `requirements-paket.txt` dieselben Pakete mit denselben Schranken fuehren
 # — abzueglich der hier benannten Unterschiede.
 #

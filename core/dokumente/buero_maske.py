@@ -41,12 +41,14 @@ from __future__ import annotations
 
 import posixpath
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from core.dokumente import docx_maske as dm
-from core.dokumente import ocr, xmlbaum
-from core.dokumente import nachlese, schwarz
+from core.dokumente import karte as kt
+from core.dokumente import paketmaske as pk
+from core.dokumente import ocr, xlsx, xmlbaum
+from core.dokumente import formel, nachlese, schwarz
 from core.dokumente.paket import KOPF_ELEMENTE, Paket, kopf_getarnt, vml_lesbar
 from core.dokumente.paket import lokal as _lokal
 from core.hinweise import Abbruch
@@ -62,7 +64,7 @@ _ARTEN: dict[str, tuple[str, str, str, tuple[str, ...]]] = {
     ".ods": ("OpenDocument", "odf", "pictures/", ()),
     ".odp": ("OpenDocument", "odf", "pictures/", ()),
 }
-# Vorlagen (seit 3.0.0-test.33): wie ihr Format, die Typangabe bleibt.
+# Vorlagen: wie ihr Format, die Typangabe bleibt.
 for _vorlage, _format in ((".potx", ".pptx"), (".xltx", ".xlsx"), (".xltm", ".xlsm"),
                           (".ott", ".odt"), (".ots", ".ods"), (".otp", ".odp")):
     _ARTEN[_vorlage] = _ARTEN[_format]
@@ -76,12 +78,25 @@ _TEXT = {"t", "text", "v", "oddHeader", "evenHeader", "firstHeader",
 # Kopf- und Fusszeilen der Excel-Blaetter tragen Steuercodes mitten im Text
 # (`&LAmt Muster&RSeite &P`). Fuer die Suche werden sie zu Leerzeichen
 # gleicher Laenge, sonst laege vor «Amt» keine Wortgrenze; geschrieben wird
-# der Originaltext, die Codes bleiben (seit 3.0.0-test.33).
+# der Originaltext, die Codes bleiben.
 _KOPF = KOPF_ELEMENTE
 # Formeln ausserhalb der Zellen: Namen, Gueltigkeit (`formula1/2`) und
 # bedingte Formate (`formula`). Die zwei letzten trugen Namen im Klartext
 # (Gegenpruefung Gemini 20.12.2026, G5).
+# Namen, die Excel nur aus Buchstaben, Ziffern, Punkt und Unterstrich
+# annimmt: mit den Klammern eines Platzhalters meldete es eine defekte Datei.
+_BEREICHSNAMEN = {("definedName", "name"), ("table", "name"), ("table", "displayName"),
+                  ("slicerCacheDefinition", "name"), ("slicer", "cache"), ("slicerCache", "name")}
+_BEREICHSNAMEN_ODF = {("named-range", "name"), ("named-expression", "name"),
+                      ("database-range", "name")}
 _FORMELN = {"definedName", "formula", "formula1", "formula2"}
+_SPALTENFORMELN = {"calculatedColumnFormula", "totalsRowFormula"}
+# Laengen, die Excel annimmt; ein Platzhalter ist oft laenger als der Wert.
+_HOECHSTENS = {"promptTitle": 32, "errorTitle": 32, "prompt": 255, "error": 255,
+               "tooltip": 255, "display": 255}
+_KOPF_HOECHSTENS = 255
+# Felder in OpenDocument, die ihren Wert noch einmal als Attribut tragen.
+_ODF_FELDWERT = {"date-value", "time-value", "value", "boolean-value"}
 
 
 # Absaetze: ihre Textelemente werden zusammen gelesen.
@@ -89,10 +104,10 @@ _ABSATZ_OOXML = {"p", "si", "is"}
 _ABSATZ_ODF = {"p", "h"}
 # Trenner im Absatz, die zum Text gehoeren, aber in keinem Element stehen.
 _TRENNER = {"br": "\n", "tab": "\t", "line-break": "\n"}
-# Attribute mit freiem Text. `s/v` und `cacheField/name`: Pivot-Zwischenspeicher;
-# `tableColumn/name` muss zur Kopfzelle passen und wird deshalb gleich ersetzt.
+# Attribute mit freiem Text. `tableColumn/name` steht nicht hier: es muss zur
+# Kopfzelle passen und eindeutig sein (`_tabellenkoepfe`).
 _ATTR_TEXT = {"cNvPr": ("descr", "title", "name"), "hyperlink": ("display", "tooltip"),
-              "s": ("v",), "cacheField": ("name",), "tableColumn": ("name",),
+              "tableColumn": ("totalsRowLabel",),
               "frame": ("name",), "page": ("name",), "a": ("href",),
               "user-field-decl": ("string-value",), "table-cell": ("string-value",),
               "shape": ("alt", "title")}
@@ -117,6 +132,7 @@ _ODF_STYLE = "urn:oasis:names:tc:opendocument:xmlns:style:1.0"
 _ODF_FO = "urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"
 _ODF_STIL = "MASCHERA_schwarz"
 _ODF_SPANBAR = {"p", "h", "span", "a"}
+_ODF_ABSATZIG = {"p", "h", "span", "a", "list", "list-item", "section"}
 # In Blattnamen verboten (Excel, LibreOffice).
 _BLATT_VERBOTEN = re.compile(r"[\[\]:*?/\\]")
 
@@ -128,10 +144,15 @@ class _Lauf:
     mappe: Any = None
     blaetter: dict[str, str] = field(default_factory=dict)
     weg: set[str] = field(default_factory=set)
+    # Excel-Tabellen: (Teil, Spaltennummer) und (Blatt, Zelle) -> neuer Name
+    spalten: dict[tuple[str, int], str] = field(default_factory=dict)
+    koepfe: dict[tuple[str, str], str] = field(default_factory=dict)
+    # Der Fortschritt: Teil und Anteil daran
+    fertig: Callable[..., None] = lambda *_: None
 
 
 def _a(k: Any, name: str) -> str:
-    return dm._attr_wert(k, name) or ""
+    return kt._attr_wert(k, name) or ""
 
 
 # ---------------------------------------------------------------------------
@@ -303,8 +324,7 @@ def _gruppen(wurzel: Any, familie: str,
             m = _lokal(k.tag)
             # Die Lautschrift (`rPh`) liest der Leser nicht (`xlsx.py`); hier
             # haengte sie sich an den Zellentext, «Hans MusterHans Muster»
-            # hatte keine Wortgrenze mehr, und der Name blieb (Meldung
-            # 21.12.2026). Sie faellt in `_teil_maskieren` ganz weg.
+            # hatte keine Wortgrenze mehr, und der Name blieb. Sie faellt in `_teil_maskieren` ganz weg.
             if m == "rPh" or (k.eltern is not None and id(k.eltern) in lautschrift):
                 lautschrift.add(id(k))
                 continue
@@ -324,7 +344,7 @@ def _gruppen(wurzel: Any, familie: str,
     return gruppen
 
 
-def _gruppe_ersetzen(karte: dm.Karte, teil: str, folge: list[Stueck],
+def _gruppe_ersetzen(karte: kt.Karte, teil: str, folge: list[Stueck],
                      wb: dict[str, str], geaendert: list[int],
                      laeufe: dict[int, schwarz.Lauf] | None = None,
                      spanbar: set[int] | None = None,
@@ -350,6 +370,8 @@ def _gruppe_ersetzen(karte: dm.Karte, teil: str, folge: list[Stueck],
         klar = schwarz.ohne_marke(t)
         if klar == alt:
             continue
+        if folge[nr][0] == "k" and len(klar) > _KOPF_HOECHSTENS >= len(alt):
+            klar = t = klar[:_KOPF_HOECHSTENS].rsplit(" ", 1)[0]
         if not schwarz.hat_marke(t):
             neu = xmlbaum.maskieren(klar).encode()
         elif laeufe and a in laeufe:
@@ -378,7 +400,7 @@ def _praefix(roh: bytes, ns: str) -> str | None:
     return m.group(1).decode() + ":" if m else None
 
 
-def _odf_stil(karte: dm.Karte, teil: str, wurzel: Any) -> None:
+def _odf_stil(karte: kt.Karte, teil: str, wurzel: Any) -> None:
     """Die Zeichenvorlage fuer schwarz hinterlegte Platzhalter in den
     automatischen Vorlagen des Teils. Namensraeume am Element selbst
     erklaert, damit es nicht auf die Praefixe des Teils angewiesen ist."""
@@ -433,6 +455,49 @@ def _blattnamen(paket: Paket, lauf: _Lauf, endung: str) -> None:
         lauf.blaetter[alt] = neu
 
 
+def _tabellenkoepfe(paket: Paket, lauf: _Lauf) -> None:
+    """Spaltennamen von Excel-Tabellen. Jeder muss in seiner Tabelle eindeutig
+    sein und genau so in der Kopfzelle stehen, sonst meldet Excel eine defekte
+    Datei. Ohne Tags hiessen alle maskierten Spalten gleich."""
+    for rels in paket.namen:
+        if not re.fullmatch(r"xl/worksheets/_rels/[^/]+\.rels", rels, re.I):
+            continue
+        blatt = rels.replace("_rels/", "")[:-len(".rels")]
+        for r in xmlbaum.lesen(paket.bytes(rels)).iter():
+            if not _a(r, "Type").endswith("/table"):
+                continue
+            teil = _ziel(rels, _a(r, "Target"))
+            if not paket.hat(teil):
+                continue
+            wurzel = xmlbaum.lesen(paket.bytes(teil))
+            m = re.match(r"([A-Z]+)(\d+)", _a(wurzel, "ref"))
+            namen = [_a(c, "name") for c in wurzel.iter() if _lokal(c.tag) == "tableColumn"]
+            belegt = {x.lower() for x in namen}
+            for i, alt in enumerate(namen):
+                basis = _ersetzt(alt, lauf.wb)
+                if basis is None:
+                    continue
+                neu, nr = basis, 2
+                while neu.lower() in belegt:
+                    neu, nr = f"{basis} {nr}", nr + 1
+                belegt.add(neu.lower())
+                lauf.spalten[teil, i] = neu
+                if m and _a(wurzel, "headerRowCount") != "0":
+                    lauf.koepfe[blatt, _spalte(m[1], i) + m[2]] = neu
+
+
+def _spalte(ab: str, weiter: int) -> str:
+    """Der Buchstabe der Spalte `weiter` Spalten rechts von `ab`."""
+    n = weiter
+    for i, c in enumerate(reversed(ab)):
+        n += (ord(c) - 64) * 26 ** i
+    aus = ""
+    while n:
+        n, rest = divmod(n - 1, 26)
+        aus = chr(65 + rest) + aus
+    return aus
+
+
 def _verweise(text: str, lauf: _Lauf) -> str:
     """Blattnamen in einer Formel oder einem Bereich umbenennen."""
     trenner = "!" if lauf.familie == "ooxml" else "."
@@ -448,7 +513,7 @@ def _verweise(text: str, lauf: _Lauf) -> str:
 # Ein Teil
 # ---------------------------------------------------------------------------
 
-def _excel_zellen(karte: dm.Karte, teil: str, roh: bytes, wurzel: Any,
+def _excel_zellen(karte: kt.Karte, teil: str, roh: bytes, wurzel: Any,
                   lauf: _Lauf) -> set[int]:
     """Zahlen, Daten und Formeln in einem Blatt. Gibt die Zellen zurueck, die
     ganz neu geschrieben sind."""
@@ -461,9 +526,10 @@ def _excel_zellen(karte: dm.Karte, teil: str, roh: bytes, wurzel: Any,
         typ = _a(c, "t") or "n"
         v = next((k for k in c.kinder if _lokal(k.tag) == "v"), None)
         f = next((k for k in c.kinder if _lokal(k.tag) == "f"), None)
-        if typ not in ("s", "inlineStr") and v is not None and v.text:
+        kopfname = lauf.koepfe.get((teil, _a(c, "r")))
+        if kopfname is not None or (typ not in ("s", "inlineStr") and v is not None and v.text):
             anzeige = lauf.mappe.wert(c).replace("\r\n", "\n").replace("\n", " ").strip()
-            neu = _ersetzt(anzeige, lauf.wb)
+            neu = kopfname if kopfname is not None else _ersetzt(anzeige, lauf.wb)
             if neu is not None:
                 name = xmlbaum._NAME.match(roh, c.a0)
                 praefix = roh[c.a0 + 1:name.end() - 1].decode() if name else ""
@@ -482,7 +548,8 @@ def _excel_zellen(karte: dm.Karte, teil: str, roh: bytes, wurzel: Any,
     for f in formeln:
         text = f.text or ""
         um = _verweise(text, lauf)
-        if text and wert_spannen(um, lauf.wb, leerraum=True):
+        # Auch ueber einen Namensbereich (`=SUMME(Rudolf_Zumsteg)`).
+        if text and formel.ersetzt(um, lauf.wb) != um:
             karte.aendern(teil, f.a0, f.e1, b"")
             if _a(f, "t") == "shared" and _a(f, "ref"):
                 weg_si.add(_a(f, "si"))
@@ -518,10 +585,11 @@ def _ziel(teil: str, ziel: str) -> str:
     return posixpath.normpath(posixpath.join(basis, ziel))
 
 
-def _element(karte: dm.Karte, teil: str, roh: bytes, k: Any, lauf: _Lauf,
+def _element(karte: kt.Karte, teil: str, roh: bytes, k: Any, lauf: _Lauf,
              geaendert: list[int]) -> None:
     n = _lokal(k.tag)
     neu: dict[str, str | None] = {}
+    geprueft: set[str] = set()
     # Verweise auf entfernte Teile fallen mit.
     if n == "Relationship":
         ziel = _a(k, "Target")
@@ -552,8 +620,8 @@ def _element(karte: dm.Karte, teil: str, roh: bytes, k: Any, lauf: _Lauf,
     if n == "worksheetSource" and _a(k, "sheet") in lauf.blaetter:
         neu["sheet"] = lauf.blaetter[_a(k, "sheet")]
     if n == "hyperlink" and _a(k, "location"):
-        um = _verweise(_a(k, "location"), lauf)
-        um = _ersetzt(um, lauf.wb) or um
+        um = formel.bezug_ersetzt(_verweise(_a(k, "location"), lauf), lauf.wb)
+        geprueft.add("location")
         if um != _a(k, "location"):
             neu["location"] = um
     if n in _AUTOREN:
@@ -566,27 +634,69 @@ def _element(karte: dm.Karte, teil: str, roh: bytes, k: Any, lauf: _Lauf,
         # laesst sie wegfallen, der angezeigte Wert bleibt.
         for a in list(k.attrib):
             name = _lokal(a)
-            if not any(w in name for w in ("formula", "address", "range")):
+            bedingung = name == "condition" or (n == "condition" and name == "value")
+            if not bedingung and not any(w in name for w in ("formula", "address", "range")):
                 continue
             wert = k.attrib[a]
             um = _verweise(wert, lauf)
-            if wert_spannen(um, lauf.wb, leerraum=True):
-                neu[name] = None if name == "formula" else (_ersetzt(um, lauf.wb) or um)
-            elif um != wert:
-                neu[name] = um
+            if name == "formula":
+                neu[name] = um if formel.ersetzt(um, lauf.wb) == um else None
+            elif bedingung:
+                # Grenzwerte (`>12`) bleiben, wie jede kurze Zahl in Attributen.
+                ohne = formel.ersetzt(um, kt._ohne_zahlen(lauf.wb))
+                neu[name] = ohne if ohne is not None else (
+                    None if n == "content-validation" else "formula-is(0)")
+            else:
+                neu[name] = formel.bezug_ersetzt(um, lauf.wb)
+            if neu[name] == wert:
+                del neu[name]
+                geprueft.add(name)
+        if any(k.a1 <= g < k.e0 for g in geaendert) and _lokal(k.tag) not in _ODF_ABSATZIG:
+            # Ein Feld (Datum, Variable), dessen Text ersetzt wurde: der Wert
+            # stuende sonst im Attribut (`text:date-value="2026-06-22"`).
+            for a in k.attrib:
+                if _lokal(a) in _ODF_FELDWERT and k.tag.startswith("{" + _ODF_TEXT + "}"):
+                    neu[_lokal(a)] = None
     # Jeder Wert in jedem uebrigen Attribut (Folien-, Feld-, Tabellennamen),
     # ausser in reinen Zahlen (Gegenpruefung G4).
     for voll, wert in k.attrib.items():
         name = _lokal(voll)
-        if name in neu or not wert or dm._ist_zahl(wert) or n == "Relationship":
+        if name == kt.FORMKOPIE:
+            neu[name] = None
             continue
-        if (t := dm.attr_ersetzt(wert, lauf.wb)) is not None:
+        if name in neu or name in geprueft or not wert or kt._ist_zahl(wert) \
+                or n == "Relationship" \
+                or kt.feste_form(n, name, wert):
+            continue
+        if n == "tableColumn" and name == "name" and lauf.familie == "ooxml":
+            nr = [c for c in k.eltern.kinder if _lokal(c.tag) == n].index(k)
+            if (teil, nr) in lauf.spalten:
+                neu[name] = lauf.spalten[teil, nr]
+            continue
+        if lauf.familie == "ooxml" and name == "v" and n in ("n", "d"):
+            continue        # Zahl und Datum in einer Pivot-Tabelle: `_nachlese`
+        if name == "textlink":
+            if (f := formel.ersetzt(_verweise(wert, lauf), lauf.wb)) != wert:
+                neu[name] = f or ""
+            continue
+        stil = lauf.familie == "odf" and formel.stilname(k.tag, name)
+        if stil and formel.autostil(k.tag, name, wert):
+            continue
+        if (t := pk.attr_neu(name, wert, lauf.wb)) is not None:
+            if (n, name) in (_BEREICHSNAMEN if lauf.familie == "ooxml"
+                             else _BEREICHSNAMEN_ODF) or stil:
+                t = re.sub(r"[^\w.]+", "_", t).strip("_.")
+                t = t if t[:1].isalpha() else "Name_" + t
+            elif lauf.familie == "odf" and name == "href" and "://" in wert:
+                t = kt.ziel_gueltig(t)
+            if len(wert) <= _HOECHSTENS.get(name, 0):
+                t = t[:_HOECHSTENS[name]]
             neu[name] = t
     if neu:
         karte.aendern(teil, k.a0, k.a1, _starttag(roh, k, neu))
 
 
-def _teil_maskieren(karte: dm.Karte, teil: str, roh: bytes, wurzel: Any,
+def _teil_maskieren(karte: kt.Karte, teil: str, roh: bytes, wurzel: Any,
                     lauf: _Lauf) -> None:
     geaendert: list[int] = []
     familie = "vml" if teil.lower().endswith(".vml") else lauf.familie
@@ -611,7 +721,9 @@ def _teil_maskieren(karte: dm.Karte, teil: str, roh: bytes, wurzel: Any,
     if blatt:
         ganz = _excel_zellen(karte, teil, roh, wurzel, lauf)
     lautschrift: set[int] = set()
-    for k in wurzel.iter():
+    for nr, k in enumerate(wurzel.iter()):
+        if nr % 2000 == 0:
+            lauf.fertig(teil, k.a0 / len(roh))
         n = _lokal(k.tag)
         if id(k) in ganz or (k.eltern is not None and id(k.eltern) in ganz):
             continue
@@ -620,21 +732,36 @@ def _teil_maskieren(karte: dm.Karte, teil: str, roh: bytes, wurzel: Any,
             continue
         if n == "rPh" and lauf.familie == "ooxml":
             # Lautschrift einer Excel-Zelle (`<rPh>`): eine Lesehilfe, die den
-            # Text der Zelle wiederholt und nicht mit ihm ersetzt wurde
-            # (Meldung 21.12.2026, Wert in sharedStrings.xml). Sie faellt weg;
+            # Text der Zelle wiederholt und nicht mit ihm ersetzt wurde. Sie faellt weg;
             # Excel baut sie bei Bedarf neu.
             lautschrift.add(id(k))
             karte.aendern(teil, k.a0, k.e1, b"")
             continue
         if n in _AUTOR_TEXT and not k.kinder and k.text and k.text != "MASCHERA":
             karte.aendern(teil, k.a1, k.e0, b"MASCHERA")
-        elif (n in _FORMELN or (n == "f" and not blatt)
-              or n == "config-item") and not k.kinder and k.text:
-            # Formeln ausserhalb der Zellen, Namen, Einstellungen: ein
-            # Blattname allein (ActiveTable) wird umbenannt.
-            um = lauf.blaetter.get(k.text) if n == "config-item" else None
-            if um is None:
-                um = _verweise(k.text, lauf)
+        elif n in _SPALTENFORMELN and k.text:
+            um = _verweise(k.text, lauf)
+            if formel.ersetzt(um, lauf.wb) != um:
+                karte.aendern(teil, k.a0, k.e1, b"")
+                continue
+            if um != k.text:
+                karte.aendern(teil, k.a1, k.e0, xmlbaum.maskieren(um).encode())
+        elif (n in _FORMELN or (n == "f" and (k.eltern is None or _lokal(k.eltern.tag) != "c"))) \
+                and not k.kinder and k.text:
+            neue = formel.ersetzt(_verweise(k.text, lauf), lauf.wb) or formel.FEHLER
+            if n == "formula1" and len(neue) > 255 >= len(k.text) and neue.startswith('"'):
+                neue = neue[:254].rsplit(",", 1)[0] + '"'
+            if neue != k.text:
+                karte.aendern(teil, k.a1, k.e0, xmlbaum.maskieren(neue).encode())
+        elif n == "config-item" and _a(k, "type") not in ("", "string"):
+            # Zahlen, Schalter und die kodierten Druckereinstellungen, in denen
+            # der Name des Druckers steht. Die braucht das Programm nicht.
+            if _a(k, "type") == "base64Binary" and k.text:
+                karte.aendern(teil, k.a1, k.e0, b"")
+        elif n == "config-item" and not k.kinder and k.text:
+            # Einstellungen: ein Blattname allein (ActiveTable) wird umbenannt.
+            um = lauf.blaetter.get(k.text) or _verweise(k.text, lauf)
+            if k.text not in lauf.blaetter:
                 um = _ersetzt(um, lauf.wb) or um
             if um != k.text:
                 karte.aendern(teil, k.a1, k.e0, xmlbaum.maskieren(um).encode())
@@ -645,26 +772,25 @@ def _teil_maskieren(karte: dm.Karte, teil: str, roh: bytes, wurzel: Any,
 # Die Datei
 # ---------------------------------------------------------------------------
 
-def _bild(karte: dm.Karte, paket: Paket, teil: str, wb: dict[str, str]) -> None:
+def _bild(karte: kt.Karte, paket: Paket, teil: str, wb: dict[str, str]) -> None:
     art = next((a for e, a in _BILDARTEN.items() if teil.lower().endswith(e)), None)
     if art is None or not ocr.verfuegbar():
-        dm._melde(karte, "t_fotos")
+        kt._melde(karte, "t_fotos")
         return
     daten = paket.bytes(teil)
     try:
-        pdf, _, text, _ = ocr.bild_lesen(daten, art)
-        pdf.close()
+        text = ocr.bildkarte(daten, art).text
     except Abbruch:
         raise
     except Exception:  # noqa: BLE001 (ein Bild, das MuPDF nicht liest)
-        dm._melde(karte, "t_fotos")
+        kt._melde(karte, "t_fotos")
         return
     if not text.strip():
-        dm._melde(karte, "t_fotos")
+        kt._melde(karte, "t_fotos")
         return
     spannen = wert_spannen(text, wb, leerraum=True)
     if spannen:
-        karte.ersetzt[teil] = dm._bild_schwaerzen(daten, dm.Bild(teil, art, text),
+        karte.ersetzt[teil] = pk._bild_schwaerzen(karte, daten, kt.Bild(teil, art, text),
                                                   spannen)
 
 
@@ -672,41 +798,45 @@ def _lauf(paket: Paket, endung: str, wb: dict[str, str]) -> _Lauf:
     art, familie, _, _ = _ARTEN[endung]
     lauf = _Lauf(wb, familie)
     if art == "Excel":
-        from core.dokumente import xlsx
         lauf.mappe = xlsx._Mappe(paket)
     for teil in paket.namen:
         klein = teil.lower()
-        if dm._THUMB.match(klein) or klein.endswith("/calcchain.xml") \
+        if pk._THUMB.match(klein) or klein.endswith("/calcchain.xml") \
                 or (familie == "odf" and _ODF_WEG.match(klein)):
             lauf.weg.add(teil)
     _blattnamen(paket, lauf, endung)
+    if art == "Excel":
+        _tabellenkoepfe(paket, lauf)
     return lauf
 
 
-def _xml_teil(karte: dm.Karte, teil: str, daten: bytes, lauf: _Lauf) -> None:
+def _xml_teil(karte: kt.Karte, teil: str, daten: bytes, lauf: _Lauf) -> None:
     klein = teil.lower()
     try:
         wurzel = xmlbaum.lesen(daten)
     except Abbruch as e:
         raise Abbruch(f"{teil}: {e}", schluessel=e.schluessel) from None
     if klein.startswith("docprops/"):
-        dm._leeren(karte, teil, wurzel, dm._EIGENSCHAFT_BLEIBT)
-        dm.attribute_ersetzen(karte, teil, daten, wurzel, lauf.wb)
+        pk._leeren(karte, teil, wurzel, pk._EIGENSCHAFT_BLEIBT)
+        pk.attribute_ersetzen(karte, teil, daten, wurzel, lauf.wb)
     elif klein == "meta.xml":
-        dm._leeren(karte, teil, wurzel, _META_BLEIBT)
-        dm.attribute_ersetzen(karte, teil, daten, wurzel, lauf.wb)
-    elif dm._CUSTOMXML.match(klein):
-        dm._leeren(karte, teil, wurzel)
-        dm.attribute_ersetzen(karte, teil, daten, wurzel, lauf.wb)
+        pk._leeren(karte, teil, wurzel, _META_BLEIBT)
+        pk.attribute_ersetzen(karte, teil, daten, wurzel, lauf.wb)
+    elif pk._CUSTOMXML.match(klein):
+        pk._leeren(karte, teil, wurzel)
+        pk.attribute_ersetzen(karte, teil, daten, wurzel, lauf.wb)
     else:
         _teil_maskieren(karte, teil, daten, wurzel, lauf)
 
 
-def _karte(roh: bytes, endung: str, wb: dict[str, str]) -> tuple[dm.Karte, Paket]:
+def _karte(roh: bytes, endung: str, wb: dict[str, str]) -> tuple[kt.Karte, Paket]:
     art, _, medien, einbettungen = _ARTEN[endung]
     paket = Paket(roh, "eingabe" + endung, art)
     lauf = _lauf(paket, endung, wb)
-    karte = dm.Karte()
+    lauf.fertig = pk.arbeit(roh, "ersetzen")
+    pk.vorlesen(paket, [t for t in paket.namen if t not in lauf.weg and "/media/" in t.lower()
+                        or t.lower().startswith("pictures/")], lauf.fertig)
+    karte = kt.Karte()
     karte.weg |= lauf.weg
     for teil in sorted(paket.namen):
         klein = teil.lower()
@@ -721,10 +851,12 @@ def _karte(roh: bytes, endung: str, wb: dict[str, str]) -> tuple[dm.Karte, Paket
         if not klein.endswith((".xml", ".rels")):
             if klein.startswith(medien):
                 _bild(karte, paket, teil, wb)
+                lauf.fertig(teil)
             elif einbettungen and klein.startswith(einbettungen) or klein.endswith(".bin"):
-                dm._melde(karte, "t_einbettungen")
+                kt._melde(karte, "t_einbettungen")
             continue
         _xml_teil(karte, teil, paket.bytes(teil), lauf)
+    pk.bilder_nachlesen(karte)
     return karte, paket
 
 
@@ -734,13 +866,27 @@ def _nachlese(neu: bytes, endung: str, wb: dict[str, str]) -> None:
     art, _, _, _ = _ARTEN[endung]
     paket = Paket(neu, "eingabe" + endung, art)
     lauf = _lauf(paket, endung, wb)
+    lauf.fertig = pk.arbeit(neu, "kontrolle")
     for teil in paket.namen:
         klein = teil.lower()
         if not klein.endswith((".xml", ".rels", ".vml")) or klein.startswith("docprops/") \
                 or klein == "meta.xml":
             continue
-        probe = dm.Karte()
+        probe = kt.Karte()
         daten = paket.bytes(teil)
+        if "/pivotcache/" in klein:
+            # Der Zwischenspeicher haelt Daten als `2026-06-22T00:00:00`. Text
+            # ist dort ungueltig; der Anwender erfaehrt, was stehen blieb.
+            for k in xmlbaum.lesen(daten).iter():
+                m = re.match(r"(\d{4})-(\d\d)-(\d\d)", _a(k, "v")) if _lokal(k.tag) == "d" else None
+                if m is None:
+                    continue
+                formen = {m[0], f"{m[3]}.{m[2]}.{m[1]}", f"{int(m[3])}.{int(m[2])}.{m[1]}"}
+                for ph, wert in wb.items():
+                    if wert.strip() in formen:
+                        nachlese.befund(
+                            f"In der maskierten Datei stand noch ein Wert ({teil})",
+                            schluessel="buero_nachlese", platzhalter=ph.strip("[]"), teil=teil)
         _xml_teil(probe, teil, vml_lesbar(daten) if klein.endswith(".vml") else daten,
                   lauf)
         if probe.fest:
@@ -755,9 +901,9 @@ def maskieren(roh: bytes, endung: str, wb: dict[str, str]) -> bytes:
         raise Abbruch("Dieses Format laesst sich nicht als Datei maskieren",
                       schluessel="dokument_format")
     karte, paket = _karte(roh, endung, wb)
-    dm.svg_zum_ersatzbild(karte, paket)
-    dm.bilder_ohne_angaben(karte, paket)
-    neu = dm._zip_neu(roh, paket, karte, wb)
+    pk.svg_zum_ersatzbild(karte, paket)
+    pk.bilder_ohne_angaben(karte, paket)
+    neu = pk._zip_neu(roh, paket, karte, wb)
     _nachlese(neu, endung, wb)
-    dm.gesamtnachlese(neu, wb, "buero_nachlese", dm._EIGENSCHAFT_BLEIBT | _META_BLEIBT)
+    pk.gesamtnachlese(neu, wb, "buero_nachlese", pk._EIGENSCHAFT_BLEIBT | _META_BLEIBT)
     return neu

@@ -20,6 +20,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from core.dokumente import ocr, pdf_maske
 from core.hinweise import Abbruch
 
 # Groesster Bildinhalt in Bildpunkten. Ein Foto einer guten Handykamera hat
@@ -30,8 +31,6 @@ GROESSTE_PIXEL = 60_000_000
 # Endungen, die ihr Format behalten; alle anderen werden PNG.
 _BEHALTEN = {".png": "png", ".jpg": "jpeg", ".jpeg": "jpeg"}
 JPEG_QUALITAET = 92
-# Bis zu dieser Kante (Bildpunkte) vergroessert die Texterkennung zweifach.
-GROSS_AB = 2500
 
 
 def _pymupdf() -> Any:
@@ -46,23 +45,14 @@ def ausgabe(endung: str) -> tuple[str, str]:
     return ".png", "image/png"
 
 
-def _vergroesserung(breite: int, hoehe: int) -> float:
-    """Wie stark die Texterkennung das Bild vergroessert. Fest, nicht aus der
-    Aufloesung in der Datei: ein BMP ohne Angabe gilt als 72 dpi, und das
-    vierfach vergroesserte Bild las Tesseract falsch («0/769» statt «0769»,
-    gemessen 12.12.2026). Grosse Bilder, etwa Fotos, bleiben 1:1."""
-    return 2.0 if max(breite, hoehe) <= GROSS_AB else 1.0
-
-
 def als_pdf(roh: bytes) -> tuple[bytes, float]:
     """Das Bild als einseitiges PDF und der Faktor von Punkt zu Bildpunkt.
 
     Die Seite misst das Bild so, dass die Texterkennung (`ocr.DPI`) es um
-    `_vergroesserung` vergroessert. Die Bildpunkte kommen aus der geoeffneten
+    `ocr.vergroesserung` vergroessert. Die Bildpunkte kommen aus der geoeffneten
     Seite, also schon aufrecht gedreht.
     """
     pymupdf = _pymupdf()
-    from core.dokumente import ocr
     try:
         dok = pymupdf.open(stream=roh)
     except Exception:  # noqa: BLE001 (MuPDF meldet jedes kaputte Bild anders)
@@ -84,7 +74,7 @@ def als_pdf(roh: bytes) -> tuple[bytes, float]:
         f = max(roh_pm.width, roh_pm.height) / max(rect.width, rect.height, 1)
         del roh_pm
         bild = dok[0].get_pixmap(matrix=pymupdf.Matrix(f, f), alpha=False)
-    zu_punkt = _vergroesserung(bild.width, bild.height) * 72 / ocr.DPI
+    zu_punkt = ocr.vergroesserung(bild.width, bild.height) * 72 / ocr.DPI
     pdf = pymupdf.open()
     seite = pdf.new_page(width=bild.width * zu_punkt, height=bild.height * zu_punkt)
     seite.insert_image(seite.rect, pixmap=bild)
@@ -107,6 +97,11 @@ def schwaerzen(roh: bytes, endung: str,
     """Das geschwaerzte Bild; `stellen` und `alle` wie bei
     `pdf_maske.schwaerzen`: die Nachlese sucht jeden Wert des Woerterbuchs
     (Gegenpruefung Gemini 20.12.2026, G6)."""
-    from core.dokumente import pdf_maske
     pdf, faktor = als_pdf(roh)
     return zurueck(pdf_maske.schwaerzen(pdf, stellen, alle), faktor, endung)
+
+
+def maskieren(roh: bytes, endung: str, wb: dict[str, str]) -> bytes:
+    """Lesen und schwaerzen in einem Zug, wie `pdf_maske.maskieren`."""
+    pdf, faktor = als_pdf(roh)
+    return zurueck(pdf_maske.maskieren(pdf, wb), faktor, endung)

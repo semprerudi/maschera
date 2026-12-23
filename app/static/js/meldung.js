@@ -1,4 +1,4 @@
-/* Testprotokoll und «Fehler melden» auf der Teststufe (seit 3.0.0-test.24).
+/* Testprotokoll und «Fehler melden» auf der Teststufe.
  *
  * Rueckmeldung 14.12.2026: auf maschera-test einen Fehler mit Text, beliebig
  * vielen Bildschirmfotos und einem Protokoll melden; die Meldung liegt danach
@@ -15,12 +15,18 @@
  * Auf jeder Fassung ohne Meldefach (alle, die hinausgehen) bleibt es beim
  * bisherigen Weg ueber GitHub (`fehlerMeldenZeigen`).
  *
- * Teil von `app/static/js/`; Reihenfolge und Begruendung in
- * `grund.js` und `index.html`. Frueh geladen, damit der Mantel um `fetch`
+ * Teil von `app/static/js/`; Begruendung in
+ * `grund.js`. Frueh geladen, damit der Mantel um `fetch`
  * liegt, bevor `start.js` die ersten Anfragen stellt.
  */
 
 "use strict";
+
+import { $, el, fehlerText, serverFehler, t, z } from "./grund.js";
+import { zeichenSinnbild } from "./sinnbilder.js";
+import { dialogVonOben } from "./einstellungen.js";
+import { seitenKopf } from "./menue.js";
+import { gestapelt } from "./ansicht.js";
 
 const PROTOKOLL = [];
 const PROTOKOLL_HOECHSTENS = 300;
@@ -129,7 +135,7 @@ function meldungMoeglich() {
 /* Das Formular. Bilder und Testdateien kommen ueber «Bilder oder Dateien
  * hinzufuegen», Ablegen oder Einfuegen (Strg+V); jedes laesst sich wieder
  * entfernen. Bilder gehen als `bild` mit Vorschau, alles andere seit
- * 3.0.0-test.26 als `datei` mit Name und Groesse (Meldung 15.12.2026). */
+ * 3.0.0 als `datei` mit Name und Groesse. */
 function meldungGroesse(n) {
   return n < 1024 ? `${n} B` : n < 1048576 ? `${Math.round(n / 1024)} KB`
     : `${(n / 1048576).toFixed(1)} MB`;
@@ -158,8 +164,7 @@ function testMeldungZeigen() {
     bilder.forEach((datei, i) => {
       const kachel = el("div", "meldung-bild");
       // Gezeichnet, nicht als <img>: die CSP laesst Bilder nur vom eigenen
-      // Server zu (`img-src 'self'`), und eine `blob:`-Adresse blieb leer
-      // (Rueckmeldung 14.12.2026, Firefox). Eine Leinwand braucht keine
+      // Server zu (`img-src 'self'`), und eine `blob:`-Adresse blieb leer. Eine Leinwand braucht keine
       // Ausnahme in der CSP.
       const img = el("canvas");
       img.setAttribute("aria-hidden", "true");
@@ -281,3 +286,5 @@ function testMeldungZeigen() {
   dialogVonOben($("seite"), rumpf);
   feld.focus();
 }
+
+export { meldungMoeglich, protokoll, testMeldungZeigen };

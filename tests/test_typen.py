@@ -35,7 +35,7 @@ LAEUFE = [
     # `app` als Paket seit 2.9.0 (O8-G8); vorher lief mypy im Ordner
     # selbst, mit dem Stamm als MYPYPATH.
     ("app", WURZEL, ["app", "--disallow-any-generics"], {}),
-    ("packs", WURZEL, ["packs", "--explicit-package-bases"], {}),
+    ("packs", WURZEL, ["packs", "--explicit-package-bases", "--disallow-any-generics"], {}),
 ]
 
 failures: list[str] = []

@@ -1,0 +1,59 @@
+# Zusatzvorlagen DE, seit 3.1.0: Personen unmittelbar neben Firmen, kleine Orte
+# allein im Satz, Anreden in Grossbuchstaben. Nur mit `--zusatz` gezogen.
+# Die Saetze des Pruefsatzes «schwach» stehen absichtlich NICHT hier.
+templates:
+  - id: de_zusatz_ansprech
+    text: |
+      Ansprechpersonen
+
+      {ORG}: {GIVENNAME} {FULLNAME}
+      {ORG}: {GIVENNAME} {FULLNAME}, {JOBTITLE}
+      {ORG}: {GIVENNAME} {FULLNAME}
+  - id: de_zusatz_schraegstrich
+    text: |
+      Zuständig: {GIVENNAME} {FULLNAME} / {ORG}
+      Kopie an: {ORG} / {GIVENNAME} {FULLNAME}
+      Freigabe durch {GIVENNAME} {FULLNAME} ({ORG}) am {DATE}
+  - id: de_zusatz_arbeitet
+    text: |
+      {GIVENNAME} {FULLNAME} arbeitet seit {DATE} für {ORG}. Vorher war {GIVENNAME} bei {ORG} angestellt, zusammen mit {GIVENNAME} {FULLNAME}.
+  - id: de_zusatz_vertrag
+    text: |
+      Zwischen der {ORG}, handelnd durch {GIVENNAME} {FULLNAME}, und der {ORG}, handelnd durch {GIVENNAME} {FULLNAME}, wird Folgendes vereinbart.
+  - id: de_zusatz_im_auftrag
+    text: |
+      Im Auftrag der {ORG}
+      {GIVENNAME} {FULLNAME}
+
+      Für die Gegenseite, {ORG}
+      {GIVENNAME} {FULLNAME}
+  - id: de_zusatz_mail
+    text: |
+      Guten Tag
+
+      Ich habe mit {GIVENNAME} {FULLNAME} von {ORG} telefoniert. Die Offerte der {ORG} kommt morgen, {GIVENNAME} {FULLNAME} schaut sie an.
+  - id: de_zusatz_liste
+    text: |
+      {FULLNAME} {GIVENNAME}, verheiratet
+      {FULLNAME} {GIVENNAME}, geschieden, zwei Kinder
+      {FULLNAME} {GIVENNAME}, ohne festen Wohnsitz
+  - id: de_zusatz_nur_firma
+    text: |
+      Die {ORG} liefert am Freitag. Die Rechnung der {ORG} ist bezahlt, jene der {ORG} noch nicht.
+  - id: de_zusatz_versal
+    versal: true
+    text: |
+      Herrn {GIVENNAME} {FULLNAME}
+      {@address}
+
+      Frau {GIVENNAME} {FULLNAME}, {ORG}
+  - id: de_zusatz_versal_kurz
+    versal: true
+    text: |
+      Patientin: Frau {GIVENNAME} {FULLNAME}
+  - id: de_zusatz_ort
+    text: |
+      Er wohnte früher in {CITY}, heute lebt er in {CITY}. Die Fahrt von {CITY} nach {CITY} dauert eine halbe Stunde.
+  - id: de_zusatz_ort_kurz
+    text: |
+      Die Besprechung in {CITY} fällt aus. Wir treffen {GIVENNAME} stattdessen in {CITY}.

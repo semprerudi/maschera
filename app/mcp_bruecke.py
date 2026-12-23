@@ -12,6 +12,8 @@ Einstellungen ueber die Umgebung:
     MASCHERA_URL          Vorgabe http://127.0.0.1:<Port aus den Einstellungen>
     MASCHERA_SCHLUESSEL   der Schluessel aus «Schnittstelle fuer andere
                           Programme» (nur fuer das Fenster noetig)
+    MASCHERA_MCP_ORDNER   nur aus diesen Ordnern lesen und nur dorthin schreiben,
+                          getrennt wie PATH; ohne Angabe jeder nicht versteckte
 
 ⚠️ WAS ZUM MODELL ZURUECKGEHT — Entscheid 9.12.2026 (Variante A).
 Das Modell, das diese Werkzeuge ruft, laeuft oft in der Cloud. Alles, was
@@ -51,6 +53,9 @@ PROTOKOLLE = ("2025-06-18", "2025-03-26", "2024-11-05")
 
 # Hoechstens so viele Woerterbuecher im Speicher; das aelteste faellt weg.
 HOECHSTENS = 50
+
+# Wie `MAX_UPLOAD` in `dienst_hilfen.py`; die Bruecke laeuft auch ohne den Dienst.
+DATEI_HOECHSTENS = 80 * 1024 * 1024
 
 WERKZEUGE: list[dict[str, Any]] = [
     {
@@ -125,15 +130,41 @@ WERKZEUGE: list[dict[str, Any]] = [
 ENDUNGEN_ERLAUBT = (".txt", ".md", ".csv", ".json")
 
 
+def _im_ordner(pfad: Path) -> None:
+    """`MASCHERA_MCP_ORDNER` grenzt beide Richtungen auf Ordner ein, getrennt
+    wie `PATH`. Ohne Angabe gilt jeder nicht versteckte Ordner. Gesetzt, aber
+    ohne einen einzigen Ordner («   », «:»), gilt keiner (Gemini N8)."""
+    angabe = os.environ.get("MASCHERA_MCP_ORDNER", "")
+    if not angabe:
+        return
+    ordner = [Path(o.strip()).expanduser().resolve() for o in angabe.split(os.pathsep) if o.strip()]
+    if not any(pfad.resolve().is_relative_to(o) for o in ordner):
+        raise Fehler("Ausserhalb der freigegebenen Ordner (MASCHERA_MCP_ORDNER).")
+
+
+def _versteckt(pfad: Path) -> bool:
+    return any(t.startswith(".") and t not in (".", "..") for t in pfad.parts)
+
+
+def _quelle_erlaubt(quelle: Path) -> None:
+    """Der Pfad kommt vom Sprachmodell. `~/.ssh/config` oder die Regeln in
+    `~/.config` maskiert zu lesen, ist nie die Absicht des Anwenders (Gemini
+    G15); ein Verweis dorthin zaehlt wie der Ort selbst."""
+    if _versteckt(quelle) or _versteckt(quelle.resolve()):
+        raise Fehler("Aus versteckten Ordnern oder Dateien wird nichts gelesen.")
+    _im_ordner(quelle)
+
+
 def _ziel_erlaubt(ziel: Path) -> None:
     if ziel.suffix.lower() not in ENDUNGEN_ERLAUBT:
         raise Fehler("Nur " + ", ".join(ENDUNGEN_ERLAUBT) + " werden geschrieben.")
     for pfad in (ziel, ziel.parent.resolve() / ziel.name):
-        if any(t.startswith(".") and t not in (".", "..") for t in pfad.parts):
+        if _versteckt(pfad):
             raise Fehler("In versteckte Ordner oder Dateien wird nichts geschrieben.")
         if any(t.lower() in ("startup", "autostart", "launchagents", "launchdaemons")
                for t in pfad.parts):
             raise Fehler("In einen Autostart-Ordner wird nichts geschrieben.")
+    _im_ordner(ziel)
 
 
 class Fehler(Exception):
@@ -180,6 +211,9 @@ class Bruecke:
 
     def _datei(self, pfad: str, datei: Path,
                felder: dict[str, str]) -> dict[str, Any]:
+        # Vor dem Lesen: sonst liegt eine riesige Datei erst ganz im Speicher.
+        if datei.stat().st_size > DATEI_HOECHSTENS:
+            raise Fehler(f"Die Datei ist groesser als {DATEI_HOECHSTENS // 1024 ** 2} MB.")
         grenze = uuid.uuid4().hex
         teile = []
         for k, v in felder.items():
@@ -220,6 +254,7 @@ class Bruecke:
         pfad = Path(str(args.get("path") or "")).expanduser()
         if not pfad.is_absolute():
             raise Fehler("`path` muss ein absoluter Pfad sein.")
+        _quelle_erlaubt(pfad)
         if not pfad.is_file():
             raise Fehler(f"Keine Datei: {pfad}")
         felder = {}

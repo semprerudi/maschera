@@ -90,7 +90,7 @@ andermal. **Danach ist beides gleich offline.**
 *maschera* ist italienisch für **Maske** und trägt die Landeskennung
 **CH** in der Mitte.
 
-- Modell: [semprerudi/maschera-ch-v71f](https://huggingface.co/semprerudi/maschera-ch-v71f)
+- Modell: [semprerudi/maschera-ch-v74b](https://huggingface.co/semprerudi/maschera-ch-v74b)
 - Fehler melden: [neue Meldung](https://github.com/semprerudi/maschera/issues/new?template=fehler.yml) (in der App: Menü, «Fehler melden», kopiert vorher die Systeminfo); Sicherheitslücken [vertraulich](https://github.com/semprerudi/maschera/security/advisories/new)
 
 > ⚠️ **Pseudonymisierung, nicht Anonymisierung.** Solange das Wörterbuch
@@ -101,17 +101,22 @@ Aufbauend auf [rizzo-pii](https://github.com/Rizzo-AI-Academy/rizzo-pii)
 von Simone Rizzo (MIT). Keine Verbindung zum Originalprojekt, keine
 Markenrechte an "Rizzo AI Academy" beansprucht.
 
+<p align="center">
+  <img src="docs/bilder/ablauf-de.svg" width="860" alt="Animierte Skizze: Personenangaben werden auf dem Gerät zu Platzhaltern, nur diese gehen zum KI-Dienst, und das Vokabular macht aus der Antwort den finalen Text">
+  <br><sub><a href="https://www.maschera.ch/so-arbeitet-maschera/">Jeden Schritt im Detail ansehen</a></sub>
+</p>
+
 ## Wie gut ist es?
 
-Das mitgelieferte Modell (`runs/ch-v71f`) wurde auf zwei Arten geprüft.
+Das mitgelieferte Modell (`runs/ch-v74b`) wurde auf zwei Arten geprüft.
 **Beide Ergebnisse stehen hier, auch das weniger schöne.**
 
 | | Übungstexte (synthetisch) | echte Dokumente (Golddokumente) |
 |---|---|---|
 | Umfang | 2000 erzeugte Texte, 31 168 Personenangaben (Goldspannen) | 9 echte Dokumente, 280 Personenangaben (Goldspannen) |
-| **Sichtbar geblieben** (Leckrate) | **0,04 %**: 27 Angaben ganz oder teilweise übersehen | **0 %**: keine der 280 übersehen |
-| Gesamtnote (Micro-F1, 1 = perfekt) | 0,900 | 0,721 |
-| Zu viel verdeckt | 2778 Stellen | 156 Stellen |
+| **Sichtbar geblieben** (Leckrate) | **0,01 %**: 16 Angaben ganz oder teilweise übersehen | **0 %**: keine der 280 übersehen |
+| Gesamtnote (Micro-F1, 1 = perfekt) | 0,909 | 0,718 |
+| Zu viel verdeckt | 2531 Stellen | 154 Stellen |
 | Kann jeder nachprüfen | **ja** | **nein** |
 
 Die **Leckrate** ist der Anteil der Buchstaben und Ziffern aus
@@ -126,7 +131,7 @@ jeder, der den Quellcode hat, genau dieselben Zahlen:
 
 ```sh
 python3 packs/ch/nomenclatures/build.py --fetch --build
-python3 tools/mess_synthetisch.py --model runs/ch-v71f --n 2000
+python3 tools/mess_synthetisch.py --model runs/ch-v74b --n 2000
 ```
 
 Die öffentlichen Quellen werden ab und zu nachgeführt. Ein frischer
@@ -134,7 +139,7 @@ Download kann die Zahlen deshalb leicht verschieben. Jede Messung nennt
 einen kurzen Fingerabdruck der verwendeten Listen; Zahlen sind nur zwischen
 Läufen mit demselben Fingerabdruck vergleichbar.
 
-Die Zahlen in der Tabelle sind so mit MASCHERA 3.0.0 gemessen. Die Texte
+Die Zahlen in der Tabelle sind so mit MASCHERA 3.1.0 gemessen. Die Texte
 hängen von den Vorlagen und vom Erzeuger ab: ändern sich diese, ändern sich
 die Zahlen mit, und die Tabelle muss neu gemessen werden.
 
@@ -146,10 +151,10 @@ Seit 2.7.0 bleibt der ganze Beruf maskiert, und zusammen mit
 angepassten Schwellen für Alter und Orte sanken die Lecks in den
 Übungstexten von 343 auf 35. Seit 3.0.0 wird ein einmal gefundener Name
 überall im Dokument verdeckt, und einige Regeln nach dem Modell verdecken
-Orte und zweite Vornamen, die das Modell nur halb trifft; übrig bleiben 27.
-Davon sind 10 Berufe und keine eine Familienrolle; alle übrigen
-Personenangaben zusammen lecken 17-mal bei 27 322, am häufigsten eine
-Organisation (10). Seit 2.7.0 zählen Satzzeichen
+Orte und zweite Vornamen, die das Modell nur halb trifft; mit 3.1.0 bleiben 16.
+Davon sind 6 Berufe und keine eine Familienrolle; alle übrigen
+Personenangaben zusammen lecken 10-mal bei 27 322, am häufigsten eine
+Organisation (6). Seit 2.7.0 zählen Satzzeichen
 neben einem Platzhalter nicht mehr als Leck, nur Buchstaben und Ziffern.
 Mit dem Modell vor 2.5.0 (0,02 %), das beide Arten nicht kannte, lassen
 sich die Zahlen nicht vergleichen.
@@ -195,7 +200,7 @@ und dem [OpenAI Privacy Filter](https://huggingface.co/openai/privacy-filter)
 |---|---|---|---|---|
 | 40 Wikipedia-Biografien von Schweizer Persönlichkeiten, 533 Angaben | **0,8 %** | 11,8 % | 17,1 % | 82,6 % |
 | 16 Schweizer Alltagsdokumente, 201 Angaben | **0,5 %** | 21,4 % | 30,8 % | 12,9 % |
-| Zu viel verdeckt, Wikipedia (Anteil der verdeckten Zeichen) | 32,4 % | 6,2 % | 4,8 % | 1,2 % |
+| Zu viel verdeckt, Wikipedia (Anteil der verdeckten Zeichen) | 32,1 % | 6,2 % | 4,8 % | 1,2 % |
 
 Gezählt sind Namen, Adressen, Orte, Daten, E-Mail, Telefon, AHV-Nummer
 und IBAN, auf Deutsch, Französisch, Italienisch und Englisch. Eine Angabe
@@ -233,13 +238,13 @@ stehen in [`tools/vergleich/README.md`](tools/vergleich/README.md).
 
 ## Das Modell
 
-`ch-v71f`, ein feinjustiertes **ModernBERT** (`jhu-clsp/mmBERT-base`),
+`ch-v74b`, ein feinjustiertes **ModernBERT** (`jhu-clsp/mmBERT-base`),
 22 Schichten, 308 Mio Parameter. Trainiert auf **synthetischen** Daten,
 die aus den Vorlagen und Nomenklaturen dieses Repositoriums erzeugt
 werden. Es hat nie ein echtes Dokument gesehen.
 
 Die Gewichte liegen auf Hugging Face unter **MIT**:
-[semprerudi/maschera-ch-v71f](https://huggingface.co/semprerudi/maschera-ch-v71f).
+[semprerudi/maschera-ch-v74b](https://huggingface.co/semprerudi/maschera-ch-v74b).
 Sie sind nicht Teil dieses Repositoriums, denn 1,2 GB gehören nicht in Git.
 
 **Der Trainingsweg ist offen.** Die Trainingsdaten liegen nicht als
@@ -255,23 +260,26 @@ python3 train.py --data dataset.jsonl --eval-data eval.jsonl \
         --out runs/eigenes --max-length 512 --seed 4711
 ```
 
-### Womit `ch-v71f` trainiert wurde
+### Womit `ch-v74b` trainiert wurde
 
-`ch-v71f` wurde nicht von vorn trainiert. Es setzt seinen Vorgänger
-`ch-v63b` fort (Gewichte ebenfalls auf Hugging Face), der mit den Befehlen
-oben und dem Keim 4711 trainiert wurde. Seine Ausgabeschicht bekam die
-zwei neuen Arten Beruf und Familienrolle dazu; was `ch-v63b` schon
-konnte, wurde genau übernommen. Während es die neuen Arten lernte, wachte
-`ch-v63b` als Lehrer über die alten (Distillation). Nur bei Namen im Kopf
-von Protokollen schwieg der Lehrer, denn `ch-v63b` las sie als
-Organisationen:
+`ch-v74b` wurde nicht von vorn trainiert. Es setzt `ch-v71f` fort (das
+Modell von 2.5.0 bis 3.0.0), und dieses `ch-v63b`, das mit den Befehlen
+oben und dem Keim 4711 entstand. Alle drei liegen auf Hugging Face.
+Dazugelernt hat es aus 6000 zusätzlichen Beispielen für seine schwachen
+Stellen: Namen neben Firmen, Namen in Grossbuchstaben, Nachname zuerst,
+kleine Orte. Damit nichts verloren geht, wachte `ch-v71f` als Lehrer
+(Distillation); nur in den Zusatzbeispielen schwieg er bei Namen, Orten
+und Organisationen:
 
 ```sh
-python3 train.py --data dataset.jsonl --eval-data eval.jsonl \
-        --out runs/eigenes --start-von runs/ch-v63b \
-        --lehrer runs/ch-v63b --lehrer-gewicht 4 \
-        --lehrer-frei protokoll_kopf --lehrer-frei-tags GIVENNAME,FULLNAME \
-        --epochs 2 --lr 2e-5 --seed 1291
+python3 tools/generate_dataset.py --n 6000 --zusatz --rauschen 0.08 \
+        --zone training --seed 1291 --out zusatz.jsonl
+(cat dataset.jsonl; tail -n +2 zusatz.jsonl) > alles.jsonl
+python3 train.py --data alles.jsonl \
+        --out runs/eigenes --start-von runs/ch-v71f \
+        --lehrer runs/ch-v71f --lehrer-gewicht 4 --lehrer-frei _zusatz_ \
+        --lehrer-frei-tags GIVENNAME,FULLNAME,CITY,ORG \
+        --epochs 1 --lr 1.5e-5 --seed 4711
 ```
 
 Gelesen aus `training_args.bin` und dem Protokoll des ausgelieferten
@@ -279,19 +287,18 @@ Laufs, nicht aus den Vorgaben abgeschrieben:
 
 | | |
 |---|---|
-| Start | `ch-v63b`, Ausgabeschicht von 91 auf 95 Labels |
-| Lehrer | `ch-v63b` auf den alten Labels, Gewicht 4 |
-| Daten | 40 000 Beispiele Training, 4000 Auswertung (nicht 2000 wie im Befehl oben) |
-| Epochen | 2 |
-| Lernrate | 2e-5, linear, warmup 0.1 |
+| Start und Lehrer | `ch-v71f`, Gewicht 4 |
+| Daten | 46 000 Beispiele, davon 6000 für die schwachen Stellen |
+| Epochen | 1 |
+| Lernrate | 1.5e-5, linear, warmup 0.1 |
 | Stapel | 8 × 2 (Gradientensammlung) |
 | Gewichtszerfall | 0.01 |
 | Rechengenauigkeit | bf16 |
 | max_length | 512 |
-| **Keim des Trainings** | **1291** |
+| **Keim des Trainings** | **4711** |
 
 ⚠️ **`train.py` hat als Vorgabe den Keim 2026**, der ausgelieferte Lauf
-benutzte **1291**. Ohne `--seed` entsteht ein anderes Modell.
+benutzte **4711**. Ohne `--seed` entsteht ein anderes Modell.
 
 ⚠️ **Der Keim des TRAININGSSATZES ist nicht veröffentlicht.**
 `generate_dataset.py` legt ihn in den Kopf der `.jsonl`, aber diese Datei
@@ -324,7 +331,7 @@ Start geholt?**
 | **Flatpak** | rund 0,2 GB, dazu die KDE-Laufzeit von Flathub | wird geholt, 1,2 GB | Debian, Ubuntu, Fedora, openSUSE, Arch, überall, wo Flatpak läuft |
 | **Windows-Installer** | rund 1,3 GB | fährt mit | Windows 11, 64 Bit; installiert ohne Administratorrechte |
 | **macOS-Abbild, Apple-Chip** | rund 1,2 GB | fährt mit | Macs mit Apple-Chip, ab macOS 14 Sonoma; nicht signiert |
-| **macOS-Abbild, Intel** | rund 1,2 GB | fährt mit, als ONNX | Intel-Macs ab macOS 13.4 Ventura; nicht signiert |
+| **macOS-Abbild, Intel** | rund 1,2 GB | fährt mit | Intel-Macs ab macOS 13.4 Ventura; nicht signiert |
 | **Docker** | rund 3,1 GB | fährt mit | Betrieb als Dienst; Oberfläche im Browser |
 
 Wird das Modell geholt, **fragt der erste Start vorher**: er nennt
@@ -388,7 +395,7 @@ dieser Fassung erreicht MASCHERA nicht (sie betreffen Anmerkungen schreiben und 
 Kommandozeilenwerkzeug); die Begründung steht in `tools/paket/requirements-pdf-macos-intel.txt`.
 Öffnen Sie auf einem Intel-Mac trotzdem nur PDF, deren Herkunft Sie kennen. **PDF
 unbekannter Herkunft maskieren Sie auf einem Intel-Mac besser über das Docker-Abbild:**
-es trägt die aktuelle PyMuPDF 2.2 ohne diese Lücken.
+es trägt die aktuelle PyMuPDF 2.3 ohne diese Lücken.
 
 Das Paket für Apple-Chips ist bisher auf einem Mac getestet, auch «Kopieren und …
 öffnen»; das Intel-Paket bisher nur im Bau auf GitHub. Nachrichten aus Apple Mail lassen sich nicht direkt ins Fenster ziehen
@@ -400,7 +407,7 @@ Ein fertiges Abbild, rund 3,1 GB, das Modell fährt mit:
 
 ```sh
 docker run -d --name maschera -p 127.0.0.1:4141:4141 \
-    ghcr.io/semprerudi/maschera:3.0.0
+    ghcr.io/semprerudi/maschera:3.1.0
 ```
 
 Danach im Browser `http://127.0.0.1:4141` öffnen. Der Server speichert
@@ -475,8 +482,8 @@ das Abbild, sobald eine Fassung getaggt wird, `:latest` eingeschlossen. Diese pr
 Sie mit dem Tag in der Identität:
 
 ```sh
-cosign verify ghcr.io/semprerudi/maschera:3.0.0 \
-    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v3.0.0 \
+cosign verify ghcr.io/semprerudi/maschera:3.1.0 \
+    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v3.1.0 \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
@@ -484,14 +491,14 @@ Ab 2.8.0 trägt das Abbild zusätzlich einen signierten Herkunftsnachweis (SLSA)
 welcher Workflow es aus welchem Commit gebaut hat. So prüfen Sie ihn:
 
 ```sh
-cosign verify-attestation --type slsaprovenance1 ghcr.io/semprerudi/maschera:3.0.0 \
-    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v3.0.0 \
+cosign verify-attestation --type slsaprovenance1 ghcr.io/semprerudi/maschera:3.1.0 \
+    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v3.1.0 \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
 Zu jedem Release gehört eine SBOM (SPDX) für das Docker-Abbild und das
 AppImage (seit 1.0.1), für den Windows-Installer und beide Mac-Pakete (seit
-2.7.0). Das Flatpak hat noch keine.
+2.7.0) und für das Flatpak (seit 3.0.0).
 
 ### Selbst bauen
 
@@ -554,14 +561,14 @@ Modell nur, dass sie geschrieben wurde. Geprüft unter Linux (AppImage und Quell
 python3 tools/run_tests.py
 ```
 
-Einundvierzig Prüfungen. Sie brauchen die Pakete aus `requirements.txt`
+Vierundvierzig Prüfungen. Sie brauchen die Pakete aus `requirements.txt`
 und `requirements-dev.txt`, aber kein Modell, keine GPU und keine weiteren
-Downloads: **dreiunddreissig laufen in einem frischen Klon sofort durch.**
+Downloads: **fünfunddreissig laufen in einem frischen Klon sofort durch.**
 
 Zwei brauchen das Modell und sagen es; drei weitere lassen Punkte aus, solange
 die Nomenklatur nicht gebaut ist
 (`python3 packs/ch/nomenclatures/build.py`); die Fensterprüfung braucht
-pywebview, die Browserprüfung Chromium (`python -m playwright install
+pywebview, die zwei Browserprüfungen Chromium (`python -m playwright install
 chromium`), und die JavaScript-Prüfung holt ESLint beim ersten Lauf über `npx`. Alles steht in der Ausgabe:
 **eine übersprungene Prüfung hat nichts geprüft**, und der Läufer
 zählt sie nicht als bestanden.
@@ -614,7 +621,7 @@ tools/             Werkzeuge
 
 
 train.py           Training (braucht torch + GPU)
-tests/             vierzig Prüfdateien
+tests/             dreiundvierzig Prüfdateien
 specs/             vollständiger Anforderungskatalog
 ```
 

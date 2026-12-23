@@ -122,8 +122,7 @@
    * sieht nach einem anderen Programm aus.
    */
   --skala: 1;
-  /* ABSTAENDE DES HAUPTFENSTERS (seit 3.0.0-test.40, Meldung 18.12.2026:
-   * «die Raender und Abstaende nicht mehr im Griff»). Wenige feste Stufen
+  /* ABSTAENDE DES HAUPTFENSTERS. Wenige feste Stufen
    * statt einer Zahl je Regel; `test_oberflaeche` Punkt 117 laesst im
    * Abschnitt ZWEI ANSICHTEN nur diese zu.
    *   --rand          Fensterrand, breit wie schmal
@@ -131,7 +130,7 @@
    *   --knopf-spalt   zwischen Knoepfen einer Zeile und zwischen Knopfzeilen
    *   --karten-abstand untereinander zwischen zwei Karten
    *   --knopf-hoehe, --knopf-innen  die Knoepfe unter den Karten */
-  /* DIE SKALA (seit 3.0.0-test.41): jeder Abstand im Stilblatt ist eine
+  /* DIE SKALA: jeder Abstand im Stilblatt ist eine
    * dieser Stufen; die Zahl nennt Viertel-rem (`--abstand-4` = 1rem = 16px
    * bei Skala 1). Ausgenommen sind nur die Reiter, die auf der Karte
    * aufliegen, ihre Szene in der Bedienung und die Rollmarken: dort ist der
@@ -151,7 +150,7 @@
   --spalt: var(--abstand-4);
   --knopf-spalt: var(--abstand-2);
   --karten-abstand: var(--abstand-9);
-  /* EINE Knopfhoehe (Meldung 18.12.2026): 31 px, wie «Maskieren» und die
+  /* EINE Knopfhoehe: 31 px, wie «Maskieren» und die
      Knoepfe in den Kartenfuessen. Vorher waren die Zeilen unter der Karte
      40 px hoch. */
   --knopf-hoehe: 1.9375rem;
@@ -202,9 +201,7 @@
   --space-2: 0.425rem;
   --space-3: 0.6375rem;
   --space-4: 0.85rem;
-  /* EINE Rundung fuer Karten, Felder und Knoepfe (seit 3.0.0-test.54,
-     Meldung 19.12.2026: die Karte war mit 12px sichtbar runder als der
-     Knopf mit 4px darunter). Die Namen bleiben, damit ein Regelblock sagt,
+  /* EINE Rundung fuer Karten, Felder und Knoepfe. Die Namen bleiben, damit ein Regelblock sagt,
      was er ist; der Wert ist derselbe, `test_app.py` 22 haelt das fest. */
   --radius-md: 6px;
   --radius-karte: 6px;
@@ -220,7 +217,6 @@
 }
 
 body {
-  background: var(--color-bg);
   color: var(--color-text);
   font-family: var(--ui-schrift);
 }
@@ -239,7 +235,7 @@ h1, h2, h3, h4 { font-family: var(--ui-heading); font-weight: var(--font-heading
  * eingestellte groessere Grundschrift erhalten bleibt.
  */
 html { font-size: calc(100% * var(--skala)); }
-body { margin: 0; font-size: 0.9375rem; line-height: 1.55; font-weight: 400; }
+body { font-size: 0.9375rem; line-height: 1.55; font-weight: 400; }
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--ui-heading); font-weight: var(--font-heading-weight);
   line-height: 1.12; letter-spacing: -0.015em; margin: 0 0 var(--space-2);
@@ -279,7 +275,7 @@ figcaption {
   --gr-grund:               oklch(0.962 0.02 155);   /* helle gruene Flaeche */
   --gr-grund2:              oklch(0.92 0.04 155);   /* helle gruene Flaeche, Kante */
   --gr-grund3:              oklch(0.98 0.01 155);   /* hellste gruene Flaeche */
-  /* Hauptknoepfe seit 2.1 dunkelgruen (Feedback 20.10.2026), eine Stufe
+  /* Hauptknoepfe seit 2.1 dunkelgruen, eine Stufe
      dunkler als der Haken in der Schrittleiste. */
   --haupt-flaeche:          oklch(0.42 0.09 155);
   --haupt-tief:             oklch(0.36 0.08 155);   /* Rollover */
@@ -299,7 +295,6 @@ figcaption {
   --bx-kante-stark:  oklch(0.55 0.13 45);   /* die kraeftige rote Kante */
   --bx-dunkel:              oklch(0.44 0.13 42);   /* Kante des Sendeknopfs */
   --bx-tief:                oklch(0.44 0.14 42);   /* Rollover des Sendeknopfs */
-  --bx-dunkel2:             oklch(0.44 0.13 42);
   --bx-matt:                oklch(0.58 0.09 38);   /* Informationstext, Platzhalter */
   --bx-matt2:               oklch(0.64 0.07 38);
   --bx-matt3:               oklch(0.7 0.07 38);
@@ -320,8 +315,7 @@ figcaption {
      blasses Ocker, das neben Weiss und Grau oliv-gruenlich wirkte; Feedback
      21.10.2026). Keine `--bx-`-Marke ueber Ton 45: test_oberflaeche 89.
      Deaktivierte rote Hauptknoepfe (Senden, Einpflegen). Seit 2.1 roeter:
-     das fruehere blasse Ocker (Ton 55) wirkte neben Weiss oliv-gruenlich
-     (Feedback 21.10.2026). */
+     das fruehere blasse Ocker (Ton 55) wirkte neben Weiss oliv-gruenlich. */
   --bx-senden-aus:          oklch(0.87 0.045 35);
   --bx-senden-aus-kante:    oklch(0.83 0.055 35);   /* dessen Kante, auch die des Pfeils daneben */
 
@@ -443,7 +437,6 @@ figcaption {
     --beispiel-tief: oklch(0.36 0.06 95);
     --bx-dunkel: oklch(0.62 0.13 38);
     --bx-tief: oklch(0.76 0.13 38);
-    --bx-dunkel2: oklch(0.62 0.13 38);
     --bx-matt: oklch(0.68 0.08 38);
     --bx-matt2: oklch(0.6 0.07 38);
     --bx-matt3: oklch(0.55 0.06 38);
@@ -527,7 +520,6 @@ figcaption {
     --beispiel-tief: oklch(0.36 0.06 95);
     --bx-dunkel: oklch(0.62 0.13 38);
     --bx-tief: oklch(0.76 0.13 38);
-    --bx-dunkel2: oklch(0.62 0.13 38);
     --bx-matt: oklch(0.68 0.08 38);
     --bx-matt2: oklch(0.6 0.07 38);
     --bx-matt3: oklch(0.55 0.06 38);
@@ -605,7 +597,7 @@ figcaption {
   border-bottom: 1px solid var(--color-neutral-300);
   /* ⚠️ `z-index` und `position`, sonst liegt der Schatten unter dem
      Inhalt und ist nicht zu sehen. */
-  position: relative; z-index: 3;
+  position: relative;
   transition: box-shadow .15s ease;
 }
 /* ⚠️ Der Schatten erscheint NUR, wenn wirklich gerollt ist — er ist eine
@@ -692,7 +684,7 @@ figcaption {
 }
 .sprachgruppe.gruppe button {
   height: 1.75rem; min-width: 2.125rem; padding: 0 var(--abstand-2); border-radius: var(--radius-pille);
-  background: transparent; color: var(--color-neutral-600); letter-spacing: 0;
+  background: transparent; color: var(--color-neutral-700); letter-spacing: 0;
   font-size: 0.75rem; font-weight: 500;
 }
 .sprachgruppe.gruppe button:hover { background: transparent; color: var(--color-text); }
@@ -737,7 +729,7 @@ main.raster > .spalte {
   flex: 1 1 0; min-width: 0; display: grid;
   grid-template-rows: minmax(0, 1.25fr) minmax(0, 1fr); gap: var(--spalt);
   background: transparent; overflow: hidden;
-  /* Luft fuer den Fokusrahmen (seit 3.0.0-test.61, Meldung 19.12.2026): die
+  /* Luft fuer den Fokusrahmen: die
      Spalte schnitt den Rahmen der Knoepfe am Rand ab. Polster und gleich
      grosser negativer Rand lassen den Inhalt, wo er war. */
   padding: var(--fokus-luft); margin: calc(-1 * var(--fokus-luft));
@@ -755,7 +747,7 @@ main.raster > .spalte {
 /* --- Fusszeile --------------------------------------------------------- */
 footer {
   flex: none; display: flex; align-items: center; justify-content: space-between;
-  gap: var(--abstand-5); padding: var(--abstand-2) var(--abstand-5); background: var(--color-bg);
+  gap: var(--abstand-5); padding: var(--abstand-2) var(--abstand-5);
   border-top: 1px solid var(--color-neutral-300); font-size: 0.6875rem;
   letter-spacing: .05em; color: var(--color-neutral-600);
 }
@@ -778,41 +770,38 @@ footer {
    geht hinaus. Das ist die Aussage der ganzen Oberflaeche. Seit 2.0 traegt
    das der RAND der Karten 03 und 04 — kraeftig orange-rot. Die gestrichelte
    Zone um die Spalte ist weg (Feedback des Anwenders, 18.10.2026). */
-.bereich.hinaus { background: var(--papier); border: 1.5px solid var(--bx-kante-stark); }
+.bereich.hinaus { background: var(--papier); }
 .bereich.fertig { background: var(--papier); }
 
-/* Die Leiste unter der Kopfzeile traegt seit 3.0.0-test.37 den Umschalter
+/* Die Leiste unter der Kopfzeile traegt seit 3.0.0 den Umschalter
  * der zwei Ansichten (vorher fuenf Schrittpillen und «Neu»). */
 .schritte {
   flex: none; display: flex; align-items: center; justify-content: center;
-  /* Mehr Luft ueber und unter «Neu» und den Schritten (Meldung 21.12.2026:
-     «alles sehr eng»): 16px statt 12 oben und 8 unten, wie untereinander. */
+  /* Mehr Luft ueber und unter «Neu» und den Schritten: 16px statt 12 oben und 8 unten, wie untereinander. */
   padding: var(--abstand-4); background: var(--color-bg);
 }
 /* INNEN, nicht aussen: die Spalte schneidet mit `overflow: hidden` einen
    aeusseren Schatten an drei Seiten ab — bei 01, 02 und 05 blieb nur ein
-   Streifen unten (Feedback 18.10.2026). */
-.bereich.blitz { box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--gr-flaeche) 55%, transparent); }
+   Streifen unten. */
 .bereich.hinaus.blitz { box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--bx-flaeche) 55%, transparent); }
 
 .bereich-kopf {
-  flex: none; display: flex; align-items: baseline; justify-content: space-between;
-  gap: var(--abstand-3); padding: var(--abstand-3) var(--abstand-4) var(--abstand-2);
+  flex: none; display: flex; justify-content: space-between;
+  gap: var(--abstand-3);
 }
 .bereich-kopf .titelgruppe { display: flex; align-items: baseline; gap: var(--abstand-3); }
-/* Die Nummern vor den Titeln sind weg (Meldung 18.12.2026). */
+/* Die Nummern vor den Titeln sind weg. */
 .bereich-titel {
   font-family: var(--font-heading); font-size: 0.9375rem; font-weight: 600;
 }
 .bereich-zahl { font-size: 0.6875rem; color: var(--color-neutral-600); }
 
-/* Die Plaketten «Lokal» an den Kacheln sind seit 2.1 weg (Feedback
- * 20.10.2026): oben steht «100 % lokal», und an jeder Kachel wiederholt
+/* Die Plaketten «Lokal» an den Kacheln sind seit 2.1 weg: oben steht «100 % lokal», und an jeder Kachel wiederholt
  * verwirrte es nur. */
 
 /* --- Ablageflaeche ----------------------------------------------------- */
 .ablage {
-  flex: none; margin: 0 var(--abstand-4) var(--abstand-3); padding: var(--abstand-6) var(--abstand-4); text-align: center;
+  flex: none; text-align: center;
   border: 1px dashed var(--gr-matt); background: var(--gr-grund3); color: var(--color-text);
   cursor: pointer; font-family: var(--ui-heading); font-size: 0.8125rem;
   letter-spacing: .06em;
@@ -826,9 +815,16 @@ footer {
  */
 .lauf[hidden] { display: none; }
 .lauf {
-  flex: none; display: flex; align-items: center; gap: var(--abstand-3);
+  flex: none; display: flex; flex-wrap: wrap; align-items: center;
+  gap: var(--abstand-2) var(--abstand-3);
   padding: var(--abstand-2) var(--abstand-4) var(--abstand-1);
 }
+/* Eigene Zeile unter dem Balken: was gerade geschieht und an welcher Seite. */
+.lauf-schritt {
+  flex: 1 0 100%; font-size: 0.8125rem; color: var(--color-neutral-700);
+  font-variant-numeric: tabular-nums;
+}
+.lauf-schritt:empty { display: none; }
 .lauf-balken {
   flex: 1 1 auto; height: 0.375rem; background: var(--color-neutral-200);
   border: 1px solid var(--color-neutral-400); overflow: hidden;
@@ -863,12 +859,11 @@ footer {
    waehrend des Ziehens das einzige helle Feld der Seite. */
 body.zieht .ablage {
   position: relative; z-index: 160;
-  /* Eine durchgehende Linie, kein Strich und kein Schein darum (Meldung
-     19.12.2026: zwei Linien, gestrichelt und gezoomt, «ausgefranzelt»). */
+  /* Eine durchgehende Linie, kein Strich und kein Schein darum. */
   border: 2px solid var(--gr-hell); background: var(--gr-grund3);
 }
 /* Erscheint die ferne Ablage, bleibt die kleine unter dem Schleier (seit
-   3.0.0-test.26, Meldung 15.12.2026): sie stand sonst ueber der Kopfzeile,
+   3.0.0): sie stand sonst ueber der Kopfzeile,
    und es waren zwei Ablagen zu sehen. */
 body.zieht.zieht-fern .ablage { z-index: auto; }
 
@@ -956,7 +951,7 @@ body.zieht.zieht-fern .ablage { z-index: auto; }
  * Fenster hinaus. Der Rumpf darf beliebig schrumpfen; was drin ist, rollt.
  */
 .rumpf {
-  flex: 1 1 0; min-height: 0; padding: var(--abstand-1) var(--abstand-4); display: flex;
+  flex: 1 1 0; min-height: 0; display: flex;
   position: relative; overflow: hidden;
 }
 .rumpf textarea#orig {
@@ -1018,7 +1013,7 @@ body.zieht.zieht-fern .ablage { z-index: auto; }
   background: var(--color-neutral-100); color: var(--color-neutral-700);
   padding: var(--abstand-1) var(--abstand-2); min-height: 1.5625rem;
   font-family: var(--ui-schrift); font-size: 0.7188rem; cursor: pointer;
-  border-radius: var(--radius-md); line-height: 1.5;
+  line-height: 1.5;
 }
 /* Der Knopf fuer das maskierte Dokument (Word, PDF, Bild, Bueroformate)
  * erscheint nur nach einer abgelegten Datei. Seit 12.12.2026 eine
@@ -1026,7 +1021,7 @@ body.zieht.zieht-fern .ablage { z-index: auto; }
  * Rand gehoert den Ergebnissen. Sein Wort behaelt er am laengsten
  * (`data-rang="1"`).
  */
-/* Seit 3.0.0-test.19 ein SPLITKNOPF (Rueckmeldung 13.12.2026): links die
+/* Seit 3.0.0 ein SPLITKNOPF: links die
  * Datei, wie zuletzt gewaehlt, rechts der Pfeil mit «mit Tags» und
  * «geschwaerzt». Er ersetzt das Haekchen «Tags». Gebaut wie der Sendeknopf
  * in 03: ein Knopf aus zwei Teilen, die Naht gerade, der Pfeil quadratisch.
@@ -1039,7 +1034,7 @@ body.zieht.zieht-fern .ablage { z-index: auto; }
   border-top-right-radius: 0; border-bottom-right-radius: 0;
 }
 .dokgruppe button.tat.dokument.pfeil {
-  padding: 0; aspect-ratio: 1; border-left-color: transparent;
+  padding: 0; aspect-ratio: 1;
   border-top-left-radius: 0; border-bottom-left-radius: 0;
 }
 .dokumentmenu button {
@@ -1050,7 +1045,6 @@ body.zieht.zieht-fern .ablage { z-index: auto; }
    die Form teilt es mit dem Dienstmenue (dort aufgezaehlt). */
 .dokumentmenu button:hover { background: var(--color-neutral-100); }
 .dokumentmenu button.aktiv { background: var(--color-neutral-200); }
-.imfeld[hidden] { display: none; }
 .imfeld:hover:not(:disabled) { background: var(--color-neutral-200); }
 .imfeld:disabled { opacity: .4; cursor: default; }
 .imfeld svg { flex: none; transition: color .12s ease; }
@@ -1092,7 +1086,7 @@ body.zieht.zieht-fern .ablage { z-index: auto; }
  * Kein Widerspruch zu Punkt 58: Bereich 02 steht in einer gewoehnlichen
  * `.spalte`, und Gruen heisst dort «bleibt auf dem Geraet».
  */
-/* Seit 3.0.0-test.20 (Rueckmeldung 13.12.2026) grau wie Herunterladen und
+/* Seit 3.0.0 grau wie Herunterladen und
  * Kopieren: das Hellgruen der Nebenhandlung gehoert dem Splitknopf fuer die
  * Datei. Gedrueckt bleibt Bearbeiten voll gruen (unten). */
 /* Der Splitknopf fuer die Datei ist die Nebenhandlung in 02: hellgruen,
@@ -1105,8 +1099,7 @@ body.zieht.zieht-fern .ablage { z-index: auto; }
 .dokgruppe button.tat.dokument:not(.pfeil):hover:not(:disabled) {
   background: var(--haupt-tief); border-color: var(--haupt-tief);
 }
-/* ZWEI KNOEPFE STATT SPLITKNOPF, wo Platz ist (seit 3.0.0-test.54, Meldung
- * 19.12.2026): «Word mit Tags» und «Word geschwaerzt» nebeneinander, beide
+/* ZWEI KNOEPFE STATT SPLITKNOPF, wo Platz ist: «Word mit Tags» und «Word geschwaerzt» nebeneinander, beide
  * gruen. Unter 48em (etwa 770 px) bleibt der Splitknopf. */
 .dokpaar { display: none; }
 .dokpaar button.tat.dokwahl {
@@ -1122,15 +1115,14 @@ body.zieht.zieht-fern .ablage { z-index: auto; }
   .dokgruppe > button.tat.dokument, .dokgruppe > .dokumentmenu { display: none; }
 }
 /* «Neu» oben links und unter 01 dunkelgruen wie «Neu beginnen» unten und
- * «Maskieren» (Meldung 18.12.2026). */
+ * «Maskieren». */
 button.tat.neben:is(#knopf-neu, #knopf-neu-oben) {
   background: var(--haupt-flaeche); border-color: var(--haupt-flaeche); color: var(--auf-farbe);
 }
 button.tat.neben:is(#knopf-neu, #knopf-neu-oben):hover:not(:disabled) {
   background: var(--haupt-tief); border-color: var(--haupt-tief);
 }
-/* Das Quadrat rechts weiss, wie beim Sendeknopf in 03 (Rueckmeldung
- * 13.12.2026): Kante in der Farbe des Hauptteils, die Naht durchsichtig,
+/* Das Quadrat rechts weiss, wie beim Sendeknopf in 03: Kante in der Farbe des Hauptteils, die Naht durchsichtig,
  * beim Ueberfahren bleibt die Flaeche, die Kante wird kraeftig. */
 .dokgruppe button.tat.dokument.pfeil {
   background: var(--papier); color: var(--haupt-flaeche);
@@ -1172,7 +1164,7 @@ button.tat.neben:is(#knopf-neu, #knopf-neu-oben):hover:not(:disabled) {
  */
 .fuss {
   container-type: inline-size; container-name: fuss;
-  flex: none; display: flex; align-items: center; gap: var(--abstand-3);
+  flex: none; display: flex; align-items: center;
   padding: var(--abstand-3) var(--abstand-4) var(--abstand-4);
 }
 .fuss button.tat:not(.haupt):not(.senden) { padding: 0 var(--abstand-4); }
@@ -1204,7 +1196,6 @@ button.tat.neben:is(#knopf-neu, #knopf-neu-oben):hover:not(:disabled) {
    */
   .fuss button.tat.senden svg { margin-right: 0 !important; }
 }
-.fuss .weit { margin-left: auto; }
 /* NEU und Beispiel linksbuendig, MASKIEREN rechts. */
 .fuss { justify-content: flex-start; flex-wrap: wrap; gap: var(--abstand-2); }
 .fuss .weit { margin-left: auto; }
@@ -1219,18 +1210,16 @@ button.tat.neben:is(#knopf-neu, #knopf-neu-oben):hover:not(:disabled) {
  * FENSTER.
  */
 @media (max-width: 39.99em) {
-  /* Einspaltig je eine Zeile unter 02 (Rueckmeldung 13.12.2026, test.20
-     «uebereinander und dafuer klar»): oben die Feldknoepfe, darunter der
+  /* Einspaltig je eine Zeile unter 02: oben die Feldknoepfe, darunter der
      Splitknopf mit ganzem Text («Word mit Tags»), zuunterst «Übernahme in
      Prompt», beide ueber die ganze Breite. Nebeneinander passten die beiden
      auf 375 px nicht, und der Splitknopf verlor sein Wort. `--zeilen` sagt
      `fussEinpassen()`, wie viele Zeilen gewollt sind. */
-  /* Seit 3.0.0-test.26 (Meldung 15.12.2026: «drei Buttonszeilen sehen
-     nicht gut aus»): ZWEI Zeilen. Oben die drei Feldknoepfe, kleiner, sie
+  /* Seit 3.0.0: ZWEI Zeilen. Oben die drei Feldknoepfe, kleiner, sie
      sind Nebensache; unten Splitknopf und «In Prompt» nebeneinander, je
      halb, mit kurzen Texten (`.kurztext`). Der ganze Text steht im Tooltip. */
   .fuss-02 .feldknoepfe { flex: 0 0 100%; }
-  /* Splitknopf und «In Prompt» je genau halb (Meldung 16.12.2026). */
+  /* Splitknopf und «In Prompt» je genau halb. */
   /* Gleiche Basis ueber dem Innenabstand: bei `flex-basis: 0` zaehlte das
      Polster von «In Prompt» mit, und er war 26 px breiter. */
   .weiterleiste .dokgruppe { min-width: 0; flex: 0 1 auto; }
@@ -1264,7 +1253,7 @@ button.tat.neben {
   text-transform: none; letter-spacing: 0; font-size: 0.8125rem;
   font-family: var(--ui-schrift); color: var(--color-neutral-700);
 }
-/* Seit 2.1 wieder dunkelgruen (Feedback 20.10.2026); 2.0 hatte sie nach
+/* Seit 2.1 wieder dunkelgruen; 2.0 hatte sie nach
    dem Entwurf fast schwarz. Weisse Schrift in beiden Modi. */
 button.tat.haupt {
   position: relative; background: var(--haupt-flaeche); color: var(--auf-farbe);
@@ -1324,6 +1313,12 @@ button.tat > svg:first-child:not([class*="rand-"]) + span {
   margin: 0; padding: 2px var(--abstand-4); font-size: 0.7188rem;
   color: var(--color-neutral-700);
 }
+.hinweis.rueckgaengig {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--abstand-2);
+}
+/* Dieselbe Zeile im Vokabular: nur, wenn es Bereich 02 verdeckt. */
+#hinweise-vok { display: none; }
+#bvok.gross #hinweise-vok { display: block; }
 .fehler-text { color: var(--bx-schrift); font-weight: 600; padding: var(--abstand-2) var(--abstand-5); }
 /* Beide Behaelter stehen in Bereich 01, unter der Ablageflaeche. Leer
  * duerfen sie keinen Platz kosten — sie sind die meiste Zeit leer, und
@@ -1340,14 +1335,11 @@ button.tat > svg:first-child:not([class*="rand-"]) + span {
  * was auf diesem Geraet geschah. Im Dunkeln traegt `--gr-schrift` ein
  * helleres Gruen.
  */
-#hinweise:not(:empty) {
-  border-top: 1px solid var(--color-neutral-300); padding: var(--abstand-2) 0;
-}
 #hinweise .hinweiszeile { color: var(--gr-schrift); line-height: 1.5; }
 /* In der Spalte ist der Rand der Ablageflaeche das Mass, nicht der des
    Fensters. */
 /* Abstaende wie zwischen Ablage und «Beispiel» (0.5rem): darueber, zwischen den
-   Meldungen und bis zum Text (Feedback 18.12.2026). Die Ablagezeile bringt
+   Meldungen und bis zum Text. Die Ablagezeile bringt
    0.25rem unten selbst mit. */
 #warnbereich, #fehler { flex: none; margin: var(--abstand-1) var(--abstand-4) var(--abstand-2); }
 #warnbereich .warnung {
@@ -1355,7 +1347,7 @@ button.tat > svg:first-child:not([class*="rand-"]) + span {
   border: 1px solid color-mix(in srgb, oklch(0.6 0.2 27) 40%, transparent);
   background: color-mix(in srgb, oklch(0.6 0.2 27) 10%, transparent);
 }
-/* Meldungen als Banner (seit 3.0.0-test.33, Meldung vom 17.12.2026):
+/* Meldungen als Banner:
  * Zeichen, Satz, X. Hell hinterlegt in drei Stufen; die Toenung kommt aus
  * `color-mix` mit Transparenz und traegt so auch im Dunkeln. Die Schrift
  * bleibt neutral, nur Zeichen und Kante tragen die Farbe. */
@@ -1380,8 +1372,7 @@ button.tat > svg:first-child:not([class*="rand-"]) + span {
   color: var(--color-text);
 }
 .banner-text { flex: 1; min-width: 0; margin: 0; text-wrap: pretty; }
-/* Mehrere Lesehinweise in einem Banner, die einzelnen hinter «Details»
-   (seit 3.1.0, Meldung 21.12.2026). */
+/* Mehrere Lesehinweise in einem Banner, die einzelnen hinter «Details». */
 .banner-rumpf { flex: 1; min-width: 0; }
 .banner-rumpf > .banner-text { flex: none; }
 .banner-details { margin-top: var(--abstand-1); }
@@ -1460,7 +1451,6 @@ body {
  * ====================================================================
  */
 
-.ablage { border-radius: var(--radius-md); }
 .rumpf textarea#orig, #maskiert, .leer { border-radius: var(--radius-md); }
 .imfeld { border-radius: var(--radius-md); }
 
@@ -1542,7 +1532,6 @@ table.vokabular td {
   padding: var(--abstand-1) var(--abstand-2) var(--abstand-1) 0; vertical-align: middle;
   border-bottom: 1px solid var(--color-neutral-300);
 }
-table.vokabular td:first-child { width: 32%; }
 table.vokabular td:nth-child(3) { width: 1%; }
 table.vokabular td:last-child { padding-right: 0; width: 1%; text-align: center; }
 table.vokabular th.vok-weg-kopf { padding-right: 0; text-align: center; }
@@ -1558,7 +1547,7 @@ table.vokabular input {
 table.vokabular input:focus { outline: none; border-color: var(--gr-matt); }
 .vokabular-leer {
   border: 1px dashed var(--color-neutral-400); border-radius: var(--radius-md);
-  padding: var(--abstand-4); color: var(--color-neutral-600); font-size: 0.7812rem;
+  padding: var(--abstand-4); color: var(--color-neutral-700); font-size: 0.7812rem;
   margin: 0;
 }
 .warnhinweis { color: var(--bx-schrift); font-weight: 600; }
@@ -1594,7 +1583,6 @@ table.vokabular input:focus { outline: none; border-color: var(--gr-matt); }
  */
 .drei-rumpf .teil {
   flex: 3 1 auto; min-height: auto; display: flex; flex-direction: column;
-  gap: var(--abstand-15);
 }
 /* Der Prompt hat Vorrang — die Sicht auf den zusammengestellten Text darf
    kleiner ausfallen. */
@@ -1659,8 +1647,8 @@ table.vokabular input:focus { outline: none; border-color: var(--gr-matt); }
 }
 .feldbox textarea:focus { border-color: var(--bx-matt3); }
 #hinaus {
-  flex: 1; overflow: auto; border: 1px solid var(--color-neutral-400);
-  border-radius: var(--radius-md); background: var(--color-neutral-100);
+  flex: 1; overflow: auto;
+
   color: var(--color-neutral-800); padding: var(--abstand-3) var(--abstand-3) var(--abstand-9);
   font-family: var(--textschrift); font-size: var(--textgroesse);
   line-height: 1.7; white-space: pre-wrap; word-break: break-word;
@@ -1670,7 +1658,6 @@ table.vokabular input:focus { outline: none; border-color: var(--gr-matt); }
  * soll. Die Leckrate ist nicht null.
  */
 #hinaus .trenner { display: block; margin: var(--abstand-2) 0; color: var(--bx-matt2); }
-#hinaus .anhang { color: var(--bx-dunkel2); }
 #hinaus.istleer {
   border-style: dashed; background: transparent;
   color: var(--color-neutral-600);
@@ -1681,36 +1668,6 @@ table.vokabular input:focus { outline: none; border-color: var(--gr-matt); }
  * Wird die Spalte schmal, bricht `.fuss` um und der Hinweis steht ueber dem
  * Knopf — er verschwindet nie, das ist der Punkt.
  */
-/* Direkt vor dem Knopf, nicht am anderen Ende der Zeile: ein Warnhinweis
- * gehoert dorthin, wo die Hand hingeht. Und nicht kleiner als die uebrigen
- * Beschriftungen der Spalte — es ist der Satz, der sagt, dass hier etwas
- * hinausgeht.
- */
-.onlinewarnung {
-  display: flex; align-items: center; gap: var(--abstand-15);
-  /* ⚠️ `align-self: center` zusaetzlich zum `align-items` des Fusses:
-     bricht die Zeile um, wird der Hinweis zu einer eigenen Flex-Zeile,
-     und dann richtet ihn `align-items` nicht mehr am Knopf aus. */
-  align-self: center;
-  /* `margin: 0`: der Hinweis ist ein `<p>`, und beim mittigen Ausrichten
-   * zaehlte sein Aussenabstand mit — der Text saesse 5 px zu hoch.
-   */
-  margin: 0;
-  color: var(--bx-schrift); font-size: 0.8125rem; line-height: 1.25; max-width: 22rem;
-}
-/* Die Groesse steht im Blatt und in `rem`, nicht als SVG-Attribut
- * (`width="13"`) im HTML. Ein SVG-Attribut ist weder CSS noch `style` und
- * waechst mit dem Schriftregler nicht mit — gerade dieses Zeichen soll man
- * aber sehen und entziffern koennen.
- */
-/* Seit 2.0 steht hier der kurze Satz «Verlaesst dein Geraet» statt eines
- * Zeichens — er bleibt IMMER sichtbar; der lange Satz mit dem Dienst steht
- * als Tooltip. Erst ganz eng (Handy) darf er umbrechen, nie verschwinden. */
-.onlinewarnung { color: var(--bx-schrift); font-weight: 500; font-size: 0.8125rem; }
-#onlinewarnung-text { white-space: nowrap; }
-@container fuss (max-width: 22rem) {
-  #onlinewarnung-text { white-space: normal; }
-}
 /* Das Burgermenue in der Kopfzeile — dasselbe Aussehen wie das
    Dienstmenue, nur oben statt unten verankert. */
 .burgerwahl { position: relative; display: inline-flex; }
@@ -1723,7 +1680,7 @@ table.vokabular input:focus { outline: none; border-color: var(--gr-matt); }
 }
 .burgermenu[hidden] { display: none; }
 .burgermenu a, .burgermenu button {
-  display: flex; align-items: center; justify-content: space-between;
+  display: flex; align-items: center;
   gap: var(--abstand-3); text-align: left; border: none; background: var(--papier);
   padding: var(--abstand-2) var(--abstand-3); font-family: var(--ui-schrift);
   font-size: 0.7812rem; color: var(--color-text); text-decoration: none;
@@ -1752,6 +1709,16 @@ table.vokabular input:focus { outline: none; border-color: var(--gr-matt); }
 }
 
 .sendegruppe { position: relative; display: flex; align-items: stretch; }
+/* Was lesbar hinausgeht, ueber dem Sendeknopf (seit 3.1.0). Der zweite Satz
+   («Verlaesst Ihr Geraet») steht sonst im Tooltip; mit dem Finger gibt es
+   keinen, dort steht er sichtbar. */
+.senden-hinweis {
+  flex: 1 1 100%; margin: 0; text-align: right;
+  font-size: 0.75rem; line-height: 1.35; color: var(--color-neutral-700);
+  overflow-wrap: anywhere;
+}
+.senden-hinweis[hidden] { display: none; }
+@media (hover: hover) { .senden-hinweis.nur-finger { display: none; } }
 button.tat.senden {
   background: var(--bx-flaeche); color: var(--auf-hinaus); border: 1px solid var(--bx-flaeche);
   padding: 0 var(--abstand-4);
@@ -1823,14 +1790,14 @@ button.tat.senden.pfeil:disabled {
   cursor: pointer; white-space: nowrap;
 }
 /* In der roten Spalte roetlich, nicht grau: das warme Grau kippte neben
- * den Rottoenen ins Gruene (Feedback 21.10.2026). */
+ * den Rottoenen ins Gruene. */
 .dienstmenu button:hover { background: var(--bx-grund5); }
 .dienstmenu button.aktiv { background: var(--bx-grund); }
 
 /* --- Uebernahme --------------------------------------------------- */
 /* Seit 2.1 steht der Knopf allein im Fuss: der Schalter «Weg zurueck» ist
- * weg (Feedback 20.10.2026). */
-.fuss-02 { align-items: center; gap: var(--abstand-2); justify-content: flex-end; }
+ * weg. */
+.fuss-02 { align-items: center; gap: var(--abstand-2); }
 #maskiert[hidden] { display: none; }
 /* Ein `textarea` bricht selbst um. `resize: none` — die Groesse kommt aus
  * dem Raster, und ein Ziehgriff in der Ecke saehe in dieser Oberflaeche nach
@@ -1859,17 +1826,10 @@ button.tat.senden.pfeil:disabled {
  * Tab-Weg folgt weiter `ARBEITSWEG`. */
 .fuss-04 { justify-content: flex-start; }
 .fuss-04 .weit { margin-left: auto; }
-/* Seit 2.1 rot wie der Sendeknopf (Feedback 21.10.2026: «sieht besser
-   aus»). Vorher gruen, als einziger Knopf der roten Spalte, der nach innen
-   zeigt; der Entscheid ist umgekehrt. */
+/* Gruen: der Knopf holt die echten Werte zurueck und schickt nichts hinaus,
+ * er gehoert zu 05, nicht zu Rot. */
 button.tat.einpflegen {
-  background: var(--bx-flaeche); color: var(--auf-farbe); border: 1px solid var(--bx-dunkel);
-}
-button.tat.einpflegen:hover:not(:disabled) { background: var(--bx-tief); border-color: var(--bx-tief); }
-/* Gruen seit 3.0.0-test.57 (Meldung 19.12.2026): der Knopf holt die echten
- * Werte zurueck und schickt nichts hinaus, er gehoert zu 05, nicht zu Rot. */
-button.tat.einpflegen {
-  background: var(--haupt-flaeche); border-color: var(--haupt-flaeche); color: var(--auf-farbe);
+  background: var(--haupt-flaeche); color: var(--auf-farbe); border: 1px solid var(--haupt-flaeche);
 }
 button.tat.einpflegen:hover:not(:disabled) { background: var(--haupt-tief); border-color: var(--haupt-tief); }
 
@@ -1906,7 +1866,7 @@ button.tat.einpflegen:hover:not(:disabled) { background: var(--haupt-tief); bord
 }
 .offen-zu:hover { background: color-mix(in srgb, var(--bx-flaeche) 14%, transparent); }
 .offen-zu svg { width: 0.75rem; height: 0.75rem; }
-/* Seit 2.1 im Kopf von 05, neben dem Titel (Feedback 20.10.2026): die
+/* Seit 2.1 im Kopf von 05, neben dem Titel: die
  * gute Nachricht braucht keine eigene Zeile ueber dem Text. */
 .gutzeile {
   min-width: 0; font-size: 0.75rem; color: var(--gr-schrift);
@@ -1925,15 +1885,14 @@ button.tat.einpflegen:hover:not(:disabled) { background: var(--haupt-tief); bord
   background: color-mix(in srgb, var(--schatten-grund) 45%, transparent); overflow: auto;
 }
 .einst-hintergrund[hidden] { display: none; }
-/* Glas hinter jedem Dialog (seit 3.0.0-test.33, Meldung vom 16.12.2026): die
+/* Glas hinter jedem Dialog: die
  * App dahinter wird unscharf und tritt zurueck, der Dialog steht davor.
  * Auch hinter dem Warten und der vergroesserten Karte. */
 .einst-hintergrund, .warten, .kachel-grund.an {
   -webkit-backdrop-filter: blur(0.375rem) saturate(1.1);
   backdrop-filter: blur(0.375rem) saturate(1.1);
 }
-/* DER EIGENE ROLLBALKEN DER SEITE (seit 3.0.0-test.20, Rueckmeldung
- * 13.12.2026). Nur gestapelt; das Skript setzt `html[data-schiene]`. Der
+/* DER EIGENE ROLLBALKEN DER SEITE. Nur gestapelt; das Skript setzt `html[data-schiene]`. Der
  * Balken des Browsers fuer die Seite wird dann ausgeblendet, die Seite rollt
  * weiter mit Rad, Tastatur und Finger. Die Schiene liegt im rechten Rand
  * (2.25rem), unter Kopfzeile und Schrittleiste; die ganze Breite ist
@@ -1943,8 +1902,7 @@ button.tat.einpflegen:hover:not(:disabled) { background: var(--haupt-tief); bord
 html[data-schiene] { scrollbar-width: none; }
 html[data-schiene]::-webkit-scrollbar { display: none; }
 .rollschiene[hidden] { display: none; }
-/* Unten endet die Schiene ueber der Fusszeile (seit 3.0.0-test.26, Meldung
- * 15.12.2026: am Seitenende lag sie ueber der Fassungsnummer). Fest um die
+/* Unten endet die Schiene ueber der Fusszeile. Fest um die
  * Hoehe der Fusszeile, nicht erst, wenn sie ins Bild rollt: eine Schiene,
  * die beim Rollen kuerzer wird, liesse den Griff springen. */
 .rollschiene {
@@ -1953,7 +1911,7 @@ html[data-schiene]::-webkit-scrollbar { display: none; }
   top: calc(var(--kopfhoehe, 3.5rem) + var(--schritthoehe, 3rem) + 0.75rem);
   touch-action: none; cursor: pointer;
 }
-/* Breiter und an den rechten Rand geschoben (Meldung 18.12.2026): mit dem
+/* Breiter und an den rechten Rand geschoben: mit dem
    Finger lag sie zu nah am Balken der Karte. Mitte 1rem vom Rand, zur Karte
    bleiben 2rem. */
 .rollbahn {
@@ -1993,7 +1951,7 @@ html[data-schiene] .bereich:hover *::-webkit-scrollbar-thumb {
   background: var(--color-neutral-400); background-clip: padding-box;
 }
 
-/* DER LADEDIALOG (seit 3.0.0-test.19, Rueckmeldung 13.12.2026): jede
+/* DER LADEDIALOG: jede
  * Wartezeit in einem kleinen Kasten, in der Hoehe mittig. Gestapelt ueber
  * dem ganzen Fenster, dreispaltig (`.im-feld`) nur ueber der Kachel, die
  * arbeitet. Ueber jedem anderen Dialog.
@@ -2031,15 +1989,14 @@ html[data-schiene] .bereich:hover *::-webkit-scrollbar-thumb {
 }
 .einst.warten-kasten .lauf { padding: 0; }
 /* Meldet der Dialog einen Fehler, kommt er sofort und in der Farbe der
-   Fehlerzeile (seit 3.0.0-test.24). */
+   Fehlerzeile. */
 .warten.meldet { transition-delay: 0s; }
 .warten.meldet .einst.warten-kasten p {
   color: var(--bx-schrift); font-family: inherit; letter-spacing: 0; font-weight: 600;
 }
 .einst.warten-kasten .warten-ab { align-self: flex-end; }
 /* Nach dem Herunterladen (die Datei ist da): normaler Text statt Orange,
-   die Stellen darunter zum Aufklappen, mit Namen statt Pfaden (Meldung
-   21.12.2026, seit 3.1.0). */
+   die Stellen darunter zum Aufklappen, mit Namen statt Pfaden. */
 .warten.meldet.nachweis .einst.warten-kasten > p {
   color: var(--color-text); font-weight: 400; line-height: 1.5;
 }
@@ -2070,7 +2027,7 @@ html[data-schiene] .bereich:hover *::-webkit-scrollbar-thumb {
 .frage-knoepfe {
   display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--abstand-2);
 }
-/* Schmal NEBENEINANDER, je die Haelfte (Feedback 21.10.2026):
+/* Schmal NEBENEINANDER, je die Haelfte:
  * uebereinander vertippt man sich leichter. Abbrechen links, Weiter rechts.
  * Wird es sehr eng, verliert Abbrechen sein Wort; Weiter behaelt es. */
 @media (max-width: 30em) {
@@ -2156,8 +2113,8 @@ html[data-schiene] .bereich:hover *::-webkit-scrollbar-thumb {
  * Stelle wieder, an der er war.
  */
 #maskiert-feld {
-  flex: 1; resize: none; border: 1px solid var(--color-neutral-300);
-  border-radius: var(--radius-md); background: var(--papier);
+  flex: 1; resize: none;
+
   padding: var(--abstand-3) var(--abstand-3) var(--abstand-9);
   font-family: var(--textschrift); font-size: var(--textgroesse);
   /* 2.0 wie `#maskiert` und NICHT 1.7 wie das fruehere Antwortfeld in 02: der Kasten braucht
@@ -2236,7 +2193,7 @@ html[data-schiene] .bereich:hover *::-webkit-scrollbar-thumb {
   .seite-kopf { flex-direction: column; align-items: flex-start; gap: var(--abstand-3); }
   .seite-kopf img { height: 3rem; }
 }
-/* Titel etwas groesser und mit mehr Luft davor (Feedback 18.12.2026): im
+/* Titel etwas groesser und mit mehr Luft davor: im
  * langen Fliesstext der Hilfe musste man sie suchen. */
 .seite-h {
   margin: var(--abstand-9) 0 var(--abstand-2); font-family: var(--ui-heading);
@@ -2246,8 +2203,7 @@ html[data-schiene] .bereich:hover *::-webkit-scrollbar-thumb {
 .seite-h:first-child { margin-top: var(--abstand-2); }
 .seite-p { margin: 0 0 var(--abstand-3); line-height: 1.6; }
 
-/* Die Hilfe seit 3.0.0 (Feedback 18.12.2026, «schoener und
- * uebersichtlicher»): nummerierte Abschnitte mit feiner Linie darueber,
+/* Die Hilfe seit 3.0.0: nummerierte Abschnitte mit feiner Linie darueber,
  * das Inhaltsverzeichnis als Kacheln, Tabellen im Rahmen, zwei Karten mit
  * Muster, ein Merkkasten und Platzhalter als Marke. Nur die Hilfe hat ein
  * Inhaltsverzeichnis; das Impressum bleibt, wie es war. */
@@ -2333,6 +2289,10 @@ html[data-schiene] .bereich:hover *::-webkit-scrollbar-thumb {
 }
 .seite-muster.leer { min-height: 1.4em; }
 .seite-karte-text { margin: 0; line-height: 1.55; font-size: 0.9375rem; }
+/* Die bewegte Systemskizze. Schmal bleibt sie lesbar und rollt seitwaerts. */
+.seite-skizze { margin: var(--abstand-1) 0 var(--abstand-4); }
+.seite-skizze-bild { overflow-x: auto; margin-bottom: var(--abstand-2); border-radius: var(--radius-md); }
+.seite-skizze-bild img { width: 100%; min-width: 40rem; height: auto; aspect-ratio: 1064 / 632; }
 /* Der eine Satz, den niemand ueberlesen soll: gelb wie ein Warnbanner. */
 .seite-merke {
   margin: 0 0 var(--abstand-4); padding: var(--abstand-3) var(--abstand-4); line-height: 1.55;
@@ -2587,7 +2547,6 @@ html[data-schiene] .bereich:hover *::-webkit-scrollbar-thumb {
 }
 .tagwolke button[aria-pressed="true"] i { background: var(--gr-flaeche); }
 /* ⚠️ Besonders schuetzenswert: sichtbar anders, damit ein Fehlgriff auffaellt. */
-.tagwolke button.bspd { border-style: dashed; }
 .tagwolke button.bspd[aria-pressed="true"] {
   border-color: var(--bx-kante-stark); background: var(--bx-grund5); color: var(--bx-schrift);
 }
@@ -2599,7 +2558,7 @@ html[data-schiene] .bereich:hover *::-webkit-scrollbar-thumb {
  * Kontextmenue
  * ====================================================================
  */
-/* Breiter und kuerzer seit 2.1 (Feedback 20.10.2026): die Bezeichnungen
+/* Breiter und kuerzer seit 2.1: die Bezeichnungen
  * stehen ohne Auslassungspunkte, und das Menue deckt weniger vom Text zu.
  * Auf dem Handy nie breiter als das Fenster.
  */
@@ -2622,7 +2581,7 @@ html[data-schiene] .bereich:hover *::-webkit-scrollbar-thumb {
   word-break: break-word; color: var(--color-text);
 }
 .kontext .kopf .unter {
-  margin-top: var(--abstand-1); font-size: 0.6875rem; color: var(--color-neutral-600);
+  margin-top: var(--abstand-1); font-size: 0.6875rem;
 }
 /* Kein `width: 100%`: in einer rollenden Flexspalte ist 100 % die Breite
  * OHNE Rollbalken, und die Zeile ragte darueber hinaus. `align-self:
@@ -2643,7 +2602,7 @@ html[data-schiene] .bereich:hover *::-webkit-scrollbar-thumb {
 /* Seit 2.1 rollt im Tagmenue nur `.tagrollen`: Kopf, «Maske entfernen» und
  * Suche stehen fest. Der Streifen ist reserviert, damit beim Aufklappen
  * nichts springt, und 0.1875rem (3 px) Innenabstand halten den Inhalt vom Rollbalken
- * fern (Feedback 20.10.2026).
+ * fern.
  */
 .kontext.tagmenu { display: flex; flex-direction: column; overflow: hidden; }
 .kontext.tagmenu[hidden] { display: none; }
@@ -2666,8 +2625,7 @@ html[data-schiene] .bereich:hover *::-webkit-scrollbar-thumb {
   font-family: var(--ui-schrift);
 }
 /* Hover in einer eigenen Markenfarbe (`--bx-hover`), nicht
- * grau: grau ist der Gruppenkopf, und beides gleich nahm die Orientierung
- * (Rueckmeldung 8.12.2026, R1). Der Gruppenkopf behaelt sein Grau. */
+ * grau: grau ist der Gruppenkopf, und beides gleich nahm die Orientierung. Der Gruppenkopf behaelt sein Grau. */
 .kontext button:hover:not(:disabled) { background: var(--bx-hover); }
 .kontext .gruppenkopf:hover:not(:disabled) { background: var(--color-neutral-200); }
 .kontext button:disabled { opacity: .4; cursor: not-allowed; }
@@ -2728,8 +2686,7 @@ html[data-schiene] .bereich:hover *::-webkit-scrollbar-thumb {
  * die Knoepfe dort, wo er hinsieht.
  */
 .vokabular-fuss {
-  flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--abstand-2);
-  padding: var(--abstand-2) var(--abstand-4) var(--abstand-3);
+  flex: none; display: flex; align-items: center; gap: var(--abstand-2);
 }
 .ghostknopf {
   height: 2.1875rem; box-sizing: border-box; display: inline-flex;
@@ -2778,7 +2735,7 @@ html[data-schiene] .bereich:hover *::-webkit-scrollbar-thumb {
 
 /* Vorlagen fuer den Prompt */
 .vorlagenzeile {
-  position: relative; display: flex; flex-wrap: wrap; align-items: center;
+  position: relative; display: flex; align-items: center;
   gap: var(--abstand-2); margin-left: auto;
 }
 
@@ -2792,7 +2749,7 @@ html[data-schiene] .bereich:hover *::-webkit-scrollbar-thumb {
  * demselben gezeichneten Pfeil. Der ganze Knopf oeffnet das Menue — das
  * Segment zeigt nur, dass es eines gibt. */
 #knopf-vorlagen {
-  min-width: 11.25rem; justify-content: space-between; padding-right: 0;
+  justify-content: space-between; padding-right: 0;
 }
 #knopf-vorlagen .pfeil {
   align-self: stretch; aspect-ratio: 1; display: flex; align-items: center;
@@ -2878,7 +2835,7 @@ h4.tagsgruppe:first-child { margin-top: var(--abstand-1); }
 /* Kontextmenue: Gruppenkopf zum Aufklappen. Seit 2.1 jede Gruppe fuer sich,
    offene bleiben offen; die Liste rollt in `.tagrollen`. */
 /* Seit 2.1 wie die Titel der Kacheln und Einstellungen: Titelschrift,
- * normale Gross- und Kleinschreibung, keine Sperrung (Feedback 20.10.2026).
+ * normale Gross- und Kleinschreibung, keine Sperrung.
  */
 .kontext .gruppenkopf {
   box-sizing: border-box; width: 100%; display: flex; align-items: center;
@@ -2915,7 +2872,7 @@ h4.tagsgruppe:first-child { margin-top: var(--abstand-1); }
   border-radius: var(--radius-md);
 }
 /* Die Probe steht seit 2.1 unter einem eigenen Etikett «Vorschau», wie
- * Schriftart und Groesse daneben (Feedback 20.10.2026). Sie ist so hoch wie
+ * Schriftart und Groesse daneben. Sie ist so hoch wie
  * ein Auswahlfeld, damit die drei unten buendig stehen. Genauer als
  * `.feld > span`, das sonst die Etikettengroesse vererbte.
  */
@@ -3007,8 +2964,7 @@ button.tat.breit { width: 100%; justify-content: center; gap: var(--abstand-3); 
  */
 @media (max-width: 81.24em), (max-height: 44em) {
   /* Spruch und «100% lokal» fallen seit 23.10.2026 nicht mehr hier, sondern
-     nach PLATZ in `kopfEinpassen()` (Feedback 23.10.2026: bei breitem,
-     aber gestapeltem Fenster waren sie weg, obwohl Platz war). */
+     nach PLATZ in `kopfEinpassen()`. */
   .kopfzeile { gap: var(--abstand-3); padding: var(--abstand-3) var(--abstand-3) var(--abstand-2); }
 
   /* ⚠️ `height: auto` und NICHT `100dvh`: sonst schneidet der Koerper den
@@ -3049,21 +3005,21 @@ button.tat.breit { width: 100%; justify-content: center; gap: var(--abstand-3); 
      Kaesten ist kein Rahmen, sondern der Spalt auf grauem Grund. Dreispaltig
      genuegt 1px und stoert nicht; untereinander, zwischen Kaesten von zwei
      Dritteln Schirmhoehe, war sie kaum zu sehen. `test_oberflaeche` Punkt 86. */
-  /* Seit 3.0.0-test.33 dreimal so viel (Meldung vom 17.12.2026): nach dem
+  /* Seit 3.0.0 dreimal so viel: nach dem
      Fuss einer Karte soll klar sein, dass die naechste beginnt. Die Reiter
      ueber 02 nehmen den Abstand mit `--karten-abstand` zurueck. */
-  /* Oben 0.25rem (seit 3.0.0-test.57, Meldung 19.12.2026): der Ring der
+  /* Oben 0.25rem: der Ring der
      Karte am Zug steht 1.5px ueber ihre Kante hinaus, und die Schrittleiste
      lag genau darauf. Der obere Rand wirkte duenner als die anderen. */
   main.raster { gap: var(--karten-abstand); padding: var(--abstand-1) var(--rand) var(--rand); }
-  /* Rechts der eigene Rollbalken (seit 3.0.0-test.20): sein Rand, damit er
+  /* Rechts der eigene Rollbalken: sein Rand, damit er
      nie ueber einer Kachel und ihrem Balken liegt. */
   html[data-schiene] main.raster { padding-right: var(--abstand-12); }
   main.raster > .spalte { display: contents; }
   .schritte { position: sticky; top: var(--kopfhoehe, 3.5rem); z-index: 4;
     padding: var(--abstand-4) var(--rand); }  /* doppelt, Meldung 18.12.2026 */
   /* Der Schatten «oben geht es weiter» unter der Schrittleiste, nicht unter
-     der Kopfzeile: der Inhalt verschwindet unter ihr (seit 3.0.0-test.57). */
+     der Kopfzeile: der Inhalt verschwindet unter ihr. */
   .kopfzeile.gerollt { box-shadow: none; }
   .schritte { transition: box-shadow .15s ease; }
   .schritte.gerollt {
@@ -3085,7 +3041,7 @@ button.tat.breit { width: 100%; justify-content: center; gap: var(--abstand-3); 
   #b04, #unter04 { order: 5; }
   #b05, #unter05 { order: 6; }
   /* Die Leiste mit dem Hauptknopf haengt an ihrer Karte (seit
-     3.0.0-test.54), wie «In Prompt uebernehmen» unter 02. */
+     3.0.0), wie «In Prompt uebernehmen» unter 02. */
   .unterleiste { margin-top: calc(var(--spalt) - var(--karten-abstand)); }
 
   /* Die eingeklappte dritte Spalte gibt es hier nicht mehr: 03 und 04
@@ -3105,7 +3061,7 @@ button.tat.breit { width: 100%; justify-content: center; gap: var(--abstand-3); 
   main.raster > .spalte > .bereich,
   main.raster > .spalte > .bereich.hinaus { min-height: 62dvh; }
 
-  /* VIER FUENFTEL UND EIN FUENFTEL (seit 2.5.1, Feedback 28.11.2026).
+  /* VIER FUENFTEL UND EIN FUENFTEL.
      Jede Kachel ist fest 4/5 des Platzes unter Kopfzeile und Schrittleiste
      hoch, leer wie gefuellt, bei jeder Fensterhoehe. Steht eine Kachel oben,
      ist von der naechsten das letzte Fuenftel zu sehen. Vorher galt eine
@@ -3114,7 +3070,7 @@ button.tat.breit { width: 100%; justify-content: center; gap: var(--abstand-3); 
      `--kachel-frei` ist, was unter Kopfzeile und Schrittleiste bleibt, beide
      gemessen (`kopfMessen()`), abzueglich des Abstands. Die 62dvh davor
      bleiben als Rueckfall fuer einen Browser ohne `calc` mit Variablen. */
-  /* `svh` und NICHT `dvh` (seit 3.0.0, Rueckmeldung 13.12.2026). `dvh`
+  /* `svh` und NICHT `dvh`. `dvh`
      folgt der Adressleiste: rollt sie weg, waechst jede Kachel um ihre
      Hoehe, und kommt sie zurueck, rechnet Firefox auf dem Handy weiter mit
      der grossen Hoehe. 02 stand dann fast bildschirmhoch da. `svh` ist die
@@ -3131,7 +3087,7 @@ button.tat.breit { width: 100%; justify-content: center; gap: var(--abstand-3); 
     height: calc(var(--kachel-frei) * 0.8);
     min-height: 0;
   }
-  /* HOECHSTENS HOCHFORMAT 3 ZU 5 (seit 2.7.0, Rueckmeldung 2.12.2026). Im
+  /* HOECHSTENS HOCHFORMAT 3 ZU 5. Im
      sehr schmalen, hohen Fenster wurden die Kacheln mit 4/5 der Hoehe zu
      langen Schlaeuchen. Die Kachel ist so breit wie das Fenster ohne den
      Rand von 1rem je Seite; hoeher als 5/3 davon wird sie nicht. Sonst gilt
@@ -3158,8 +3114,7 @@ button.tat.breit { width: 100%; justify-content: center; gap: var(--abstand-3); 
      `flex: 1` den Kopierknopf in Spaltenrichtung flach. */
   .fuss-05 { align-items: center; gap: var(--abstand-2); }
   button.tat.neu-unten { display: inline-flex; justify-content: center; }
-  /* Die Hauptaktion steht rechts und fuehrt nach unten; «Leeren» links
-     (Feedback 25.11.2026). Nur die Reihenfolge im Bild: der Tab-Weg folgt
+  /* Die Hauptaktion steht rechts und fuehrt nach unten; «Leeren» links. Nur die Reihenfolge im Bild: der Tab-Weg folgt
      weiter `ARBEITSWEG`. */
   .fuss-04 .feldknoepfe { order: -1; margin-left: 0; }
 
@@ -3170,9 +3125,9 @@ button.tat.breit { width: 100%; justify-content: center; gap: var(--abstand-3); 
      null — der Zuschlag kostet dort nichts. */
   /* «Neu» steht seit dem Feedback vom 18.10.2026 UNTER der Kachel 05, nicht
      mehr in ihrem Fuss: neu anfangen gehoert nicht zum finalen Text. */
-  /* Hoeher und mit mehr Luft darueber (Feedback 21.10.2026): ein Ziel fuer
+  /* Hoeher und mit mehr Luft darueber: ein Ziel fuer
      den Finger, nicht am Kasten darueber klebend. */
-  /* Seit 3.0.0-test.57 (Meldung 19.12.2026) links in der Knopfzeile unter
+  /* Seit 3.0.0 links in der Knopfzeile unter
      05, «Kopieren» rechts daneben: eine Zeile statt zwei. */
   #unter05 > #knopf-neu-unten { margin-right: auto; }
   #unter05 { margin-bottom: env(safe-area-inset-bottom); }
@@ -3189,7 +3144,7 @@ button.tat.breit { width: 100%; justify-content: center; gap: var(--abstand-3); 
   }
   /* Steht die Zeile «Vokabular eingepflegt» ueber 05, passt sie am Ende mit
      ins Bild: 05 wird um ihre Hoehe samt Abstand kuerzer (seit
-     3.0.0-test.58, Meldung 19.12.2026). Vorher rollte sie oben weg. */
+     3.0.0). Vorher rollte sie oben weg. */
   html[data-ansicht="ki"] main.raster:has(#einpflegen-zeile.an) > .spalte > #b05 {
     --unter-der-karte: calc(var(--spalt) + var(--knopf-hoehe) + var(--rand)
                             + var(--fusshoehe, 3.25rem) + var(--karten-abstand)
@@ -3198,7 +3153,7 @@ button.tat.breit { width: 100%; justify-content: center; gap: var(--abstand-3); 
 
   /* SEIT 2.5.1 ROLLT DER INHALT INNEN. Bis dahin wuchs der Kasten mit seinem
    * Inhalt, und untereinander rollte nur die Seite. Mit der festen Hoehe von
-   * 4/5 (Feedback 28.11.2026) rollt, was nicht passt, im Kasten, wie
+   * 4/5 rollt, was nicht passt, im Kasten, wie
    * nebeneinander.
    */
   /* `1 0 auto` — WACHSEN ja, schrumpfen nein. Mit `0 0 auto` bliebe der
@@ -3214,8 +3169,7 @@ button.tat.breit { width: 100%; justify-content: center; gap: var(--abstand-3); 
      Hoehe folgt dem Inhalt, und ueberstehen kann darum nichts.
      ⚠️ `clip` und NICHT `visible`: mit `visible` schnitt der Kasten seine
      Kinder nicht mehr an der Rundung ab, und der eckige Grund der Fusszeile
-     stand unten ueber beide Ecken hinaus (Feedback 18.10.2026, bei 03 und
-     05 gesehen). `clip` schneidet an der Rundung, ohne einen Rollbereich
+     stand unten ueber beide Ecken hinaus. `clip` schneidet an der Rundung, ohne einen Rollbereich
      zu machen. Das Dienstmenue ist `fixed` und wird nicht beschnitten. */
   main.raster > .spalte > .bereich { overflow: clip; }
 }
@@ -3358,7 +3312,7 @@ button.tat.breit { width: 100%; justify-content: center; gap: var(--abstand-3); 
 }
 .bereich.hinaus > .fuss { border-top-color: var(--bx-kante2); background: var(--bx-grund4); }
 /* Das Ablagefeld schmaler: weniger hoch, Farben wie bisher. */
-.ablage { margin: var(--abstand-3) var(--abstand-4) var(--abstand-1); padding: var(--abstand-3) var(--abstand-4); border-radius: var(--radius-feld); }
+.ablage { padding: var(--abstand-3) var(--abstand-4); border-radius: var(--radius-feld); }
 /* Felder ohne eigenen Kasten — der Text steht in der Karte. */
 .rumpf { padding: 0; }
 .rumpf textarea#orig, #maskiert, .feldbox textarea {
@@ -3368,13 +3322,8 @@ button.tat.breit { width: 100%; justify-content: center; gap: var(--abstand-3); 
 /* «Das geht hinaus» als getoente Flaeche, wie im Entwurf. */
 #hinaus { border: 0; border-radius: var(--radius-feld); background: var(--bx-grund4); }
 .bereich.hinaus .teil-titel { color: var(--color-neutral-700); }
-/* Der Hinweis am Sendeknopf: oranger Punkt und «Verlaesst dein Geraet». */
-.onlinewarnung i {
-  display: block; flex: none; width: 0.5rem; height: 0.5rem; border-radius: 999px;
-  background: var(--bx-flaeche);
-}
 /* Einstellungen: Rumpf auf dem Grund der Seite, Kopf und Fuss weiss wie
-   die Kopfzeile der Seite (Feedback 18.10.2026, zweite Runde). */
+   die Kopfzeile der Seite. */
 #einst .einst { background: var(--color-bg); }
 #einst .einst-kopf, #einst .einst-fuss { background: var(--papier); }
 
@@ -3390,7 +3339,7 @@ button.tat.breit { width: 100%; justify-content: center; gap: var(--abstand-3); 
 /* Die Ueberlage sitzt auf der AUSSENKANTE des Kastens (`inset` = minus
  * Randbreite) mit derselben Rundung, und der Kasten schneidet sie mit
  * `overflow: hidden` an seiner Innenkante ab. So laufen Ring und Rand in den
- * Ecken parallel. Zwei Fehlversuche (Feedback 18.10.2026): mit `inset: 0`
+ * Ecken parallel. Zwei Fehlversuche: mit `inset: 0`
  * und der aeusseren Rundung liefen sie in den Ecken auseinander; als
  * `outline` schien zwischen Ring und Rand der Kachelgrund durch.
  */
@@ -3402,7 +3351,7 @@ button.tat.breit { width: 100%; justify-content: center; gap: var(--abstand-3); 
 /* `.amzug` (seit 2.1, Feedback 20.10.2026): die Kachel des aktuellen
  * Schritts traegt den Ring DAUERHAFT, nicht nur kurz nach dem Klick. So hebt
  * sie sich von den anderen ab. */
-/* Deckend gemischt mit Papier, nicht durchscheinend (Meldung 17.12.2026):
+/* Deckend gemischt mit Papier, nicht durchscheinend:
  * durchscheinend lag der Ring ueber dem grauen Rand, und die aeusserste
  * Linie war dunkler als der Rest; am Reiter, der als echter Rand gezeichnet
  * ist, stand die Karte dann eine Spur anders da. */
@@ -3411,13 +3360,10 @@ button.tat.breit { width: 100%; justify-content: center; gap: var(--abstand-3); 
 }
 /* Die Kachel schneidet den Ring an ihrer Innenkante ab: zu sehen waren 1px
  * grauer Rand und 3px Gruen. Neben dem Reiter, der 4px Gruen traegt, stand
- * oben eine graue Linie (Meldung 17.12.2026). Im Ring ist der Rand deshalb
+ * oben eine graue Linie. Im Ring ist der Rand deshalb
  * in derselben Farbe: 4px Gruen am Stueck. */
 main.raster > .spalte > .bereich.amzug:not(.hinaus), .bereich.amzug.anl-kasten {
   border-color: color-mix(in srgb, var(--gr-flaeche) 55%, var(--papier));
-}
-.bereich.hinaus.blitz::after, .bereich.hinaus.amzug::after {
-  box-shadow: inset 0 0 0 4px color-mix(in srgb, var(--bx-flaeche) 55%, transparent);
 }
 /* Text buendig unter Titel und Ablage: dieselben 1rem wie der Kachelkopf.
    Die Ablage steht oben und unten gleich weit vom Weiss ab; unter ihr
@@ -3432,10 +3378,10 @@ main.raster > .spalte > .bereich.amzug:not(.hinaus), .bereich.amzug.anl-kasten {
 /* Seitenfuss weiss wie die Kopfzeile. */
 footer { background: var(--papier); }
 /* 03: das Promptfeld steht eingerueckt wie «Das geht hinaus» darunter und
-   traegt dieselbe Rundung — sichtbar am Fokusring (Feedback 18.10.2026). */
+   traegt dieselbe Rundung — sichtbar am Fokusring. */
 .drei-rumpf .feldbox textarea { border-radius: var(--radius-feld); }
 /* 05: der finale Text randlos wie 01, 02 und 04 — kein gruener Rahmen,
-   auch nicht als Fokus (Feedback 18.10.2026). */
+   auch nicht als Fokus. */
 #final, #final:focus {
   border: 0; border-radius: 0; box-shadow: none; background: transparent;
 }
@@ -3445,8 +3391,7 @@ footer { background: var(--papier); }
   border: 0; border-radius: 0; background: transparent;
 }
 /* Einstellungen: unter dem letzten Abschnitt summierten sich leere
-   Meldezeile, Abschnittspolster und Rumpfpolster zu rund 50 px
-   (Feedback 18.10.2026). Jetzt bleibt das Rumpfpolster allein. */
+   Meldezeile, Abschnittspolster und Rumpfpolster zu rund 50 px. Jetzt bleibt das Rumpfpolster allein. */
 #einst .einst-rumpf { padding-bottom: var(--abstand-4); }
 #einst .einst-rumpf .einst-teil:last-child { padding-bottom: 0; }
 .einst-rumpf .einst-befund:empty { display: none; }
@@ -3459,12 +3404,12 @@ footer { background: var(--papier); }
    ⚠️ NICHT `isolation: isolate` an der Kachel (so in zwei Testbauten 2.0):
    das sperrte auch die Ablage in die Kachel ein, und beim Ziehen einer Datei
    hob sie sich nicht mehr ueber den Schleier (z-index 150) — sie blieb so
-   dunkel wie der Rest (Feedback 18.10.2026). */
+   dunkel wie der Rest. */
 .bereich::after { z-index: 1; }
 
 /* Randlose Felder ohne eigenen Rahmen, auch nicht im Fokus: 01, 02 beim
    Bearbeiten, 04 und 05 fuellen ihre Kachel, und die Kachel IST der Rahmen.
-   Der rote Innenrahmen in 04 doppelte den Kachelrand (Feedback 18.10.2026).
+   Der rote Innenrahmen in 04 doppelte den Kachelrand.
    Der Fokus bleibt am Schreibstrich sichtbar. Das Promptfeld in 03 steht
    eingerueckt und behaelt seinen Ring. */
 .rumpf textarea#orig, .rumpf textarea#orig:focus,
@@ -3483,8 +3428,7 @@ footer { background: var(--papier); }
 }
 
 /* Vokabular wie im Entwurf: die Zeile unter der Maus grau hinterlegt, das
-   Kreuz still bis zum Ueberfahren der Zeile und erst dann rot hinterlegt
-   (Feedback 18.10.2026). Was ein Klick bewirkt, sagt der Tooltip. */
+   Kreuz still bis zum Ueberfahren der Zeile und erst dann rot hinterlegt. Was ein Klick bewirkt, sagt der Tooltip. */
 table.vokabular tbody tr:hover > td { background: var(--color-neutral-200); }
 table.vokabular tbody tr:hover > td:first-child {
   border-top-left-radius: var(--radius-feld); border-bottom-left-radius: var(--radius-feld);
@@ -3495,7 +3439,7 @@ table.vokabular tbody tr:hover > td:last-child {
 table.vokabular .imfeld.loeschen.vok-weg {
   background: transparent; border-color: transparent; color: var(--color-neutral-600);
 }
-/* Seit 3.0.0-test.57 (Meldung 19.12.2026) eine Stufe wie Vorlagen und
+/* Seit 3.0.0 eine Stufe wie Vorlagen und
  * Dienste: Zeile oder Kreuz unter der Maus, das Kreuz ist kraeftig rot mit
  * weissem Zeichen. Vorher gab es eine hellrote Zwischenstufe, und die
  * gewann wegen `tbody tr` auch, wenn die Maus auf dem Kreuz stand. */
@@ -3515,12 +3459,10 @@ table.vokabular .imfeld.loeschen.vok-weg:hover:not(:disabled) {
 /* Die Kopfzeile ueber der Schrittleiste: ihre Menues (Burgermenue,
    Sprachwahl) haben zwar einen hohen `z-index`, gelten aber nur INNERHALB
    der Kopfzeile. Mit 3 lag die ganze Kopfzeile samt Menue unter der
-   klebenden Schrittleiste (4), und das Burgermenue verschwand dahinter
-   (Feedback 18.10.2026). */
+   klebenden Schrittleiste (4), und das Burgermenue verschwand dahinter. */
 .kopfzeile { z-index: 6; }
 
-/* 03: Titel, Vorlagenwahl und Speichern IMMER auf einer Zeile (Feedback
- * 18.10.2026). Statt umzubrechen kuerzt die Zeile in Stufen: zuerst geht
+/* 03: Titel, Vorlagenwahl und Speichern IMMER auf einer Zeile. Statt umzubrechen kuerzt die Zeile in Stufen: zuerst geht
  * das Wort am Speichern-Knopf (das Zeichen bleibt, der Zweck steht im
  * `title`), und der Name der Vorlage wird mit «…» gekuerzt, bis alles
  * passt. Der volle Name steht im Menue.
@@ -3540,7 +3482,7 @@ table.vokabular .imfeld.loeschen.vok-weg:hover:not(:disabled) {
 }
 
 /* Textmarkierung in 03 und 04 roetlich wie die Zone, die hinausgeht; sonst
-   gruen wie alles Lokale (Feedback 18.10.2026). */
+   gruen wie alles Lokale. */
 .bereich.hinaus ::selection {
   background: color-mix(in srgb, var(--bx-flaeche) 28%, transparent);
 }
@@ -3555,7 +3497,7 @@ table.vokabular .imfeld.loeschen.vok-weg:hover:not(:disabled) {
 .bereich > .fuss, .bereich.hinaus > .fuss { background: var(--papier); }
 .bereich.vokabular .bereich-kopf { background: var(--papier); }
 .vokabular-fuss {
-  flex-wrap: nowrap; padding: var(--abstand-3) var(--abstand-4); background: var(--papier);
+  padding: var(--abstand-3) var(--abstand-4); background: var(--papier);
   border-top: 1px solid var(--color-neutral-300);
 }
 /* Dieselbe Hoehe wie die Knoepfe in den Fusszeilen daneben (05, 04): die
@@ -3603,7 +3545,7 @@ table.vokabular .ph.ph-typ { font-size: calc(var(--textgroesse) * 0.7); }
 /* Die beiden Knoepfe bleiben einzeilig; wird die Spalte eng, kuerzt das Wort
    mit «…» statt umzubrechen (bei drei Spalten um 1300 px gesehen). */
 .vokabular-fuss .ghostknopf {
-  flex: 0 1 auto; min-width: 0; white-space: nowrap; letter-spacing: .02em;
+  min-width: 0; white-space: nowrap; letter-spacing: .02em;
 }
 .vokabular-fuss .ghostknopf span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .vokabular-fuss .ghostknopf svg { flex: none; }
@@ -3618,13 +3560,12 @@ table.vokabular .ph.ph-typ { font-size: calc(var(--textgroesse) * 0.7); }
 .vokabular-fuss .ghostknopf { flex: none; }
 .vokabular-fuss .ghostknopf.kurz { padding: 0 var(--abstand-2); }
 
-/* 2.1 — SCHMALE BREITE (Feedback 20.10.2026) -------------------------------
+/* 2.1 — SCHMALE BREITE -------------------------------
  * Auf dem Handy bleibt von der Wortmarke nur die Maske, und die Sprachwahl
  * wird zum Pulldown: vier Knoepfe, Zahnrad und Menue passten nicht mehr
  * neben das Logo.
  */
-/* Gemessen statt an einer festen Breite (Feedback 21.10.2026:
- * auf dem Handy fiel die Wortmarke weg, obwohl Platz war). `kopfEinpassen()`
+/* Gemessen statt an einer festen Breite. `kopfEinpassen()`
  * setzt die Stufen: zuerst wird die Sprachwahl zum Pulldown, erst wenn es
  * dann noch nicht passt, geht der Schriftzug neben der Maske.
  */
@@ -3632,7 +3573,7 @@ table.vokabular .ph.ph-typ { font-size: calc(var(--textgroesse) * 0.7); }
 .kopfzeile.sprache-klein .sprachwahl { display: block; }
 .kopfzeile.ohne-marke .marke { display: none; }
 
-/* 2.1 — KACHEL 03 (Feedback 20.10.2026) -------------------------------------
+/* 2.1 — KACHEL 03 -------------------------------------
  * Das Promptfeld traegt seinen roten Rahmen IMMER, nicht nur im Fokus: so
  * sieht man, dass hier geschrieben wird. Feld, Vorlagenwahl samt Menue und
  * Suchfeld und «Speichern» sind weiss; Kopf und Fuss ebenfalls. Der Inhalt
@@ -3647,13 +3588,13 @@ table.vokabular .ph.ph-typ { font-size: calc(var(--textgroesse) * 0.7); }
   border-radius: var(--radius-feld);
 }
 #b03 .drei-rumpf .feldbox textarea#prompt:focus {
-  border-color: var(--bx-kante-stark); box-shadow: 0 0 0 1px var(--bx-kante-stark);
+  border-color: var(--bx-kante-stark);
 }
 #b03 .ghostknopf, #b03 .ghostknopf:disabled,
 #b03 .vorlagen-menu, #b03 #vorlagen-filter { background-color: var(--papier); }
 #b03 #hinaus { background: var(--color-neutral-100); }
 
-/* 2.1 — SUCHFELDER (Feedback 20.10.2026) -------------------------------------
+/* 2.1 — SUCHFELDER -------------------------------------
  * Jedes Suchfeld ist eine Pille wie die Schritte und Filter und traegt
  * rechts eine graue Lupe. Das Loeschkreuz des Browsers
  * faellt weg: Escape und Ruecktaste leeren das Feld, und zwei Zeichen an
@@ -3675,7 +3616,7 @@ table.vokabular .ph.ph-typ { font-size: calc(var(--textgroesse) * 0.7); }
 .suchfeld::-webkit-search-cancel-button,
 .suchfeld::-webkit-search-decoration { -webkit-appearance: none; display: none; }
 
-/* 2.1 — EIN KREUZ FUER ALLES (Feedback 20.10.2026) ---------------------------
+/* 2.1 — EIN KREUZ FUER ALLES ---------------------------
  * Jedes Entfernen- und Schliessen-Kreuz sieht aus wie das im Vokabular:
  * gezeichnet, still grau; faehrt man ueber die Zeile, toent es sich rot,
  * ueber dem Kreuz selbst wird es rot gefuellt. `.mit-kreuz` ist die Zeile,
@@ -3717,7 +3658,7 @@ button.tat.neben.leuchtet {
   animation: beispiel-atmen 2.4s ease-in-out infinite;
 }
 
-/* 2.1 — KNOEPFE IM FUSS STATT IM FELD (Feedback 20.10.2026, probeweise) -----
+/* 2.1 — KNOEPFE IM FUSS STATT IM FELD -----
  * Leeren, Kopieren, Bearbeiten, Herunterladen und Einfuegen stehen nicht
  * mehr ueber dem Text, sondern im Fuss der Kachel, links; die Haupthandlung
  * bleibt rechts. In 03 mit seinen zwei Feldern stehen sie im Kopf des
@@ -3732,7 +3673,7 @@ button.tat.neben.leuchtet {
   position: static; right: auto; bottom: auto; z-index: auto;
   display: flex; align-items: center; gap: var(--abstand-15);
 }
-/* EINE GROESSE FUER ALLE KNOEPFE IN DEN FELDFUESSEN (Meldung 18.12.2026):
+/* EINE GROESSE FUER ALLE KNOEPFE IN DEN FELDFUESSEN:
  * so gross wie «Herunterladen» und «Hochladen» im Vokabular (`.ghostknopf`),
  * Hoehe, Polster, Abstand, Schrift und Zeichen. Vorher waren die in 02
  * schmal kleiner und sahen nach Nebensache aus. */
@@ -3768,7 +3709,7 @@ button.tat.neben.leuchtet {
 .fuss.eng button.tat.neben { padding: 0 var(--abstand-2); }
 .fuss.eng button.tat.neben svg { margin-right: 0 !important; }
 
-/* 2.1 — KACHEL 03, VORSCHAU (Feedback 20.10.2026) --------------------------
+/* 2.1 — KACHEL 03, VORSCHAU --------------------------
  * Beide Felder gleich gross: oben der Prompt, unten der ganze Text, der
  * hinausgeht. Die Teile teilen sich die Hoehe zu gleichen Teilen statt 3:2.
  * Der Zaehlsatz steht UNTER dem Text, ohne Ueberschrift: er sagt selbst,
@@ -3779,11 +3720,8 @@ button.tat.neben.leuchtet {
 .drei-rumpf .teil, .drei-rumpf .teil + .teil { flex: 1 1 0; }
 .drei-rumpf .teil .feldbox { flex: 1 1 0; }
 .fuss-03 .feldknoepfe { margin-right: auto; }
-/* Der kurze Hinweis «Verlässt dein Gerät» weicht nicht:
- * der lange Satz ist weg, und er ist nun die einzige Stelle in Worten, die
- * sagt, dass der Text das Geraet verlaesst. */
 
-/* 2.1 — VORLAGEN WIE DER PFEIL AM SENDEKNOPF (Feedback 20.10.2026) ---------
+/* 2.1 — VORLAGEN WIE DER PFEIL AM SENDEKNOPF ---------
  * Vorlagenwahl und «Speichern» tragen dieselbe kraeftige Kante wie der
  * Pfeil neben «Alles kopieren …» und reagieren gleich: Kante dunkler, ein
  * innerer Strich dazu. Die Naht vor dem Pfeil erbt die Kante. Deaktiviert
@@ -3815,7 +3753,7 @@ button.tat.neben.leuchtet {
 }
 @keyframes dreher-drehen { to { transform: rotate(360deg); } }
 
-/* 2.1 — DEAKTIVIERT STATT VERSTECKT (Feedback 20.10.2026) --------------------
+/* 2.1 — DEAKTIVIERT STATT VERSTECKT --------------------
  * Die Leerknoepfe stehen immer da. Grau, solange nichts zu leeren ist; erst
  * mit Inhalt tragen sie ihr Rot. */
 .imfeld.loeschen:disabled {
@@ -3828,7 +3766,7 @@ button.tat.neben.leuchtet {
  * Rest nimmt. Eine Linie darunter trennt die Zeile von den Gruppen.
  */
 .kontext .werkzeile {
-  display: flex; align-items: stretch;
+  display: flex;
   border-bottom: 1px solid var(--color-neutral-300);
 }
 .kontext .werkzeile .entfernen {
@@ -3843,7 +3781,7 @@ button.tat.neben.leuchtet {
 /* Im Vorlagenmenue ebenso, mit einer Linie darunter wie bisher. */
 .vorlagen-menu .suchhuelle { flex: none; margin: var(--abstand-2); }
 
-/* 2.1 — SUCHE UND FILTER IM VOKABULAR AUF EINER REIHE (Feedback 20.10.2026)
+/* 2.1 — SUCHE UND FILTER IM VOKABULAR AUF EINER REIHE
  * Die Suche ist die erste Pille der Filterreihe, ein Drittel breit, gleich
  * hoch wie die Filterknoepfe; die Filter folgen auf derselben Zeile. So
  * reichen bei kurzen Bezeichnungen zwei Zeilen. `#legende` wird mit
@@ -3862,7 +3800,7 @@ button.tat.neben.leuchtet {
   .legende-reihe .suchhuelle { flex-basis: 100%; }
 }
 
-/* 2.1 — MENUES UND TAFELN MIT DER KACHELRUNDUNG (Feedback 20.10.2026) --------
+/* 2.1 — MENUES UND TAFELN MIT DER KACHELRUNDUNG --------
  * Klappmenue und Feldmenue, Vorlagen, Splitbutton, Burgermenue und alle
  * Dialoge (Einstellungen, Hilfe, Impressum, Rueckfrage) tragen dieselben
  * Ecken wie die Kacheln. Alle schneiden ihren Inhalt an der Rundung ab
@@ -3875,7 +3813,7 @@ button.tat.neben.leuchtet {
 /* Die kleine Zeile unter dem Originalwert im Klappmenue schwarz. */
 .kontext .kopf .unter { color: var(--color-text); }
 
-/* 2.1 — SUCHFELD MIT KREUZ, RANGFOLGE IM FUSS (Feedback 21.10.2026) ---------
+/* 2.1 — SUCHFELD MIT KREUZ, RANGFOLGE IM FUSS ---------
  * Suchfeld mit Kreuz: die Huelle traegt die Lage, das Feld fuellt sie. Das
  * Kreuz steht, wo sonst die Lupe ist, und nur solange etwas darin steht.
  */
@@ -3900,7 +3838,7 @@ button.tat.neben.leuchtet {
 .spalte.hinaus .imfeld.kopieren:hover:not(:disabled) svg { color: var(--bx-flaeche); }
 
 /* «Vokabular einpflegen» deaktiviert: grau wie die anderen gruenen
- * Hauptknoepfe (seit 3.0.0-test.57; vorher hellrot wie der Sendeknopf). */
+ * Hauptknoepfe (seit 3.0.0; vorher hellrot wie der Sendeknopf). */
 button.tat.einpflegen:disabled {
   background: var(--color-neutral-200); border-color: var(--color-neutral-200);
   color: var(--color-neutral-500);
@@ -3920,7 +3858,7 @@ button.tat.einpflegen:disabled {
   .einpflegen-zeile.an { display: flex; }
 }
 
-/* Gestapelt ohne Typspalte im Vokabular (Feedback 27.11.2026): die Breite
+/* Gestapelt ohne Typspalte im Vokabular: die Breite
  * gehoert dem Originalwert, damit man ihn lesen kann. Der Typ steht schon in
  * der ID, und der Rechtsklick zum Wechseln geht dort genauso. Nur die echte
  * Tabelle; die Bedienung zeigt den Typwechsel weiter in ihrer Spalte. */
@@ -3933,13 +3871,12 @@ button.tat.einpflegen:disabled {
 .einpflegen-zeile.fertig .haken { display: block; }
 .einpflegen-zeile.fertig .dreher { display: none; }
 /* Eingepflegt bleibt ein duenner gruener Rand, damit die Zeile als eigenes
- * Element steht (Feedback 23.10.2026). */
+ * Element steht. */
 .einpflegen-zeile.fertig { box-shadow: inset 0 0 0 1px var(--gr-flaeche); }
 
 /* 03: Links im Balken «Prompt & maskierter Text» steht vor der Uebernahme
  * ein leerer Kreis, Text und Pfeil sind blass. Danach dreht es kurz, dann
- * bleibt ein Haken. Schwarz: die Spalte ist rot, Gruen gehoert nicht hinein.
- * (Feedback 23.10.2026, Variante B) */
+ * bleibt ein Haken. Schwarz: die Spalte ist rot, Gruen gehoert nicht hinein. */
 #hinaus-klappe { justify-content: flex-start; }
 #hinaus-klappe .pfeil { margin-left: auto; }
 #hinaus-klappe.leer .teil-titel,
@@ -3962,10 +3899,10 @@ button.tat.einpflegen:disabled {
 .uebernahme-zeichen.fertig .kreis { display: none; }
 .uebernahme-zeichen.dreht .dreher { display: block; }
 .uebernahme-zeichen.fertig .haken { display: block; }
-/* Nach der Uebernahme (Feedback 25.11.2026): der Balken leuchtet zweimal
+/* Nach der Uebernahme: der Balken leuchtet zweimal
  * in der Farbe der Spalte auf, und daneben steht, dass der Text 02 folgt. */
 /* Eine Zeile, immer: `.teil-kopf` bricht sonst um, und bei fester Hoehe
- * fiel der Pfeil aus dem Balken (Feedback 25.11.2026). Haken, Titel und
+ * fiel der Pfeil aus dem Balken. Haken, Titel und
  * Pfeil stehen fest; nur die Unterzeile gibt nach, erst lang -> kurz, ganz
  * zuletzt mit Auslassungspunkten. */
 #hinaus-klappe { flex-wrap: nowrap; align-items: center; }
@@ -3986,7 +3923,6 @@ button.tat.einpflegen:disabled {
   #hinaus-klappe .unter-kurz { display: none; }
   #hinaus-klappe .unter-knapp { display: inline; }
 }
-#hinaus-klappe.blitz { animation: hinaus-blitz 0.8s ease-in-out 2; }
 @keyframes hinaus-blitz {
   0%, 100% { background: var(--papier); border-color: var(--bx-kante2); }
   45% { background: var(--bx-grund); border-color: var(--bx-schrift);
@@ -3996,7 +3932,7 @@ button.tat.einpflegen:disabled {
   #hinaus-klappe.blitz { animation: none; background: var(--bx-grund); }
 }
 
-/* 2.1 — MESSWERTE IM KOPF, KACHEL 03 (Feedback 21.10.2026) ------------------
+/* 2.1 — MESSWERTE IM KOPF, KACHEL 03 ------------------
  * 02: Alle Messwerte im Kopf; die uebrigen ruhigen Hinweise hinter einem
  * Info-Zeichen, aufgeklappt unter dem Kopf. Ohne Hinweise kein Zeichen.
  */
@@ -4040,7 +3976,7 @@ button.tat.einpflegen:disabled {
 .spalte.hinaus .kopfmeldung { color: var(--bx-schrift); }
 .bereich-kopf .titelgruppe { min-width: 0; }
 
-/* 2.1 — 03: PROMPTZUSAMMENFUEHRUNG (Feedback 21.10.2026), breit:
+/* 2.1 — 03: PROMPTZUSAMMENFUEHRUNG, breit:
  * oben der kleine Titel «Prompt» und rechts Vorlagen und Vorlage speichern,
  * darunter das Promptfeld ueber die ganze Breite, darunter rechts Prompt
  * leeren und Prompt kopieren, zuunterst der Balken «Prompt & maskierter
@@ -4071,7 +4007,7 @@ button.tat.einpflegen:disabled {
 .ablagezeile .ablage { flex: 1 1 auto; min-width: 0; margin: 0; }
 .ablagezeile #knopf-beispiel { flex: none; height: auto; }
 
-/* Kreuze in Zeilen wie im Vokabular (Feedback 21.10.2026): Zeile grau beim
+/* Kreuze in Zeilen wie im Vokabular: Zeile grau beim
  * Ueberfahren, das Kreuz der Zeile wird ein rot gefuelltes, abgerundetes
  * Quadrat mit weissem Zeichen; sonst grau ohne Flaeche. Eine Regel fuer
  * Vorlagen, Dienste und Banner. */
@@ -4107,7 +4043,7 @@ button.tat.einpflegen:disabled {
 .kopfzeile.ohne-lokal .lokalzeiger { display: none; }
 :root.teststufe .kopfzeile.ohne-test .teststufe-marke { display: none; }
 
-/* 2.1 — KNOEPFE IN KACHEL 03 (Feedback 21.10.2026) --------------------------
+/* 2.1 — KNOEPFE IN KACHEL 03 --------------------------
  * «Prompt kopieren» in denselben Farben wie «Vorlage speichern»: weiss,
  * rote Kante und Schrift; beim Ueberfahren dieselbe Bewegung. Deaktiviert
  * hell wie dieser, ohne Schleier. «Prompt leeren» bleibt der Leerknopf.
@@ -4147,26 +4083,25 @@ button.tat.einpflegen:disabled {
 #b03 .drei-rumpf .teil + .teil { flex: 0 0 auto; }
 #b03.vorschau-zu .drei-rumpf .teil + .teil .feldbox { display: none; }
 #b03 .klappkopf { height: 2.375rem; }
-/* `z-index: 3`, nicht 5 (seit 3.0.0-test.58, Meldung 19.12.2026): ueber den
+/* `z-index: 3`, nicht 5: ueber den
  * Feldknoepfen (2), aber unter der Schrittleiste (4). Mit 5 rollte der
  * Kasten untereinander ueber die Leiste. */
 #b03:not(.vorschau-zu) .drei-rumpf .teil + .teil .feldbox {
-  position: absolute; z-index: 3; left: 1rem; right: 1rem; top: 0.75rem;
+  z-index: 3; left: 1rem; right: 1rem; top: 0.75rem;
   bottom: calc(0.75rem + 2.375rem + 0.375rem);
   min-height: 0; display: flex;
-  box-shadow: var(--shadow-lg); border-radius: var(--radius-feld);
+  border-radius: var(--radius-feld);
 }
 #b03 #hinaus, #b03:not(.vorschau-zu) #hinaus {
   background: var(--papier); border: 1px solid var(--bx-kante2);
 }
-/* Untereinander keine Tafel, sondern unter dem Balken im Fluss (Meldung
- * 18.12.2026). Die Kachel behaelt ihre 4/5 der Hoehe; darin sind Promptfeld
+/* Untereinander keine Tafel, sondern unter dem Balken im Fluss. Die Kachel behaelt ihre 4/5 der Hoehe; darin sind Promptfeld
  * und Vorschau gleich hoch. Beide Teile wachsen gleich, der Prompt-Teil
  * bekommt als Grundmass, was er mehr an Zeilen traegt (`--prompt-mehr`:
  * Etikettzeile und Knopfzeile, abzueglich des Balkens), so bleibt fuer beide
  * Felder derselbe Rest. Offen ist sie von Anfang an
  * (`vorschauVorgabe()`), ausser quer auf dem Handy. */
-/* Seit 3.0.0-test.61 auch nebeneinander im Fluss, nicht als Tafel. */
+/* Seit 3.0.0 auch nebeneinander im Fluss, nicht als Tafel. */
 #b03:not(.vorschau-zu) .drei-rumpf > .teil { flex: 1 1 0; min-height: 0; }
 #b03 { --prompt-mehr: var(--abstand-12); }
 #b03:not(.vorschau-zu) .drei-rumpf > .teil:first-child { flex-basis: var(--prompt-mehr); }
@@ -4178,7 +4113,7 @@ button.tat.einpflegen:disabled {
 #b03:not(.vorschau-zu) #hinaus {
   flex: 1 1 auto; min-width: 0; min-height: 0; box-sizing: border-box; height: auto;
 }
-/* Balken und Vorschau sind EIN Kasten (Meldung 18.12.2026): oben die
+/* Balken und Vorschau sind EIN Kasten: oben die
    Kopfzeile, darunter ohne Luft der Inhalt, getrennt durch eine Linie. */
 #b03:not(.vorschau-zu) .klappkopf {
   border-bottom-left-radius: 0; border-bottom-right-radius: 0;
@@ -4215,7 +4150,7 @@ main.raster > .spalte > .bereich.gross, .bereich.gross {
   position: fixed; inset: 1.25rem; z-index: 250; margin: 0;
   /* `height: auto`: untereinander hat jede Kachel eine feste Hoehe
    * (`--kachel-frei`), und die schlug `inset`: die grosse Kachel endete
-   * mitten im Fenster (Meldung 17.12.2026). */
+   * mitten im Fenster. */
   height: auto; max-height: none; min-height: 0; box-shadow: var(--shadow-lg);
 }
 @media (max-width: 40em) {
@@ -4223,7 +4158,7 @@ main.raster > .spalte > .bereich.gross, .bereich.gross {
 }
 
 /* 01: Das Ablagefeld mit derselben Rundung wie der Knopf daneben, und
- * «Beispiel» hellgelb, damit man ihn findet (Feedback 22.10.2026). */
+ * «Beispiel» hellgelb, damit man ihn findet. */
 .ablagezeile .ablage { border-radius: var(--radius-md); }
 .ablagezeile #knopf-beispiel {
   background: var(--beispiel-grund); border-color: var(--beispiel-kante);
@@ -4246,7 +4181,7 @@ main.raster > .spalte > .bereich.gross, .bereich.gross {
  * davon stehen muss; die Ausnahmen stehen hier und nirgends sonst.
  * `tests/test_oberflaeche.js` Punkt 90 haelt die Schicht fest.
  *
- * Die Leerknoepfe sind ausgenommen, auch deaktiviert (Feedback 27.11.2026):
+ * Die Leerknoepfe sind ausgenommen, auch deaktiviert:
  * sie sehen in 03 und 04 aus wie in 01, mit weissem Wort beim Ueberfahren.
  * Vorher blieb das Wort hier dunkel, nur das Zeichen wurde weiss.
  */
@@ -4268,7 +4203,7 @@ main.raster > .spalte > .bereich.gross, .bereich.gross {
 
 /* ===== Grosse Ablageflaeche (seit 2.2) =====
  * Waechst beim Ziehen einer Datei von der Ablagezeile ueber Zeile und
- * Textfeld von 01 (Feedback 23.10.2026). Lage und Groesse setzt
+ * Textfeld von 01. Lage und Groesse setzt
  * `ablageGrossAuf()`, hier steht nur die Bewegung und das Aussehen.
  */
 .ablage-gross[hidden] { display: none; }
@@ -4283,7 +4218,7 @@ main.raster > .spalte > .bereich.gross, .bereich.gross {
 .ablage-gross.drueber { background: var(--gr-grund2); }
 .ablage-gross > span { pointer-events: none; }
 /* Dieselbe Flaeche, fest in der Mitte des Fensters, wenn 01 nicht im Bild
-   ist (Feedback 10.12.2026): wer weiter unten ablegt, beginnt neu. */
+   ist: wer weiter unten ablegt, beginnt neu. */
 .ablage-fern[hidden] { display: none; }
 .ablage-fern {
   position: fixed; z-index: 170; left: 50%; top: 50%;
@@ -4297,7 +4232,7 @@ main.raster > .spalte > .bereich.gross, .bereich.gross {
   transition: background-color .15s ease;
 }
 .ablage-fern.drueber { background: var(--gr-grund2); }
-/* DAS ZEICHEN DER ABLAGE (seit 3.0.0-test.26, Meldung 16.12.2026): eine
+/* DAS ZEICHEN DER ABLAGE: eine
  * Ablageschale mit Pfeil. Klein vor dem Text der gruenen Flaeche in 01; in
  * der grossen und der fernen Ablage dasselbe Zeichen gross ueber dem Text,
  * der Pfeil faellt sacht in die Schale. Ohne Bewegung, wenn das System
@@ -4326,11 +4261,10 @@ main.raster > .spalte > .bereich.gross, .bereich.gross {
  * und mittig. Oben das Bild der Seite, darunter Titel und Text, dann die
  * Punkte, unten «Nicht mehr anzeigen», Zurueck und Weiter.
  */
-/* Knapp ueber der Mitte, auch «Bedienung» (Meldung 16.12.2026: stand auf dem
-   Handy oben angeklebt). `safe`: ist der Dialog hoeher als das Fenster,
+/* Knapp ueber der Mitte, auch «Bedienung». `safe`: ist der Dialog hoeher als das Fenster,
    beginnt er oben und rollt, statt oben abgeschnitten zu werden. */
 #willkommen, #anleitung { align-items: safe center; padding: var(--abstand-4) var(--abstand-4) var(--abstand-12); }
-/* Feste BREITE, Hoehe nach der laengsten Seite (Feedback 23.10.2026): alle
+/* Feste BREITE, Hoehe nach der laengsten Seite: alle
  * Blaetter liegen in derselben Rasterzelle, sichtbar ist das aktuelle. So
  * springt der Rahmen beim Blaettern nicht und hat keine leere Flaeche.
  * Oben Platz fuer Sprachwahl und Kreuz, sonst ringsum derselbe Rand. */
@@ -4339,19 +4273,18 @@ main.raster > .spalte > .bereich.gross, .bereich.gross {
   max-height: calc(100vh - 2rem); padding: var(--abstand-12) var(--abstand-6) var(--abstand-4);
   gap: var(--abstand-4); overflow: hidden;
 }
-/* Oben rechts die Sprachwahl wie im Kopf, daneben das Kreuz (Feedback
-   25.10.2026). Schmal genug fuer jedes Telefon, deshalb kein Pulldown. */
+/* Oben rechts die Sprachwahl wie im Kopf, daneben das Kreuz. Schmal genug fuer jedes Telefon, deshalb kein Pulldown. */
 .willkommen-oben {
   position: absolute; top: 0.5rem; right: 0.75rem; z-index: 1;
   display: flex; align-items: center; gap: var(--abstand-2);
 }
 .willkommen-buehne {
   flex: 0 1 auto; display: grid; min-height: 0; overflow-y: auto;
-  /* Waagrecht nie rollen (Feedback 25.10.2026): beim Blaettern gleitet das
+  /* Waagrecht nie rollen: beim Blaettern gleitet das
      Blatt 1.5rem von der Seite herein, ragte kurz ueber den Rand, und fuer
      die Dauer der Bewegung erschien unten ein Rollbalken. */
   overflow-x: hidden;
-  /* Die Spalte so breit wie der Dialog und nie breiter (Feedback 27.11.2026):
+  /* Die Spalte so breit wie der Dialog und nie breiter:
      alle Blaetter liegen in derselben Zelle, und eine breite Zeile auf einem
      davon (die Legende im Vokabular der Bedienung) zog auf dem Handy jedes
      Blatt mit, Titel und Text liefen rechts aus dem Bild. */
@@ -4383,16 +4316,16 @@ main.raster > .spalte > .bereich.gross, .bereich.gross {
   width: 100%; max-height: 38vh; flex: none;
 }
 /* `contain`, nicht `cover`: die ganze Oberflaeche (Bild 1) ist breiter als
- * 16:10 und war rechts abgeschnitten (Feedback 23.10.2026). Jedes Bild steht
+ * 16:10 und war rechts abgeschnitten. Jedes Bild steht
  * ganz da; was fehlt, fuellt der Grund der Flaeche. */
 .willkommen-bild img { display: block; width: 100%; height: 100%; object-fit: contain; }
-.willkommen-bild .bild-dunkel { display: none; }
+:is(.willkommen-bild, .seite-skizze-bild) .bild-dunkel { display: none; }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-thema="hell"]) .willkommen-bild .bild-hell { display: none; }
-  :root:not([data-thema="hell"]) .willkommen-bild .bild-dunkel { display: block; }
+  :root:not([data-thema="hell"]) :is(.willkommen-bild, .seite-skizze-bild) .bild-hell { display: none; }
+  :root:not([data-thema="hell"]) :is(.willkommen-bild, .seite-skizze-bild) .bild-dunkel { display: block; }
 }
-:root[data-thema="dunkel"] .willkommen-bild .bild-hell { display: none; }
-:root[data-thema="dunkel"] .willkommen-bild .bild-dunkel { display: block; }
+:root[data-thema="dunkel"] :is(.willkommen-bild, .seite-skizze-bild) .bild-hell { display: none; }
+:root[data-thema="dunkel"] :is(.willkommen-bild, .seite-skizze-bild) .bild-dunkel { display: block; }
 /* Der Schluss hat kein Bildschirmfoto: dieselbe Flaeche traegt Maske und
  * Schriftzug wie im Kopf, gross, damit der Rahmen gleich bleibt. Die
  * ausdrueckliche Farbwahl reist in der Adresse, wie beim Logo im Kopf. */
@@ -4404,7 +4337,7 @@ main.raster > .spalte > .bereich.gross, .bereich.gross {
   /* Abstand wie in der Kopfzeile: Luecke zu Maskenbreite rund 0.36
    * (0.625rem zu 1.75rem). Als Rand der Maske und nicht als `gap`: ein
    * `cqi` im `gap` meint den Behaelter UEBER der Flaeche, hier das Fenster,
-   * und die Luecke war 58 statt 24 px (Feedback 23.10.2026). */
+   * und die Luecke war 58 statt 24 px. */
   flex: none; width: 14cqi; aspect-ratio: 11 / 13; margin-right: 5cqi;
   background-image: url("maske.svg"); background-repeat: no-repeat;
   background-position: center; background-size: contain;
@@ -4416,6 +4349,15 @@ main.raster > .spalte > .bereich.gross, .bereich.gross {
   text-transform: uppercase; line-height: 1; font-weight: 400; color: var(--color-text);
 }
 .willkommen-bild.marke-gross .marke b { font-weight: 700; }
+/* `visible`: nur so waechst die Flaeche auf dem Handy mit der Tabelle ueber 16:10 hinaus. */
+.willkommen-bild.mit-tabelle { display: flex; align-items: center; padding: var(--abstand-1) var(--abstand-2); overflow: visible; max-height: none; }
+.willkommen-tabelle { width: 100%; border-collapse: collapse; font-size: 0.875rem; color: var(--color-text); hyphens: auto; }
+.willkommen-tabelle th, .willkommen-tabelle td {
+  padding: var(--abstand-2) var(--abstand-1); text-align: right; font-weight: 400; border-bottom: 1px solid var(--color-neutral-300);
+}
+.willkommen-tabelle tr > :first-child { text-align: left; }
+.willkommen-tabelle tr:last-child > * { border-bottom: 0; }
+.willkommen-tabelle .eigen > * { font-weight: 700; }
 .willkommen-titel {
   margin: var(--abstand-1) var(--abstand-8) 0 0; font-family: var(--ui-heading); font-size: 1.375rem;
   font-weight: 600; color: var(--color-text); line-height: 1.25;
@@ -4428,8 +4370,11 @@ main.raster > .spalte > .bereich.gross, .bereich.gross {
 }
 .willkommen-schluss a.tat { text-decoration: none; display: inline-flex; align-items: center; gap: var(--abstand-2); }
 .willkommen-punkte {
-  display: flex; justify-content: center; gap: var(--abstand-2);
+  display: flex; justify-content: center; gap: var(--abstand-4);
 }
+/* Der Punkt bleibt klein, seine Flaeche zum Tippen misst 24 mal 24 (WCAG 2.5.8). */
+.willkommen-punkte .punkt { position: relative; }
+.willkommen-punkte .punkt::after { content: ""; position: absolute; inset: -0.5rem; }
 .willkommen-punkte .punkt {
   width: 0.625rem; height: 0.625rem; padding: 0; border-radius: 50%;
   border: 1px solid var(--color-neutral-500); background: transparent; cursor: pointer;
@@ -4471,7 +4416,7 @@ main.raster > .spalte > .bereich.gross, .bereich.gross {
 }
 
 
-/* Vokabular gross (Feedback 25.11.2026): volle HOEHE, nicht volle Breite.
+/* Vokabular gross: volle HOEHE, nicht volle Breite.
  * Breiter half nichts, das Kreuz rueckte nur nach rechts aussen. So stehen
  * viele Zeilen untereinander, und Kreuz und Tabelle bleiben beisammen. */
 main.raster > .spalte > #bvok.bereich.gross, #bvok.bereich.gross {
@@ -4489,7 +4434,7 @@ main.raster > .spalte > #bvok.bereich.gross, #bvok.bereich.gross {
  * dauert 5 s. Erst mit `.bereit` laeuft etwas; vorher stuende der Zeiger
  * ungemessen in der Ecke. */
 .anl-flaeche { display: block; position: relative; }
-/* Das Menue muss ganz hinein (Feedback 27.11.2026): auf dem Handy war die
+/* Das Menue muss ganz hinein: auf dem Handy war die
    Flaeche nach 16:10 rund 195 px hoch, das Menue 271 px, und das gewaehlte
    Tag lag unter dem Rand. Hier gibt die Flaeche nach, nicht das Menue: sie
    ist mindestens 18rem hoch, auch wenn das Fenster niedrig ist; der Dialog
@@ -4575,7 +4520,7 @@ main.raster > .spalte > #bvok.bereich.gross, #bvok.bereich.gross {
 }
 @keyframes anl-wahl { 0%, 38% { background: var(--papier); }
   40%, 56% { background: var(--color-neutral-200); } 100% { background: var(--papier); } }
-/* ⚠️ Jede Eigenschaft in JEDEM Abschnitt (Feedback 25.11.2026): stand die
+/* ⚠️ Jede Eigenschaft in JEDEM Abschnitt: stand die
  * Deckkraft nur ab 60 %, blendete der Browser das Wort von 0 % an gleitend
  * aus, und bei offenem Menue war die Stelle leer. */
 @keyframes anl-markiert { 0%, 26% { background: transparent; opacity: 1; }
@@ -4588,9 +4533,9 @@ main.raster > .spalte > #bvok.bereich.gross, #bvok.bereich.gross {
 @keyframes anl-weg-vok { 0%, 48% { opacity: 1; } 51%, 100% { opacity: 0; } }
 @keyframes anl-her-vok { 0%, 48% { opacity: 0; } 51%, 100% { opacity: 1; } }
 /* Das Kreuz wie in der App, mit denselben Werten wie
- * `table.vokabular … .vok-weg` (Feedback 25.11.2026: rot, nicht grau):
+ * `table.vokabular … .vok-weg`:
  * die Zeile unter der Maus wird grau, das Kreuz voll rot mit weissem
- * Zeichen (eine Stufe seit 3.0.0-test.57). */
+ * Zeichen (eine Stufe seit 3.0.0). */
 @keyframes anl-kreuz {
   0%, 59% { background: transparent; border-color: transparent; color: var(--color-neutral-600); }
   61%, 73% { background: var(--bx-loeschen); border-color: var(--bx-loeschen-kante);
@@ -4604,7 +4549,7 @@ main.raster > .spalte > #bvok.bereich.gross, #bvok.bereich.gross {
 .anl-szene.bereit .anl-zeile2 > td { animation: anl-zeile-hover 5s infinite; }
 @keyframes anl-zeile-weg { 0%, 72% { opacity: 1; } 78%, 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .anl-szene.bereit * { animation: none !important; }
+  .anl-szene.bereit *, .anl-szene.bereit *::after { animation: none !important; }
   .anl-szene .anl-wort { opacity: 0; }
   .anl-szene .anl-ziel > :last-child { opacity: 1; }
 }
@@ -4631,7 +4576,7 @@ pre.systeminfo {
 /* Die Warnung vor echten Personendaten in Fliesstextgroesse, nicht als
    kleine Fehlerzeile. */
 .seite-p.fehler-warnung { color: var(--bx-schrift); font-weight: 600; }
-/* «Fehler melden» auf der Teststufe (seit 3.0.0-test.24): Text, Bilder in
+/* «Fehler melden» auf der Teststufe: Text, Bilder in
    einer Reihe kleiner Kacheln, je mit einem Kreuz, das Protokoll zum
    Aufklappen. */
 .meldung-text {
@@ -4660,7 +4605,7 @@ pre.systeminfo {
   border-radius: 999px; border: 1px solid var(--color-neutral-400);
   background: var(--papier); color: var(--color-text); cursor: pointer;
 }
-/* Testdateien (seit 3.0.0-test.26): Zeichen, Name, Groesse, Entfernen. */
+/* Testdateien: Zeichen, Name, Groesse, Entfernen. */
 .meldung-datei {
   display: flex; align-items: center; gap: var(--abstand-2); max-width: 100%;
   padding: var(--abstand-15) var(--abstand-15) var(--abstand-15) var(--abstand-3); font-size: 0.8125rem;
@@ -4671,11 +4616,11 @@ pre.systeminfo {
 .meldung-dateigroesse { flex: none; color: var(--color-neutral-600); }
 .meldung-datei .meldung-weg {
   flex: none; width: 1.5rem; height: 1.5rem; display: flex; align-items: center;
-  justify-content: center; padding: 0; border-radius: 999px;
-  border: 1px solid var(--color-neutral-400); background: var(--papier);
-  color: var(--color-text); cursor: pointer;
+  justify-content: center; padding: 0;
+  border: 1px solid var(--color-neutral-400);
+  cursor: pointer;
 }
-/* Seit 3.0.0-test.57 wie jedes andere Kreuz: unter der Maus (oder die
+/* Seit 3.0.0 wie jedes andere Kreuz: unter der Maus (oder die
  * Kachel der Datei) kraeftig rot mit weissem Zeichen. Vorher blieb es hier
  * weiss, weil diese Regeln spaeter stehen als `.kreuz:hover`. */
 .meldung-datei .meldung-weg { border-radius: var(--radius-md); border-color: transparent;
@@ -4688,19 +4633,18 @@ pre.systeminfo {
 .meldung-protokoll pre.systeminfo { max-height: 16rem; overflow: auto; }
 
 .titel-gestapelt { display: none; }
-/* REITER «MASKIERT | VOKABULAR» (seit 3.0.0-test.27, Feedback 16.12.2026).
+/* REITER «MASKIERT | VOKABULAR».
  * Nur untereinander: ueber der Karte zwei Laschen, und jede Lasche ist die
- * GANZE Karte, wie dreispaltig, mit eigenem Kopf und Fuss (seit test.28,
+ * GANZE Karte, wie dreispaltig, mit eigenem Kopf und Fuss (seit den Vorstufen zu 3.0.0,
  * Meldung 16.12.2026). Die andere Karte ist aus (`data-reiter` am Raster).
  * Nebeneinander gibt es die Leiste nicht. */
 .reiter02 { display: none; }
 .reiter {
   appearance: none; display: inline-flex; align-items: baseline; gap: 0.375rem;
   padding: 0.5rem 0.875rem; cursor: pointer;
-  /* Seit 3.0.0-test.58 wieder Laschen wie bis test.53 (Meldung 19.12.2026:
-   * «mach bitte wieder echte Reiter»), oben gerundet, unten gerade. Die
+  /* Seit 3.0.0 wieder Laschen wie bis den Vorstufen zu 3.0.0, oben gerundet, unten gerade. Die
    * Viertelkreise, die die offene Lasche in die Kante der Karte bogen, sind
-   * weg: mit dem Ring wurden sie zur Schlaufe (test.54). */
+   * weg: mit dem Ring wurden sie zur Schlaufe (den Vorstufen zu 3.0.0). */
   border: 1px solid var(--color-neutral-400); border-bottom: 0;
   border-radius: var(--radius-karte) var(--radius-karte) 0 0;
   background: var(--papier); color: var(--color-text);
@@ -4727,11 +4671,10 @@ pre.systeminfo {
     padding: 0; margin-bottom: calc(-1 * var(--karten-abstand, 0.75rem) - 1px);
     position: relative; z-index: 2;
   }
-  .reiter { margin-bottom: 1px; }
+  .reiter { margin-bottom: 1px; position: relative; }
   /* Die offene Lasche reicht genau so tief, wie Rand und Ring der Karte
      dick sind: 1px (Leiste) + 3px = 4px ab der Kante. Mit 0.25rem waren es
-     5px, und die Seitenraender standen als Nasen in die Karte (Meldung
-     19.12.2026, test.59). */
+     5px, und die Seitenraender standen als Nasen in die Karte. */
   /* Gemessen am 21.12.2026 (Meldung: Ecke unsauber): der Ring der Karte
      (`::after`, inset -1px) liegt von 1px ueber bis 3px unter der Kante. Mit
      -0.1875rem reichte die Lasche 4px darunter, eine Nase von 1px unter dem
@@ -4746,24 +4689,33 @@ pre.systeminfo {
     border: 4px solid color-mix(in srgb, var(--gr-flaeche) 55%, var(--papier));
     border-bottom: 0; padding: 0.3125rem 0.6875rem 0.875rem; margin-bottom: -0.125rem;
   }
+  /* Lasche und Ring enden an derselben Stelle. Der Browser rundet beide fuer
+     sich auf Geraetepixel, und je nach Vergroesserung blieb vom Ring eine
+     feine Linie stehen. Der Streifen liegt halb auf der Lasche und halb
+     auf dem Ring und deckt sie, nur zwischen den
+     Seitenraendern: ein laengerer Rand gaebe wieder eine Nase. */
+  .reiter[aria-selected="true"]::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: -0.125rem; height: 0.25rem;
+    background: var(--papier); pointer-events: none;
+  }
   #b02, #bvok, #b02::after, #bvok::after { border-top-left-radius: 0; }
   #b02, #bvok { order: 3; }
-  /* Der Titel bleibt in beiden Reitern «02 Maskierter Text» (Meldung vom
-     17.12.2026); nebeneinander gelten die eigenen Titel. */
+  /* Der Titel bleibt in beiden Reitern «02 Maskierter Text»; nebeneinander gelten die eigenen Titel. */
   #titel-02, #titel-vokabular { display: none; }
   .titel-gestapelt { display: inline; }
   main.raster[data-reiter="vok"] > .spalte > #b02 { display: none; }
+  #hinweise-vok { display: block; }
   main.raster:not([data-reiter="vok"]) > .spalte > #bvok { display: none; }
   #b02 > .bereich-kopf, #bvok > .bereich-kopf { min-height: 3.1875rem; box-sizing: border-box; }
 }
 
 /* Bedienung, vierte Seite: der Umschalter ueber der Karte wie in der App
- * (seit 3.0.0-test.54). Der Kasten ist ein `.bereich.amzug` mit echtem Kopf
+ *. Der Kasten ist ein `.bereich.amzug` mit echtem Kopf
  * und Fuss. Was je Reiter wechselt (`.anl-nur-text`, `.anl-nur-vok`), liegt
  * in derselben Zelle. */
-.anl-reiterkarte { display: flex; flex-direction: column; gap: var(--abstand-2); height: 100%; }
+.anl-reiterkarte { display: flex; flex-direction: column; height: 100%; }
 .anl-reiterkarte { gap: 0; }
-/* Laschen wie in der App (seit 3.0.0-test.62): die offene traegt den Ring
+/* Laschen wie in der App: die offene traegt den Ring
  * der Karte als Rand von 4px und reicht genau so tief, wie der Ring dick ist;
  * die geschlossene steht mit 1px Rand auf der Kante. Welche offen ist,
  * wechselt die Animation (`anl-reiter-a`, `anl-reiter-b`). */
@@ -4781,6 +4733,14 @@ pre.systeminfo {
   border: 4px solid color-mix(in srgb, var(--gr-flaeche) 55%, var(--papier)); border-bottom: 0;
   padding: 0.3125rem 0.6875rem 0.75rem;
 }
+/* Bei gebrochener Bildschirmskala blieb unter dem offenen Reiter ein Haar der
+ * gruenen Kante stehen; der Streifen deckt es, nur solange der Reiter offen ist. */
+.anl-reiter .reiter { position: relative; }
+.anl-reiter .reiter::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -2px; height: 0.1875rem;
+  background: var(--papier); opacity: 0;
+}
+.anl-reiter .reiter.anl-r1::after { opacity: 1; }
 .anl-kasten { border-top-left-radius: 0; }
 .anl-kasten::after { border-top-left-radius: 0; }
 .anl-reiter .reiter svg { width: 0.8125rem; height: 0.8125rem; }
@@ -4824,6 +4784,10 @@ pre.systeminfo {
 .anl-szene.anl-3.bereit :is(.anl-blatt-vok, .anl-nur-vok) { animation: anl-blatt-b 6s infinite; }
 .anl-szene.anl-3.bereit .anl-r1 { animation: anl-reiter-a 6s infinite; }
 .anl-szene.anl-3.bereit .anl-r2 { animation: anl-reiter-b 6s infinite; }
+.anl-szene.anl-3.bereit .anl-r1::after { animation: anl-streifen-a 6s infinite; }
+.anl-szene.anl-3.bereit .anl-r2::after { animation: anl-streifen-b 6s infinite; }
+@keyframes anl-streifen-a { 0%, 29%, 68%, 100% { opacity: 1; } 30%, 67% { opacity: 0; } }
+@keyframes anl-streifen-b { 0%, 30%, 67%, 100% { opacity: 0; } 31%, 66% { opacity: 1; } }
 @keyframes anl-zeiger-reiter {
   0% { left: var(--sx); top: var(--sy); opacity: 0; transform: none; }
   8% { left: var(--sx); top: var(--sy); opacity: 1; }
@@ -4852,8 +4816,7 @@ pre.systeminfo {
   .anl-szene.anl-3 :is(.anl-blatt-vok, .anl-nur-vok) { opacity: 0; }
 }
 
-/* DER EIGENE BALKEN IN DEN FELDERN (seit 3.0.0-test.28, Meldung 16.12.2026:
- * zu duenn fuer aeltere Augen, dreimal so breit). Gezeichnet von
+/* DER EIGENE BALKEN IN DEN FELDERN. Gezeichnet von
  * `js/feldschiene.js`, in jedem Browser gleich; Firefox liesse den eigenen
  * nicht breiter machen. Der eingebaute ist in diesen Feldern aus. */
 html[data-feldschiene] :is(#orig, #maskiert, #maskiert-feld, .vokabular-rollen,
@@ -4873,7 +4836,7 @@ html[data-feldschiene] :is(#orig, #maskiert, #maskiert-feld, .vokabular-rollen,
 .spalte.hinaus .feldschiene > i { background: var(--bx-kante); }
 
 /* ========================================================================
- * ZWEI ANSICHTEN (seit 3.0.0-test.37, Umbau vom 18.12.2026)
+ * ZWEI ANSICHTEN (seit 3.0.0, Umbau vom 18.12.2026)
  *
  * Oft ist die Arbeit nach dem Maskieren fertig, die KI ist ein Weg danach.
  * «Maskieren» zeigt 01 und daneben EINEN Kasten aus 02 und Vokabular, wie
@@ -4883,22 +4846,21 @@ html[data-feldschiene] :is(#orig, #maskiert, #maskiert-feld, .vokabular-rollen,
  * als Splitknopf und «In Prompt uebernehmen». Kopieren und Herunterladen des
  * Textes bleiben klein im Fuss von 02.
  * ====================================================================== */
-/* Der Umschalter sieht aus wie die fruehere Schrittleiste (Meldung
- * 18.12.2026): zwei Schritte mit Kreis und Pfeil. Der gezeigte traegt die
+/* Der Umschalter sieht aus wie die fruehere Schrittleiste: zwei Schritte mit Kreis und Pfeil. Der gezeigte traegt die
  * Pille und den schwarzen Kreis, bei der KI den roten; ein erledigter den
  * gruenen Haken. */
 .schritte { gap: var(--abstand-15); }
 .schritt {
   display: inline-flex; align-items: center; gap: var(--abstand-2); height: 1.875rem;
   padding: 0 var(--abstand-3) 0 var(--abstand-1); border: 0; border-radius: 999px;
-  background: transparent; color: var(--color-neutral-600); cursor: pointer;
+  background: transparent; color: var(--color-neutral-700); cursor: pointer;
   font-family: var(--ui-schrift); font-size: 0.8125rem;
 }
 .schritt:hover { color: var(--color-text); }
 .schritt-nr {
   width: 1.375rem; height: 1.375rem; border-radius: 999px; display: grid;
   place-items: center; font-family: var(--font-mono); font-size: 0.6875rem;
-  border: 1px solid var(--color-neutral-400); color: var(--color-neutral-600);
+  border: 1px solid var(--color-neutral-400); color: var(--color-neutral-700);
 }
 .schritt-nr b { font-weight: inherit; }
 .schritt-nr svg { display: none; width: 0.875rem; height: 0.875rem; }
@@ -4912,7 +4874,7 @@ html[data-feldschiene] :is(#orig, #maskiert, #maskiert-feld, .vokabular-rollen,
 }
 .schritt[aria-pressed="true"] .schritt-nr { background: var(--color-neutral-900); border-color: transparent; color: var(--auf-haupt); }
 .schritt.aussen[aria-pressed="true"] .schritt-nr { background: var(--bx-flaeche); color: var(--auf-hinaus); }
-/* Schritt 2 ohne maskierten Text (seit 3.0.0-test.54): ausgegraut, ein
+/* Schritt 2 ohne maskierten Text: ausgegraut, ein
    Tippen zeigt darunter kurz, was zuerst kommt (`kiSperreZeigen()`). */
 .schritt[aria-disabled="true"] { cursor: default; color: var(--color-neutral-500); }
 .schritt[aria-disabled="true"] > :not(.schritt-tipp) { opacity: 0.6; }
@@ -4930,7 +4892,7 @@ html[data-feldschiene] :is(#orig, #maskiert, #maskiert-feld, .vokabular-rollen,
 /* Die Leisten unter den Kaesten: so breit wie ihr Text, «Neu» links,
  * Dokument und «In Prompt» rechts. Alle Masse aus den Abstandsstufen. */
 .neuleiste, .weiterleiste { display: flex; align-items: stretch; gap: var(--knopf-spalt); }
-/* DER HAUPTKNOPF UNTER DER KARTE (seit 3.0.0-test.54, Meldung 19.12.2026):
+/* DER HAUPTKNOPF UNTER DER KARTE:
  * Maskieren, Senden, Einpflegen und Kopieren stehen wie «In Prompt
  * uebernehmen» unter ihrer Karte, rechtsbuendig. Nebeneinander liegen so alle
  * Karten und alle farbigen Knoepfe auf einer Hoehe, untereinander gilt
@@ -4941,7 +4903,6 @@ html[data-feldschiene] :is(#orig, #maskiert, #maskiert-feld, .vokabular-rollen,
 }
 .unterleiste > button.tat, .unterleiste .sendegruppe > button.tat { min-height: var(--knopf-hoehe); }
 .unterleiste > button.tat { padding: 0 var(--knopf-innen); }
-.unterleiste > .onlinewarnung { margin: 0; }
 .unterleiste > button.tat.breit { width: auto; }
 .weiterleiste { grid-column: 1 / -1; justify-content: flex-end; }
 .neuleiste > button.tat, .weiterleiste > button.tat,
@@ -4949,8 +4910,7 @@ html[data-feldschiene] :is(#orig, #maskiert, #maskiert-feld, .vokabular-rollen,
 .neuleiste > button.tat, .weiterleiste > button.tat,
 .weiterleiste .dokgruppe > .dokument:not(.pfeil) { padding: 0 var(--knopf-innen); }
 .weiterleiste .dokgruppe > .dokument:not(.pfeil) { gap: var(--knopf-spalt); }
-/* «NEU» OBEN LINKS, breit wie schmal (Meldung 18.12.2026: «Neu Taste auch
- * im Breitbild hoch nehmen»): in der Zeile des Umschalters, der Umschalter
+/* «NEU» OBEN LINKS, breit wie schmal: in der Zeile des Umschalters, der Umschalter
  * steht in der Mitte des Rests. Der «Neu» unter 01 (`#neuleiste`) tritt
  * zurueck; am Ende der KI-Ansicht bleibt «Neu beginnen». */
 #neuleiste { display: none; }
@@ -4960,8 +4920,7 @@ html[data-feldschiene] :is(#orig, #maskiert, #maskiert-feld, .vokabular-rollen,
 }
 .schritte > button.tat.neu-oben + .schritt { margin-left: auto; }
 .schritte > .schritt:last-child { margin-right: auto; }
-/* Breit stehen die Schritte in der Mitte des Fensters, nicht des Rests
-   (Meldung 19.12.2026): «Neu» liegt links daneben ausserhalb des Flusses. */
+/* Breit stehen die Schritte in der Mitte des Fensters, nicht des Rests: «Neu» liegt links daneben ausserhalb des Flusses. */
 @media (min-width: 81.25em) and (min-height: 44.01em) {
   .schritte { position: relative; }
   .schritte > button.tat.neu-oben {
@@ -4971,7 +4930,7 @@ html[data-feldschiene] :is(#orig, #maskiert, #maskiert-feld, .vokabular-rollen,
   .schritte > .schritt:last-child { margin-right: 0; }
 }
 /* «In Prompt uebernehmen» fuehrt hinaus: voll im Rot der KI-Seite wie der
- * Sendeknopf in 03 (Meldung 18.12.2026, vorher hell). */
+ * Sendeknopf in 03. */
 button.tat.hinaus-weg {
   gap: var(--knopf-spalt); font-weight: 600;
   background: var(--bx-flaeche); border-color: var(--bx-flaeche); color: var(--auf-hinaus);
@@ -4979,8 +4938,7 @@ button.tat.hinaus-weg {
 button.tat.hinaus-weg:hover:not(:disabled) { background: var(--bx-tief); border-color: var(--bx-tief); }
 button.tat.hinaus-weg:disabled { background: var(--bx-aus-flaeche); border-color: var(--bx-aus-kante); }
 button.tat.hinaus-weg svg { color: currentColor; }
-/* ZEICHEN UND WORT: EIN ABSTAND, NICHT ZWEI (Meldung 18.12.2026: «zu viel
- * Abstand zum Icon»). Diese Knoepfe tragen einen Zwischenraum (`gap`); die
+/* ZEICHEN UND WORT: EIN ABSTAND, NICHT ZWEI. Diese Knoepfe tragen einen Zwischenraum (`gap`); die
  * Raender, die `button.tat` sonst an Zeichen oder Wort setzt, kamen dazu
  * (14 bis 20 px statt 8). Hier zaehlt nur der Zwischenraum, wie ueberall
  * 8 px. `test_browser.py` Punkt 8 misst alle Knoepfe mit Zeichen und Wort. */
@@ -5033,17 +4991,14 @@ html[data-ansicht="ki"] main.raster > .spalte-03 {
   grid-template-rows: minmax(0, 1fr) auto; column-gap: var(--spalt);
 }
 /* Nebeneinander enden alle Karten auf einer Hoehe, und alle Hauptknoepfe
- * stehen darunter auf einer Linie (Meldung 21.12.2026): jede Leiste ist so
- * hoch wie die hoechste, die unter 03 mit dem Hinweis «Verlaesst Ihr Geraet»
- * ueber dem Knopf, und ihr Inhalt sitzt unten. Vorher endete 05 um die
- * Hoehe des Hinweises tiefer, und 04 stand mittig. Dasselbe in der Ansicht
- * «Maskieren», damit beim Umschalten nichts springt. `test_groessen.py` misst. */
+ * stehen darunter auf einer Linie, in beiden Ansichten, damit beim
+ * Umschalten nichts springt. Der Abstand zur Karte ist `--spalt` wie
+ * untereinander. `test_groessen.py` misst beides. */
 @media (min-width: 81.25em) and (min-height: 44.01em) {
   main.raster :is(.unterleiste, .weiterleiste) {
     align-items: flex-end; align-content: flex-end;
-    min-height: calc(0.8125rem * 1.25 + var(--knopf-spalt) + var(--knopf-hoehe));
+    min-height: var(--knopf-hoehe);
   }
-  html[data-ansicht="ki"] .unterleiste > .onlinewarnung { line-height: 1.25; }
 }
 /* Nebeneinander je Karte ihre Leiste darunter, in derselben Spalte. */
 html[data-ansicht="ki"] main.raster > .spalte-03 > #b03 { grid-area: 1 / 1; }
@@ -5058,7 +5013,7 @@ html[data-ansicht="ki"] main.raster > .spalte-03 > #unter04 { grid-area: 2 / 2; 
   html[data-ansicht="ki"] :is(#b01, #unter01, #neuleiste, #reiter02, #b02, #bvok, #weiterleiste) {
     display: none;
   }
-  /* Untereinander (Meldung 18.12.2026): «Neu» ganz oben links, unter dem
+  /* Untereinander: «Neu» ganz oben links, unter dem
      Logo, in der Zeile des Umschalters; der Umschalter steht rechts davon in
      der Mitte des Rests. Zeichen und «Neu» immer, dunkelgruen. Unter
      der Karte EINE Knopfzeile: das Dokument links, «In Prompt uebernehmen»
@@ -5100,8 +5055,7 @@ html[data-ansicht="ki"] main.raster > .spalte-03 > #unter04 { grid-area: 2 / 2; 
     .schritte { gap: var(--abstand-1); padding-right: var(--abstand-2); }
   }
   /* Unter 25em (etwa 400 px) passt die Zeile mit dem Wort «Neu» nur ohne den
-     Pfeil zwischen den Schritten und etwas knapper (Meldung 18.12.2026: oben
-     Zeichen UND «Neu», auch auf dem Handy). */
+     Pfeil zwischen den Schritten und etwas knapper. */
   @media (max-width: 25em) {
     .schritte > .schritt-pfeil { display: none; }
     .schritte > .schritt { font-size: 0.75rem; gap: var(--abstand-15); padding-right: var(--abstand-2); }
@@ -5113,8 +5067,7 @@ html[data-ansicht="ki"] main.raster > .spalte-03 > #unter04 { grid-area: 2 / 2; 
 }
 
 /* --- Niedrig: Handy quer ------------------------------------------------ */
-/* QUERFORMAT ROLLT, STATT ZU QUETSCHEN (Meldung 18.12.2026: «Querformat auf
- * dem Handy macht gar keinen Sinn, kann nicht mal ins Textfeld schreiben»).
+/* QUERFORMAT ROLLT, STATT ZU QUETSCHEN.
  * Bei 915 x 360 px blieben dem Textfeld 16 px: die Karte nahm 4/5 der Hoehe
  * unter Kopf und Schrittleiste, und beide klebten oben. Unter 30em Hoehe:
  *   1. jede Karte mindestens 25rem hoch, das Textfeld zeigt acht Zeilen,
@@ -5151,8 +5104,7 @@ html[data-ansicht="ki"] main.raster > .spalte-03 > #unter04 { grid-area: 2 / 2; 
   visibility: hidden; pointer-events: none;
 }
 
-/* ROT NUR ALS AKZENT (seit 3.0.0-test.56, Meldung 19.12.2026: «zu viel rote
- * Farbe … das erschlaegt einen»). Die Karten 03 und 04 sehen aus wie die
+/* ROT NUR ALS AKZENT. Die Karten 03 und 04 sehen aus wie die
  * anderen: weiss, grauer Rand, graue Felder und Knoepfe. Rot bleiben der Punkt
  * vor dem Titel, der Ring der Karte am Zug und, unter der Karte, «Verlaesst
  * Ihr Geraet» mit dem Sendeknopf: genau dort, wo Daten hinausgehen.
@@ -5170,7 +5122,7 @@ html[data-ansicht="ki"] main.raster > .spalte-03 > #unter04 { grid-area: 2 / 2; 
   --bx-matt2: var(--color-neutral-500); --bx-matt3: var(--color-neutral-500);
   --bx-aus: var(--color-neutral-500); --bx-schrift: var(--color-text);
   --bx-tief: var(--color-neutral-400); --bx-dunkel: var(--color-neutral-400);
-  --bx-dunkel2: var(--color-neutral-700); --bx-aus-kante: var(--color-neutral-300);
+ --bx-aus-kante: var(--color-neutral-300);
   --bx-kante-stark: var(--color-neutral-400);
   border: 1px solid var(--color-neutral-300);
 }
@@ -5184,8 +5136,7 @@ html[data-ansicht="ki"] main.raster > .spalte-03 > #unter04 { grid-area: 2 / 2; 
   vertical-align: 0.1em;
 }
 /* Der Ring am Zug hell und GENAU so dick wie der gruene: 4px ab der
- * Aussenkante, `inset: -1px` wie `.bereich::after` (seit 3.0.0-test.59,
- * Meldung 19.12.2026: rot war mit 3px und -1.5px sichtbar duenner). */
+ * Aussenkante, `inset: -1px` wie `.bereich::after`. */
 .bereich.hinaus.blitz::after, .bereich.hinaus.amzug::after {
   box-shadow: inset 0 0 0 4px color-mix(in srgb, var(--bx-flaeche) 40%, var(--papier));
 }
@@ -5193,8 +5144,7 @@ main.raster > .spalte > .bereich.hinaus.amzug {
   border-color: color-mix(in srgb, var(--bx-flaeche) 40%, var(--papier));
 }
 /* Nach der Uebernahme leuchtet der GANZE Kasten «Prompt & maskierter Text»
- * auf, Kopf und Inhalt, statt nur der Kopf (Meldung 19.12.2026: «nimmt nur
- * den oberen Teil»). Danach ist er wieder neutral. */
+ * auf, Kopf und Inhalt, statt nur der Kopf. Danach ist er wieder neutral. */
 #hinaus-klappe.blitz { animation: none; }
 .teil:has(> #hinaus-klappe.blitz) {
   border-radius: var(--radius-feld); animation: teil-blitz 0.8s ease-in-out 2;

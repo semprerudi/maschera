@@ -25,7 +25,7 @@ if test (count $argv) -ne 1
     exit 2
 end
 set -l ZIEL $argv[1]
-set -l MODELL runs/ch-v71f
+set -l MODELL runs/ch-v74b
 
 if not test -f $MODELL/model.safetensors
     echo "ABBRUCH: $MODELL/model.safetensors fehlt."

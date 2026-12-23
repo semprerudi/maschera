@@ -639,7 +639,7 @@ def lade_text(text: str, pack: Pack | None = None,
     return regeln
 
 
-# Der Schalter der eigenen Regeln (seit 2.10.0, Feedback 10.12.2026): eine
+# Der Schalter der eigenen Regeln: eine
 # Zeile `active: false` oben in der Regeldatei. In der Datei und nicht in den
 # Einstellungen, damit Oberflaeche, `/v1` und MCP denselben Stand sehen und
 # die Datei nur EINEN Verwalter hat (`PUT /api/regeln`). Die Regeln der IT

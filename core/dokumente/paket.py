@@ -50,6 +50,9 @@ def kopf_getarnt(text: str) -> str:
 
 
 HOECHSTENS = 64 * 1_000_000
+# Bilder und andere Teile ohne XML zaehlen fuer sich: sie werden nicht zu einem
+# Baum, und eine Praesentation mit Fotos wiegt so viel wie ihr Upload.
+BILDER_HOECHSTENS = 200 * 1_000_000
 TIEFE = 200
 STUECK = 1 << 20
 
@@ -97,12 +100,13 @@ def zu_tief() -> Abbruch:
                    schluessel="buero_tief", tiefe=TIEFE)
 
 
-def zu_gross(anzeige: str) -> Abbruch:
+def zu_gross(anzeige: str, grenze: int | None = None) -> Abbruch:
+    grenze = HOECHSTENS if grenze is None else grenze
     return Abbruch(
-        f"Ausgepackt groesser als {HOECHSTENS // 1_000_000} MB: {anzeige}\n"
+        f"Ausgepackt groesser als {grenze // 1_000_000} MB: {anzeige}\n"
         f"  Eine Datei dieser Groesse gibt es nicht; ein ZIP, das es "
         f"behauptet, schon.",
-        schluessel="buero_zu_gross", hoechstens=HOECHSTENS // 1_000_000)
+        schluessel="buero_zu_gross", hoechstens=grenze // 1_000_000)
 
 
 def unten(e: Any, weg: set[str] = frozenset()) -> Iterator[tuple[Any, int]]:  # type: ignore[assignment]
@@ -125,14 +129,25 @@ def unten(e: Any, weg: set[str] = frozenset()) -> Iterator[tuple[Any, int]]:  # 
             stapel.extend((c, tiefe + 1) for c in reversed(list(k)))
 
 
+# Teile ohne XML, die jede Office-Datei haben darf, ohne dass ein Leser etwas
+# verpasst: Bilder (gelesen von der Texterkennung), Schriften, Druckereinstellungen,
+# Zwischenspeicher der Anzeige.
+_OHNE_INHALT = (".png", ".jpg", ".jpeg", ".gif", ".bmp", ".tif", ".tiff", ".emf", ".wmf",
+                ".svg", ".svm", ".wdp", ".webp", ".ico", ".odttf", ".fntdata", ".ttf",
+                ".otf", ".sigs")
+_OHNE_INHALT_IN = ("xl/printersettings/", "ppt/printersettings/", "word/printersettings/",
+                   "configurations2/", "thumbnails/")
+
+
 class Paket:
     """Ein Bueropaket im Speicher. Jeder Teil wird hoechstens einmal gelesen,
-    und alle zusammen bleiben unter `HOECHSTENS`."""
+    und alle zusammen bleiben unter `HOECHSTENS`, Teile ohne XML unter
+    `BILDER_HOECHSTENS`."""
 
     def __init__(self, roh: bytes, anzeige: str, art: str) -> None:
         self.anzeige = anzeige
         self.art = art
-        self.gelesen = 0
+        self.gelesen = {True: 0, False: 0}      # XML und der Rest
         if roh[:8] == bytes.fromhex("d0cf11e0a1b11ae1"):
             # Ein OLE2-Verbund mit Office-Endung ist eine mit Passwort
             # geschuetzte Datei (Office legt die verschluesselte Fassung so
@@ -165,6 +180,15 @@ class Paket:
         """Die Teile unter einem Anfang, ohne Schreibweise."""
         return [n for n in self._echt if n.startswith(vorne.lower())]
 
+    def fremde(self) -> list[str]:
+        """Teile, die kein Leser kennt (`word/notiz.txt`, `extra/daten.json`,
+        eingebettete Dateien). Alles ausser XML und den oben genannten, statt
+        einer Liste bekannter Orte (Gemini G3, 23.12.2026)."""
+        return [echt for klein, echt in self._echt.items()
+                if not klein.endswith((".xml", ".rels", ".vml", "/", *_OHNE_INHALT))
+                and klein not in ("mimetype", "layout-cache")
+                and not klein.startswith(_OHNE_INHALT_IN)]
+
     def hat(self, teil: str) -> bool:
         return teil.lower() in self._echt
 
@@ -173,18 +197,20 @@ class Paket:
         echt = self._echt.get(teil.lower())
         if echt is None:
             raise KeyError(teil)
+        xml = echt.lower().endswith((".xml", ".rels", ".vml", ".svg"))
+        grenze = HOECHSTENS if xml else BILDER_HOECHSTENS
         try:
-            if self._z.getinfo(echt).file_size > HOECHSTENS - self.gelesen:
-                raise zu_gross(self.anzeige)
+            if self._z.getinfo(echt).file_size > grenze - self.gelesen[xml]:
+                raise zu_gross(self.anzeige, grenze)
             stuecke: list[bytes] = []
             with self._z.open(echt) as strom:
                 while True:
                     s = strom.read(STUECK)
                     if not s:
                         break
-                    self.gelesen += len(s)
-                    if self.gelesen > HOECHSTENS:
-                        raise zu_gross(self.anzeige)
+                    self.gelesen[xml] += len(s)
+                    if self.gelesen[xml] > grenze:
+                        raise zu_gross(self.anzeige, grenze)
                     stuecke.append(s)
         except _ZIPFEHLER:
             raise self.kaputt() from None

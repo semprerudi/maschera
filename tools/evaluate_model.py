@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Trainiertes Modell auswerten (SPEC §4, §11).
 
-    python3 tools/evaluate_model.py --model runs/ch-v71f --data eval.jsonl
-    python3 tools/evaluate_model.py --model runs/ch-v71f --data eval.jsonl --show 5
+    python3 tools/evaluate_model.py --model runs/ch-v74b --data eval.jsonl
+    python3 tools/evaluate_model.py --model runs/ch-v74b --data eval.jsonl --show 5
 
 Misst die **Leckrate** — den gewichteten Anteil der Personendaten, die
 unmaskiert ans Frontier-Modell durchgehen. Micro-F1 steht daneben, ist aber
@@ -36,10 +36,10 @@ from core.masking import Span, mask
 from packs import load_pack
 
 
-# Der torch-Laeufer liegt seit 2.7.0 in `core/inference.py`, neben dem
+# Der torch-Laeufer liegt seit 2.7.0 in `core/laeufer.py`, neben dem
 # ONNX-Laeufer: der Dienst importiert ihn von dort, nicht aus `tools/`
 # (Gesamtanalyse 1.12.2026, G1). Hier nur weitergereicht fuer die Werkzeuge.
-from core.inference import TorchScorer
+from core.laeufer import TorchScorer
 
 def main() -> int:
     ap = argparse.ArgumentParser()

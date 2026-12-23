@@ -32,14 +32,14 @@ pip install --no-deps -r requirements-pdf.txt
 
 The model is not in the repository. «The model» in the README says where it
 lives; its checksums are in `packs/ch/modell.json`. Start the service with
-`python3 app/serve.py --model runs/ch-v71f`.
+`python3 app/serve.py --model runs/ch-v74b`.
 
 ## Where things are
 
 - `app/serve.py` builds the Flask service; the endpoints live in
   `app/dienst_*.py`, the desktop window in `app/fenster*.py`.
 - `app/static/` is the interface: `index.html`, `maschera.css` and the
-  scripts in `app/static/js/` (plain scripts, loaded in order, no bundler).
+  scripts in `app/static/js/` (native ES modules, no bundler).
 - `core/` is the recognition chain and everything it needs; the document
   readers are the package `core/dokumente/`.
 - `packs/` holds one directory per country pack. `packs/ch/` is the only
@@ -85,6 +85,8 @@ coverage of `app`, `core` and `packs` (needs `coverage` from
   (in English: [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md)).
 - **Unknown language is an error**, never a silent fallback to German.
 - **A leak weighs more than over-masking.**
+- **Comments explain why the code is as it is today.** History belongs in
+  `CHANGELOG.md` and Git.
 - Every new check belongs to a requirement in `specs/`
   (`tests/test_specs.py` enforces this).
 

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """torch gegen ONNX: rohe Logits und Vertrauenswerte an den Schwellen.
 
-    python3 tools/onnx_vergleich.py --torch runs/ch-v71f \\
-        --onnx release/ch-v71f-fp32 [--onnx release/ch-v71f] [--streng]
+    python3 tools/onnx_vergleich.py --torch runs/ch-v74b \\
+        --onnx release/ch-v74b-fp32 [--onnx release/ch-v74b] [--streng]
 
 Warum es das braucht (23.11.2026): Das Mac-Paket fuer Intel rechnet mit
 onnxruntime statt torch, weil es fuer x86_64 kein aktuelles torch mehr gibt.
@@ -99,7 +99,7 @@ def logits_vergleich(torch_dir: str, onnx_dir: str, max_length: int) -> tuple[fl
 
 
 def spannen_vergleich(torch_dir: str, onnx_dir: str, max_length: int) -> dict:
-    from core.inference import OnnxScorer
+    from core.laeufer import OnnxScorer
     from evaluate_model import TorchScorer
     from packs import load_pack
 

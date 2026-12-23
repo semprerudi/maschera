@@ -255,6 +255,7 @@ ihn. Die Oberfläche geht ihn nicht.
       "text": "Länger als ein Fenster (512 Token). Wird überlappend
                verarbeitet." }
   ],
+  "ohne": ["ORG"],                     // Typen, die dieser Lauf lesbar liess
   "kennzahlen": {
     "zeichen": 4237, "maskiert": 590, "anteil": 0.137,
     "fundstellen": 52, "woerterbucheintraege": 41,
@@ -434,18 +435,25 @@ Fehler: 400 `feld_woerterbuch`, `dokument_format` (kein Word, PowerPoint, Excel,
 `pdf_nachlese`, `docx_nachlese` und `buero_nachlese` sind seit 3.0.0-test.26 keine
 Fehler von `/api/dokument` mehr, sondern Einträge im Kopf `X-Maschera-Rest`.
 
-### `GET /api/fortschritt`
+### `GET /api/fortschritt?lauf=<Kennung>`
 
 ```jsonc
-{ "aktiv": true, "schritt": 12, "von": 196, "phase": "modell" }
+{ "aktiv": true, "schritt": 12, "von": 196, "phase": "modell",
+  "was": "", "seite": 0, "seiten": 0 }
 ```
 
-Wie weit der laufende Durchgang ist. `phase` ist `"modell"`, solange
+Wie weit der Durchgang mit dieser Kennung ist. Die Kennung (32 Zeichen, `0-9a-f`) würfelt der
+Aufrufer und schickt sie mit der Anfrage im Kopf `X-Maschera-Lauf`; ohne sie oder mit einer
+fremden ist `aktiv` falsch. Bis 3.0.0 gab es einen Stand für alle, und im Serverbetrieb zeigte
+der Balken die Arbeit des Nachbarn (T-API-66). `phase` ist `"modell"`, solange
 Fenster gerechnet werden, und `"maskieren"` für den Rest, Schwellen,
 Überlappungen, Propagation, Ersetzen. Beim Lesen eines PDF (`/api/lesen`) und
-beim Schwärzen (`/api/dokument`) ist sie `"seiten"` (seit 3.0.0): `schritt`
-in Promille von `von` = 1000 über alle Durchgänge, einer beim Lesen, drei beim
-Schwärzen (lesen, Karte, Nachlese). Der Leseprozess meldet seine Seiten auf
+beim Erstellen jeder Datei (`/api/dokument`, seit 3.1.0 auch Word, Excel, PowerPoint,
+OpenDocument und Bilder) ist sie `"seiten"`: `schritt` in Promille von `von` = 1000
+über alle Durchgänge. `was` nennt den Schritt (`lesen`, `vorbereiten`, `ersetzen`,
+`schwaerzen`, `kontrolle`), `seite` und `seiten` die Stelle in einem PDF. Büroformate
+kennen keine Seiten; dort zählt die Grösse der Teile, und `seiten` ist null
+(T-SCAN-PDF-12, T-DOKUMENTE-BUERO-28). Der Leseprozess meldet seine Seiten auf
 stderr, der Dienst reicht sie weiter (`core/fortschritt.py`). Läuft nichts, ist
 `aktiv` falsch und die Zahlen sind null.
 
@@ -453,7 +461,15 @@ stderr, der Dienst reicht sie weiter (`core/fortschritt.py`). Läuft nichts, ist
 Tokenisieren steht sie fest: 510 nutzbare Token je Fenster, Schritt 382.
 Der Balken in der Oberfläche zeigt deshalb etwas Gemessenes.
 
-⚠️ **Der Endpunkt nimmt die Sperre der Kette NICHT.** Der Lauf hält sie die
+### `POST /api/abbruch`
+
+`{ "lauf": "<Kennung>" }` beendet diesen Durchgang: den Leseprozess samt den Prozessen, die er
+gestartet hat, und die Rechnung im Modell nach dem laufenden Fenster. Antwort
+`{ "abgebrochen": true }`, `false`, wenn nichts mehr lief; eine Absage, die vor der Anfrage
+ankommt, gilt trotzdem. Die Oberfläche ruft ihn bei «Abbrechen», an der Zeitgrenze und beim
+Verlassen der Seite (T-API-66, T-BROWSER-11).
+
+⚠️ **`/api/fortschritt` nimmt die Sperre der Kette NICHT.** Der Lauf hält sie die
 ganze Zeit; wer hier wartete, bekäme die Antwort erst, wenn es nichts mehr
 zu melden gibt.
 
@@ -560,7 +576,9 @@ mitzuschicken.
 
 `kaputt` (seit 2.6.0): die Datei liegt da, lässt sich aber nicht lesen. Dann gilt
 sie als leer, damit das Werkzeug benutzbar bleibt; gemeldet wird es trotzdem. Dasselbe
-Feld tragen `GET /api/vorlagen` und seit 2.8.0 `GET /api/einstellungen`.
+Feld tragen `GET /api/vorlagen` und seit 2.8.0 `GET /api/einstellungen`. Dort sagt
+`eigene` (seit 3.1.0), ob je etwas gespeichert wurde; bei `false` beginnt die Oberfläche
+in der Sprache des Geräts.
 
 ### `GET|PUT /api/vorlagen`
 
@@ -699,7 +717,7 @@ Läuft der Server, mit welchem Modell, unter welchem Labelvertrag.
 ```jsonc
 { "dienst": "maschera", "version": "x.y.z", "pack": "ch",
   "label_hash": "6abcddcc…", "tags": 47,
-  "modell": "runs/ch-v71f", "ohne_modell": false, "max_mb": 25,
+  "modell": "runs/ch-v74b", "ohne_modell": false, "max_mb": 25,
   "hinweise": [], "lokal": true,
   "paket": "AppImage", "system": "Linux x86_64", "python": "3.13.9",
   "ereignisse": [{ "zeit": "14:02:11", "schluessel": "datei_unlesbar",
@@ -784,7 +802,7 @@ ein 404 wie bei `/api/senden`: jede Fassung, die hinausgeht, hat ihn nicht.
 Multipart: `text` (höchstens 20 000 Zeichen), `protokoll` (JSON, höchstens 512 KB),
 `bild` beliebig oft, höchstens 40 (PNG, JPEG, GIF, WebP, am Dateianfang erkannt,
 nicht am Namen), `datei` beliebiger Art, höchstens 10 (Testdateien, seit
-3.0.0-test.26, Meldung 15.12.2026), alles zusammen unter der Grenze des Uploads (25 MB).
+3.0.0-test.26, Meldung 15.12.2026), alles zusammen unter der Grenze des Uploads (80 MB).
 Abgelegt wird je Meldung ein Ordner mit `text.md`, `protokoll.json` (Fassung, Zeit,
 Browser, die Fehlerereignisse des Servers und das Protokoll der Oberfläche),
 `bild-NN.<endung>` und `datei-NN-<name>`; der Name einer Bilddatei geht nicht mit, der
@@ -895,7 +913,10 @@ Einen festen Zielordner gibt es nicht. Seit 3.1.0 (Gegenprüfung Gemini 20.12.20
 schreibt es nur `.txt`, `.md`, `.csv` und `.json`, nie in einen versteckten Ordner, als
 versteckte Datei oder in einen Autostart-Ordner (`Startup`, `autostart`, `LaunchAgents`):
 den Text bestimmt das Modell, und eine eingeschleuste Anweisung in einem maskierten
-Dokument könnte sonst eine Startdatei anlegen (T-SCHNITTSTELLE-4). Der Dateiname einer maskierten Datei geht nicht an MASCHERA, nur die Endung. Den
+Dokument könnte sonst eine Startdatei anlegen (T-SCHNITTSTELLE-4). `mask_file` liest ebenso
+nichts aus versteckten Ordnern oder Dateien, auch nicht über einen Verweis. `MASCHERA_MCP_ORDNER`
+(Ordner, getrennt wie `PATH`) grenzt Lesen und Schreiben auf diese Ordner ein; gesetzt, aber ohne Ordner, gibt sie keinen
+frei. Eine Datei über 80 MB wird gar nicht erst gelesen. Der Dateiname einer maskierten Datei geht nicht an MASCHERA, nur die Endung. Den
 Grundsatz «Nichts wird geschrieben» hält der Dienst weiter; die Datei schreibt das
 Werkzeug auf den Befehl im KI-Programm (T-SCHNITTSTELLE-4).
 
@@ -921,7 +942,7 @@ prüft, dass `/api/senden` mit 404 antwortet.
 | **Ein Dokument zur Zeit** | der Läufer merkt sich die Vertrauenswerte des letzten Laufs. Zwei gleichzeitige Anfragen würden sie vermischen. `/api/zustand` und `/api/fortschritt` bleiben daneben erreichbar |
 | **Nur `127.0.0.1`** | `--host 0.0.0.0` ist möglich und warnt. Der Betrieb hinter einem Reverse Proxy braucht es, der Arbeitsplatz nicht |
 | **Nichts wird geschrieben** | kein Protokoll, keine Zwischendatei. Ausnahmen sind die Einstellungen des Anwenders: `PUT /api/regeln`, `/api/vorlieben`, `/api/vorlagen`, `/api/einstellungen`, alle nach `~/.config/maschera/`, alle nur auf ausdrücklichen Befehl |
-| **Höchstens 25 MB** | darüber 413. Gilt für jede Datei, auch PDF und Word |
+| **Höchstens 80 MB** | darüber 413 (seit 3.1.0, vorher 25 MB). Gilt für jede Datei, auch PDF und Word. Der Leser hat dafür je MB acht Sekunden mehr, höchstens 14 Minuten (T-API-67) |
 | **Mehrere Nachrichten in einer `.mbox`** | nur die erste wird verarbeitet, die Antwort sagt es. Stapel bleibt Sache der Kommandozeile |
 
 ---

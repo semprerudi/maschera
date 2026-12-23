@@ -18,7 +18,7 @@
 #
 # Neu erzeugen, wenn sich eine `requirements-*.txt` aendert oder eine
 # neue Fassung hinein soll (Dependabot, Sicherheitsluecke). Danach bauen
-# und messen wie sonst auch. `tests/test_fenster.py` Punkt 44 prueft,
+# und messen wie sonst auch. `tests/test_verpackung.py` Punkt 44 prueft,
 # dass jede Sperrliste zur Liste passt, aus der sie kommt, und dass kein
 # Bauweg an ihr vorbei installiert.
 #
@@ -102,7 +102,7 @@ set -l OHNE_TORCH --torch-backend cpu --no-emit-package torch
 # hat dieselbe Fassung. Ohne das stieg tokenizers am 17.12.2026 in allen
 # Paketen auf 1.0.0, die Pruefungen liefen weiter auf 0.23 (transformers
 # haelt es dort unten), und die Erkennung waere beim Start abgestuerzt:
-# 1.0 kennt `no_truncation()` nicht mehr. `test_fenster` Punkt 49.
+# 1.0 kennt `no_truncation()` nicht mehr. `test_verpackung` Punkt 49.
 sperre linux-onnx.txt tools/paket/requirements-onnx-export.txt $GRUND $LINUX $OHNE_TORCH
 set -l GEPRUEFT -c $ZIEL/linux-onnx.txt
 sperre linux-paket.txt tools/paket/requirements-paket.txt $GRUND $LINUX $OHNE_TORCH $GEPRUEFT

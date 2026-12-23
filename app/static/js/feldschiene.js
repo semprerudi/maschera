@@ -4,9 +4,7 @@
  */
 "use strict";
 
-/* EIGENER ROLLBALKEN IN DEN FELDERN (seit 3.0.0-test.28, Meldung 16.12.2026:
- * «Scrollbar im Textfeld drin ist viel zu dünn, das sehen alte Menschen
- * nicht. Mach den 3 mal so breit»).
+/* EIGENER ROLLBALKEN IN DEN FELDERN.
  *
  * Firefox laesst die Breite des eingebauten Balkens von einer Seite aus nicht
  * aendern, es kennt nur `auto`, `thin` und `none`. Deshalb zeichnet MASCHERA
@@ -161,3 +159,5 @@ function feldSchienenEinrichten() {
   setTimeout(runde, 1000);
   feldSchienenBald();
 }
+
+export { feldSchienenEinrichten };

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Vom trainierten Checkpoint zum auslieferbaren CPU-Modell (SPEC §12).
 
-    python3 tools/build_release.py --checkpoint runs/ch-v71f --out release/ch-v71f --no-trim --verify
+    python3 tools/build_release.py --checkpoint runs/ch-v74b --out release/ch-v74b --no-trim --verify
 
 Drei Schritte:
 
@@ -96,14 +96,14 @@ def main() -> int:
 
     tokenizer = AutoTokenizer.from_pretrained(ckpt)
     # Nur safetensors, kein stiller Rueckgriff auf eine Pickle-Datei (siehe
-    # `TorchScorer` in `core/inference.py`).
+    # `TorchScorer` in `core/laeufer.py`).
     # `eager` (23.11.2026): kein Flash-Attention und kein Entpolstern im Graphen.
     # ModernBERT entpolstert nur unter Flash-Attention; mit eager bleibt der
     # Graph fuer jede Laenge und jedes Gerät derselbe, und onnxruntime braucht
     # keine Sonderoperatoren.
     model = AutoModelForTokenClassification.from_pretrained(
         ckpt, use_safetensors=True, attn_implementation="eager",
-        # Wie core/inference.py: ohne die Angabe bricht transformers 5.26
+        # Wie core/laeufer.py: ohne die Angabe bricht transformers 5.26
         # ab, wenn das Paket `kernels` fehlt (Job onnx-export, 7.12.2026).
         use_kernels=False)
     before = sum(p.numel() for p in model.parameters())
@@ -124,7 +124,7 @@ def main() -> int:
         raise SystemExit(
             "ABBRUCH: --no-trim ist zurzeit Pflicht.\n"
             "  Das beschnittene Vokabular braucht eine Umbildung der\n"
-            "  Token-IDs in core/inference.py (OnnxScorer). Die gibt es\n"
+            "  Token-IDs in core/laeufer.py (OnnxScorer). Die gibt es\n"
             "  nicht — `kept_token_ids` wird geschrieben und nie gelesen.\n"
             "  Ohne sie entsteht ein Modell, das laeuft und falsch liegt.")
 
@@ -215,7 +215,7 @@ def main() -> int:
         # Zahl aus einem dritten Testset waere nicht vergleichbar.
         from core import user_rules, vorlieben
         from core.evaluate import evaluate
-        from core.inference import OnnxScorer
+        from core.laeufer import OnnxScorer
         from evaluate_model import TorchScorer
         from mess_synthetisch import baue_faelle
 

@@ -42,7 +42,7 @@ an explicit command:
 
 The folder gets mode 0700, each file 0600 (T-API-39). In the container the file
 system is read only, `/tmp` is a tmpfs with `noexec`, `nosuid` and `nodev`,
-without capabilities (T-FENSTER-43).
+without capabilities (T-VERPACKUNG-43).
 
 No document content, no dictionary, no log. An uploaded file stays in memory:
 PDF, Word, Excel, PowerPoint and OpenDocument files go through stdin into a
@@ -70,8 +70,8 @@ is stored under `~/.local/share/maschera/modelle/`.
 | Error messages leak server data or text | Responses never contain the text of an exception; reader messages name the file, never the path. Since 3.0.0 the console does not get it either (in server mode Docker keeps the console on disk): only key and type of the exception, also for an error no endpoint catches, and from the reader process only the exception's name (T-API-47) |
 | Wrong types disable endpoints | A JSON body must be an object, fields are type checked; answer 400 with a key, never 500. Every writing endpoint is fed wrong bodies (T-API-32) |
 | Crafted Word XML (DTD, entities, ZIP bomb, nesting) | Read in a separate process with a time limit (and a memory limit on Linux and in Docker). A DTD is rejected, also in UTF-16. At most 64 MB are unpacked, piece by piece, because the size in the ZIP header can be forged. More than 200 nesting levels are rejected |
-| Crafted Excel, PowerPoint or OpenDocument file (since 3.0.0) | The same protection as for Word, in one place (`core/dokumente/paket.py`): separate reader process, no DTD (also UTF-16), at most 200 levels, duplicate part names rejected, 64 MB per part **and** across all parts, so that a hundred sheets cannot get around the limit. Empty repetitions in `.ods` are never expanded. Check T-DOKUMENTE-BUERO-7 |
-| A reader overlooks a scan | A scan without a text layer is an error with a reason, not an empty result |
+| Crafted Excel, PowerPoint or OpenDocument file (since 3.0.0) | The same protection as for Word, in one place (`core/dokumente/paket.py`): separate reader process, no DTD (also UTF-16), at most 200 levels, duplicate part names rejected, 64 MB of XML per part **and** across all parts (images and other parts counted separately since 3.1.0, 200 MB, T-API-67), so that a hundred sheets cannot get around the limit. Empty repetitions in `.ods` are never expanded. Check T-DOKUMENTE-BUERO-7 |
+| A reader overlooks a scan | Scans are read by text recognition (since 3.0.0). If nothing can be read, that is an error with a reason, not an empty result |
 | Especially sensitive data stays plain text by accident | Tags marked `bspd` require `auch_bspd` |
 | Forged model | Fixed commit, checksum per file on download and at every start, including the weights; `safetensors` only. A downloaded ONNX model (Flatpak, Arch) must match the manifest shipped with the program, and its small files are checked before loading (T-MODELL-18). Downloads only over https (T-MODELL-16) |
 | Forged package | `SHA256SUMS` signed with cosign, SBOMs, a signed Docker image. Lock files with hashes for every Python package. From 2.9.0 every release file carries a build provenance attestation, verified in the release workflow |

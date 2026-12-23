@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """MASCHERA als eigenes Fenster — nicht als Webseite im Browser.
 
-    python3 app/fenster.py --model runs/ch-v71f
+    python3 app/fenster.py --model runs/ch-v74b
 
 Das ist keine Geschmacksfrage. MASCHERA verspricht, dass nichts das
 Geraet verlaesst — und ein Fenster mit Adresszeile, Lesezeichen und
@@ -111,8 +111,7 @@ def warte_auf(adresse: str, sitzung: str | None = None) -> bool:
 
 def webview_schalter(webview: Any) -> None:
     """Schalter von pywebview, auf die MASCHERA baut, AUSDRUECKLICH gesetzt.
-
-    (Feedback 26.10.2026.) `ALLOW_DOWNLOADS` steht seit pywebview 6 auf
+ `ALLOW_DOWNLOADS` steht seit pywebview 6 auf
     `False`: dann verbindet `qt.py` `downloadRequested` gar nicht, Edge
     bricht ab, WebKit ignoriert — jeder Download-Knopf tat still nichts,
     und `downloads_richten()` wurde nie aufgerufen. Alle drei Schichten

@@ -276,6 +276,9 @@ def registriere(app: Flask, z: Zustand) -> None:
         return jsonify({**_ohne_fingerabdruck(einstellungen.lade()),
                         **_feste_dienste(),
                         "kaputt": einstellungen.kaputt(),
+                        # false = noch nie gespeichert: die Oberflaeche beginnt
+                        # dann in der Sprache des Geraets statt auf Deutsch.
+                        "eigene": einstellungen.pfad().exists(),
                         "pfad": kurzpfad(einstellungen.pfad())})
 
     @app.put("/api/einstellungen")

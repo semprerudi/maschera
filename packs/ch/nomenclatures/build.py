@@ -188,14 +188,14 @@ def sortkey(value: str) -> str:
     return "".join(c for c in d if not unicodedata.combining(c))
 
 
-def write(name: str, entries: list, meta: dict) -> Path:
+def write(name: str, entries: list[Any], meta: dict[str, Any]) -> Path:
     """Eine Nomenklatur als JSON ablegen. Sortiert = reproduzierbar.
 
     `entries` sind entweder Zeichenketten oder Datensaetze (dict) mit
     mindestens dem Schluessel `name`.
     """
     if entries and isinstance(entries[0], dict):
-        seen: dict[tuple, dict] = {}
+        seen: dict[tuple[Any, ...], dict[str, Any]] = {}
         for e in entries:
             rec = {**e, "name": norm(e["name"])}
             if rec["name"]:
@@ -254,7 +254,7 @@ def read_csv_column(path: Path, candidates: list[str]) -> list[str]:
 # Erbauer je Quelle
 # -----------------------------------------------------------------------------
 
-def build_ortschaften() -> tuple[str, list[dict], dict] | None:
+def build_ortschaften() -> tuple[str, list[dict[str, Any]], dict[str, Any]] | None:
     """Ortschaften MIT PLZ als Paar.
 
     Der Injektor muss PLZ und Ort zusammen ziehen koennen, sonst entstehen
@@ -293,7 +293,7 @@ def build_ortschaften() -> tuple[str, list[dict], dict] | None:
     return "ortschaften", records, {"source": "swisstopo", "tag": "CITY"}
 
 
-def build_heimatorte() -> tuple[str, list[dict], dict] | None:
+def build_heimatorte() -> tuple[str, list[dict[str, Any]], dict[str, Any]] | None:
     """eCH-0135 vom BJ. Schema gegen die echte Datei verifiziert (4335 Eintraege).
 
     Struktur:
@@ -359,7 +359,7 @@ def build_heimatorte() -> tuple[str, list[dict], dict] | None:
     }
 
 
-def _read_name_weight(path: Path, name_cols: list[str]) -> list[dict]:
+def _read_name_weight(path: Path, name_cols: list[str]) -> list[dict[str, Any]]:
     """Namensspalte plus optionale Haeufigkeitsspalte lesen."""
     for encoding in ("utf-8-sig", "utf-8", "cp1252", "latin-1"):
         try:
@@ -426,7 +426,7 @@ def _read_name_weight(path: Path, name_cols: list[str]) -> list[dict]:
     return [{"name": n, "weight": w} for n, w in totals.items()]
 
 
-def build_nachnamen() -> tuple[str, list[dict], dict] | None:
+def build_nachnamen() -> tuple[str, list[dict[str, Any]], dict[str, Any]] | None:
     """Nachnamen aus der BFS-Statistik der staendigen Wohnbevoelkerung.
 
     **Warum die gesamtschweizerische Tabelle und nicht die nach Gemeinde:**
@@ -462,7 +462,7 @@ def build_nachnamen() -> tuple[str, list[dict], dict] | None:
     return "nachnamen", records, {"source": "BFS 2023", "tag": "FULLNAME"}
 
 
-def build_vornamen() -> tuple[str, list[dict], dict] | None:
+def build_vornamen() -> tuple[str, list[dict[str, Any]], dict[str, Any]] | None:
     """Vornamen aus den BFS-Tabellen. Maennlich und weiblich getrennt publiziert.
 
     Akzeptiert `vornamen.csv` (eine Datei) ODER `vornamen_m.csv` +
@@ -502,7 +502,7 @@ _ORG_KINDS = ["Bau", "Treuhand", "Immobilien", "Transport", "Consulting",
               "Elektro", "Garage", "Logistik", "Pharma", "Textil", "Energie"]
 
 
-def build_zefix() -> tuple[str, list[str], dict]:
+def build_zefix() -> tuple[str, list[str], dict[str, Any]]:
     path = RAW / "zefix.csv"
     if path.exists():
         names = read_csv_column(path, ["name", "Firmenname", "companyName"])
@@ -521,7 +521,7 @@ def build_zefix() -> tuple[str, list[str], dict]:
     }
 
 
-def build_strassen() -> tuple[str, list[dict], dict] | None:
+def build_strassen() -> tuple[str, list[dict[str, Any]], dict[str, Any]] | None:
     """Strassen MIT Ort und PLZ.
 
     Strassennamen sind ortsfest. Zieht man Strasse und Ort unabhaengig, entsteht
@@ -673,7 +673,7 @@ _BEH_KANTONSNAMEN = {
 }
 
 
-def build_behoerden() -> tuple[str, list[str], dict]:
+def build_behoerden() -> tuple[str, list[str], dict[str, Any]]:
     # Format ORG|lang|name. Ohne Sprachtrennung stuende «Land Registry Bern»
     # in einem italienischen Dokument.
     namen: list[str] = []
@@ -806,7 +806,7 @@ def _beruf_nachnamen() -> dict[str, tuple[str, int]]:
             for r in recs}
 
 
-def build_berufe() -> tuple[str, list[dict], dict] | None:
+def build_berufe() -> tuple[str, list[dict[str, Any]], dict[str, Any]] | None:
     """Berufe aus CH-ISCO-19 (de/fr/it/en) und ESCO (nur en).
 
     Ohne `raw/berufe_chisco.json` gibt es nichts zu bauen. Ohne
@@ -880,7 +880,7 @@ def build_berufe() -> tuple[str, list[dict], dict] | None:
     # Beide Schreibweisen, je zur Haelfte. Deutsch schreibt Nomen gross.
     # Ein Wert, der in beiden Quellen in verschiedener Schreibweise steht,
     # bekommt so sein Gewicht zweimal; das ist gewollt, er ist haeufig.
-    eintraege: list[dict] = []
+    eintraege: list[dict[str, Any]] = []
     for (sprache, form), w in gewicht.items():
         varianten = [form]
         if sprache != "de" and not form[:2].isupper():
@@ -1054,7 +1054,7 @@ _FAM_ANDERE_HAEUFIG = {
 }
 
 
-def build_familie() -> tuple[str, list[dict], dict]:
+def build_familie() -> tuple[str, list[dict[str, Any]], dict[str, Any]]:
     """Familienbeziehungen je Sprache. Kein raw/ noetig: erzeugt."""
     eintraege: dict[str, int] = {}
 
@@ -1215,7 +1215,7 @@ _MERKMALE: dict[str, dict[str, list[str]]] = {
 }
 
 
-def build_merkmale() -> tuple[str, list[str], dict]:
+def build_merkmale() -> tuple[str, list[str], dict[str, Any]]:
     """Geschlossene Wertlisten je Tag, viersprachig.
 
     Format `TAG|lang|wert`, damit der Injektor sprachrichtig ziehen kann —

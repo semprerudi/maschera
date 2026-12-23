@@ -1,11 +1,11 @@
-# Wortlisten und Tag-Gruppen der Nachbearbeitung (`core/inference.py`).
+# Wortlisten und Tag-Gruppen der Nachbearbeitung (`core/nachbearbeitung.py`).
 #
 # Seit 2.8.0 hier und nicht im Code (Gemini Ge4): `specs/04` verspricht,
 # dass alles Laenderspezifische Daten im Pack ist. Ein zweiter Pack bringt
 # seine eigene Fassung dieser Datei mit. Woerter je Zeile durch Leerraum
 # getrennt; Gross- und Kleinschreibung zaehlt nur bei `titel_form` und
 # `mehrzahl`, die uebrigen werden klein verglichen. Begruendungen zu den
-# einzelnen Listen stehen an ihrer Benutzung in `core/inference.py`.
+# einzelnen Listen stehen in `core/woerter.py` und an ihrer Benutzung in `core/nachbearbeitung.py`.
 #
 # Jede Aenderung hier verschiebt die Messung: vorher und nachher
 # `tools/mess_synthetisch.py` und das Gold laufen lassen.
@@ -145,4 +145,54 @@ orte: |
   grigioni aargau argovie argovia thurgau thurgovie turgovia tessin ticino
   waadt vaud wallis valais vallese neuenburg neuchâtel jura genf genève ginevra
   geneva lausanne winterthur lugano biel bienne thun köniz sion sitten chur
-  locarno bellinzona aarau olten
+  locarno bellinzona aarau olten baden wil uster davos emmen kriens rapperswil
+  dietikon wettingen allschwil riehen carouge vernier lancy meyrin montreux vevey
+  yverdon nyon renens morges pully martigny monthey bulle delémont chaux-de-fonds
+  locle mendrisio chiasso ascona zofingen burgdorf langenthal frauenfeld kreuzlingen
+  arbon herisau glaris altdorf stans sarnen brig visp liestal bülach kloten horgen
+  wädenswil oftringen
+
+# Vor einem Ort: «lebt in Aarau», «habite à Vevey», «Wohnort Wil». Ohne «von»
+# und «de»: danach steht oft ein Name.
+vor_ort: |
+  in nach aus à a ad en from near to
+  wohnort wohnhaft domicile domicilio residence
+
+# Verbindungswoerter zwischen Person und Firma in einem Treffer («Mr John
+# Smith of Example Holding AG», «Herr Meier von der Muster AG»)
+verbinder: |
+  of at von bei de du des chez di del della presso
+
+# Vor der Firma, in der jemand arbeitet: «Sandro Bernasconi bei Muster AG»
+vor_firma: |
+  bei chez presso at mit avec con with
+
+# «Zuhanden» vor einer Person
+zuhanden: |
+  z.h. z. h. hd. z.hd. zhd. zuhanden z.hdn. attn. attn attn: att. à a l’att.
+  l'att. all’att. all'att. de della del dello dell’ dell' c/o
+
+# Anreden, die auch ohne Punkt abgekuerzt sind und nie ein Vorname
+anrede_kurz: |
+  hr hrn fr mme mlle mr mrs ms mx sig sigg sig.ra
+
+# Klein geschriebene Namenspartikel vor einem Nachnamen, und die mit
+# Apostroph («d'Alessandro»)
+partikel: |
+  von van vom zu zum zur der den ten ter de du des la le di da dal del della
+  delle dello dei degli
+partikel_apostroph: |
+  d l dell dall
+
+# Endungen einer gross geschriebenen Funktion («Ingénieur», «Leiterin»)
+berufsendungen: |
+  eur euse rice ier ière iste ant ante ent ente ore ora ice ario aria er erin
+  or orin ist istin entin antin eurin
+
+# Einheit hinter dem Alter in Klammern: «Ela Kaya (4 ans)», «(54 J.)»
+alterswoerter: |
+  Jahre jährig J J. ans anni year years yr yrs
+
+# Endungen, an denen eine Webadresse ohne «www.» zu erkennen ist
+webendungen: |
+  ch li com org net swiss de at fr it eu io info uk

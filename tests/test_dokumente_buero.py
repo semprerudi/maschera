@@ -13,6 +13,7 @@ der Word-Leser ueber ein Jahr gesammelt hat, gelten auch hier).
 import io
 import re
 import sys
+import threading
 import time
 import zipfile
 from pathlib import Path
@@ -877,6 +878,13 @@ with _sw15.ohne_tags():
     _x15 = _alles(_bm12.maskieren(_roh12, ".xlsx", _wb12))
     _o15 = _alles(_bm12.maskieren(_ods13, ".ods", _wb13))
 check(_sw15.tags(), "der Schalter steht nach `ohne_tags` nicht wieder auf Tags")
+# Je Auftrag, nicht je Prozess: ein zweiter Faden merkt nichts davon (seit 3.1.0).
+_neben15: list[bool] = []
+with _sw15.ohne_tags():
+    _faden15 = threading.Thread(target=lambda: _neben15.append(_sw15.tags()))
+    _faden15.start()
+    _faden15.join()
+check(_neben15 == [True], "der Schalter gilt auch fuer einen fremden Auftrag")
 for _n15, _a15, _w15 in (("PowerPoint", _p15, ("Hans Muster", "Muster AG")),
                          ("Excel", _x15, ("Hans Muster",)),
                          ("OpenDocument", _o15, ("Hans Muster", "Muster AG"))):
@@ -898,7 +906,10 @@ print("\n16. Werte in Nebenstellen: Attribute, Vorlage, Benutzerfeld; Nachlese u
 # Benutzerfeld in OpenDocument behielten den Wert, und die Nachlese sah es
 # nicht, weil sie denselben Maskierer noch einmal laufen liess.
 _v = len(failures)
+from core.dokumente import bildangaben as _ba16
 from core.dokumente import docx_maske as _dm16
+from core.dokumente import karte as _kt16
+from core.dokumente import paketmaske as _pk16
 _wb16 = {"[FULLNAME_1]": "Lukas Brülhart", "[PHONE_1]": "079 412 88 31"}
 _p16 = praesentation({"rId2": "slide1.xml"}, ["rId2"], extra={
     "ppt/slides/slide1.xml": folie(form("Bericht")).replace(
@@ -926,27 +937,27 @@ check('text:date-value="2026-12-12T10:00:00"' in _ao16,
 # Die Nachlese allein: ein Wert in einem Attribut, das kein Maskierer kennt.
 _z16 = zipbau({"word/document.xml": '<w:x xmlns:w="urn:w" w:frei="an Lukas Brülhart"/>',
                "docProps/core.xml": '<c xmlns:dc="urn:d"><dc:created>2026-12-12</dc:created></c>'})
-check(absage(_dm16.gesamtnachlese, _z16, _wb16, "x") == "x",
+check(absage(_pk16.gesamtnachlese, _z16, _wb16, "x") == "x",
       "Nachlese sieht einen Wert in einem unbekannten Attribut nicht")
 # Die Absage nennt Platzhalter und Teil, nie den Wert (seit 3.0.0-test.24,
 # Rueckmeldung 14.12.2026: ohne die Datei war nicht zu finden, was blieb).
 try:
-    _dm16.gesamtnachlese(_z16, _wb16, "x")
+    _pk16.gesamtnachlese(_z16, _wb16, "x")
     _w16: dict = {}  # type: ignore[type-arg]
 except SystemExit as _e16:
     _w16 = getattr(_e16, "werte", {}) or {}
 check(_w16.get("teil") == "word/document.xml" and _w16.get("platzhalter") in
       {k.strip("[]") for k in _wb16}, f"Nachlese ohne Platzhalter und Teil: {_w16}")
 check(not any(v in str(_w16) for v in _wb16.values()), f"Nachlese traegt den Wert: {_w16}")
-check(absage(_dm16.gesamtnachlese, zipbau({"a.xml": "<a><b>Lukas</b><b>Brülhart</b></a>"}),
+check(absage(_pk16.gesamtnachlese, zipbau({"a.xml": "<a><b>Lukas</b><b>Brülhart</b></a>"}),
              _wb16, "x") == "",
       "Nachlese meldet zwei getrennte Elemente als einen Wert")
-check(absage(_dm16.gesamtnachlese, zipbau({"w.xml": '<w:p xmlns:w="urn:w"><w:r><w:t>Lukas'
+check(absage(_pk16.gesamtnachlese, zipbau({"w.xml": '<w:p xmlns:w="urn:w"><w:r><w:t>Lukas'
                                                     '</w:t></w:r><w:r><w:t> Brülhart</w:t>'
                                                     '</w:r></w:p>'}), _wb16, "x") == "x",
       "Nachlese sieht einen Wert ueber zwei Laeufe nicht")
-check(absage(_dm16.gesamtnachlese, _z16, {"[N_1]": "12"}, "x",
-             _dm16._EIGENSCHAFT_BLEIBT) == "",
+check(absage(_pk16.gesamtnachlese, _z16, {"[N_1]": "12"}, "x",
+             _pk16._EIGENSCHAFT_BLEIBT) == "",
       "Nachlese weist ein Datum in den Eigenschaften wegen einer Hausnummer ab")
 if len(failures) == _v:
     print("   OK   Folienname, Vorlage, eigene Eigenschaft, Benutzerfeld; Nachlese ohne Maskierer")
@@ -969,9 +980,9 @@ _t17 = b"tEXtAuthor\0Lukas Bruelhart"
 _g17 = (_g0[:33] + (len(_t17) - 4).to_bytes(4, "big") + _t17
         + _zl17.crc32(_t17).to_bytes(4, "big") + _g0[33:])
 for _n, _roh, _sauber in (("JPEG", _j17, _j0), ("PNG", _g17, _g0)):
-    _neu = _dm16.angaben_entfernen(_roh)
+    _neu = _ba16.angaben_entfernen(_roh)
     check(_neu == _sauber, f"{_n}: Angaben nicht entfernt oder Bild veraendert")
-check(_dm16.angaben_entfernen(b"\xff\xd8\xff\xe1\x00") == b"\xff\xd8\xff\xe1\x00",
+check(_ba16.angaben_entfernen(b"\xff\xd8\xff\xe1\x00") == b"\xff\xd8\xff\xe1\x00",
       "kaputtes JPEG nicht unveraendert zurueck")
 
 
@@ -1199,10 +1210,10 @@ _p23 = praesentation({"rId2": "slide1.xml"}, ["rId2"], extra={
 _a23 = _alles(_bm12.maskieren(_p23, ".pptx", _wb23))
 check(not _reste(_a23, ("Muster", "7569217076985")) and "<!--" not in _a23,
       f"PowerPoint: Kommentar, Link oder Nummer: {_reste(_a23, ('Muster', '7569217076985'))}")
-check("akte/[FULLNAME_1]/%C3%A4rzte" in _a23 and "Hans%20" not in _a23,
+check("akte/%5BFULLNAME_1%5D/%C3%A4rzte" in _a23 and "Hans%20" not in _a23,
       f"Link nicht sauber wieder verschluesselt: {_a23[_a23.find('akte/'):][:40]!r}")
-check(_dm16._ist_zahl("12") and _dm16._ist_zahl("12192000")
-      and not _dm16._ist_zahl("0793456789"), "Grenze fuer kurze Zahlen verschoben")
+check(_kt16._ist_zahl("12") and _kt16._ist_zahl("12192000")
+      and not _kt16._ist_zahl("0793456789"), "Grenze fuer kurze Zahlen verschoben")
 _x23 = mappe([("Blatt", "visible", '<sheetData/><conditionalFormatting sqref="A1"><cfRule '
                'type="expression" priority="1"><formula>A1="Hans Muster"</formula></cfRule>'
                '</conditionalFormatting><dataValidations count="1"><dataValidation type="list" '
@@ -1225,11 +1236,11 @@ _aw23 = _alles(_dm16.schreiben(_wd23, [], "x.docx", _wb23)[0])
 check('Target="Vorlage.dotm"' in _aw23 and "Muster" not in _aw23,
       f"Word: Vorlage: {_aw23[_aw23.find('Target='):][:40]!r}")
 # Die Nachlese allein sieht beide Stellen, auch ohne Maskierer.
-check(absage(_dm16.gesamtnachlese, zipbau({"a.xml": "<a><!-- an Hans Muster --></a>"}),
+check(absage(_pk16.gesamtnachlese, zipbau({"a.xml": "<a><!-- an Hans Muster --></a>"}),
              _wb23, "x") == "x", "Nachlese sieht einen Wert im Kommentar nicht")
-check(absage(_dm16.gesamtnachlese, zipbau({"a.rels": '<R><L T="https://x.ch/Hans%20Muster"/></R>'}),
+check(absage(_pk16.gesamtnachlese, zipbau({"a.rels": '<R><L T="https://x.ch/Hans%20Muster"/></R>'}),
              _wb23, "x") == "x", "Nachlese sieht einen Wert mit %20 nicht")
-check(absage(_dm16.gesamtnachlese, zipbau({"a.xml": '<a b="7569217076985"/>'}),
+check(absage(_pk16.gesamtnachlese, zipbau({"a.xml": '<a b="7569217076985"/>'}),
              _wb23, "x") == "x", "Nachlese sieht eine AHV-Nummer am Stueck nicht")
 if len(failures) == _v:
     print("   OK   Kommentar weg, Link ersetzt und verschluesselt, Nummer ersetzt, Formeln ersetzt; "
@@ -1299,6 +1310,404 @@ for _art25, _roh25 in _dateien25.items():
     check(not _rest25, f"{_art25}: Name aus den Eigenschaften blieb in {_rest25}")
 if len(failures) == _n25:
     print("   OK   Word, Excel, PowerPoint, OpenDocument leeren die Eigenschaften")
+
+print("26. Namen als Kennung, weiche Trennzeichen, Seriendruck, unbekannte Teile (seit 3.1.0)")
+# Ein Name steht in Office auch als Kennung (`Rudolf_Zumsteg` als Textmarke
+# oder Namensbereich) und mit einem weichen Trennzeichen im Wort. Beides sah
+# bis 3.0.0 weder das Ersetzen noch die Nachlese.
+_n26 = len(failures)
+_N26, _wb26 = "Rudolf Zumsteg", {"[FULLNAME_1]": "Rudolf Zumsteg"}
+_NW26 = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+_wort26 = zipbau({
+    "word/document.xml": (
+        f'<w:document {_NW26}><w:body><w:p><w:bookmarkStart w:id="0" w:name="Rudolf_Zumsteg"/>'
+        f'<w:r><w:t>{_N26} und Rudolf Zum\u00adsteg</w:t></w:r><w:bookmarkEnd w:id="0"/></w:p>'
+        '<w:sectPr/></w:body></w:document>'),
+    "word/settings.xml": (
+        f'<w:settings {_NW26}><w:mailMerge><w:query w:val="Kundin Zumsteg"/>'
+        '</w:mailMerge></w:settings>'),
+    "word/notiz.txt": "Text"})
+from core.textform import absaetze_straffen as _straff26
+from core.textform import wert_spannen as _spannen26
+_t26, _, _ = _dm25.lesetext(_wort26)
+_roh26, _h26 = _dm25.schreiben(_wort26, _spannen26(_straff26(_t26), _wb26), woerterbuch=_wb26)
+_z26 = zipfile.ZipFile(io.BytesIO(_roh26))
+for _teil26 in ("word/document.xml", "word/settings.xml"):
+    _x26 = _z26.read(_teil26).decode()
+    check("Zum" not in _x26 and "Rudolf" not in _x26, f"Word: Name blieb in {_teil26}")
+check("\u00ad" not in _z26.read("word/document.xml").decode(),
+      "Word: das weiche Trennzeichen blieb neben dem Platzhalter")
+check("eingebettete Dateien" in str(_h26), "Word: ein unbekannter Teil wird nicht gemeldet")
+_xl26 = _bm12.maskieren(mappe(
+    [("Blatt", "visible", '<sheetData><row r="1"><c r="A1"><f>SUM(Rudolf_Zumsteg)</f><v>3</v></c>'
+      "</row></sheetData>")], ["a"], extra={"xl/tables/table1.xml": (
+          '<table xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" id="1" '
+          'name="Rudolf_Zumsteg" displayName="Rudolf_Zumsteg" ref="A1:B2"/>')}), ".xlsx", _wb26)
+_z26 = zipfile.ZipFile(io.BytesIO(_xl26))
+check(not [n for n in _z26.namelist() if b"Zumsteg" in _z26.read(n)], "Excel: Name als Kennung blieb")
+check(b'name="FULLNAME_1"' in _z26.read("xl/tables/table1.xml"),
+      "Excel: der neue Tabellenname ist fuer Excel ungueltig")
+_blind26 = zipbau({"word/document.xml": (
+    f'<w:document {_NW26}><w:body><w:p><w:bookmarkStart w:id="0" w:name="Rudolf_Zumsteg"/></w:p>'
+    "</w:body></w:document>")})
+try:
+    _pk16.gesamtnachlese(_blind26, _wb26, "docx_nachlese")
+    check(False, "Nachlese blind fuer einen Namen als Kennung")
+except SystemExit:
+    pass
+if len(failures) == _n26:
+    print("   OK   Word und Excel ohne Namen, gueltige Bereichsnamen, unbekannter Teil gemeldet")
+
+print("27. Excel, PowerPoint und OpenDocument bleiben gueltig: Bezuege, Zahlenformate, Tabellen, Diagramme")
+# 22.12.2026, nach dem Word-Fehler gezielt gesucht. Jeder Fall war vorher eine
+# defekte Datei; LibreOffice nimmt die meisten an, deshalb einzeln geprueft.
+from core.dokumente import nachlese as _nl27
+from core.dokumente import schwarz as _sw27
+
+_n27 = len(failures)
+_wb27 = {"[FULLNAME_1]": "Hans Muster", "[FULLNAME_2]": "Petra Beispiel", "[COUNTRY_1]": "CH",
+         "[BUILDINGNUM_1]": "12", "[IDDOC_1]": "1234567890", "[LOCATION_1]": "A1",
+         "[DATE_1]": "22.06.2026", "[ORG_1]": "Muster AG", "[URL_1]": "www.muster.ch"}
+_C27 = "http://schemas.openxmlformats.org/drawingml/2006/chart"
+_chart27 = (f'<c:chartSpace xmlns:c="{_C27}"><c:ser><c:tx><c:strRef><c:f>\'Hans Muster\'!$A$1</c:f><c:strCache>'
+            '<c:pt idx="0"><c:v>Hans Muster</c:v></c:pt></c:strCache></c:strRef></c:tx><c:val><c:numRef>'
+            '<c:f>Daten!$B$2:$B$12</c:f><c:numCache><c:formatCode>[$-de-CH]0</c:formatCode><c:ptCount val="3"/>'
+            '<c:pt idx="0"><c:v>12</c:v></c:pt><c:pt idx="1"><c:v>1234567890</c:v></c:pt>'
+            '<c:pt idx="2"><c:v>7.5</c:v></c:pt></c:numCache></c:numRef></c:val></c:ser></c:chartSpace>')
+_x27 = mappe(
+    [("Hans Muster", "visible",
+      '<sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c></row>'
+      '<row r="12"><c r="A12"><f>SUM(\'Hans Muster\'!$B$2:$B$12)</f><v>7</v></c></row></sheetData>'
+      '<conditionalFormatting sqref="A1"><cfRule type="containsText" priority="1" text="Hans Muster">'
+      '<formula>NOT(ISERROR(SEARCH("Hans Muster",A1)))</formula></cfRule></conditionalFormatting>'
+      '<dataValidations count="1"><dataValidation type="list" sqref="A1:A12" promptTitle="Hans Muster und Petra Beispiel">'
+      "<formula1>'Hans Muster'!$A$1:$A$12</formula1></dataValidation></dataValidations>"
+      '<hyperlinks><hyperlink ref="A1" r:id="rId2"/><hyperlink ref="B1" location="\'Daten\'!A1"/></hyperlinks>'
+      f'<headerFooter><oddHeader>&amp;L{"Hans Muster " * 20}</oddHeader></headerFooter>'),
+     ("Daten", "visible", "<sheetData/>")], ["Hans Muster", "Petra Beispiel"],
+    extra={
+        "xl/worksheets/_rels/sheet1.xml.rels": rels(("rId1", "table", "../tables/table1.xml")).replace(
+            "</Relationships>", '<Relationship Id="rId2" Type="x/hyperlink" TargetMode="External" '
+            'Target="https://www.muster.ch/akte/Hans%20Muster?x=1"/></Relationships>'),
+        "xl/tables/table1.xml": (f'<table xmlns="{S}" id="1" name="T" displayName="T" ref="A1:B12"><tableColumns count="2">'
+                                 '<tableColumn id="1" name="Hans Muster"/><tableColumn id="2" name="Petra Beispiel">'
+                                 '<calculatedColumnFormula>T[Hans Muster]*2</calculatedColumnFormula></tableColumn>'
+                                 "</tableColumns></table>"),
+        "xl/styles.xml": (f'<styleSheet xmlns="{S}"><numFmts count="1"><numFmt numFmtId="164" '
+                          'formatCode="[$CHF-de-CH] 0;&quot;Muster AG&quot; 0"/></numFmts><cellXfs count="1">'
+                          '<xf numFmtId="0"/></cellXfs></styleSheet>'),
+        "xl/charts/chart1.xml": _chart27,
+        "xl/pivotCache/pivotCacheDefinition1.xml": (
+            f'<pivotCacheDefinition xmlns="{S}"><sharedItems><d v="2026-06-22T00:00:00"/><n v="1234567890"/>'
+            '<s v="Hans Muster"/><s v="Petra Beispiel"/></sharedItems></pivotCacheDefinition>')})
+for _tags in (True, False):
+    _wie = "mit" if _tags else "ohne"
+    with _sw27.ohne_tags(not _tags), _nl27.melden() as _rest27:
+        _z = zipfile.ZipFile(io.BytesIO(_bm12.maskieren(_x27, ".xlsx", _wb27)))
+        _p27 = _bm12.maskieren(praesentation({"r1": "s1.xml"}, ["r1"], extra={
+            "ppt/slides/s1.xml": f'<p:sld xmlns:p="{P}"/>', "ppt/charts/chart1.xml": _chart27}), ".pptx", _wb27)
+    _b, _t, _s, _c, _pv = (_z.read(f"xl/{n}.xml").decode() for n in (
+        "worksheets/sheet1", "tables/table1", "styles", "charts/chart1", "pivotCache/pivotCacheDefinition1"))
+    _l = re.search(r'Target="(https:[^"]*)"', _z.read("xl/worksheets/_rels/sheet1.xml.rels").decode())
+    check(_l is not None and _l[1].startswith("https://maskiert.invalid/akte/") and "Muster" not in _l[1],
+          f"{_wie} Tags: Link-Ziel ungueltig {_l and _l[1]}")
+    check("!A1\"" in _b, f"{_wie} Tags: Sprungziel im Blatt ersetzt")
+    check('r="A1"' in _b and 'sqref="A1"' in _b and 'sqref="A1:A12"' in _b, f"{_wie} Tags: Zellbezug ersetzt")
+    check(",A1)))" in _b and "!$A$1:$A$12<" in _b and "!$B$2:$B$12)</f>" in _b, f"{_wie} Tags: Formel zerstoert")
+    check(len(re.search(r"<oddHeader>(.*?)</oddHeader>", _b)[1].replace("&amp;", "&")) <= 255,  # type: ignore[index]
+          f"{_wie} Tags: Kopfzeile zu lang")
+    check(all(len(x) <= 32 for x in re.findall(r'promptTitle="([^"]*)"', _b)), f"{_wie} Tags: Titel zu lang")
+    _sp = re.findall(r'<tableColumn [^>]*name="([^"]*)"', _t)
+    _kopf = re.findall(r'<c r="[AB]1"[^>]*><is><t[^>]*>([^<]*)', _b)
+    check(len(set(_sp)) == 2 and _sp == _kopf and "Muster" not in _t, f"{_wie} Tags: Tabellenkopf {_sp} {_kopf}")
+    check("[$CHF-de-CH] 0;" in _s and "Muster AG" not in _s, f"{_wie} Tags: Zahlenformat")
+    for _wo, _x in (("Excel", _c), ("PowerPoint", zipfile.ZipFile(io.BytesIO(_p27)).read("ppt/charts/chart1.xml").decode())):
+        _num = _x[_x.index("<c:numCache>"):]
+        check(re.findall(r"<c:v>(.*?)</c:v>", _num) == ["7.5"], f"{_wie} Tags, {_wo}: Text als Diagrammzahl")
+        check("Daten!$B$2:$B$12<" in _x and "[$-de-CH]0" in _x and "Muster" not in _x, f"{_wie} Tags, {_wo}: Diagrammbezug")
+    check('<n v="1234567890"/>' in _pv and '<d v="2026-06-22T00:00:00"/>' in _pv
+          and len(set(re.findall(r'<s v="([^"]*)"', _pv))) == 2, f"{_wie} Tags: Pivot ungueltig")
+    _wer = {r["werte"].get("platzhalter") for r in _rest27}
+    check(_wer == {"IDDOC_1", "DATE_1"}, f"{_wie} Tags: Pivot-Werte nicht gemeldet oder falsche Warnung {_wer}")
+_o27 = odf("spreadsheet", '<office:spreadsheet><table:table table:name="Hans Muster" table:style-name="P1"><table:table-row><table:table-cell>'
+           '<text:p>am <text:date text:date-value="2026-06-22">22.06.2026</text:date></text:p></table:table-cell></table:table-row></table:table>'
+           '<table:named-expressions><table:named-range table:name="Petra_Beispiel" '
+           'table:cell-range-address="$\'Hans Muster\'.$A$1:.$A$12"/></table:named-expressions></office:spreadsheet>')
+_wb27["[ROOM_1]"] = "P1"
+_o27n = zipfile.ZipFile(io.BytesIO(_bm12.maskieren(_o27, ".ods", _wb27))).read("content.xml").decode()
+check(".$A$1:.$A$12" in _o27n and 'table:name="FULLNAME_2"' in _o27n, "ODS: Bereich ungueltig")
+check('table:style-name="P1"' in _o27n, "ODS: Name einer Formatvorlage ersetzt")
+check("date-value" not in _o27n and "Muster" not in _o27n, "ODS: Datum blieb versteckt im Feld")
+if len(failures) == _n27:
+    print("   OK   Bezuege, Formeln, Laengen, Tabellen, Zahlenformate, Diagramme, Pivot, OpenDocument")
+
+print("28. Word, Excel, PowerPoint und OpenDocument melden, wie weit sie sind (seit 3.1.0)")
+# Meldung 22.12.2026: 20 bis 30 Sekunden ohne Lebenszeichen. Gemessen am echten
+# Weg durch den eigenen Leseprozess.
+_n28 = len(failures)
+from core import fortschritt as _fs28
+from core import textform as _tf28
+from core.dokumente import leser as _ls28
+
+_wb28 = {"[FULLNAME_1]": "Hans Muster"}
+_viele28 = "".join(f'<row r="{i}"><c r="A{i}" t="inlineStr"><is><t>Hans Muster</t></is></c></row>'
+                   for i in range(1, 4001))
+_w28 = io.BytesIO()
+with zipfile.ZipFile(_w28, "w") as _zz:
+    _zz.writestr("word/document.xml", '<w:document xmlns:w="http://schemas.openxmlformats.org/'
+                 'wordprocessingml/2006/main"><w:body>' + "<w:p><w:r><w:t>Hans Muster</w:t></w:r></w:p>" * 3000
+                 + "</w:body></w:document>")
+
+
+def _word28() -> None:
+    text = _tf28.absaetze_straffen(_ls28.word_lesetext(_w28.getvalue())[0])
+    _ls28.word_schreiben(_w28.getvalue(), _tf28.wert_spannen(text, _wb28), True, _wb28)
+
+
+for _name28, _anz28, _tu28, _soll28 in (
+        ("Word", 4, _word28, ["lesen", "ersetzen", "kontrolle"]),
+        ("Excel", 3, lambda: _ls28.buero_maskieren(mappe(
+            [("Daten", "", f"<sheetData>{_viele28}</sheetData>")], []), ".xlsx", _wb28, True),
+         ["ersetzen", "kontrolle"]),
+        ("PowerPoint", 3, lambda: _ls28.buero_maskieren(praesentation(
+            {"r1": "s1.xml"}, ["r1"], extra={"ppt/slides/s1.xml": f'<p:sld xmlns:p="{P}"/>'}),
+            ".pptx", _wb28, True), ["ersetzen", "kontrolle"]),
+        ("OpenDocument", 3, lambda: _ls28.buero_maskieren(odf(
+            "text", "<office:text><text:p>Hans Muster</text:p></office:text>"), ".odt", _wb28, True),
+         ["ersetzen", "kontrolle"])):
+    _m28: list[tuple[int, str]] = []
+    with _fs28.lauf(lambda a, _b, c: _m28.append((a, c)), lambda: None, _anz28):  # noqa: B023
+        _tu28()
+    _werte28 = [a for a, _ in _m28]
+    check(len(set(_werte28)) >= 4 and _werte28 == sorted(_werte28) and _werte28[-1] >= 950,
+          f"{_name28}: kein laufender Stand: {_werte28[:12]} bis {_werte28[-1:]}")
+    check(list(dict.fromkeys(c for _, c in _m28)) == [f"seiten:{w}" for w in _soll28],
+          f"{_name28}: Schritte {list(dict.fromkeys(c for _, c in _m28))}")
+    if _name28 in ("Word", "Excel"):
+        check(len(_m28) > 14, f"{_name28}: ein grosser Teil bewegt den Balken nicht ({len(_m28)})")
+# Die Muster je Wert werden EINMAL gebaut, nicht fuer jedes Attribut neu: das
+# waren auf dem Server ueber 40 Sekunden. Gezaehlt, nicht gestoppt.
+_gross28 = {f"[MISC_{i}]": f"Wert{i} Zusatz" for i in range(100)}
+_echt28, _zahl28 = _tf28.re.escape, [0]
+
+
+def _zaehle28(x: str) -> str:
+    _zahl28[0] += 1
+    return _echt28(x)
+
+
+_tf28.re.escape = _zaehle28  # type: ignore[assignment]
+try:
+    for _i28 in range(300):
+        _tf28.wert_spannen(f"Text {_i28}", _gross28, leerraum=True)
+finally:
+    _tf28.re.escape = _echt28
+check(0 < _zahl28[0] <= 200, f"Muster werden je Aufruf neu gebaut ({_zahl28[0]})")
+check(_tf28.wert_spannen("Wert1  Zusatz und Wert11 Zusatz", _gross28, leerraum=True)
+      == [(0, 13, "[MISC_1]"), (18, 31, "[MISC_11]")], "gemerkte Muster finden anderes")
+if len(failures) == _n28:
+    print("   OK   vier Formate melden Schritt und Stand; Muster einmal gebaut")
+
+print("29. Daten anderer Programme (customXml) fallen ganz weg, samt Abmeldung (seit 3.1.0)")
+# Meldung 22.12.2026: die geleerte Huelle blieb, und das Zusatzprogramm, dem
+# sie gehoert, meldete beim Oeffnen ungueltige Metadaten.
+_n29 = len(failures)
+from core.dokumente import docx_maske as _dm29
+
+_REL29 = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+_PK29 = "http://schemas.openxmlformats.org/package/2006"
+_CX29 = {
+    "customXml/item1.xml": '<m:meta xmlns:m="urn:erfunden:akte"><m:id>AB-Muster-1</m:id></m:meta>',
+    "customXml/itemProps1.xml": "<ds/>",
+    "customXml/_rels/item1.xml.rels": (
+        f'<Relationships xmlns="{_PK29}/relationships"><Relationship Id="rId1" '
+        f'Type="{_REL29}/customXmlProps" Target="itemProps1.xml"/></Relationships>')}
+
+
+def _typen29(teil: str) -> str:
+    return (f'<Types xmlns="{_PK29}/content-types"><Default Extension="xml" ContentType="application/xml"/>'
+            f'<Override PartName="/{teil}" ContentType="x/haupt"/>'
+            '<Override PartName="/customXml/itemProps1.xml" ContentType="x/props"/></Types>')
+
+
+def _rels29(ziel: str) -> str:
+    return (f'<Relationships xmlns="{_PK29}/relationships"><Relationship Id="rId8" '
+            f'Type="{_REL29}/customXml" Target="{ziel}"/><Relationship Id="rId9" '
+            f'Type="{_REL29}/styles" Target="styles.xml"/></Relationships>')
+
+
+for _art29, _haupt29, _inhalt29, _ziel29 in (
+        ("Word", "word/document.xml", '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/'
+         '2006/main"><w:body><w:p><w:r><w:t>Text</w:t></w:r></w:p></w:body></w:document>',
+         "../customXml/item1.xml"),
+        ("Word, Ziel ab der Wurzel", "word/document.xml", '<w:document xmlns:w="http://schemas.openxmlformats.org/'
+         'wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Text</w:t></w:r></w:p></w:body></w:document>',
+         "/customXml/item1.xml"),
+        ("PowerPoint", "ppt/presentation.xml", f'<p:presentation xmlns:p="{P}"/>', "../customXml/item1.xml"),
+        ("PowerPoint, beim Namen genannt", "ppt/presentation.xml",
+         f'<p:presentation xmlns:p="{P}" xmlns:r="{_REL29}"><p:custDataLst><p:custData r:id="rId8"/>'
+         "</p:custDataLst></p:presentation>", "../customXml/item1.xml")):
+    _puffer29 = io.BytesIO()
+    _ordner29, _name29 = _haupt29.split("/")
+    with zipfile.ZipFile(_puffer29, "w") as _zz:
+        for _t, _i in {"[Content_Types].xml": _typen29(_haupt29), _haupt29: _inhalt29,
+                       f"{_ordner29}/_rels/{_name29}.rels": _rels29(_ziel29), **_CX29}.items():
+            _zz.writestr(_t, _i)
+    _roh29 = _puffer29.getvalue()
+    if _art29.startswith("Word"):
+        _neu29, _ = _dm29.schreiben(_roh29, [], woerterbuch={"[FULLNAME_1]": "Hans Muster"})
+    else:
+        _neu29 = _bm12.maskieren(_roh29, ".pptx", {"[FULLNAME_1]": "Hans Muster"})
+    _z = zipfile.ZipFile(io.BytesIO(_neu29))
+    _alle29 = b"".join(_z.read(n) for n in _z.namelist())
+    _da29 = {n for n in _z.namelist() if n.startswith("customXml")}
+    check(b"AB-Muster" not in _alle29, f"{_art29}: Wert in den fremden Daten")
+    if "genannt" in _art29:
+        check(_da29 == set(_CX29) and b'Id="rId8"' in _alle29, f"{_art29}: Verweis ins Leere {_da29}")
+    else:
+        check(not _da29 and b"customXml" not in _alle29, f"{_art29}: Huelle blieb {_da29}")
+    check(b'Id="rId9"' in _alle29 and b'ContentType="x/haupt"' in _alle29, f"{_art29}: zu viel abgemeldet")
+if len(failures) == _n29:
+    print("   OK   Word und PowerPoint ohne Huelle und Verweis; ein genannter Teil bleibt, geleert")
+
+print("30. Jedes Bild wird einmal gelesen, mehrere zugleich, mit demselben Ergebnis (seit 3.1.0)")
+# Meldung 22.12.2026: 37 Sekunden fuer ein Protokoll, das meiste davon
+# Texterkennung: dieselben Bilder drei- bis viermal, eines nach dem anderen.
+_n30 = len(failures)
+if _ocr10.verfuegbar():
+    from core.dokumente import leser as _ls30
+    import pymupdf as _pm30
+
+    def _bild30(zeilen: list[str]) -> bytes:
+        d = _pm30.open()
+        s = d.new_page(width=500, height=40 + 20 * len(zeilen))
+        for i, z in enumerate(zeilen):
+            s.insert_text((20, 30 + i * 20), z, fontsize=13)
+        aus: bytes = s.get_pixmap(dpi=150).tobytes("png")
+        return aus
+
+    _a30 = _bild30(["Protokoll der Sitzung", "Anwesend: Hans Muster"])
+    _b30 = _bild30(["Skizze ohne Angaben zur Person", "Seite eins von drei"])
+    _w30 = zipbau({"word/document.xml": _W25, "word/media/image1.png": _a30,
+                   "word/media/image2.png": _b30, "word/media/image3.png": _a30})
+    _p30 = praesentation({"rId1": "s1.xml"}, ["rId1"], {
+        "ppt/slides/s1.xml": folie(form("Text")), "ppt/media/image1.png": _a30,
+        "ppt/media/image2.png": _b30, "ppt/media/image3.png": _a30})
+    _wb30 = {"[FULLNAME_1]": "Hans Muster"}
+    check(_ocr10._gemerkt is None, "der Dienst merkt sich Bildtexte ueber die Anfrage hinaus")
+    _lesen30, _zahl30, _viele30 = _ocr10.bild_lesen, [0], _ocr10.ZUGLEICH
+
+    def _zaehle30(daten: bytes, art: str):
+        _zahl30[0] += 1
+        return _lesen30(daten, art)
+
+    _ocr10.bild_lesen = _zaehle30
+    try:
+        _einzeln30 = {}
+        _ocr10.ZUGLEICH = 1
+        for _art30, _tu30 in (("Word", lambda: _dm25.maskieren(_w30, _wb30)[0]),
+                              ("PowerPoint", lambda: _bm12.maskieren(_p30, ".pptx", _wb30))):
+            _zahl30[0] = 0
+            _ocr10.merken()
+            _einzeln30[_art30] = _tu30()
+            check(_zahl30[0] == 3, f"{_art30}: {_zahl30[0]} statt 3 Lesungen (zwei Bilder, ein geschwaerztes)")
+        _ocr10.ZUGLEICH = _viele30
+        _zahl30[0] = 0
+        _ocr10.merken(_ocr10.Helfer(bild=_ls30.bild_karte, seiten=_ls30.seiten_schritt))
+        _ocr10.vorlesen([(_a30, "png"), (_b30, "png"), (_a30, "png")])
+        _zugleich30 = [_ocr10.bildkarte(b, "png") for b in (_a30, _b30)]
+        if (_ocr10.os.cpu_count() or 1) >= 4:
+            check(_zahl30[0] == 0, f"vorgelesene Bilder werden noch einmal gelesen ({_zahl30[0]})")
+        _ocr10._gemerkt = None
+        check(_zugleich30 == [_ocr10.bildkarte(b, "png") for b in (_a30, _b30)],
+              "zugleich gelesen ergibt etwas anderes")
+    finally:
+        _ocr10.bild_lesen, _ocr10.ZUGLEICH, _ocr10._gemerkt, _ocr10._helfer = _lesen30, _viele30, None, None
+
+    def _teile30(roh: bytes) -> dict[str, bytes]:
+        z = zipfile.ZipFile(io.BytesIO(roh))
+        return {n: z.read(n) for n in z.namelist()}
+
+    _dienst30 = _ls28.word_maskieren(_w30, _wb30)[0]
+    _zwei30 = _ls28.word_schreiben(_w30, _tf28.wert_spannen(_tf28.absaetze_straffen(
+        _ls28.word_lesetext(_w30)[0]), _wb30, leerraum=True), True, _wb30)[0]
+    check(_teile30(_dienst30) == _teile30(_zwei30) == _teile30(_einzeln30["Word"]),
+          "Word: in einem Zug entsteht eine andere Datei als in zwei Schritten")
+    check(_teile30(_ls28.buero_maskieren(_p30, ".pptx", _wb30, True)) == _teile30(_einzeln30["PowerPoint"]),
+          "PowerPoint: zugleich gelesen entsteht eine andere Datei")
+    _t30 = _teile30(_dienst30)
+    check(_t30["word/media/image1.png"] == _t30["word/media/image3.png"] != _a30
+          and "Muster" not in _ocr10.bildkarte(_t30["word/media/image1.png"], "png").text,
+          "Word: Name im Bild nicht geschwaerzt")
+    if len(failures) == _n30:
+        print("   OK   Word und PowerPoint: drei Lesungen fuer drei Bilder, gleiche Dateien")
+
+print("31. Nach einem Platzhalter bleibt der Rest des Laufs lesbar (seit 3.1.0)")
+# «Name<Tabulator>Rest» in EINEM Lauf: der Rest stand im schwarzen Lauf des
+# Platzhalters, ohne Tags schwarz auf schwarz (Gegenlese 20.12.2026, R2).
+_n31 = len(failures)
+_W31 = zipbau({"word/document.xml": (
+    '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p>'
+    "<w:r><w:rPr><w:b/></w:rPr><w:t>Hans Muster</w:t><w:tab/><w:t>Rest der Zeile</w:t></w:r>"
+    "<w:r><w:t>Danach Hans Muster</w:t></w:r></w:p></w:body></w:document>")})
+for _tags31 in (True, False):
+    with _sw15.ohne_tags(not _tags31):
+        _x31 = zipfile.ZipFile(io.BytesIO(_dm16.maskieren(_W31, {"[FULLNAME_1]": "Hans Muster"})[0])).read(
+            "word/document.xml").decode()
+    _laeufe31 = re.findall(r"<w:r>.*?</w:r>", _x31)
+    _rest31 = [x for x in _laeufe31 if "Rest der Zeile" in x]
+    check(len(_rest31) == 1 and "highlight" not in _rest31[0] and "<w:b/>" in _rest31[0]
+          and "<w:tab/>" in _rest31[0], f"Tags {_tags31}: der Rest steht im schwarzen Lauf: {_rest31}")
+    check("Hans" not in _x31 and sum("highlight" in x for x in _laeufe31) == 2,
+          f"Tags {_tags31}: Platzhalter falsch hinterlegt")
+    # Ohne etwas dahinter kommt kein leerer Lauf dazu.
+    check(not _x31.rstrip().endswith('<w:t xml:space="preserve"></w:t></w:r></w:p></w:body></w:document>'),
+          "leerer Lauf ohne Grund")
+if len(failures) == _n31:
+    print("   OK   mit und ohne Tags: Tabulator und Rest wie vorher formatiert")
+
+print("32. Unbekannte Teile werden gemeldet, nicht still kopiert (seit 3.1.0)")
+# `word/notiz.txt` oder `extra/daten.json` mit einem Namen ging unveraendert und
+# ohne ein Wort in die maskierte Datei (Gemini G3).
+_n32 = len(failures)
+
+
+def _mit32(roh: bytes, teil: str, inhalt: bytes) -> bytes:
+    with zipfile.ZipFile(io.BytesIO(roh)) as z:
+        return zipbau({**{n: z.read(n) for n in z.namelist()}, teil: inhalt})
+
+
+_dateien32 = {
+    ".docx": _W31,
+    ".xlsx": mappe([("Blatt", "visible", '<sheetData><row r="1"><c r="A1" t="s"><v>0</v></c></row></sheetData>')], ["Hans Muster"]),
+    ".pptx": praesentation({"r1": "slide1.xml"}, ["r1"],
+                           extra={"ppt/slides/slide1.xml": folie(form("Hans Muster"))}),
+    ".odt": odf("text", "<office:text><text:p>Hans Muster</text:p></office:text>"),
+}
+_wb32 = {"[FULLNAME_1]": "Hans Muster"}
+for _e32, _roh32 in _dateien32.items():
+    def _maskiert32(roh: bytes, endung: str = _e32) -> list:  # type: ignore[type-arg]
+        with _nl27.melden() as rest:
+            if endung == ".docx":
+                _dm16.maskieren(roh, _wb32)
+            else:
+                _bm12.maskieren(roh, endung, _wb32)
+            return [(x["werte"]["platzhalter"], x["werte"]["teil"]) for x in rest]
+
+    def _gelesen32(roh: bytes, endung: str = _e32) -> bool:
+        return "t_einbettungen" in repr(lies_daten(roh, "probe" + endung))
+
+    check(_maskiert32(_roh32) == [] and not _gelesen32(_roh32), f"{_e32}: Meldung ohne Grund")
+    for _teil32, _inhalt32 in (("extra/notiz.txt", "Gespräch mit Hans  Muster".encode()),
+                               ("extra/daten.dat", b"\0\1" + "Hans Muster".encode("utf-16-le"))):
+        _neu32 = _mit32(_roh32, _teil32, _inhalt32)
+        check(_gelesen32(_neu32), f"{_e32}: {_teil32} beim Einlesen nicht gemeldet")
+        check(_maskiert32(_neu32) == [("FULLNAME_1", _teil32)],
+              f"{_e32}: {_teil32} nach dem Maskieren nicht gemeldet: {_maskiert32(_neu32)}")
+    # Ein unbekannter Teil ohne Wert und ein kurzer Wert in Bytes: kein Fehlalarm.
+    check(_maskiert32(_mit32(_roh32, "extra/leer.bin", b"\0Hans\0")) == [], f"{_e32}: Fehlalarm")
+if len(failures) == _n32:
+    print("   OK   vier Formate: gemeldet beim Lesen und nach dem Maskieren")
 
 print()
 if failures:

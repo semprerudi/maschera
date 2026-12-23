@@ -262,6 +262,45 @@ try:
     _, fehler = werkzeug(30, "unmask_to_file", mask_id=kennung, text="x",
                          path=str(arbeit / "antwort.md"))
     check(not fehler and (arbeit / "antwort.md").exists(), "eine .md wurde abgewiesen")
+    # Und lesen ebenso nicht aus versteckten Orten, auch nicht ueber einen Verweis (G15).
+    (arbeit / ".config" / "geheim.txt").write_text(TEXT, encoding="utf-8")
+    _quellen = [arbeit / ".config" / "geheim.txt"]
+    if os.name != "nt":
+        (arbeit / "offen.txt").symlink_to(_quellen[0])
+        _quellen.append(arbeit / "offen.txt")
+    for _nr, _quelle in enumerate(_quellen, 40):
+        t, fehler = werkzeug(_nr, "mask_file", path=str(_quelle))
+        check(fehler and "PHONE" not in t, f"mask_file las {_quelle.name} aus einem versteckten Ordner")
+    from app import mcp_bruecke as _mb
+    os.environ["MASCHERA_MCP_ORDNER"] = os.pathsep.join([str(arbeit / "frei"), str(arbeit / "auch")])
+    for _wo, _gut in (("frei/a.txt", True), ("auch/b.txt", True), ("brief.txt", False), ("frei/../c.txt", False)):
+        for _pruefe in (_mb._quelle_erlaubt, _mb._ziel_erlaubt):
+            try:
+                _pruefe(arbeit / _wo)
+                _ging = True
+            except _mb.Fehler:
+                _ging = False
+            check(_ging == _gut, f"MASCHERA_MCP_ORDNER: {_wo} {_pruefe.__name__} {_ging}")
+    # Gesetzt, aber ohne Ordner: keiner frei, nicht jeder (Gemini N8).
+    for _leer in ("   ", os.pathsep, f" {os.pathsep} "):
+        os.environ["MASCHERA_MCP_ORDNER"] = _leer
+        for _pruefe in (_mb._quelle_erlaubt, _mb._ziel_erlaubt):
+            try:
+                _pruefe(arbeit / "frei/a.txt")
+                check(False, f"MASCHERA_MCP_ORDNER={_leer!r} gibt jeden Ordner frei")
+            except _mb.Fehler:
+                pass
+    del os.environ["MASCHERA_MCP_ORDNER"]
+    from app import dienst_hilfen as _dh
+    check(_mb.DATEI_HOECHSTENS == _dh.MAX_UPLOAD, "die Bruecke kennt eine andere Uploadgrenze")
+    _alt_h, _mb.DATEI_HOECHSTENS = _mb.DATEI_HOECHSTENS, 10
+    (arbeit / "gross.txt").write_text("x" * 11)
+    try:
+        _mb.Bruecke("http://127.0.0.1:9", None)._datei("/v1/mask", arbeit / "gross.txt", {})
+        check(False, "eine zu grosse Datei wird gelesen")
+    except _mb.Fehler as _e:
+        check("groesser" in str(_e), f"zu grosse Datei: {_e}")
+    _mb.DATEI_HOECHSTENS = _alt_h
     check(rpc(9, "erfunden").get("error", {}).get("code") == -32601, "unbekannte Methode")
     alles = "".join(ausgaben)
     for g in GEHEIM:

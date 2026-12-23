@@ -1,7 +1,7 @@
 # MASCHERA: Datenblatt IT-Sicherheit
 
 Für die IT-Sicherheit und den Datenschutz einer Organisation, die MASCHERA als
-Server betreiben will. Stand: Fassung 3.0.0. Englisch: [DATASHEET.md](DATASHEET.md),
+Server betreiben will. Stand: Fassung 3.1.0. Englisch: [DATASHEET.md](DATASHEET.md),
 französisch: [FICHE_TECHNIQUE.md](FICHE_TECHNIQUE.md), italienisch: [SCHEDA_TECNICA.md](SCHEDA_TECNICA.md).
 Die Einrichtung beschreibt [SERVERBETRIEB.md](SERVERBETRIEB.md).
 
@@ -90,13 +90,25 @@ Ein schreibgeschützt eingehängter Ordner (`/etc/maschera`) legt fest, was kein
 Eine fehlerhafte Vorgabe bricht den Start ab, mit dem Grund im Containerprotokoll.
 So gilt nie still eine Vorgabe nicht.
 
+### Verteilung auf Windows-Rechner
+
+Der signierte Installer lässt sich über Intune, SCCM oder eine Gruppenrichtlinie ohne Fenster für
+alle Konten eines Rechners installieren (seit 3.1.0, erhöhte Sitzung):
+
+```powershell
+MASCHERA-latest-x64-setup.exe /ALLUSERS /VERYSILENT /NORESTART
+```
+
+Dieselben Vorgaben liest die Windows-Fassung aus `C:\ProgramData\MASCHERA`. Ohne `/ALLUSERS`
+installiert sich MASCHERA nur für die angemeldete Person, ohne Administratorrechte.
+
 ## Container
 
 | | |
 |---|---|
 | Grundlage | `python:3.13-slim`, festgelegt über die Prüfsumme; bei jedem Bau mit den Sicherheitsupdates von Debian |
 | Benutzer | `maschera` (UID 10001), nicht root |
-| Vorlage `compose.yaml` | Dateisystem nur lesbar, `/tmp` als tmpfs mit `noexec`, `nosuid`, `nodev`; alle Capabilities entzogen; `no-new-privileges`; Arbeitsspeicher auf 3 GB begrenzt (`T-FENSTER-43`) |
+| Vorlage `compose.yaml` | Dateisystem nur lesbar, `/tmp` als tmpfs mit `noexec`, `nosuid`, `nodev`; alle Capabilities entzogen; `no-new-privileges`; Arbeitsspeicher auf 6 GB begrenzt (`T-VERPACKUNG-43`) |
 | Port | 4141 im Container; die Vorlage veröffentlicht ihn nur an `127.0.0.1` |
 | Gesundheitsprüfung | `GET /api/zustand` alle 30 Sekunden |
 | Grösse | rund 3,1 GB, das Modell eingeschlossen |
@@ -123,7 +135,7 @@ So gilt nie still eine Vorgabe nicht.
 ## Wie gut die Erkennung ist
 
 Gemessen mit dem mitgelieferten Modell; Zahlen und Verfahren im [README](../README.de.md).
-Auf 2000 erzeugten Texten blieben 0,04 % der Zeichen aus Personenangaben lesbar; auf
+Auf 2000 erzeugten Texten blieben 0,01 % der Zeichen aus Personenangaben lesbar; auf
 neun echten Dokumenten wurde keine der 280 Angaben übersehen, auf 40 Wikipedia-Biografien
 blieben 0,8 % der Angaben teilweise lesbar. Echte Dokumente der Organisation können anders
 ausfallen. Darum bleibt die Durchsicht vor dem Weitergeben Pflicht.

@@ -8,8 +8,30 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 WURZEL = Path(__file__).resolve().parent.parent
+
+
+# Die Oberflaeche besteht aus Modulen; von aussen kommt man an ihre Namen nicht
+# heran. Fuer die Pruefung liegt hier alles, was ein Teil hergibt, am Fenster:
+# dasselbe Modul, kein zweiter Lauf. Erst alle holen, dann alle hinlegen: wer
+# auf `z` wartet, findet auch den Rest.
+_NAMEN = """document.addEventListener("DOMContentLoaded", async () => {
+  const teile = await Promise.all(
+    [...document.querySelectorAll('script[type="module"]')].map((s) => import(s.src)));
+  for (const m of teile) {
+    for (const n of Object.keys(m)) {
+      Object.defineProperty(window, n, { get: () => m[n], configurable: true });
+    }
+  }
+});"""
+
+
+def mit_namen(ziel: Any) -> Any:
+    """Eine neue Seite oder ein neuer Kontext, vor dem ersten `goto`."""
+    ziel.add_init_script(_NAMEN)
+    return ziel
 
 
 def _freier_port() -> int:

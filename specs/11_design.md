@@ -67,7 +67,7 @@ trägt einen schmalen hellen Rand.
 
 Jede Bedienung trägt ein Zeichen, gezeichnet als SVG-Pfad mit `currentColor`, 2 px
 Strich, runde Enden. Die Pfade stehen in `index.html` und in `MENUEBILDER`,
-`KNOPFBILDER` und `SINNBILDER` in `app/static/js/kontext.js`. Die Maske ist eine Datei
+`KNOPFBILDER` und `SINNBILDER` in `app/static/js/sinnbilder.js`. Die Maske ist eine Datei
 (`maske.svg`) für Kopf und Startbild. Das Programmsymbol macht `core/symbol.py`
 quadratisch, damit es in der Leiste nicht verzogen wird.
 

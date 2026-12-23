@@ -50,7 +50,7 @@ from pathlib import Path
 
 WURZEL = Path(__file__).resolve().parent.parent.parent
 BAU = WURZEL / "dist" / "windows-bau"
-MODELL = "ch-v71f"
+MODELL = "ch-v74b"
 
 # Was der Quellcode zur Laufzeit liest — als Daten, unveraendert.
 DATEN = ("app", "core", "packs")
@@ -76,7 +76,7 @@ DRAUSSEN = Path(__file__).with_name("draussen.txt")
 # werden zur Laufzeit nicht gelesen (`core/modell.py`, `PFLICHT`), und eine
 # Pickle-Datei in einem Paket kann beim Oeffnen Code ausfuehren. Dieselbe
 # Liste steht in `.dockerignore` und `appimage_bauen.fish`;
-# `tests/test_fenster.py` Punkt 25 haelt die drei zusammen.
+# `tests/test_verpackung.py` Punkt 25 haelt die drei zusammen.
 MODELL_DRAUSSEN = ("checkpoint-*", "*.bin", "*.pt", "*.pth", "*.pkl",
                    "*.ckpt", "*.pickle")
 
@@ -163,7 +163,7 @@ def windows_pakete_pruefen() -> None:
 
 def zusammenstellen(zwischen: Path) -> None:
     """Was der Anwender bekommt, in einen Zwischenstand — `--add-data`
-    nimmt ein Verzeichnis ganz oder gar nicht. `tests/test_fenster.py`
+    nimmt ein Verzeichnis ganz oder gar nicht. `tests/test_verpackung.py`
     Punkt 12 ruft das auf Linux auf und sieht nach, was darin liegt."""
     kein_cache = shutil.ignore_patterns("__pycache__", "*.pyc")
     for teil in DATEN:

@@ -1,0 +1,43 @@
+# Zusatzvorlagen EN, seit 3.1.0. Siehe die deutsche Datei.
+templates:
+  - id: en_zusatz_contacts
+    text: |
+      Contact persons
+
+      {ORG}: {GIVENNAME} {FULLNAME}
+      {ORG}: {GIVENNAME} {FULLNAME}, {JOBTITLE}
+      {ORG}: {GIVENNAME} {FULLNAME}
+  - id: en_zusatz_slash
+    text: |
+      Owner: {GIVENNAME} {FULLNAME} / {ORG}
+      Copy to: {ORG} / {GIVENNAME} {FULLNAME}
+      Approved by {GIVENNAME} {FULLNAME} ({ORG}) on {DATE}
+  - id: en_zusatz_works
+    text: |
+      {GIVENNAME} {FULLNAME} has worked for {ORG} since {DATE}. Before that {GIVENNAME} was at {ORG}, together with {GIVENNAME} {FULLNAME}.
+  - id: en_zusatz_contract
+    text: |
+      Between {ORG}, represented by {GIVENNAME} {FULLNAME}, and {ORG}, acting through {GIVENNAME} {FULLNAME}, the following is agreed.
+  - id: en_zusatz_for
+    text: |
+      For and in the name of {ORG}
+      {GIVENNAME} {FULLNAME}
+
+      For the other party, {ORG}
+      {GIVENNAME} {FULLNAME}
+  - id: en_zusatz_nur_firma
+    text: |
+      {ORG} delivers on Friday. The invoice of {ORG} is paid, that of {ORG} is not.
+  - id: en_zusatz_versal
+    versal: true
+    text: |
+      Mr {GIVENNAME} {FULLNAME}
+      {@address}
+
+      Ms {GIVENNAME} {FULLNAME}, {ORG}
+  - id: en_zusatz_ort
+    text: |
+      She used to live in {CITY} and is now based in {CITY}. The trip from {CITY} to {CITY} takes half an hour.
+  - id: en_zusatz_ort_kurz
+    text: |
+      The meeting in {CITY} is cancelled. We will see {GIVENNAME} in {CITY}.

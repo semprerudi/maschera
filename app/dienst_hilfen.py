@@ -8,19 +8,33 @@ finden wie bisher.
 from __future__ import annotations
 
 import os
+import re
 import sys
 from pathlib import Path
+
+from flask import request
 
 from core.hinweise import Hinweis, hinweis
 
 
-# Mehr nimmt der Server nicht an. Ein Dokument ist laut Messung 1500 bis 4500
-# Zeichen, aber ein PDF mit eingescannten Beilagen oder ein Word-Dokument mit
-# Bildern wird schnell gross; seit 23.11.2026 deshalb 25 MB statt 10. Das
-# haelt ein versehentlich abgelegtes Archiv weiter vom Speicher fern. Davor
-# liegen: Traefik mit 50 MB (`compose.traefik.yaml`), der Auspackschutz fuer
-# .docx mit 64 MB (`DOCX_HOECHSTENS` in `core/dokumente/docx.py`).
-MAX_UPLOAD = 25 * 1024 * 1024
+# Mehr nimmt der Server nicht an. 80 MB seit dem 23.12.2026 (vorher 25): so
+# gross werden eingescannte Dossiers und Praesentationen mit Fotos. Dieselbe
+# Groesse muessen die Stellen dahinter tragen: der Proxy
+# (`compose.traefik.yaml`), der Auspackschutz (`BILDER_HOECHSTENS` in
+# `core/dokumente/paket.py`, `PDF_BILDER_HOECHSTENS` in `pdf.py`) und die
+# Zeitgrenze des Lesers (`leser._zeitlimit`). `test_api.py` 67 haelt sie zusammen.
+MAX_UPLOAD = 80 * 1024 * 1024
+
+
+def gueltige_kennung(wert: object) -> str:
+    """Die Kennung eines Laufs, wie sie der Browser wuerfelt; sonst leer."""
+    return wert if isinstance(wert, str) and re.fullmatch(r"[0-9a-f]{32}", wert) else ""
+
+
+def lauf_kennung() -> str:
+    """Die Kennung dieser Anfrage aus `X-Maschera-Lauf`. Ohne sie laeuft alles,
+    nur Stand und Abbruch gibt es dann nicht."""
+    return gueltige_kennung(request.headers.get("X-Maschera-Lauf"))
 
 
 # ---------------------------------------------------------------------------

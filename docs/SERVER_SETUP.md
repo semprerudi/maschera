@@ -2,7 +2,7 @@
 
 This guide sets MASCHERA up as a Docker service for several people: behind the
 organisation's login, with settings of their own for each person and with policies
-set by IT. As of release 3.0.0. German: [SERVERBETRIEB.md](SERVERBETRIEB.md),
+set by IT. As of release 3.1.0. German: [SERVERBETRIEB.md](SERVERBETRIEB.md),
 French: [GUIDE_SERVEUR.md](GUIDE_SERVEUR.md), Italian: [GUIDA_SERVER.md](GUIDA_SERVER.md).
 What the service stores and where it connects to is in the
 [IT security datasheet](DATASHEET.md).
@@ -10,7 +10,7 @@ What the service stores and where it connects to is in the
 ## 1. What you need
 
 - A Linux server with Docker and Docker Compose, x86-64.
-- Memory: the template limits the service to 3 GB; the proxy comes on top.
+- Memory: the template limits the service to 6 GB (about 2 when idle); the proxy comes on top.
 - About 5 GB of disk space for the image.
 - A name on the internal network, for example `maschera.company.ch`, with a TLS
   certificate.
@@ -22,14 +22,14 @@ The server needs no internet connection, except to fetch the image.
 ## 2. Fetch and verify the image
 
 ```sh
-docker pull ghcr.io/semprerudi/maschera:3.0.0
+docker pull ghcr.io/semprerudi/maschera:3.1.0
 ```
 
 The signature shows that the image comes from the repository's release workflow:
 
 ```sh
-cosign verify ghcr.io/semprerudi/maschera:3.0.0 \
-    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v3.0.0 \
+cosign verify ghcr.io/semprerudi/maschera:3.1.0 \
+    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v3.1.0 \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
@@ -57,7 +57,7 @@ forwarding `https://maschera.company.ch` to `127.0.0.1:4180`.
 ```yaml
 services:
   maschera:
-    image: ghcr.io/semprerudi/maschera:3.0.0
+    image: ghcr.io/semprerudi/maschera:3.1.0
     restart: unless-stopped
     environment:
       MASCHERA_WIRT: maschera.company.ch
@@ -72,7 +72,7 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
-    mem_limit: 4g
+    mem_limit: 6g
 
   login:
     image: quay.io/oauth2-proxy/oauth2-proxy:latest
@@ -93,9 +93,9 @@ volumes:
   maschera-config:
 ```
 
-**Memory:** `mem_limit: 4g` leaves room for the service with the model (about 2 GB)
-and one document reader, which may use up to 3 GB of address space for a large scanned
-PDF. With less, the kernel ends the container instead of the reader stopping in order.
+**Memory:** `mem_limit: 6g` leaves room for the service with the model (about 2 GB)
+and one large scan: 76 MB with 37 pages took 5 GB in total. Without large scans, 4 GB is
+enough. With less, the kernel kills the container instead of the reader stopping cleanly.
 
 And `.env`, with the values from the app registration at your identity provider:
 
@@ -234,6 +234,10 @@ docker compose pull maschera
 docker compose up -d
 ```
 
+**Hearing about new versions:** MASCHERA never asks on its own. On GitHub choose «Watch»,
+«Custom», «Releases», or subscribe to the feed
+`https://github.com/semprerudi/maschera/releases.atom`.
+
 Settings and policies stay. What is new is listed in the menu under «Release notes»
 and on the release page.
 
@@ -264,7 +268,7 @@ To look at MASCHERA on your own machine first, you need neither proxy nor polici
 
 ```sh
 docker run -d --name maschera -p 127.0.0.1:4141:4141 \
-    ghcr.io/semprerudi/maschera:3.0.0
+    ghcr.io/semprerudi/maschera:3.1.0
 ```
 
 Then open `http://127.0.0.1:4141` in the browser. The service can only be reached

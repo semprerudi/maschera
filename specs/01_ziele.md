@@ -81,7 +81,7 @@ nennt die Bezugsquellen.
 
 Lizenz: Quellcode MIT, ausgelieferte Pakete AGPL-3.0, siehe `LIZENZ.md`. Windows, macOS,
 AppImage und Docker tragen seit 2.8.0 die Lizenztexte ihrer Python-Bibliotheken in
-`lizenzen-dritter.txt`, erzeugt beim Bau von `tools/paket/drittlizenzen.py` (T-FENSTER-12);
+`lizenzen-dritter.txt`, erzeugt beim Bau von `tools/paket/drittlizenzen.py` (T-VERPACKUNG-12);
 das Flatpak trägt sie in den Metadaten der einzelnen Bibliotheken.
 
 ---

@@ -154,7 +154,7 @@ print("3b. Vertrauen wird richtig zugeordnet")
 # Ein erfundener Laeufer, damit der Test ohne Modell prueft, was nur MIT
 # Modell auffiel: eine ausgedehnte Spanne verliert ihren Schluessel, und ein
 # Regextreffer erbt zufaellig eine Modellzahl.
-from core.inference import Scored
+from core.laeufer import Scored
 
 
 class Probelaeufer:
@@ -885,6 +885,8 @@ MELDEQUELLEN = [WURZEL / "app" / "serve.py", *sorted((WURZEL / "app").glob("dien
                 WURZEL / "core" / "user_rules.py",
                 # Seit 2.9.0: die zentralen Vorgaben der IT
                 WURZEL / "core" / "vorgaben.py",
+                # Seit 3.1.0: der abgebrochene Lauf
+                WURZEL / "core" / "fortschritt.py",
                 *DOKUMENTLESER]
 gesetzt = set()
 for datei in MELDEQUELLEN:
@@ -3440,9 +3442,9 @@ _r60b = c.post("/api/dokument", data={"datei": (io.BytesIO(_b57.getvalue()), "br
                content_type="multipart/form-data")
 check("X-Maschera-Rest" not in _r60b.headers, "Kopf ohne Rest gesetzt")
 # Ausserhalb der Oberflaeche bricht die Nachlese weiter ab.
-from core.dokumente import docx_maske as _dm60
+from core.dokumente import paketmaske as _pk60
 try:
-    _dm60.gesamtnachlese(_b60.getvalue(), _wb57, "docx_nachlese")
+    _pk60.gesamtnachlese(_b60.getvalue(), _wb57, "docx_nachlese")
     check(False, "direkter Aufruf bricht nicht mehr ab")
 except SystemExit as _e60:
     check(getattr(_e60, "schluessel", "") == "docx_nachlese", f"falscher Abbruch: {_e60}")
@@ -3520,16 +3522,12 @@ if _pm50 is not None:
         except SystemExit as _e62:
             check(getattr(_e62, "schluessel", "") == "pdf_nachlese", f"falscher Abbruch: {_e62}")
     _src62 = (WURZEL / "app" / "dienst_maskieren.py").read_text(encoding="utf-8")
-    _b62 = _src62[_src62.index("neu = bild_schwaerzen("):]
-    check("list(wb.values())" in _b62[:_b62.index("except")],
+    _b62 = _src62[_src62.index("neu = bild_maskieren("):]
+    check("wb" in _b62[:_b62.index("except")],
           "der Dienst gibt dem Bild das Woerterbuch nicht mit")
 if len(failures) == _n62:
     print("   OK   Wert nur im Woerterbuch: Bild-Nachlese schlaegt an; der Dienst gibt alle Werte mit")
 
-print()
-if failures:
-    print(f"{len(failures)} Pruefung(en) fehlgeschlagen.")
-    raise SystemExit(1)
 print("\n63. Word: Leerzeichen am Rand einer Tabellenzelle (Meldung 21.12.2026)")
 # Eine Word-Datei mit Tabelle gab es nach dem Maskieren nur noch als Text:
 # der Leser streift den Rand einer Zelle ab, die Zuordnung suchte das
@@ -3564,4 +3562,227 @@ if _o63.status_code == 200:
 if len(failures) == _n63:
     print("   OK   Word bleibt Word, Name ersetzt, Zellenrand erhalten")
 
+print("\n64. PDF: Alternativtexte, Ziele und Programmdaten gehen nicht mit (seit 3.1.0)")
+# Word schreibt den Alternativtext eines Bilds in den Strukturbaum des PDF.
+# Er steht nicht im Lesetext, und bis 3.0.0 blieb er samt Namen in der
+# geschwaerzten Datei, ohne Warnung. Dasselbe in jedem Schluessel von Katalog
+# und Seite, den die Anzeige nicht braucht.
+_n64 = len(failures)
+if _pm50 is not None:
+    from core.dokumente import pdf_maske as _pdfm64
+    _W64 = "Rudolf Zumsteg"
+    _H64 = "<FEFF" + _W64.encode("utf-16-be").hex().upper() + ">"
+
+    def _neu64(d, objekt):
+        x = d.get_new_xref()
+        d.update_object(x, objekt)
+        return x
+
+    def _pdf64(was: str) -> bytes:
+        d = _pm50.open()
+        s = d.new_page()
+        s.insert_text((72, 100), f"Brief von {_W64} an die Firma.", fontsize=11)
+        k = d.pdf_catalog()
+        if was == "alternativtext":
+            e = _neu64(d, f"<</Type/StructElem/S/Figure/Alt{_H64}>>")
+            w = _neu64(d, f"<</Type/StructTreeRoot/K {e} 0 R>>")
+            d.xref_set_key(k, "StructTreeRoot", f"{w} 0 R")
+        elif was == "ziel":
+            d.xref_set_key(k, "Names", f"<</Dests<</Names[({_W64}) [{s.xref} 0 R /Fit]]>>>>")
+        elif was == "seitenbeschriftung":
+            d.xref_set_key(k, "PageLabels", f"<</Nums[0<</P({_W64})>>]>>")
+        elif was == "programmdaten":
+            d.xref_set_key(s.xref, "PieceInfo", f"<</Word<</Private({_W64})>>>>")
+        elif was == "formular":
+            f = _neu64(d, f"<</FT/Tx/T({_W64})/V({_W64})>>")
+            d.xref_set_key(k, "AcroForm", f"<</Fields[{f} 0 R]>>")
+        return d.tobytes()
+
+    def _steht64(daten: bytes) -> bool:
+        with _pm50.open(stream=daten, filetype="pdf") as d:
+            alles = " ".join(d.xref_object(x) for x in range(1, d.xref_length()))
+        return _W64 in alles or _H64 in alles.replace(" ", "")
+
+    for _was64 in ("alternativtext", "ziel", "seitenbeschriftung", "programmdaten", "formular"):
+        _roh64 = _pdf64(_was64)
+        check(_steht64(_roh64), f"{_was64}: die Probe traegt den Namen nicht")
+        with _pm50.open(stream=_roh64, filetype="pdf") as _x64:
+            check(_pdfm64._werte_in_objekten(_x64, {_W64}), f"Nachlese blind fuer {_was64}")
+        _r64 = _pdf50({"[FULLNAME_1]": _W64}, roh=_roh64)
+        check(_r64.status_code == 200 and not _steht64(_r64.data),
+              f"{_was64}: Name noch in der Datei ({_r64.status_code})")
+        check("X-Maschera-Rest" not in _r64.headers, f"{_was64}: Rest gemeldet")
+if len(failures) == _n64:
+    print("   OK   fuenf Orte leer, die Nachlese sieht jeden davon")
+
+print("65. Ein halbes Emoji im Text bringt den Dienst nicht zu Fall (seit 3.1.0)")
+_n65 = len(failures)
+_k65 = '"text":"Hallo \\ud83d du \\ud83d\\ude00 031 322 11 22"'
+for _p65, _koerper65 in (("/api/anonymisieren", "{" + _k65 + ',"sprache":"de"}'),
+                         ("/v1/mask", "{" + _k65 + ',"language":"de"}'),
+                         ("/api/zurueckwandeln", "{" + _k65 + ',"woerterbuch":{"[A_1]":"\\udc00"}}')):
+    _r65 = c.post(_p65, data=_koerper65, content_type="application/json")
+    check(_r65.status_code == 200, f"{_p65}: {_r65.status_code} bei einem halben Emoji")
+    check("\U0001f600" in _json21.dumps(_r65.get_json(), ensure_ascii=False),
+          f"{_p65}: ganzes Emoji verloren")
+if len(failures) == _n65:
+    print("   OK   halbes Zeichen ersetzt, ganzes Emoji bleibt")
+
+print("66. Jede Anfrage hat ihren eigenen Stand, und Abbrechen beendet sie (seit 3.1.0)")
+# Ein gemeinsamer Stand zeigte im Serverbetrieb den Balken des Nachbarn, und ein
+# abgebrochener Scan las bis zu 15 Minuten weiter (Gemini G6).
+_n66 = len(failures)
+from core import fortschritt as _fs66
+from core.dokumente import leser as _ls66
+_a66, _b66 = "a" * 32, "b" * 32
+with z.lauf(_a66, 1):
+    z.melde(_a66, 3, 10, "modell")
+    _staende = [c.get(f"/api/fortschritt{q}").get_json() for q in
+                (f"?lauf={_a66}", f"?lauf={_b66}", "", "?lauf=../x")]
+    check(_staende[0]["aktiv"] and _staende[0]["schritt"] == 3
+          and not any(s["aktiv"] for s in _staende[1:]), f"fremder Stand sichtbar: {_staende}")
+check(not c.get(f"/api/fortschritt?lauf={_a66}").get_json()["aktiv"], "der Stand bleibt stehen")
+check(c.post("/api/abbruch", json={"lauf": "x"}).status_code == 400, "eine ungueltige Kennung geht durch")
+check(c.post("/api/abbruch", json={"lauf": _b66}).get_json() == {"abgebrochen": False}, "Abbruch ohne Lauf")
+# Schon abgesagt, bevor die Anfrage an der Reihe war: sie rechnet nicht mehr.
+_r66 = c.post("/api/anonymisieren", json={"text": TEXT}, headers={"X-Maschera-Lauf": _b66})
+check(_r66.status_code == 400 and _r66.get_json().get("fehler_schluessel") == "lauf_abgebrochen",
+      f"eine abgesagte Anfrage rechnet trotzdem: {_r66.status_code}")
+# Ein Leser mit eigenem Unterprozess, wie bei der Texterkennung: beide enden.
+if os.name != "nt":
+    import threading as _th66
+    import time as _ti66
+    _kind66 = ("import subprocess,sys,time; p=subprocess.Popen([sys.executable,'-c','import time; "
+               "time.sleep(60)']); print(p.pid, file=sys.stderr, flush=True); time.sleep(60)")
+    _fehler66: list[str] = []
+    _pids66: list[int] = []
+
+    def _lauf66() -> None:
+        with z.lauf("c" * 32, 1):
+            try:
+                _ls66._ausfuehren([sys.executable, "-c", _kind66], b"")
+            except _Abbruch45 as e:
+                _fehler66.append(e.schluessel)
+    _t66 = _ti66.monotonic()
+    _faden66 = _th66.Thread(target=_lauf66)
+    _faden66.start()
+    while not _ls66._laufend and _ti66.monotonic() - _t66 < 10:
+        _ti66.sleep(0.02)
+    _ti66.sleep(0.5)
+    _gruppe66 = next(iter(_ls66._laufend)).pid
+    check(c.post("/api/abbruch", json={"lauf": "c" * 32}).get_json()["abgebrochen"], "der Lauf ist unbekannt")
+    _faden66.join(timeout=10)
+    check(_fehler66 == ["lauf_abgebrochen"] and _ti66.monotonic() - _t66 < 15,
+          f"der Leser lief weiter: {_fehler66}")
+    _ti66.sleep(0.2)
+    try:
+        os.killpg(_gruppe66, 0)
+        check(False, "ein Unterprozess des Lesers lebt noch")
+    except ProcessLookupError:
+        pass
+# Und das Modell: nach dem Abbruch kein weiteres Fenster.
+with z.lauf("d" * 32, 0):
+    _stand66 = _fs66.aktuell()
+    z.abbrechen("d" * 32)
+    try:
+        _stand66.pruefen()  # type: ignore[union-attr]
+        check(False, "die Rechnung im Dienst laeuft weiter")
+    except _Abbruch45:
+        pass
+check(not z._laeufe and not z._staende, "nach den Laeufen bleibt etwas im Speicher")
+if len(failures) == _n66:
+    print("   OK   eigener Stand je Kennung, Abbruch trifft Leser, Unterprozess und Modell")
+
+print("67. 80 MB: jede Grenze hinter dem Upload traegt sie (seit 3.1.0)")
+# Ein Scan von 30 Seiten (12 MB) fiel an der Auspackgrenze durch, weil seine
+# Bildpunkte wie Text zaehlten. Kleine Grenzen, damit es schnell geht.
+_n67 = len(failures)
+from core.dokumente import paket as _pk67
+from core.dokumente import pdf as _pdf67
+check(_max == 80 * 1024 * 1024, f"Uploadgrenze: {_max}")
+# Die Datei nennt den eigenen Server und fehlt im oeffentlichen Paket (Gemini N2).
+_traefik67 = WURZEL / "tools/paket/compose.traefik.yaml"
+if _traefik67.is_file() or (WURZEL / "tools/intern.txt").is_file():
+    _proxy67 = re.search(r"maxRequestBodyBytes=(\d+)", _traefik67.read_text())
+    check(_proxy67 is not None and int(_proxy67[1]) > _max, "der Proxy schneidet vor MASCHERA ab")
+_warten67 = re.search(r"WARTEN_HOECHSTENS = (\d+) \* 60", (WURZEL / "app/static/js/ansicht.js").read_text())
+check(_ls66._zeitlimit(b"x") == _ls66.PDF_ZEITLIMIT < _ls66._zeitlimit(bytes(_max)) < int(_warten67[1]) * 60,  # type: ignore[index]
+      "Zeitgrenze des Lesers passt nicht zwischen Vorgabe und Oberflaeche")
+check(_pk67.BILDER_HOECHSTENS > _max, "ein Buero-Paket voller Bilder passt nicht")
+_z67 = io.BytesIO()
+with __import__("zipfile").ZipFile(_z67, "w") as _f67:
+    _f67.writestr("word/media/a.png", b"x" * 3000)
+    _f67.writestr("word/a.xml", b"x" * 3000)
+_alt67 = (_pk67.HOECHSTENS, _pk67.BILDER_HOECHSTENS, _pdf67.PDF_AUSGEPACKT_HOECHSTENS, _pdf67.PDF_BILDER_HOECHSTENS)
+
+
+def _teil67(name: str) -> bool:
+    try:
+        return len(_pk67.Paket(_z67.getvalue(), "x", "docx").bytes(name)) == 3000
+    except _Abbruch45:
+        return False
+
+
+try:
+    _pk67.HOECHSTENS, _pk67.BILDER_HOECHSTENS = 1000, 5000
+    check(_teil67("word/media/a.png") and not _teil67("word/a.xml"), "Bild und XML teilen eine Grenze")
+    _pk67.HOECHSTENS, _pk67.BILDER_HOECHSTENS = 5000, 1000
+    check(not _teil67("word/media/a.png") and _teil67("word/a.xml"), "Bilder haben keine Grenze")
+    import pymupdf as _mu67
+    with _mu67.open() as _d67:
+        _s67 = _d67.new_page()
+        _s67.insert_image((0, 0, 200, 200), pixmap=_mu67.Pixmap(_mu67.csRGB, (0, 0, 200, 200), False))
+        for _text67, _bild67, _geht67 in ((50_000, 500_000, True), (50_000, 50_000, False), (10, 500_000, False)):
+            _pdf67.PDF_AUSGEPACKT_HOECHSTENS, _pdf67.PDF_BILDER_HOECHSTENS = _text67, _bild67
+            try:
+                _pdf67.pdf_pruefen(_d67)
+                _ging67 = True
+            except _Abbruch45:
+                _ging67 = False
+            check(_ging67 == _geht67, f"PDF: Text {_text67}, Bilder {_bild67}: {_ging67}")
+    # Ein einzelnes Bild wird VOR dem Auspacken geschaetzt (Gemini N5): im
+    # Kopf ehrlich, im Kopf gelogen, doppelt gepackt, als JPEG.
+    import zlib as _zl67
+    _pdf67.PDF_AUSGEPACKT_HOECHSTENS, _pdf67.PDF_BILDER_HOECHSTENS = _alt67[2:]
+    _alt_b67, _pdf67.PDF_BILD_HOECHSTENS = _pdf67.PDF_BILD_HOECHSTENS, 1_000_000
+    _leer67 = _zl67.compress(bytes(2_000_000))
+    _jpeg67 = _mu67.Pixmap(_mu67.csRGB, (0, 0, 1200, 900), False).tobytes("jpeg")
+    _echt67 = _mu67.Document.xref_stream
+    try:
+        for _was67, _kopf67, _roh67, _soll67 in (
+                ("ehrlich", "/Width 2000/Height 1000/Filter/FlateDecode", _leer67, False),
+                ("gelogen", "/Width 10/Height 10/Filter/FlateDecode", _leer67, False),
+                ("doppelt", "/Width 10/Height 10/Filter[/FlateDecode/FlateDecode]", _zl67.compress(_leer67), False),
+                ("JPEG", "/Width 10/Height 10/Filter/DCTDecode", _jpeg67, False),
+                ("JPEG mit Muellbyte", "/Width 10/Height 10/Filter/DCTDecode", _jpeg67[:2] + b"x" + _jpeg67[2:], False),
+                ("JPEG in Flate", "/Width 10/Height 10/Filter[/FlateDecode/DCTDecode]", _zl67.compress(_jpeg67), False),
+                ("klein", "/Width 900/Height 1000/Filter/FlateDecode", _zl67.compress(bytes(900_000)), True)):
+            with _mu67.open() as _d67:
+                _d67.new_page()
+                _x67 = _d67.get_new_xref()
+                _d67.update_object(_x67, "<<>>")
+                _d67.update_stream(_x67, _roh67, compress=False)
+                _d67.update_object(_x67, f"<</Type/XObject/Subtype/Image/BitsPerComponent 8/ColorSpace/DeviceGray{_kopf67}>>")
+                _gelesen67: list[int] = []
+                _mu67.Document.xref_stream = lambda s, x, g=_gelesen67: g.append(x) or _echt67(s, x)
+                try:
+                    _pdf67.pdf_pruefen(_d67)
+                    _ging67 = True
+                except _Abbruch45 as _e67:
+                    _ging67 = _e67.schluessel != "pdf_zu_gross"
+                check(_ging67 == _soll67, f"Bild {_was67}: {'gelesen' if _ging67 else 'abgewiesen'}")
+                check(_soll67 or _x67 not in _gelesen67, f"Bild {_was67}: erst ausgepackt, dann abgewiesen")
+    finally:
+        _mu67.Document.xref_stream = _echt67
+        _pdf67.PDF_BILD_HOECHSTENS = _alt_b67
+finally:
+    (_pk67.HOECHSTENS, _pk67.BILDER_HOECHSTENS, _pdf67.PDF_AUSGEPACKT_HOECHSTENS,
+     _pdf67.PDF_BILDER_HOECHSTENS) = _alt67
+if len(failures) == _n67:
+    print("   OK   Proxy, Auspackschutz und Zeitgrenze passen, Bilder und Text zaehlen getrennt, ein Riesenbild wird nie ausgepackt")
+
+print()
+if failures:
+    print(f"{len(failures)} Pruefung(en) fehlgeschlagen.")
+    raise SystemExit(1)
 print("OK: Endpunkte entsprechen specs/07_api.md.")

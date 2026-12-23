@@ -2,8 +2,8 @@
 """Der Flask-Kern. Die bestehende Kette hinter den Endpunkten aus
 `specs/07_api.md`.
 
-    python3 app/serve.py --model runs/ch-v71f
-    python3 app/serve.py --onnx release/ch-v71f --port 4141
+    python3 app/serve.py --model runs/ch-v74b
+    python3 app/serve.py --onnx release/ch-v74b --port 4141
     python3 app/serve.py --ohne-modell            # nur Stufe 1 und 2
 
 Dies ist derselbe Kern, den das eigene Fenster (`app/fenster.py`) benutzt —
@@ -52,6 +52,9 @@ import time
 
 import sys
 import threading
+from collections import deque
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 # Kein Zugriffsprotokoll: der Entwicklungsserver von Werkzeug schrieb jede
@@ -76,6 +79,7 @@ from flask import Flask, Request  # noqa: E402
 
 from core import user_rules, vorgaben  # noqa: E402
 from core.hinweise import Abbruch, hinweis  # noqa: E402
+from core import fortschritt as seitenstand  # noqa: E402
 from core import kette  # noqa: E402
 from packs import aktiv, load_pack  # noqa: E402,F401
 
@@ -106,10 +110,10 @@ if TYPE_CHECKING:
 #
 # Die einzige Quelle: sie steht in `/api/zustand`, in der Oberflaeche, im
 # Namen der AppImage und in der Docker-Marke, und die Bauskripte lesen sie
-# hier heraus. `tests/test_fenster.py` Punkt 7 prueft, dass es bei dieser
+# hier heraus. `tests/test_verpackung.py` Punkt 7 prueft, dass es bei dieser
 # einen Stelle bleibt. In einem Fehlerbericht sagt sie, welcher Stand
 # gemeint ist.
-VERSION = "3.0.0"
+VERSION = "3.1.0"
 
 
 class Zustand:
@@ -148,10 +152,16 @@ class Zustand:
         # wer den Stand abfragt, wuerde bis zum Ende warten — und genau waehrend
         # des Laufs will ihn jemand wissen.
         self._standsperre = threading.Lock()
-        self._stand = {"aktiv": False, "schritt": 0, "von": 0, "phase": ""}
+        # Je Anfrage ein Stand (Gemini G6, 23.12.2026): einer fuer alle zeigte
+        # im Serverbetrieb den Balken des Nachbarn. Die Kennung wuerfelt der
+        # Browser.
+        self._staende: dict[str, dict[str, Any]] = {}
+        self._laeufe: dict[str, Any] = {}
+        # Ein Abbruch kann ankommen, bevor die Anfrage an die Reihe kommt.
+        self._abgesagt: deque[str] = deque(maxlen=200)
 
         if onnx:
-            from core.inference import OnnxScorer
+            from core.laeufer import OnnxScorer
             # `Any`: der zweite Zweig nimmt einen TorchScorer, und der wird
             # erst dort importiert (torch ist schwer).
             from core import modell as _modell
@@ -183,7 +193,7 @@ class Zustand:
             self.scorer = Mitschreiber(roh)
             self.modellname = onnx
         elif model:
-            from core.inference import TorchScorer
+            from core.laeufer import TorchScorer
             from core import modell as _modell
             from concurrent.futures import ThreadPoolExecutor
             # Die Pruefsummen laufen NEBEN dem Laden: beide lesen dieselben
@@ -191,11 +201,16 @@ class Zustand:
             # Weicht etwas ab, bricht der Start ab, bevor das Modell auch nur
             # einen Text gesehen hat (safetensors fuehrt beim Laden keinen
             # Code aus).
-            with ThreadPoolExecutor(max_workers=1) as _pool:
-                _pruefung = _pool.submit(_modell.pruefe_beim_start,
-                                         Path(model), _modell.manifest(pack_name))
-                roh = TorchScorer(model, max_length)
-                _schaeden = _pruefung.result()
+            # Konfiguration und Tokenizer VOR dem Laden, wie beim ONNX-Weg
+            # (Gemini G16, 23.12.2026): sie steuern, was geladen wird.
+            _m = _modell.manifest(pack_name)
+            _schaeden = _modell.pruefe_beim_start(Path(model), _m, "klein")
+            if not _schaeden:
+                with ThreadPoolExecutor(max_workers=1) as _pool:
+                    _pruefung = _pool.submit(_modell.pruefe_beim_start,
+                                             Path(model), _m, "gross")
+                    roh = TorchScorer(model, max_length)
+                    _schaeden = _pruefung.result()
             if _schaeden:
                 raise Abbruch(
                     "ABBRUCH: Das Modell stimmt nicht mit dem Manifest "
@@ -215,18 +230,52 @@ class Zustand:
     # drei Zahlen und ein Wort — kein Dokumentinhalt, kein Platzhalter, kein
     # Wert.
 
-    def melde(self, schritt: int, von: int, phase: str) -> None:
-        with self._standsperre:
-            self._stand = {"aktiv": True, "schritt": schritt, "von": von,
-                           "phase": phase}
+    @contextmanager
+    def lauf(self, kennung: str, anzahl: int) -> Iterator[None]:
+        """Eine Anfrage: ihr Stand unter `/api/fortschritt`, ihr Ende ueber
+        `/api/abbruch`. `anzahl` wie bei `fortschritt.lauf`."""
+        with seitenstand.lauf(lambda a, b, c: self.melde(kennung, a, b, c),
+                              lambda: self.stand_aus(kennung), anzahl) as stand:
+            if kennung:
+                with self._standsperre:
+                    self._laeufe[kennung] = stand
+                    abgesagt = kennung in self._abgesagt
+                if abgesagt:
+                    stand.beenden()
+            try:
+                yield
+            finally:
+                with self._standsperre:
+                    if self._laeufe.get(kennung) is stand:
+                        del self._laeufe[kennung]
 
-    def stand_aus(self) -> None:
+    def abbrechen(self, kennung: str) -> bool:
         with self._standsperre:
-            self._stand = {"aktiv": False, "schritt": 0, "von": 0, "phase": ""}
+            self._abgesagt.append(kennung)
+            stand = self._laeufe.get(kennung)
+        if stand is not None:
+            stand.beenden()
+        return stand is not None
 
-    def stand(self) -> dict[str, Any]:
+    def melde(self, kennung: str, schritt: int, von: int, phase: str) -> None:
         with self._standsperre:
-            return dict(self._stand)
+            # `seiten:schwaerzen:12:60`: was gerade geschieht und an welcher
+            # Seite (seit 3.1.0, `core/fortschritt.py`).
+            name, _, rest = phase.partition(":")
+            was, _, seite = rest.partition(":")
+            n, _, anzahl = seite.partition(":")
+            self._staende[kennung] = {"aktiv": True, "schritt": schritt, "von": von,
+                           "phase": name, "was": was, "seite": int(n or 0),
+                           "seiten": int(anzahl or 0)}
+
+    def stand_aus(self, kennung: str) -> None:
+        with self._standsperre:
+            self._staende.pop(kennung, None)
+
+    def stand(self, kennung: str) -> dict[str, Any]:
+        with self._standsperre:
+            return dict(self._staende.get(kennung) or
+                        {"aktiv": False, "schritt": 0, "von": 0, "phase": ""})
 
     # -- abgeleitete Tabellen, je Anfrage frisch, weil Regeln sich aendern --
 
@@ -272,13 +321,18 @@ def _durchlauf(z: Zustand, text: str, ohne: set[str], woerterbuch: bool,
         # Propagation, Ersetzen. Deshalb wechselt die Phase beim letzten Fenster
         # auf «maskieren» — sonst stuende der Balken auf 100 %, und es ginge
         # trotzdem weiter.
-        roh.melde = lambda nr, von: z.melde(
-            nr, von, "modell" if nr < von else "maskieren")
+        stand = seitenstand.aktuell()
+
+        def fenster(nr: int, von: int) -> None:
+            if stand is not None:
+                stand.pruefen()
+                stand.melder(nr, von, "modell" if nr < von else "maskieren")
+        roh.melde = fenster
     t0 = time.monotonic()
     try:
         # Leerzeilen werden darin zusammengefasst: alle Positionen der Antwort
         # beziehen sich auf den gestrafften Text, und er geht als `original`
-        # zurueck (seit 2.7.0, Rueckmeldung 2.12.2026).
+        # zurueck.
         text, ergebnis = kette.maskiere(
             text, z.pack, z.scorer, ohne=ohne, regelsatz=regelsatz,
             woerterbuch=woerterbuch)
@@ -287,9 +341,12 @@ def _durchlauf(z: Zustand, text: str, ohne: set[str], woerterbuch: bool,
         # «laeuft» stehen.
         if roh is not None:
             roh.melde = None
-        z.stand_aus()
     dauer_ms = int((time.monotonic() - t0) * 1000)
-    return _antwort(z, text, ergebnis, regelsatz, actions, dauer_ms, hinweise)
+    antwort = _antwort(z, text, ergebnis, regelsatz, actions, dauer_ms, hinweise)
+    # Was dieser Lauf lesbar liess, nicht was die Einstellungen gerade sagen:
+    # sie koennen sich danach aendern (Gemini G4).
+    antwort["ohne"] = sorted(ohne)
+    return antwort
 
 
 def _antwort(z: Zustand, text: str, ergebnis: FilterResult, regelsatz: list[Any],
@@ -395,6 +452,7 @@ def _antwort(z: Zustand, text: str, ergebnis: FilterResult, regelsatz: list[Any]
         "woerterbuch": ergebnis.dictionary,
         "verworfen": verworfen,
         "hinweise": hinweise,
+        "ohne": [],
         "kennzahlen": {
             "zeichen": len(text),
             "maskiert": maskierte_zeichen,
@@ -414,7 +472,7 @@ class _SpeicherRequest(Request):
     Werkzeug legt jede Datei ueber 500 KB in eine temporaere Datei auf der
     Platte, bevor der Endpunkt sie sieht. Die Datei traegt Personendaten,
     und ein Absturz liesse sie dort liegen. `MAX_CONTENT_LENGTH` begrenzt,
-    was so im Speicher landet, auf 25 MB.
+    was so im Speicher landet, auf `MAX_UPLOAD`.
     """
 
     def _get_file_stream(self, total_content_length: int | None,
@@ -436,7 +494,7 @@ def baue(z: Zustand) -> Flask:
     dienst_system.registriere(app, z, VERSION)
     dienst_maskieren.registriere(app, z, _durchlauf)
     dienst_einstellungen.registriere(app, z)
-    # Nur auf der Teststufe mit Meldefach (seit 3.0.0-test.24); sonst 404.
+    # Nur auf der Teststufe mit Meldefach; sonst 404.
     dienst_meldung.registriere(app, z, VERSION)
     return app
 

@@ -22,12 +22,10 @@ from core.dokumente.paket import Paket
 # DOCX
 # ---------------------------------------------------------------------------
 #
-# ⚠️ Keine neue Abhaengigkeit. Ein `.docx` ist ein ZIP mit XML darin;
+# ⚠️ Keine Bibliothek fuer Word. Ein `.docx` ist ein ZIP mit XML darin;
 # `zipfile` und `xml.etree` liegen in der Standardbibliothek. `python-docx`
-# waere MIT-lizenziert und lizenzrechtlich unbedenklich — es ist trotzdem die
-# schlechtere Wahl, weil das README zusagt: «keine Abhaengigkeiten ausser
-# PyYAML und Flask». Bei einem Datenschutzwerkzeug ist jede Bibliothek eine
-# weitere Stelle, die den Text sieht.
+# braechte nichts, was hier fehlt, und bei einem Datenschutzwerkzeug ist jede
+# Bibliothek eine weitere Stelle, die den Text sieht.
 
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 
@@ -90,10 +88,6 @@ def _docx_suche(e: Any, ziele: set[str], w: str = W) -> Iterator[Any]:
 
 _ABSATZ_ENDE = object()
 
-# Die Spur der Textelemente in der Reihenfolge, in der sie in den Text
-# eingehen (seit 3.0.0). Nur gesetzt, solange `docx_maske.py` liest: daran
-# erkennt es, welches Zeichen aus welchem Element stammt. Sonst `None`.
-SPUR: list[Any] | None = None
 # Absaetze und Umbrueche, die keine von WordprocessingML sind: DrawingML in
 # Formen (beide Namensraeume) und Formeln. Sie klebten sonst ohne Trennzeichen
 # aneinander: «Hans Muster3011 Bern» (Gegenpruefung 28.11.2026).
@@ -107,7 +101,8 @@ _UMBRUCH_ANDERS = ("{http://schemas.openxmlformats.org/drawingml/2006/main}br",
                    "{http://purl.oclc.org/ooxml/drawingml/main}br")
 
 
-def _docx_absatz(p: Any, w: str = W, gesehen: set[str] | None = None) -> str:
+def _docx_absatz(p: Any, w: str = W, gesehen: set[str] | None = None,
+                 spur: list[Any] | None = None) -> str:
     """Ein `<w:p>` zu Text. Laeufe zusammenziehen, Umbrueche behalten.
 
     Word zerlegt einen Satz in beliebig viele `<w:r>`, sobald sich die
@@ -142,14 +137,15 @@ def _docx_absatz(p: Any, w: str = W, gesehen: set[str] | None = None) -> str:
             # Eine Tabelle in einem Textfeld: zeilenweise mit Tabulator wie im
             # Koerper, damit Etikett und Wert auf einer Zeile bleiben.
             zeilen: list[str] = []
-            _docx_tabelle(k, w, zeilen, gesehen if gesehen is not None else set(), tiefe)
+            _docx_tabelle(k, w, zeilen, gesehen if gesehen is not None else set(), tiefe,
+                          spur)
             stueck.append("\n" + "\n".join(zeilen) + "\n")
             continue
         if tag == w + "t" or tag in TEXT_ANDERS:
             if k.text:
                 stueck.append(k.text)
-                if SPUR is not None:
-                    SPUR.append(k)
+                if spur is not None:
+                    spur.append(k)
         elif tag in (w + "br", w + "cr") or tag in _UMBRUCH_ANDERS:
             stueck.append("\n")
         elif tag == w + "tab":
@@ -176,7 +172,7 @@ def _docx_absatz(p: Any, w: str = W, gesehen: set[str] | None = None) -> str:
 
 
 def _docx_tabelle(tbl: Any, w: str, zeilen: list[str], gesehen: set[str],
-                  tiefe: int = 0) -> None:
+                  tiefe: int = 0, spur: list[Any] | None = None) -> None:
     """Eine Tabelle zeilenweise, Zellen mit Tabulator.
 
     NUR die eigenen Zeilen. Vorher sammelte `iter()` die Zeilen aller inneren
@@ -193,13 +189,13 @@ def _docx_tabelle(tbl: Any, w: str, zeilen: list[str], gesehen: set[str],
             teile = []
             for b in _docx_suche(tc, {w + "p", w + "tbl"}, w):
                 if b.tag == w + "p":
-                    teile.append(_docx_absatz(b, w, gesehen))
+                    teile.append(_docx_absatz(b, w, gesehen, spur))
                 else:
                     innen.append(b)
             zellen.append(" ".join(teile).strip())
         zeilen.append("\t".join(zellen))
         for t in innen:
-            _docx_tabelle(t, w, zeilen, gesehen, tiefe + 1)
+            _docx_tabelle(t, w, zeilen, gesehen, tiefe + 1, spur)
 
 
 def _docx_paket(pfad: Path | bytes, anzeige: str) -> Paket:
@@ -299,8 +295,7 @@ def _docx_nicht_gelesen(p: Paket, gesehen: set[str]) -> list[str]:
     if da("word/comments", "word/people.xml"):
         aussen.append("t_kommentare")
     # Fussnoten, Endnoten und Dokumenteigenschaften nur, wenn darin etwas
-    # steht (Meldung 19.12.2026: «NICHT gelesen: Fussnoten, Endnoten» bei
-    # einem Brief ohne beides). Word legt `footnotes.xml` und `endnotes.xml`
+    # steht. Word legt `footnotes.xml` und `endnotes.xml`
     # in jedem Dokument an, nur mit den Trennlinien, und `core.xml` immer.
     # Gepruefte Teile werden unten von der Suche ueber die Beziehungen
     # ausgenommen, sonst meldete die sie wieder.
@@ -318,7 +313,7 @@ def _docx_nicht_gelesen(p: Paket, gesehen: set[str]) -> list[str]:
                 or _teile_mit(p, "docprops/app.xml", _APP_ANGABE)
                 or _teile_mit(p, "docprops/custom.xml", _EIGENE_ANGABE)):
             aussen.append("t_metadaten")
-    if da("word/embeddings/", "word/afchunk"):
+    if da("word/embeddings/", "word/afchunk") or p.fremde():
         aussen.append("t_einbettungen")
     if da("word/charts/", "word/diagrams/"):
         aussen.append("t_diagramme")
@@ -373,21 +368,24 @@ def _docx_nicht_gelesen(p: Paket, gesehen: set[str]) -> list[str]:
     return aussen
 
 
-def docx_teiltext(koerper: Any, w: str, gesehen: set[str]) -> tuple[str, int]:
+def docx_teiltext(koerper: Any, w: str, gesehen: set[str],
+                  spur: list[Any] | None = None) -> tuple[str, int]:
     """Absaetze und Tabellen unter `koerper` zu Text, dazu die Zahl der
     Tabellen. Eine Stelle fuer das Einlesen und das direkte Maskieren (seit
-    3.0.0): beide muessen Zeichen fuer Zeichen denselben Text sehen."""
+    3.0.0): beide muessen Zeichen fuer Zeichen denselben Text sehen. In `spur`
+    kommen die Textelemente in der Reihenfolge, in der sie in den Text eingehen:
+    daran erkennt `docx_maske.py`, welches Zeichen woher stammt."""
     zeilen: list[str] = []
     tabellen = 0
     for kind in _docx_suche(koerper, {w + "p", w + "tbl"}, w):
         if kind.tag == w + "p":
-            zeilen.append(_docx_absatz(kind, w, gesehen))
+            zeilen.append(_docx_absatz(kind, w, gesehen, spur))
         else:
             # Zeilenweise, Zellen mit Tabulator getrennt, NICHT je Zelle eine
             # Zeile: sonst stuende in einem Formular das Etikett eine Zeile ueber
             # dem Wert, und `anchor_same_line` verloere ihn.
             tabellen += 1
-            _docx_tabelle(kind, w, zeilen, gesehen)
+            _docx_tabelle(kind, w, zeilen, gesehen, spur=spur)
     return "\n".join(zeilen), tabellen
 
 
@@ -412,10 +410,8 @@ def docx_zu_text(pfad: Path | bytes, name: str = "eingabe.docx"
     # Teilen eines OOXML-Pakets ausdruecklich — was hier anschlaegt, ist
     # keine Word-Datei, die Word geschrieben hat.
     #
-    # ⚠️ Ohne neue Abhaengigkeit, wie der Kopf dieses Abschnitts zusagt.
-    # `defusedxml` waere der uebliche Weg; bei einem Werkzeug, dessen
-    # README «keine Abhaengigkeiten ausser PyYAML und Flask» sagt,
-    # sind zwei Zeilen die bessere Wahl.
+    # ⚠️ `defusedxml` waere der uebliche Weg; zwei Zeilen genuegen, und keine
+    # weitere Bibliothek sieht den Text (Kopf dieses Abschnitts).
     if _DTD.search(roh.replace(b"\0", b"")):
         raise Abbruch(
             f"word/document.xml erklaert eine DTD: {anzeige}\n"

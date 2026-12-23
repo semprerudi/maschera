@@ -369,6 +369,19 @@ for _d16, _zeilen in (
     for _art, _z in _zeilen.items():
         check(_gb16(_t16, _z) == _q16[_art],
               f"{_d16}: {_art} {_gb16(_t16, _z)} statt {_q16[_art]} wie in Kapitel 12")
+# Gegenpruefung Gemini 22.12.2026 (G24): die Datenblaetter trugen die Leckrate
+# des Modells davor, und drei Dateien eine alte PyMuPDF.
+_leck16 = re.search(r"Leckrate\) \| \*\*(\d,\d\d) %", (WURZEL / "README.de.md").read_text(encoding="utf-8"))
+check(_leck16 is not None, "README.de.md nennt keine Leckrate mehr")
+for _d16 in ("DATASHEET", "DATENBLATT", "FICHE_TECHNIQUE", "SCHEDA_TECNICA"):
+    _r16 = set(re.findall(r"\b0[.,]0\d(?= %)", (WURZEL / f"docs/{_d16}.md").read_text(encoding="utf-8")))
+    check(_leck16 is not None and {w.replace(".", ",") for w in _r16} == {_leck16[1]},
+          f"docs/{_d16}.md: Leckrate {_r16} statt {_leck16 and _leck16[1]} wie im README")
+_mu16 = re.search(r"^pymupdf==(\d+\.\d+)", (WURZEL / "tools/paket/sperre/pdf.txt").read_text(), re.M)
+for _d16, _wort in (("README.md", "current PyMuPDF "), ("README.de.md", "aktuelle PyMuPDF "),
+                    ("specs/12_pakete_release.md", "PyMuPDF 1.28.2 statt ")):
+    check(_mu16 is not None and f"{_wort}{_mu16[1]}" in (WURZEL / _d16).read_text(encoding="utf-8"),
+          f"{_d16}: andere PyMuPDF als in der Sperrliste ({_mu16 and _mu16[1]})")
 _ru16 = (WURZEL / "tools/paket/release-unten.md").read_text(encoding="utf-8")
 for _art, _datei in (("AppImage", "x86_64.AppImage`"), ("Flatpak", "x86_64.flatpak`"),
                      ("Windows", "x64-setup.exe`"), ("arm64", "arm64.dmg`"), ("Intel", "x86_64.dmg`")):
@@ -376,6 +389,10 @@ for _art, _datei in (("AppImage", "x86_64.AppImage`"), ("Flatpak", "x86_64.flatp
     check(bool(_m16) and {_m16.group(1).replace(".", ",")} == _q16[_art],
           f"release-unten.md: {_art} {_m16 and _m16.group(1)} statt {_q16[_art]}")
 for _s16 in ("site/index.html", "site/fr/index.html", "site/it/index.html", "site/en/index.html"):
+    # Die Webseite liegt nur im Arbeitsbaum, nicht im oeffentlichen Paket.
+    # Dort fehlt sie ganz; hier faellt eine einzelne fehlende Seite auf.
+    if not (WURZEL / "site").is_dir():
+        break
     _t16 = (WURZEL / _s16).read_text(encoding="utf-8")
     for _art, _datei in (("AppImage", "appimage"), ("Flatpak", "flatpak"), ("Windows", "windows"),
                          ("arm64", "macos"), ("Intel", "macos-intel")):

@@ -1,10 +1,23 @@
 /* MASCHERA, Oberflaeche: Schrittleiste, Zeichnen, Laufanzeige, Springen, Sprache, Maskieren, Ablage und Tastaturweg.
  *
- * Teil von `app/static/js/`; Reihenfolge und Begruendung in
- * `grund.js` und `index.html`.
+ * Teil von `app/static/js/`; Begruendung in
+ * `grund.js`.
  */
 
 "use strict";
+
+import { I18N } from "./texte.js";
+import { $, el, fehlerText, hinweisSchluessel, holeDokument, laufBeenden, leseHinweiseZeigen,
+  liesDatei, maskiere, maskiereWord, meldungsZeile, neueKennung, restStellen, t, z } from "./grund.js";
+import { protokoll } from "./meldung.js";
+import { ausgehend, zeichneBeschriftung, zeichneFinal, zeichneHinaus, zeichneHinweise,
+  zeichneMaskiert, zeichneVokabular } from "./kontext.js";
+import { dienstJetzt, merkeSprache, zeichneVorlagen } from "./einstellungen.js";
+import { ablagefachMoeglich, imEigenenFenster, zeichneBurger, zeichneDienstmenu,
+  zeichneDokumentmenu } from "./menue.js";
+import { abgleichOrig, ANLEITUNG_VERZUG, handlungSprung, hatWoerterbuch, kachelGross } from "./verbinde.js";
+import { zeitstempel } from "./vokabular.js";
+import { anleitungZeigen, fussEinpassenBald, ladeTags, markeGesetzt } from "./start.js";
 
 /* DIE SCHRITTLEISTE (seit 2.0, Entwurf des UX-Architekten).
  *
@@ -16,8 +29,7 @@ const SCHRITT_ZIEL = ["b01", "b02", "b03", "b04", "b05"];
 
 /* Der WEITESTE erreichte Stand zaehlt, nicht der erste fehlende. Wer ohne
  * «Übernahme in Prompt» eine Antwort einpflegt, ist trotzdem bei 05 — vorher
- * blieb der Ring an 02 stehen und Schritt 5 ohne Haken (Feedback
- * 20.10.2026).
+ * blieb der Ring an 02 stehen und Schritt 5 ohne Haken.
  */
 function schrittJetzt() {
   if (!(z.antwort && z.antwort.maskiert)) return 0;
@@ -28,12 +40,12 @@ function schrittJetzt() {
 }
 
 
-/* Der Ring an der Kachel des aktuellen Schritts. Seit 3.0.0-test.37 gibt es
+/* Der Ring an der Kachel des aktuellen Schritts. Seit 3.0.0 gibt es
  * keine Schrittpillen mehr; der Ring bleibt, er sagt, wo es weitergeht. */
 function schrittMitteMarkieren() {
   const jetzt = schrittJetzt();
   // Dieselbe Aussage an der Kachel: angetippt schlaegt aktuell, und der
-  // Ring bleibt stehen, bis der Ablauf weiterrueckt (Feedback 20.10.2026).
+  // Ring bleibt stehen, bis der Ablauf weiterrueckt.
   const gemeint = Math.min(z.schrittMitte == null ? jetzt : z.schrittMitte,
                            SCHRITT_ZIEL.length - 1);
   SCHRITT_ZIEL.forEach((kennung, i) => {
@@ -41,12 +53,12 @@ function schrittMitteMarkieren() {
     if (k) k.classList.toggle("amzug", i === gemeint && !z.einpflegenLaeuft);
   });
   // Untereinander ist das Vokabular der zweite Reiter von 02 und traegt
-  // denselben Ring (Meldung 16.12.2026: das Umschalten war zu unruhig).
-  // Seit 3.0.0-test.37 auch nebeneinander: 02 und Vokabular sind ein Kasten.
+  // denselben Ring.
+  // Seit 3.0.0 auch nebeneinander: 02 und Vokabular sind ein Kasten.
   $("bvok").classList.toggle("amzug", $("b02").classList.contains("amzug"));
 }
 
-/* ZWEI ANSICHTEN STATT FUENF SCHRITTEN (seit 3.0.0-test.37, Umbau vom
+/* ZWEI ANSICHTEN STATT FUENF SCHRITTEN (seit 3.0.0, Umbau vom
  * 18.12.2026). Oft ist die Arbeit nach dem Maskieren fertig; die KI ist ein
  * Weg danach, kein Pflichtschritt. «Maskieren» zeigt 01, 02 und das
  * Vokabular, «Mit KI weiterarbeiten» 03, 04 und 05. Welche Kacheln stehen,
@@ -65,8 +77,7 @@ function ansichtZeigen() {
   const stand = schrittJetzt();
   $("ansicht-maske").classList.toggle("fertig", ki && stand >= 1);
   $("ansicht-ki").classList.toggle("fertig", !ki && stand >= 5);
-  // Ohne maskierten Text gibt es in der KI-Ansicht nichts zu tun (Meldung
-  // 19.12.2026): Schritt 2 ist bis dahin ausgegraut. `aria-disabled` und
+  // Ohne maskierten Text gibt es in der KI-Ansicht nichts zu tun: Schritt 2 ist bis dahin ausgegraut. `aria-disabled` und
   // NICHT `disabled`: ein Tippen darauf soll noch sagen, was zuerst kommt.
   const gesperrt = !ki && stand < 1;
   $("ansicht-ki").setAttribute("aria-disabled", String(gesperrt));
@@ -94,7 +105,7 @@ function ansichtFuer(kennung) {
   return true;
 }
 
-/* DER ZURUECK-KNOPF DES BROWSERS (Meldung 18.12.2026): die KI-Ansicht ist
+/* DER ZURUECK-KNOPF DES BROWSERS: die KI-Ansicht ist
  * ein Eintrag im Verlauf, «Zurueck» fuehrt in die Maskierung. Geht es in der
  * App zurueck (Umschalter, «Neu»), wird der Eintrag wieder abgebaut, sonst
  * fuehrte «Zurueck» danach in die KI-Ansicht. Die Seite wird nie verlassen
@@ -159,7 +170,7 @@ function zeichne() {
   // behauptete etwas anderes als die Tabelle daneben. Lieber die Laenge
   // zeigen und den Anteil weglassen.
   const mt = (z.antwort && z.antwort.maskiert) || "";
-  // Alles, was der Lauf zu sagen hat, steht im Kopf (Feedback 21.10.2026):
+  // Alles, was der Lauf zu sagen hat, steht im Kopf:
   // Laenge, davon maskiert, Dauer. Die Zeile darunter ist weg.
   const teile02 = [s.zeichenN(mt.length)];
   if (k) teile02.push(s.davonMaskiert.replace("{}", String(k.maskiert)));
@@ -227,7 +238,7 @@ function zeichne() {
   $("knopf-kopieren-prompt").disabled = !z.prompt.trim();
   // ZWEI Ansichten in EINEM Kasten, und sie schliessen einander aus: die
   // gesetzte Ansicht und das Schreibfeld zum Korrigieren. Der «Weg zurueck»
-  // als dritte ist seit 2.1 weg (Feedback 20.10.2026: niemand verstand ihn);
+  // als dritte ist seit 2.1 weg;
   // zurueck geht es ueber 04.
   const bearbeitet = z.bearbeiten && !!z.antwort;
   $("maskiert").hidden = bearbeitet;
@@ -239,29 +250,29 @@ function zeichne() {
   $("knopf-einpflegen04").disabled =
     !z.antwort04.trim() || !hatWoerterbuch();
   // Seit 2.1 stehen die Leerknoepfe immer da und sind grau, solange nichts
-  // zu leeren ist (Feedback 20.10.2026) — ein Knopf, der erscheint und
+  // zu leeren ist — ein Knopf, der erscheint und
   // verschwindet, verschiebt seine Nachbarn im Fuss.
   $("knopf-leeren-antwort").disabled = !z.antwort04.trim();
   $("knopf-leeren-orig").disabled = !z.orig.trim();
   $("knopf-leeren-prompt").disabled = !z.prompt.trim();
   $("knopf-herunter-mask").disabled = !(z.antwort && z.antwort.maskiert);
   // Word direkt (seit 3.0.0): ein eigener Knopf, nur solange die Antwort aus
-  // der Datei stammt und 01 noch denselben Text zeigt. Seit 3.0.0-test.19 ein
-  // Splitknopf (Rueckmeldung 13.12.2026): links die Datei, wie zuletzt
+  // der Datei stammt und 01 noch denselben Text zeigt. Seit 3.0.0 ein
+  // Splitknopf: links die Datei, wie zuletzt
   // gewaehlt, im Pfeil «mit Tags» und «geschwaerzt». Er ersetzt das Haekchen.
   $("dokgruppe").hidden = !(z.antwort && dokumentDirekt()
     && (dateiIstPdf() || dateiIstBild() || dateiIstBuero() || z.antwort.word));
   if ($("dokgruppe").hidden) $("dokumentmenu").hidden = true;
   const format = dokumentFormat();
-  // Immer ausgeschrieben, was kommt (Rueckmeldung 13.12.2026): «Word mit
+  // Immer ausgeschrieben, was kommt: «Word mit
   // Tags» oder «Word geschwaerzt», nie nur «Word».
   $("herunter-dokument-text").textContent = (z.dokumentTags ? t().dokMitTags
     : t().dokGeschwaerzt).replace("{}", format);
-  // Mit genug Platz zwei Knoepfe statt des Splitknopfs (seit 3.0.0-test.54).
+  // Mit genug Platz zwei Knoepfe statt des Splitknopfs.
   $("dok-tags-text").textContent = t().dokMitTags.replace("{}", format);
   $("dok-schwarz-text").textContent = t().dokGeschwaerzt.replace("{}", format);
-  // Schmal kurz (seit 3.0.0-test.26), der ganze Satz bleibt im Tooltip.
-  // Ausgeschrieben, auch «PowerPoint» (Meldung 16.12.2026): die Haelfte
+  // Schmal kurz, der ganze Satz bleibt im Tooltip.
+  // Ausgeschrieben, auch «PowerPoint»: die Haelfte
   // des Fusses reicht dafuer.
   // Passt das Wort nicht in die Haelfte, setzt `fussEinpassen()` die Endung
   // ein («PPTX geschwärzt»).
@@ -279,7 +290,7 @@ function zeichne() {
                                        String(!$("dokumentmenu").hidden));
   zeichneDokumentmenu(format);
   // Der Tooltip sagt kurz, was dieser Knopf jetzt liefert, nur fuer das
-  // Format der abgelegten Datei (Feedback 12.12.2026: keine Formatliste).
+  // Format der abgelegten Datei.
   const be = dateiIstBuero() ? bueroEndung() : "";
   const tipp = (t().tippDokument || {})[dateiIstPdf() ? "pdf" : dateiIstBild() ? "bild"
     : be.startsWith("p") ? "pptx" : be.startsWith("x") ? "xlsx" : be ? "odf" : "word"];
@@ -300,15 +311,19 @@ function zeichne() {
   if (!z.sendeUhr) {
     sendeBeschriftung();
   }
-  // Der Warnhinweis wird IMMER geschrieben, auch waehrend die
-  // Knopfbeschriftung auf «Kopiert» steht. Er haengt am Dienst, nicht am
-  // Zustand des Knopfes — genau beim Kopieren geht ja etwas hinaus.
-  const warnsatz = s.onlineWarnung.replace("{}", dienstJetzt().name);
-  // Seit 2.0 steht hier kurz «Verlaesst Ihr Geraet» — die Zone, die vorher
-  // als Leiste ueber der Spalte stand, gleich neben dem Knopf, der hinaus-
-  // schickt. Der lange Satz mit dem Dienst bleibt als Tooltip.
-  $("onlinewarnung-text").textContent = s.zoneHinaus;
-  $("onlinewarnung").title = warnsatz;
+  // «Verlaesst Ihr Geraet» und der Dienst stehen im Tooltip des Sendeknopfs,
+  // auch waehrend er «Kopiert» zeigt: genau dann geht etwas hinaus. Eine
+  // Vorlesehilfe liest den Satz als Beschreibung des Knopfs.
+  $("knopf-senden").title = s.zoneHinaus + ". "
+    + s.onlineWarnung.replace("{}", dienstJetzt().name);
+  // Dasselbe sichtbar, wo es keinen Tooltip gibt (Finger), und ueberall, was
+  // lesbar hinausgeht: in einer Firma kann ein Name stecken (Gemini G35).
+  $("senden-aussen").textContent = $("knopf-senden").title;
+  $("senden-aussen").hidden = nichtsZuSenden;
+  // Was der letzte Lauf lesbar liess; ohne Ergebnis, was eingestellt ist.
+  const lesbar = (z.antwort && z.antwort.ohne) || z.klartext || [];
+  $("senden-klartext").textContent = s.lesbarHinaus.replace("{}", lesbar.join(", "));
+  $("senden-klartext").hidden = nichtsZuSenden || !lesbar.length;
   $("maskiert").classList.toggle("istleer", !z.antwort);
   fussEinpassenBald();
 }
@@ -325,11 +340,11 @@ function zeichne() {
  * Solange nichts zu melden ist, wandert er, statt eine Laenge
  * vorzutaeuschen. Erst wenn `von` dasteht, wird er zu einer Strecke.
  */
-/* --- Eigener Rollbalken der Seite (seit 3.0.0-test.20) ---------------------
+/* --- Eigener Rollbalken der Seite ---------------------
  *
  * Gestapelt rollt die Seite UND jede Kachel (4/5 hoch, seit 2.5.1). Am rechten
  * Rand standen zwei schmale Balken fast aufeinander, und Maus wie Finger
- * erwischten den falschen (Rueckmeldung 13.12.2026). Der Balken des Browsers
+ * erwischten den falschen. Der Balken des Browsers
  * laesst sich in Firefox weder verbreitern noch verschieben; deshalb zeichnet
  * MASCHERA ihn selbst, im eigenen Rand rechts der Kacheln:
  *  - eine breite Trefferflaeche, der Griff zum Ziehen, ein Klick auf die
@@ -346,14 +361,13 @@ function schieneKacheln() {
   const zu = !gestapelt() ? null : z.reiter === "vok" ? "b02" : "bvok";
   // Nur sichtbare Kacheln: seit den zwei Ansichten sind die der anderen
   // ausgeblendet, und eine ausgeblendete hat oben 0. Beim Ziehen stand dann in
-  // der Maskierung «Finaler Text» (Meldung 18.12.2026).
+  // der Maskierung «Finaler Text».
   return SCHIENE_KACHELN.filter((id) => $(id) && id !== zu && $(id).offsetParent !== null);
 }
 
-/* REITER «MASKIERT | VOKABULAR» (seit 3.0.0-test.27, Feedback 16.12.2026).
+/* REITER «MASKIERT | VOKABULAR».
  * Untereinander standen 02 und das Vokabular als zwei Kacheln, und wer im
- * Vokabular korrigierte, musste weit rollen. Seit test.28 (Meldung
- * 16.12.2026) ist jeder Reiter die GANZE Karte, genau wie dreispaltig, mit
+ * Vokabular korrigierte, musste weit rollen. Seit test.28 ist jeder Reiter die GANZE Karte, genau wie dreispaltig, mit
  * eigenem Kopf und Fuss; die andere ist ausgeblendet (`data-reiter` am
  * Raster, das CSS entscheidet nur untereinander). In test.27 wanderte das
  * Vokabular in 02 und teilte dessen Fuss: «Bearbeiten» und «Text
@@ -362,7 +376,7 @@ function schieneKacheln() {
 function reiterZeigen() {
   const vok = z.reiter === "vok";
   $("raster").setAttribute("data-reiter", vok ? "vok" : "text");
-  // Splitknopf und «In Prompt» wandern nicht mehr (seit 3.0.0-test.37):
+  // Splitknopf und «In Prompt» wandern nicht mehr:
   // sie stehen unter beiden Karten in `#weiterleiste`.
   $("reiter-text").setAttribute("aria-selected", String(!vok));
   $("reiter-vok").setAttribute("aria-selected", String(vok));
@@ -373,8 +387,7 @@ function reiterWaehlen(welcher) {
   z.reiter = welcher === "vok" ? "vok" : "text";
   reiterZeigen();
   fussEinpassenBald();
-  // Ans Ende wie nach dem Maskieren (seit 3.0.0-test.57, Meldung
-  // 19.12.2026): dort passen Reiter, Karte und Knoepfe ins Bild. Der Sprung
+  // Ans Ende wie nach dem Maskieren: dort passen Reiter, Karte und Knoepfe ins Bild. Der Sprung
   // auf den Reiter lag 12 px hoeher, und die Seite huepfte bei jedem Wechsel.
   if (gestapelt()) springeZu(z.reiter === "vok" ? "bvok" : "b02", true);
 }
@@ -440,7 +453,7 @@ function schieneZeichnen() {
   else document.documentElement.removeAttribute("data-schiene");
   schiene.hidden = !an;
   if (!an) return;
-  // Nur schreiben, wenn sich der Wert aendert (Meldung 19.12.2026): das lief
+  // Nur schreiben, wenn sich der Wert aendert: das lief
   // bei jedem Bild des Rollens und liess Firefox auf dem Handy jedesmal die
   // ganze Seite neu rechnen.
   const fuss = $("fusszeile");
@@ -456,7 +469,7 @@ function schieneZeichnen() {
   const lauf = m.bahn - m.griff;
   griff.style.transform = "translateY("
     + Math.round(lauf * Math.min(1, m.wurzel.scrollTop / m.weg)) + "px)";
-  // Die Marken an den Grenzen der Kacheln sind weg (Meldung 18.12.2026):
+  // Die Marken an den Grenzen der Kacheln sind weg:
   // seit zwei Ansichten gibt es kaum noch Grenzen, die man ansteuern will.
 }
 
@@ -475,7 +488,7 @@ function schieneWort() {
 }
 
 /* Die Vorschau in 03 folgt dem Wechsel zwischen untereinander und
- * nebeneinander: untereinander offen, nebeneinander zu (Meldung 18.12.2026).
+ * nebeneinander: untereinander offen, nebeneinander zu.
  * Nur beim Wechsel; ein Klick dazwischen bleibt stehen. */
 function vorschauFolgt() {
   const an = vorschauVorgabe();
@@ -513,11 +526,11 @@ function schieneEinrichten() {
   griff.addEventListener("pointerdown", (e) => {
     e.preventDefault();
     e.stopPropagation();
-    // Das Mass gilt fuer den ganzen Zug (Meldung 18.12.2026): in Firefox auf
+    // Das Mass gilt fuer den ganzen Zug: in Firefox auf
     // dem Handy blendet sich beim Rollen die Adressleiste aus und ein, die
     // Fensterhoehe aendert sich, und ein bei jeder Bewegung neu gerechnetes
     // Verhaeltnis liess die Seite flackernd auf und ab springen.
-    // ⚠️ `screenY` und NICHT `clientY` (Meldung 19.12.2026, Video): haelt
+    // ⚠️ `screenY` und NICHT `clientY`: haelt
     // der Finger den Griff unten fest, blendet Firefox auf dem Handy die
     // Adressleiste ein und aus. Das Fenster verschiebt sich unter dem
     // ruhenden Finger, `clientY` aendert sich, der Griff rollt die Seite,
@@ -534,7 +547,7 @@ function schieneEinrichten() {
   });
   griff.addEventListener("pointermove", (e) => {
     if (!start) return;
-    // Das Verhaeltnis bleibt fest, das Ende nicht (Meldung 19.12.2026):
+    // Das Verhaeltnis bleibt fest, das Ende nicht:
     // blendet Firefox seine Leiste ein, waechst der Rollweg, und ein am
     // Anfang gemessenes Ende liess den Fuss unter der Leiste liegen.
     const roh = start.top + (e.screenY - start.y) * start.weg / start.lauf;
@@ -567,7 +580,7 @@ function schieneEinrichten() {
 /* --- Messanzeige `?rolltest` (seit 19.12.2026) ----------------------------
  *
  * Fuer Fehler, die nur auf einem Geraet auftreten, das hier keiner hat
- * (Firefox auf dem Handy, Meldung 19.12.2026). Mit `?rolltest` in der Adresse
+ * (Firefox auf dem Handy). Mit `?rolltest` in der Adresse
  * steht unten links eine kleine Tafel: Rollstand, Seiten- und Fensterhoehe,
  * die sichtbare Flaeche, die Lage der Kopfzeile und die letzten Ereignisse.
  * Ein Bildschirmfoto davon zeigt, was der Browser wirklich tut. Ohne den
@@ -611,11 +624,10 @@ function rolltestEinrichten(griff) {
   zeigen();
 }
 
-/* --- Warten (seit 3.0.0-test.19) -----------------------------------------
+/* --- Warten -----------------------------------------
  *
  * EIN kleiner Dialog fuer jede Wartezeit: Datei lesen (01), Maskieren (02),
- * maskierte Datei bauen (02). Vorher waren es drei Balken an drei Stellen
- * (Rueckmeldung 13.12.2026). Gestapelt steht er mittig im Fenster; in drei
+ * maskierte Datei bauen (02). Vorher waren es drei Balken an drei Stellen. Gestapelt steht er mittig im Fenster; in drei
  * Spalten mittig in der Kachel, die arbeitet. Ein- und ausgeblendet wird im
  * CSS (`@starting-style`), damit `hidden` sofort stimmt.
  *
@@ -645,9 +657,14 @@ function warteAuf(kachel, text, art) {
   lauf.title = "";
   $("lauf-fuellung").style.width = "";
   $("lauf-wort").textContent = "";
+  $("lauf-schritt").textContent = "";
+  z.warteSeit = (window.performance || Date).now();
   clearTimeout(z.warteUhr);
   const abbruch = new AbortController();
   z.warteAbbruch = abbruch;
+  const kennung = neueKennung();
+  z.laufKennung = kennung;
+  abbruch.signal.addEventListener("abort", () => laufBeenden(kennung));
   z.warteGrund = null;
   z.warteUhr = setTimeout(() => {
     z.warteGrund = "zeit";
@@ -658,8 +675,7 @@ function warteAuf(kachel, text, art) {
   return abbruch.signal;
 }
 
-/* Solange der Dialog steht, ist der Rest der Seite gesperrt (Meldung
- * 21.12.2026, M2: waehrend «PDF wird erstellt» liess sich weiterklicken).
+/* Solange der Dialog steht, ist der Rest der Seite gesperrt.
  * `inert` auf allem neben dem Weg vom Dialog zur Seite: der Dialog selbst
  * bleibt bedienbar, auch wenn er in einer Karte sitzt. */
 function seiteSperren(w) {
@@ -687,8 +703,7 @@ function warteZu() {
   seiteFrei();
 }
 
-/* Der Dialog bleibt stehen und meldet, was schiefging (seit 3.0.0-test.24,
- * Rueckmeldung 14.12.2026): eine Word-Datei, die die Nachlese zurueckhielt,
+/* Der Dialog bleibt stehen und meldet, was schiefging: eine Word-Datei, die die Nachlese zurueckhielt,
  * meldete sich in 01 unter der Ablage, und wer in 02 geklickt hatte, sah
  * «gar nichts». `satz` ist eine Funktion, wie bei `meldungsZeile`. */
 function warteMeldet(satz, stellen) {
@@ -697,7 +712,7 @@ function warteMeldet(satz, stellen) {
   z.warteStellen = stellen || null;
   w.classList.add("meldet");
   // Eine Warnung nach dem Herunterladen (die Datei ist da) liest sich als
-  // Text, nicht als Fehler in Orange (Meldung 21.12.2026: «unleserlich»).
+  // Text, nicht als Fehler in Orange.
   w.classList.toggle("nachweis", !!stellen);
   $("lauf").hidden = true;
   $("warten-text").textContent = satz();
@@ -746,7 +761,9 @@ function laufAnzeigen(stand) {
   if (!stand || !stand.von) {
     kasten.classList.add("unbestimmt");
     fuellung.style.width = "";
-    wort.textContent = z.warteArt === "maskieren" ? st.lWartet : "";
+    // Noch keine Zahl: die laufende Zeit zeigt, dass gearbeitet wird.
+    wort.textContent = seitWort(st).replace(/^ · /, "");
+    $("lauf-schritt").textContent = z.warteArt === "maskieren" ? st.lWartet : "";
     return;
   }
   kasten.classList.remove("unbestimmt");
@@ -758,7 +775,7 @@ function laufAnzeigen(stand) {
   // Lieber 92 % und ehrlich.
   const MODELLTEIL = 0.92;
   const roh = Math.max(0, Math.min(1, stand.schritt / stand.von));
-  // Seiten lesen und schwaerzen (seit 3.0.0-test.19) zaehlen ganz: dort
+  // Seiten lesen und schwaerzen zaehlen ganz: dort
   // folgt nach der letzten Seite nichts Nennenswertes mehr.
   const anteil = stand.phase === "maskieren" ? 0.96
     : stand.phase === "modell" ? roh * MODELLTEIL : roh;
@@ -772,15 +789,31 @@ function laufAnzeigen(stand) {
     .replace("{}", stand.schritt).replace("{}", stand.von) : "";
 
   if (stand.phase === "maskieren") {
-    wort.textContent = st.lMaskieren;
+    wort.textContent = seitWort(st).replace(/^ · /, "");
+    $("lauf-schritt").textContent = st.lMaskieren;
     return;
   }
 
-  wort.textContent = Math.round(anteil * 100) + " %" + restTeil(stand, st);
+  // Was gerade geschieht, bei einem PDF mit der Seite (seit 3.1.0).
+  const schritt = st.lSchritt[stand.was] || "";
+  $("lauf-schritt").textContent = schritt && stand.seiten > 1
+    ? schritt + " · " + st.lSeite.replace("{}", stand.seite).replace("{}", stand.seiten)
+    : schritt;
+  wort.textContent = Math.round(anteil * 100) + " %"
+    + (z.warteArt !== "dokument" && restTeil(stand, st) || seitWort(st));
 }
 
-/* Die Restzeit (seit 3.0.0-test.33 ruhig, Meldung vom 17.12.2026: «stimmt
- * oft nicht, manchmal waechst sie wieder»). Drei Regeln:
+/* Solange keine Restzeit feststeht: wie lange es schon dauert. Beim Erstellen
+ * einer Datei immer: lesen, ersetzen und kontrollieren sind verschieden
+ * schnell, und die Hochrechnung lag daneben (Meldung 22.12.2026). Die Zahl
+ * zaehlt mit jeder Abfrage weiter, auch wenn der Balken an einer grossen
+ * Stelle steht; so sieht man, dass nichts haengt. */
+function seitWort(st) {
+  const ms = (window.performance || Date).now() - (z.warteSeit || 0);
+  return z.warteSeit && ms >= 3000 ? " · " + st.lSeit.replace("{}", restWort(ms)) : "";
+}
+
+/* Die Restzeit. Drei Regeln:
  *
  * 1. Hochgerechnet aus dem Durchschnitt seit Beginn der Messung, nicht aus
  *    dem letzten Schritt: ein langsames Fenster wirft sie nicht um.
@@ -831,6 +864,7 @@ function laufAus() {
   clearTimeout(z.fortschrittUhr);
   z.fortschrittUhr = null;
   z.laufMessung = null;
+  z.laufKennung = "";
   $("lauf").hidden = true;
   $("lauf").classList.remove("unbestimmt");
   $("lauf-fuellung").style.width = "";
@@ -844,7 +878,7 @@ function laufAus() {
 async function fortschrittHolen() {
   if (!z.laeuft) return;
   try {
-    const a = await fetch("/api/fortschritt");
+    const a = await fetch("/api/fortschritt?lauf=" + z.laufKennung);
     // Nach JEDEM `await` neu fragen, ob noch gelaufen wird. Zwischen dem
     // Absenden und der Antwort kann der Lauf zu Ende sein.
     if (a.ok && z.laeuft) laufAnzeigen(await a.json());
@@ -887,10 +921,8 @@ function messeRollbalken() {
  * die drei Karten so schmal, dass das Vokabular seitlich rollte und 03
  * umbrach (Feedback des Anwenders, 18.10.2026). Vorher 59.99em. */
 /* Offen nur untereinander und nicht quer auf dem Handy: unter 30em Hoehe
- * gehoert die ganze Karte 03 dem Promptfeld (Meldung 18.12.2026, Querformat;
- * dieselbe Grenze wie im CSS). */
-/* Seit 3.0.0-test.61 auch nebeneinander offen (Meldung 19.12.2026: «auch im
- * Querformat soll der Promptinhalt sichtbar sein wie im 1-Spalten-Design»). */
+ * gehoert die ganze Karte 03 dem Promptfeld. */
+/* Seit 3.0.0 auch nebeneinander offen. */
 function vorschauVorgabe() {
   return !window.matchMedia("(max-height: 30em)").matches;
 }
@@ -952,11 +984,11 @@ function springeZu(kennung, unten = false) {
   // Wer springt, will die Kachel im Raster sehen: eine vergroesserte geht
   // zuerst zurueck an ihren Platz.
   if (z.gross && z.gross !== kennung) kachelGross(null);
-  // Die Kachel muss in der gezeigten Ansicht stehen (seit 3.0.0-test.37).
+  // Die Kachel muss in der gezeigten Ansicht stehen.
   ansichtFuer(kennung);
   if (!gestapelt()) return;
   // 02 und Vokabular: auf die Reiter darueber, sonst laege die Leiste unter
-  // der Kopfzeile (seit 3.0.0-test.28).
+  // der Kopfzeile.
   const ziel = kennung === "b02" || kennung === "bvok" ? $("reiter02") : $(kennung);
   const rollen = rollBehaelter();
   if (!ziel || !rollen) return;
@@ -997,7 +1029,7 @@ function springeZu(kennung, unten = false) {
   // steht die Kopfzeile im Fluss und verdeckt nichts.
   //
   // Darunter klebt die Schrittleiste und verdeckt ebenso — ohne sie lag der
-  // Kachelkopf hinter ihr (Feedback 18.10.2026). Dazu ein Luftraum, damit
+  // Kachelkopf hinter ihr. Dazu ein Luftraum, damit
   // der obere Rand der Kachel samt Ecken sichtbar bleibt.
   const klebt = (el) => el && getComputedStyle(el).position === "sticky"
     ? el.getBoundingClientRect().height : 0;
@@ -1055,8 +1087,7 @@ async function spracheWaehlen(sprache) {
   merkeSprache();
 }
 
-/* Das Vokabular steht seit 2.1 auch einspaltig immer offen (Feedback
- * 20.10.2026): das Auf- und Zuklappen war ein Handgriff mehr, und zugeklappt
+/* Das Vokabular steht seit 2.1 auch einspaltig immer offen: das Auf- und Zuklappen war ein Handgriff mehr, und zugeklappt
  * sah niemand, was maskiert ist. */
 
 /* Die Beschriftung des Sendeknopfes: der Dienstname FETT, damit man sieht,
@@ -1071,7 +1102,7 @@ async function spracheWaehlen(sprache) {
  * wenn das Wort nicht zu sehen ist: wird ein Fuss eng, blendet das CSS die
  * Beschriftung aus (`.kurz` oder eine Behaelterabfrage), und ohne Tooltip
  * waere der Knopf stumm. Steht das Wort da, sagte der Tooltip nur dasselbe
- * noch einmal (Rueckmeldung 14.12.2026, Entscheid 16.12.2026). Dann auch
+ * noch einmal. Dann auch
  * `aria-label`, weil ein ausgeblendetes Wort nicht vorgelesen wird.
  *
  * Eigene Titel werden nicht ueberschrieben: am Speichern-Knopf steht eine
@@ -1154,7 +1185,7 @@ async function laufen() {
   // Schon jetzt springen, nicht erst am Ende. Der Balken steht ueber dem
   // Textfeld von 02; wer untereinander arbeitet, saehe ihn sonst gar nicht.
   // So steht der Kasten still da, und der Balken laeuft sichtbar darin.
-  // Untereinander ganz nach unten (Meldung 18.12.2026): die Karte endet mit
+  // Untereinander ganz nach unten: die Karte endet mit
   // «In Prompt übernehmen» und «Neu», und beides gehoert ins Bild.
   handlungSprung("b02", true);
   fortschrittHolen();
@@ -1170,8 +1201,7 @@ async function laufen() {
       $("orig").value = z.orig;
       // Der Text ist noch der aus der Datei, nur bereinigt: ohne diese Zeile
       // hielt `dokumentDirekt()` ihn fuer bearbeitet, und der Knopf fuer das
-      // maskierte Dokument verschwand (Rueckmeldung 15.12.2026, Word mit
-      // Leerzeilen am Anfang).
+      // maskierte Dokument verschwand.
       if (direkt) z.dateiText = z.orig;
     }
     z.bearbeiten = false;
@@ -1200,7 +1230,7 @@ async function laufen() {
     z.laeuft = false;
     laufAus();
     zeichne();
-    // Eine Sekunde spaeter, nicht sofort (Feedback 25.11.2026): sonst legte
+    // Eine Sekunde spaeter, nicht sofort: sonst legte
     // sich der Dialog genau ueber den frisch maskierten Text, und man sah
     // nicht, was gerade passiert war. Laeuft inzwischen ein neuer Lauf oder
     // ist ein anderer Dialog offen, wartet er auf das naechste Maskieren.
@@ -1213,7 +1243,7 @@ async function laufen() {
       }, ANLEITUNG_VERZUG);
     }
     // Eine Meldung steht in 01: dorthin zurueck, sonst laege sie oben
-    // ausserhalb des Bildes (seit dem Sprung ganz nach unten, 3.0.0-test.40).
+    // ausserhalb des Bildes (seit dem Sprung ganz nach unten, 3.0.0).
     if (!z.antwort && $("fehler").childElementCount) handlungSprung("b01");
     // Sonst wird hier nicht gesprungen. Der Sprung VOR dem Lauf setzt den Kasten
     // bereits an seinen Platz. Wer den maskierten Text ansieht, korrigiert
@@ -1224,7 +1254,7 @@ async function laufen() {
 }
 
 /* Die maskierte Datei holen, mit Tags oder geschwaerzt, wie gemerkt. Im
- * Ladedialog (Feedback 12.12. und 13.12.2026): ein mehrseitiges PDF braucht
+ * Ladedialog: ein mehrseitiges PDF braucht
  * Sekunden, ein gescanntes Minuten; der Server meldet die Seiten.
  */
 async function dokumentHerunter() {
@@ -1314,7 +1344,7 @@ function dokumentFormat() {
 function bueroKnopf() {
   const e = bueroEndung();
   // Vorlagen zaehlen zu ihrem Programm: .potx ist PowerPoint, nicht
-  // OpenDocument (Meldung 18.12.2026; vorher war nur .pptx PowerPoint).
+  // OpenDocument.
   return e.startsWith("p") ? t().pptxKnopf : e.startsWith("x") ? t().xlsxKnopf : t().odfKnopf;
 }
 
@@ -1330,8 +1360,7 @@ async function ablegen(datei) {
   z.laeuft = true;
   zeichne();
   $("fehler").replaceChildren();
-  // Derselbe Ladedialog wie beim Maskieren (Feedback 10.12.2026 und
-  // 13.12.2026): eine grosse Datei braucht Sekunden, ein gescanntes PDF
+  // Derselbe Ladedialog wie beim Maskieren: eine grosse Datei braucht Sekunden, ein gescanntes PDF
   // Minuten. Der Server meldet die Seiten, der Balken zeigt sie.
   const signal = warteAuf("b01", t().lLesen, "lesen");
   fortschrittHolen();
@@ -1369,8 +1398,7 @@ async function ablegen(datei) {
   }
 }
 
-/* Tab folgt dem Arbeitsweg, nicht den Spalten (Feedback
- * 28.10.2026). Im Quelltext steht 05 unter 01 in derselben Spalte, und Tab
+/* Tab folgt dem Arbeitsweg, nicht den Spalten. Im Quelltext steht 05 unter 01 in derselben Spalte, und Tab
  * sprang von 01 nach 05, bevor es 02 erreichte, mit einem Halt an jedem
  * kleinen Knopf dazwischen. Jetzt: nur Felder und Hauptknoepfe, in der
  * Reihenfolge der Schritte. Shift-Tab geht denselben Weg genau zurueck; ein
@@ -1382,7 +1410,7 @@ async function ablegen(datei) {
  * den Pfeiltasten, sobald ein Knopf der Kachel den Fokus hat. 02 und das
  * Vokabular sind dabei eine Gruppe, das Vokabular hat keinen Hauptknopf.
  * Deaktivierte und unsichtbare Elemente fallen von selbst heraus. */
-// Seit 3.0.0-test.61 (Meldung 19.12.2026) in der Reihenfolge, in der man es
+// Seit 3.0.0 in der Reihenfolge, in der man es
 // sieht: oben «Neu» und die zwei Schritte, dann die Karten, und der untere
 // «Neu» links vor «Kopieren», wie er dort steht.
 const ARBEITSWEG = [
@@ -1405,10 +1433,9 @@ function bedienbar(k) {
     && k.getClientRects().length > 0;
 }
 
-// Die Hauptknoepfe stehen seit 3.0.0-test.55 UNTER ihrer Karte, in einer
+// Die Hauptknoepfe stehen seit 3.0.0 UNTER ihrer Karte, in einer
 // eigenen Leiste ausserhalb von `.bereich`. Ohne diese Zuordnung hatten sie
-// den Rang 0 und Tab sprang von einem Nebenknopf ueber sie hinweg
-// (Meldung 19.12.2026: «Fixe die komplette TAB-Abfolge»).
+// den Rang 0 und Tab sprang von einem Nebenknopf ueber sie hinweg.
 const LEISTENRANG = { unter01: 1, weiterleiste: 2, unter03: 3, unter04: 4, unter05: 5 };
 function wegRang(k) {
   if (WEGENDE.has(k.id)) return 6;
@@ -1529,3 +1556,9 @@ function pfeilWeg(e) {
   e.preventDefault();
   gruppe[(i + (e.key === "ArrowRight" ? 1 : -1) + n) % n].focus();
 }
+
+export { ablegen, ansichtWaehlen, dokumentHerunter, einspaltig, fokusOhneSprung, gestapelt,
+  kiSperreZeigen, knopfTitelSetzen, laufen, messeRollbalken, pfeilWeg, reiterWaehlen,
+  reiterZeigen, rollBehaelter, schieneEinrichten, schrittMitteMarkieren, sendeBeschriftung,
+  spracheMarkieren, spracheWaehlen, springeZu, tabWeg, verlaufGefolgt, vorschauFolgt,
+  vorschauVorgabe, warteAbbrechen, warteAuf, warteZu, zeichne };

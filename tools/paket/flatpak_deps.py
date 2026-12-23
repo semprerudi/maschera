@@ -23,7 +23,7 @@ und pip meldete nur «Datei nicht gefunden» (17.12.2026).
 Die Vorgabe (`-c`) kommt aus den Sperrlisten der AppImage: das Flatpak traegt
 dieselben Fassungen wie die anderen Linux-Pakete (seit 2.9.0, O8-G4). Ohne sie
 loeste es frei auf und blieb stehen, wo es zuletzt aufgeloest wurde
-(transformers 5.21, als alle anderen 5.26 trugen). `test_fenster` Punkt 46
+(transformers 5.21, als alle anderen 5.26 trugen). `test_verpackung` Punkt 46
 vergleicht jedes gemeinsame Paket.
 
 Das torch-Rad kommt EINZELN vom CPU-Index und geht als Datei in die
@@ -62,7 +62,7 @@ ZIEL = HIER / "flatpak-python-deps.json"
 
 # Was transformers mitzieht, MASCHERA aber nicht braucht: `kernels` laedt
 # Rechenkerne aus dem Netz nach und fehlt aus demselben Grund in Docker,
-# AppImage, Windows und macOS (AUSSCHLIESSEN in windows_bauen.py, test_fenster
+# AppImage, Windows und macOS (AUSSCHLIESSEN in windows_bauen.py, test_verpackung
 # Punkt 42). Bis transformers 5.21 zog es niemand; seit 5.26 schon.
 WEGLASSEN = frozenset({"kernels"})
 

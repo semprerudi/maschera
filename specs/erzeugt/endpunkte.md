@@ -22,7 +22,8 @@ Aus den Dekoratoren in `app/oberflaeche.py` und `app/dienst_*.py`. Der Vertrag s
 | POST | `/api/lesen` | `app/dienst_maskieren.py` | Eine Datei zu Text machen, und SONST NICHTS. |
 | POST | `/api/anonymisieren` | `app/dienst_maskieren.py` |  |
 | POST | `/api/dokument` | `app/dienst_maskieren.py` | Das maskierte Dokument im Format der abgelegten Datei (seit 3.0.0) |
-| GET | `/api/fortschritt` | `app/dienst_maskieren.py` | Wie weit ist der laufende Durchgang? |
+| GET | `/api/fortschritt` | `app/dienst_maskieren.py` | Wie weit ist der Durchgang mit der Kennung `lauf`? |
+| POST | `/api/abbruch` | `app/dienst_maskieren.py` | Einen laufenden Durchgang beenden. Die Kennung kennt nur, wer ihn |
 | POST | `/api/zurueckwandeln` | `app/dienst_maskieren.py` |  |
 | POST | `/api/meldung` | `app/dienst_meldung.py` |  |
 | GET | `/api/zustand` | `app/dienst_system.py` | Laeuft der Server, welches Modell, welcher Labelvertrag. |

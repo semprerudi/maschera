@@ -8,7 +8,7 @@ Teil von `core/dokumente/`. Gelesen mit dem gehaerteten Paketleser
 - Die Sprechernotizen kommen mit, als Zitat (`> `) unter der Folie. In den
   Notizen steht oft, was auf der Folie bewusst fehlt.
 - Ausgeblendete Folien werden mitgelesen und gezaehlt.
-- Folienmaster und Layouts (seit 3.0.0-test.33): ihr eigener Text kommt ans
+- Folienmaster und Layouts: ihr eigener Text kommt ans
   Ende, je unter dem Dateinamen (Briefkopf, Kopf- und Fusszeile). Nicht die
   Musterzeilen «Mastertitelformat bearbeiten», die in jeder Datei stehen.
   Vorher wurden sie nur gemeldet, und ein Amtsname, der nur im Master stand,
@@ -95,7 +95,7 @@ def _master_teile(p: Paket) -> list[str]:
 
 
 def _vorlagen_text(p: Paket) -> list[str]:
-    """Der eigene Text der Folienmaster und Layouts (seit 3.0.0-test.33):
+    """Der eigene Text der Folienmaster und Layouts:
     Textfelder ausserhalb der Platzhalter (Briefkopf, Amtsname) und die
     Platzhalter fuer Kopf- und Fusszeile. Je Teil eine Ueberschrift mit dem
     Dateinamen wie bei den Bildern; eine Zeile, die schon ein frueherer Teil
@@ -165,7 +165,7 @@ def pptx_zu_text(roh: bytes, name: str = "eingabe.pptx"
         gesehen.add("t_kommentare")
     if p.da("docprops/", "customxml/"):
         gesehen.add("t_metadaten")
-    if p.da("ppt/embeddings/", "ppt/activex/"):
+    if p.da("ppt/embeddings/", "ppt/activex/") or p.fremde():
         gesehen.add("t_einbettungen")
     if p.da("ppt/charts/", "ppt/diagrams/"):
         gesehen.add("t_diagramme")

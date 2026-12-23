@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Auswertung gegen das Dokument-Testset — echte Unterlagen statt Vorlagen.
 
-    python3 tools/eval_documents.py --anlegen /pfad/brief.txt --model runs/ch-v71f
-    python3 tools/eval_documents.py --model runs/ch-v71f
-    python3 tools/eval_documents.py --model runs/ch-v71f --zeige 3
+    python3 tools/eval_documents.py --anlegen /pfad/brief.txt --model runs/ch-v74b
+    python3 tools/eval_documents.py --model runs/ch-v74b
+    python3 tools/eval_documents.py --model runs/ch-v74b --zeige 3
 
 Der Unterschied zu `evaluate_model.py`: dort stammt der Auswertungssatz aus
 denselben Vorlagen wie das Training. Er misst Verallgemeinerung ueber WERTE.
@@ -124,7 +124,7 @@ def lade_gold(pack_name: str, auch_ungeprueft: bool = False,
 
 def _scorer(args, pack):
     if args.onnx:
-        from core.inference import OnnxScorer
+        from core.laeufer import OnnxScorer
         s = OnnxScorer(args.onnx, args.max_length)
     elif args.model:
         from evaluate_model import TorchScorer

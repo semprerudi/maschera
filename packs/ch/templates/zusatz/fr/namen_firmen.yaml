@@ -1,0 +1,50 @@
+# Zusatzvorlagen FR, seit 3.1.0. Siehe die deutsche Datei.
+templates:
+  - id: fr_zusatz_contact
+    text: |
+      Personnes de contact
+
+      {ORG} : {GIVENNAME} {FULLNAME}
+      {ORG} : {GIVENNAME} {FULLNAME}, {JOBTITLE}
+      {ORG} : {GIVENNAME} {FULLNAME}
+  - id: fr_zusatz_barre
+    text: |
+      Responsable : {GIVENNAME} {FULLNAME} / {ORG}
+      Copie à : {ORG} / {GIVENNAME} {FULLNAME}
+      Validé par {GIVENNAME} {FULLNAME} ({ORG}) le {DATE}
+  - id: fr_zusatz_travail
+    text: |
+      {GIVENNAME} {FULLNAME} est au service de {ORG} depuis le {DATE}. Auparavant, {GIVENNAME} était chez {ORG}, avec {GIVENNAME} {FULLNAME}.
+  - id: fr_zusatz_contrat
+    text: |
+      Entre {ORG}, représentée par {GIVENNAME} {FULLNAME}, et {ORG}, agissant par {GIVENNAME} {FULLNAME}, il est convenu ce qui suit.
+  - id: fr_zusatz_au_nom
+    text: |
+      Au nom de {ORG}
+      {GIVENNAME} {FULLNAME}
+
+      Pour la partie adverse, {ORG}
+      {GIVENNAME} {FULLNAME}
+  - id: fr_zusatz_liste
+    text: |
+      {FULLNAME} {GIVENNAME}, mariée
+      {FULLNAME} {GIVENNAME}, divorcé, deux enfants
+  - id: fr_zusatz_nur_firma
+    text: |
+      La société {ORG} livre vendredi. La facture de {ORG} est payée, pas celle de {ORG}.
+  - id: fr_zusatz_versal
+    versal: true
+    text: |
+      Monsieur {GIVENNAME} {FULLNAME}
+      {@address}
+
+      Madame {GIVENNAME} {FULLNAME}, {ORG}
+  - id: fr_zusatz_ort
+    text: |
+      Il vivait autrefois à {CITY}, il est maintenant installé à {CITY}. Le trajet de {CITY} à {CITY} dure une demi-heure.
+  - id: fr_zusatz_ort_kurz
+    text: |
+      La séance de {CITY} est annulée. Nous verrons {GIVENNAME} à {CITY}.
+  - id: fr_zusatz_ort_arbeit
+    text: |
+      Elle a un emploi à {CITY} et cherche un logement à {CITY} pour l'été.

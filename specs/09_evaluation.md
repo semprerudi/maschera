@@ -65,7 +65,7 @@ deshalb in jeder Zeile.
 
 ### Vergleich mit anderen Werkzeugen (seit 3.0.0, S8)
 
-Dezember 2026, MASCHERA mit `ch-v71f` gegen Presidio (Standard, spaCy `*_lg`),
+Dezember 2026, MASCHERA mit `ch-v74b` gegen Presidio (Standard, spaCy `*_lg`),
 GLiNER `urchade/gliner_multi_pii-v1` (Schwelle 0.5) und den OpenAI Privacy Filter
 (Bibliothek `opf`, Viterbi-Decoder), alle lokal auf der CPU. Gezählt wird ohne Rücksicht
 auf die Bezeichnung: eine Angabe ist geschützt, wenn jedes Zeichen ausser Leerraum
@@ -76,7 +76,7 @@ verdeckt ist.
 | 40 Wikipedia-Biografien (533) | 0.8 % | 11.8 % | 17.1 % | 82.6 % |
 | 16 Alltagsdokumente (201) | 0.5 % | 21.4 % | 30.8 % | 12.9 % |
 | 300 synthetische Dokumente (2981) | 0.0 % | 6.8 % | 27.4 % | 14.8 % |
-| Zu viel verdeckt, Wikipedia | 32.4 % | 6.2 % | 4.8 % | 1.2 % |
+| Zu viel verdeckt, Wikipedia | 32.1 % | 6.2 % | 4.8 % | 1.2 % |
 
 Regeln, vor dem Markieren festgelegt. **Muss verdeckt sein:** Personennamen und Teile
 davon, Daten mit Tag oder Monat, Gemeinden und Städte, Strassen, E-Mail, Telefon, AHV,
@@ -193,7 +193,7 @@ python3 tools/hole_musterbriefe.py --holen
 
 # Vormarkieren — die Kette schlägt vor
 python3 tools/gold_from_markup.py --vormarkieren <datei> \
-    --model runs/ch-v71f --out <datei>.markiert.txt
+    --model runs/ch-v74b --out <datei>.markiert.txt
 
 # Im Editor, in EINEM Durchgang:
 #    Tags korrigieren UND die Werte durch erfundene ersetzen
@@ -203,7 +203,7 @@ python3 tools/gold_from_markup.py --anlegen <datei>.markiert.txt \
     --id de-brief-001 --lang de --doctype mailverlauf
 
 # Messen
-python3 tools/eval_documents.py --model runs/ch-v71f
+python3 tools/eval_documents.py --model runs/ch-v74b
 ```
 
 Vor dem Anlegen läuft `restverdacht()` über den unmarkierten Text. Findet es

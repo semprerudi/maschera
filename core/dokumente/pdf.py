@@ -720,14 +720,92 @@ def inhalt_brotli_verdacht(inhalt: bytes) -> bool:
 # (Gegenpruefung 27.11.2026). Wie bei DOCX liegt die Grenze weit ueber jedem
 # echten Dokument.
 PDF_AUSGEPACKT_HOECHSTENS = 256 * 1_000_000
+# Bilder zaehlen fuer sich, in Bildpunkten: ein Scan mit 30 Seiten wiegt 12 MB
+# und ausgepackt 347, und wurde bis 3.0.0 abgewiesen. Geprueft wird jeder Strom
+# gleich, auch einer, der sich nur `/Image` nennt; er bekommt nur mehr Platz.
+PDF_BILDER_HOECHSTENS = 6_000 * 1_000_000
+# Ein einzelnes Bild liegt ausgepackt ganz im Speicher, beim Pruefen zweimal.
+# 300 MB sind A3 mit 600 dpi in vier Farben. Vorher brachte ein PDF von 5,8 MB
+# den Leser auf 1,2 GB (Gemini N5, 23.12.2026).
+PDF_BILD_HOECHSTENS = 300 * 1_000_000
 
 
-def _pdf_zu_gross() -> Abbruch:
+def _flate_laenge(roh: bytes, stufen: int, grenze: int) -> int:
+    """Wie gross ein Flate-Strom wird, ohne ihn zu behalten; hoert ueber
+    `grenze` auf. `stufen`: so oft hintereinander gepackt."""
+    packer = [zlib.decompressobj() for _ in range(stufen)]
+    laenge = 0
+
+    def weiter(daten: bytes, n: int) -> None:
+        nonlocal laenge
+        if n == stufen:
+            laenge += len(daten)
+            return
+        while daten and laenge <= grenze and not packer[n].eof:
+            stueck = packer[n].decompress(daten, 1_000_000)
+            daten = packer[n].unconsumed_tail
+            if not stueck and not daten:
+                break
+            weiter(stueck, n + 1)
+    try:
+        for a in range(0, len(roh), 65536):
+            weiter(roh[a:a + 65536], 0)
+            if laenge > grenze:
+                break
+    except zlib.error:
+        pass        # MuPDF liest bis zum Fehler, wir auch
+    return laenge
+
+
+def _jpeg_punkte(roh: bytes) -> int:
+    """Bildpunkte aus dem Kopf eines JPEG: er zaehlt, nicht `/Width`."""
+    i = 2
+    while i + 9 < len(roh):
+        if roh[i] != 0xFF:
+            # Ein Muellbyte zwischen zwei Marken: libjpeg sucht die naechste.
+            i = roh.find(b"\xff", i)
+            if i < 0:
+                break
+            continue
+        if 0xC0 <= roh[i + 1] <= 0xCF and roh[i + 1] not in (0xC4, 0xC8, 0xCC):
+            return int.from_bytes(roh[i + 5:i + 7], "big") * int.from_bytes(roh[i + 7:i + 9], "big") * roh[i + 9]
+        i += 1 if roh[i + 1] == 0xFF else 2 + int.from_bytes(roh[i + 2:i + 4], "big")
+    return 0
+
+
+def _bild_zu_gross(dok: Any, x: int) -> bool:
+    """Waere dieses Bild ausgepackt groesser als `PDF_BILD_HOECHSTENS`? Gefragt
+    wird VOR dem Auspacken."""
+    def zahl(name: str, sonst: int) -> int:
+        art, wert = dok.xref_get_key(x, name)
+        if art == "xref":
+            wert = dok.xref_object(int(wert.split()[0])).strip()
+        return int(wert) if wert.isdigit() else sonst
+    if zahl("Width", 0) * zahl("Height", 0) * zahl("BitsPerComponent", 1) // 8 > PDF_BILD_HOECHSTENS:
+        return True
+    filter_ = re.findall(r"/(\w+)", dok.xref_get_key(x, "Filter")[1])
+    stufen = 0
+    while stufen < len(filter_) and filter_[stufen] in ("FlateDecode", "Fl"):
+        stufen += 1
+    if not stufen and not (filter_ and filter_[0] in ("DCTDecode", "DCT")):
+        return False
+    roh = dok.xref_stream_raw(x) or b""
+    if stufen and _flate_laenge(roh, stufen, PDF_BILD_HOECHSTENS) > PDF_BILD_HOECHSTENS:
+        return True
+    if filter_[stufen:] and filter_[stufen] in ("DCTDecode", "DCT"):
+        for _ in range(stufen):
+            try:
+                roh = zlib.decompressobj().decompress(roh, PDF_BILD_HOECHSTENS // 10)
+            except zlib.error:
+                return False
+        return _jpeg_punkte(roh) > PDF_BILD_HOECHSTENS
+    return False
+
+
+def _pdf_zu_gross(grenze: int) -> Abbruch:
     return Abbruch(
-        f"PDF waere ausgepackt groesser als "
-        f"{PDF_AUSGEPACKT_HOECHSTENS // 1_000_000} MB",
-        schluessel="pdf_zu_gross",
-        hoechstens=PDF_AUSGEPACKT_HOECHSTENS // 1_000_000)
+        f"PDF waere ausgepackt groesser als {grenze // 1_000_000} MB",
+        schluessel="pdf_zu_gross", hoechstens=grenze // 1_000_000)
 
 
 def _pdf_abweisen() -> Abbruch:
@@ -756,12 +834,16 @@ def pdf_pruefen(dok: Any) -> None:
         elif (_PDF_NUR_NAMEN.fullmatch(objekt)
               or objekt.lstrip().startswith(b"[")) and _enthaelt_brotli(objekt):
             raise _pdf_abweisen()
-    ausgepackt = 0
+    ausgepackt = {True: 0, False: 0}        # Bilder und der Rest
     for x in stroeme:
+        bild = dok.xref_get_key(x, "Subtype")[1] == "/Image"
+        if _bild_zu_gross(dok, x):
+            raise _pdf_zu_gross(PDF_BILD_HOECHSTENS)
         inhalt = dok.xref_stream(x) or b""
-        ausgepackt += len(inhalt)
-        if ausgepackt > PDF_AUSGEPACKT_HOECHSTENS:
-            raise _pdf_zu_gross()
+        grenze = PDF_BILDER_HOECHSTENS if bild else PDF_AUSGEPACKT_HOECHSTENS
+        ausgepackt[bild] += len(inhalt)
+        if ausgepackt[bild] > grenze:
+            raise _pdf_zu_gross(grenze)
         if inhalt_brotli_verdacht(inhalt):
             raise _pdf_abweisen()
     # Eine Seite mit mehreren Inhaltsstroemen ist fuer MuPDF EIN Strom: ein
@@ -781,9 +863,88 @@ def pdf_pruefen(dok: Any) -> None:
         teile = [gelesen[x] for x in strom_nr]
         # Derselbe Strom hundertmal in `/Contents` waere hundertfach im Speicher.
         if sum(len(t) for t in teile) > PDF_AUSGEPACKT_HOECHSTENS:
-            raise _pdf_zu_gross()
+            raise _pdf_zu_gross(PDF_AUSGEPACKT_HOECHSTENS)
         if inhalt_brotli_verdacht(b"\n".join(teile)) \
                 or inhalt_brotli_verdacht(b"".join(teile)):
             raise _pdf_abweisen()
 
 
+# Zufaellige Funde sind selten: in 75 MB Bilddaten war es einer.
+_PDF_ZUFALL_HOECHSTENS = 1000
+
+
+def _bilddaten_zurueck(dok: Any, roh: bytes, sauber: bytes) -> bool:
+    """Ueberschriebene Namen in Bilddaten zuruecksetzen, im offenen Dokument.
+
+    In vielen Megabyte Bilddaten kommt `/Br` zufaellig vor (seit 3.1.0; ein Scan
+    von 76 MB wurde deshalb nicht geschwaerzt). `dok` stammt aus der
+    entschaerften Fassung; nur der INHALT solcher Bilder wird ersetzt. Die
+    Originaldatei bekommt MuPDF nie: eine Fassung vom 23.12.2026 oeffnete sie,
+    wenn jeder Fund in Stromdaten zu liegen schien, und liess sich mit einem
+    Koeder und einer zweiten Tabelle (`/Prev`) taeuschen (Gemini N1). Eine
+    Taeuschung hier kostet hoechstens falsche Bildbytes.
+
+    True, wenn danach jeder Fund zurueckgesetzt ist.
+    """
+    stellen = [t.start() for t in _PDF_NAME.finditer(roh) if _ist_brotli(t.group(0))]
+    if len(stellen) > _PDF_ZUFALL_HOECHSTENS:
+        return False
+    offen = set(stellen)
+    for x in range(1, dok.xref_length()):
+        if not dok.xref_is_stream(x) or dok.xref_get_key(x, "Subtype")[1] != "/Image":
+            continue
+        inhalt = dok.xref_stream_raw(x) or b""
+        if _PDF_ERSATZ not in inhalt:
+            continue
+        # Dasselbe Bild kann mehrmals in der Datei stehen.
+        orte = {a for m in stellen for a in _anfaenge(sauber, inhalt, m)}
+        fassungen = {roh[a:a + len(inhalt)] for a in orte}
+        if len(fassungen) != 1:
+            continue
+        filter_ = {k: dok.xref_get_key(x, k) for k in ("Filter", "DecodeParms")}
+        dok.update_stream(x, fassungen.pop(), compress=False)
+        for k, (art, wert) in filter_.items():
+            if art != "null":
+                dok.xref_set_key(x, k, wert)
+        offen -= {m for m in stellen for a in orte if a <= m < a + len(inhalt)}
+    return not offen
+
+
+def _anfaenge(sauber: bytes, inhalt: bytes, stelle: int) -> list[int]:
+    """Wo `inhalt` so in der Datei steht, dass er `stelle` enthaelt."""
+    a = sauber.find(inhalt, max(0, stelle - len(inhalt) + 1), stelle + len(inhalt))
+    return [a] if a >= 0 else []
+
+
+def pdf_oeffnen(roh: bytes) -> tuple[Any, bytes, bool]:
+    """Der eine Weg zu MuPDF, fuer Lesen und Schwaerzen: das geprueft offene
+    Dokument, seine Bytes fuer weitere Leser und ob es dem Original entspricht.
+
+    MuPDF bekommt immer die entschaerfte Fassung, nie `roh` mit einem
+    Brotli-Namen darin.
+    """
+    import pymupdf
+    if pdf_verdeckter_filter(roh):
+        raise _pdf_abweisen()
+    sauber = pdf_entschaerfen(roh)
+    dok = None
+    try:
+        dok = pymupdf.open(stream=sauber, filetype="pdf")
+        pdf_pruefen(dok)
+        if sauber == roh:
+            return dok, roh, True
+        ganz = _bilddaten_zurueck(dok, roh, sauber)
+        if not ganz:
+            return dok, sauber, False
+        # Was sich nur Bild nennt, koennte auch Seiteninhalt sein.
+        pdf_pruefen(dok)
+        # Von MuPDF selbst geschrieben: ein Verzeichnis, wahre Laengen.
+        return dok, dok.tobytes(), True
+    except Exception as fehler:
+        if dok is not None:
+            dok.close()
+        if isinstance(fehler, Abbruch) or sauber == roh:
+            raise
+        # Hing das Dokument selbst an einem Brotli-Strom, ist nach dem
+        # Entschaerfen nichts mehr zu lesen. Das ist kein kaputtes PDF.
+        raise _pdf_abweisen() from None

@@ -91,7 +91,8 @@ Minimum über alle Token, die sie überschneiden, nicht nur die enthaltenen.
    grosses Wort zwischen Vor- und Nachname wird ein Vorname (seit 3.0.0, T-INFERENCE-Z20).
    Ein Bindewort («and», «et») als Firma, Funktion oder Rolle fällt auch zwischen zwei
    Namen weg, eine Zahl vor einem Zimmerwort («3½-Zimmer») ist kein Alter (seit 3.0.0,
-   T-INFERENCE-Z21).
+   T-INFERENCE-Z21). Nach dem Zusammenführen gleicht `namen_angleichen` Vor- und Nachnamen
+   im ganzen Text an, damit eine Person einen Platzhalter hat (seit 3.1.0, T-INFERENCE-Z27).
    Die Wortlisten stehen in `packs/ch/nachbearbeitung.yaml`.
 3. Muster laufen, eigene Regeln kommen dazu. Bei gleicher Länge gewinnt die eigene Regel
    vor dem Packmuster (seit 2.7.0), sonst die längere Spanne.
@@ -146,9 +147,14 @@ von Platzhaltern. Das ist Dekodieren, nicht Raten. Ein fett gesetzter Platzhalte
 | Ort | Aufgabe |
 |---|---|
 | `core/recognizers.py`, `core/detectors.py` | Stufe 1 und 2: Muster, Anker, Prüfsummen, Erkenner ohne Regex |
-| `core/inference.py` | Fenster über lange Texte, beide Modellläufer (torch, ONNX), `merge`, `filter_text` |
+| `core/laeufer.py` | das Modell laufen lassen: Fenster über lange Texte, beide Läufer (ONNX, torch) |
+| `core/nachbearbeitung.py`, `core/woerter.py` | die Regeln nach dem Modell; die Wortlisten dazu aus `packs/<pack>/nachbearbeitung.yaml`, als Argument übergeben, nicht beim Import geladen (seit 3.1.0, T-PACK-4) |
+| `core/inference.py` | die drei Stufen zusammenführen: Schwellen, Vorrang (`merge`), der ganze Durchlauf (`filter_text`) |
 | `core/kette.py` | die Kette, wie das Produkt sie laufen lässt: Leerzeilen straffen, Aktionen (Pack, dann eigene Regeln, dann `ohne`), `filter_text` mit den Schwellen des Packs. Dienst, `filter_document.py` und `mess_nfa.py` rufen nur sie (seit 3.0.0, Prüfung T-INFERENCE-Z15). Die Messung (`eval_documents.py`, `mess_synthetisch.py`) läuft seit 3.0.0 über `vorhersage()`: derselbe Weg mit Propagation, nur ohne Straffung, weil die Goldspannen auf den Originaltext zeigen; `--nur-merge` rechnet den alten Weg ohne Propagation |
-| `core/dokumente/` | Dateien lesen: `gemeinsam`, `mail`, `pdf` (Wache), `leser` (eigener Prozess mit Zeitgrenze), `docx`, `paket` (gehärteter Leser für Büropakete: ZIP, Grössengrenzen, keine DTD, Tiefengrenze), `xlsx`, `pptx`, `odf` (seit 3.0.0), Einstieg `lies()` in `__init__`. Dateien maskiert zurück (seit 3.0.0): `docx_maske`, `buero_maske`, `pdf_maske`, `bild`, `ocr` (Texterkennung), `schwarz` (Hervorhebung, Block ohne Tags), `xmlbaum` (Stellen im XML) |
+| `core/dokumente/` | Dateien lesen: `gemeinsam`, `mail`, `pdf` (Wache), `leser` (eigener Prozess mit Zeitgrenze), `docx`, `paket` (gehärteter Leser für Büropakete: ZIP, Grössengrenzen, keine DTD, Tiefengrenze), `xlsx`, `pptx`, `odf` (seit 3.0.0), Einstieg `lies()` in `__init__`. Dateien maskiert zurück (seit 3.0.0): `docx_maske`, `buero_maske`, `pdf_maske`, `bild`, `ocr` (Texterkennung), `aufrecht` (Seite dafür drehen und aufhellen, seit 3.1.0), `schwarz` (Hervorhebung, Block ohne Tags), `formel` (Werte in Formeln, Zahlenformaten und Diagrammen, seit 3.1.0), `xmlbaum` (Stellen im XML) |
+| `core/dokumente/karte.py`, `paketmaske.py`, `bildangaben.py` | Gemeinsam für alle Büroformate (seit 3.1.0): welches Zeichen aus welchem Element stammt und die Regeln für Attribute; das Paket maskiert neu schreiben samt Nachlese; Angaben aus Bildern nehmen |
+| `core/dokumente/pdf_zeichen.py`, `nachlese.py` | Zeilen eines PDF aus den einzelnen Zeichen, bevor geschwärzt wird; was nach dem Maskieren einer Datei noch lesbar blieb, gesammelt für die Meldung (`X-Maschera-Rest`) |
+| `core/fortschritt.py` | der Stand je Seite und Bild, je Anfrage eine Kennung, und das Beenden des Leseprozesses bei «Abbrechen» (seit 3.1.0) |
 | `core/textform.py` | Leerzeilen straffen und Werte im Text finden (`wert_spannen`), für Kette und Dateien gleich |
 | `core/vorgaben.py`, `core/umgebung.py` | zentrale Vorgaben der IT; Schalter vor jedem fremden Import |
 | `core/mitschreiber.py` | behält die Vertrauenswerte des Modells für die Anzeige |
@@ -157,6 +163,7 @@ von Platzhaltern. Das ist Dekodieren, nicht Raten. Ein fett gesetzter Platzhalte
 | `app/dienst_system.py`, `dienst_maskieren.py`, `dienst_einstellungen.py`, `dienst_start.py` | die Endpunkte in drei Gruppen (seit 2.7.0), der gemeinsame Start |
 | `app/dienst_antworten.py`, `dienst_hilfen.py`, `antwortformen.py` | Fehler und Absagen; Hilfen ohne Zustand; Antwortformen als Typen |
 | `app/dienst_v1.py`, `v1_openapi.py`, `mcp_bruecke.py` | die Schnittstelle `/v1` für andere Programme, ihre Beschreibung, die MCP-Brücke (seit 3.0.0) |
+| `app/dienst_meldung.py` | das Rückmeldefach, nur auf der Teststufe |
 | `app/fenster.py` | eigenes Fenster: Start, Dienst, `main`; die Teile in `fenster_start.py` (Startseite, Berechtigungen), `fenster_tray.py` (Infobereich, Neustart), `fenster_modell.py` (Modell holen), `fenster_port.py`, `fenster_bruecke.py` (pywebview ohne `new Function`) (seit 2.7.0) |
 | `core/masking.py` | Überlappungen, Propagation, Platzhalter, Wörterbuch, `restore` |
 | `core/user_rules.py` | Eigene Regeln des Anwenders |
@@ -234,6 +241,7 @@ packs/
    ├─ macros.yaml          Expansionen + Kopplungsregeln
    ├─ bezeichnungen.yaml   Tagnamen in vier Sprachen
    ├─ nachbearbeitung.yaml Wortlisten und Tag-Gruppen der Nachbearbeitung (seit 2.8.0)
+   ├─ texterkennung.yaml   Woerter fuer die Texterkennung: Lage, Etiketten (seit 3.1.0)
    ├─ oberflaeche.yaml     «Häufig» im Kontextmenü, eigene Platzhalterfarben (seit 2.8.0)
    ├─ modell.json          woher das Modell kommt, Grösse, Prüfsummen
    ├─ validators/          Prüfsummen
@@ -266,6 +274,7 @@ def get_validators()    -> dict[str, Callable]  # Tag -> Prüfsumme (seit 2.7.0)
 def get_generators()    -> dict[str, Callable]  # Tag -> Generator, nur Training
 def get_injector()      -> ModuleType           # Dokumentgenerator, nur Training (seit 2.8.0)
 def get_nachbearbeitung() -> dict[str, frozenset[str]]  # Wortlisten (seit 2.8.0)
+def get_texterkennung() -> dict[str, Any]  # Sprachen und Buchstabenpaare (seit 3.1.0)
 def get_oberflaeche()   -> dict                 # haeufig, farben (seit 2.8.0)
 NAME: str                                       # Kürzel, gleich dem Verzeichnis
 SPRACHEN: tuple[str, ...]                       # Sprachen des Packs

@@ -105,7 +105,7 @@ def _kopf_text(roh: str | None) -> bool:
 
 def kopf_zeilen(roh: str | None) -> list[str]:
     """Der Text einer Kopf- oder Fusszeile ohne Steuercodes, je Abschnitt
-    (links `&L`, Mitte `&C`, rechts `&R`) eine Zeile (seit 3.0.0-test.33).
+    (links `&L`, Mitte `&C`, rechts `&R`) eine Zeile.
     Feldcodes wie `&P` (Seite) fallen weg, `&&` ist ein `&`."""
     zeilen = []
     for teil in re.split(r"&[LCR]", roh or ""):
@@ -292,7 +292,7 @@ def _nicht_gelesen(p: Paket, aussen: set[str]) -> list[str]:
         aussen.add("t_kommentare")
     if p.da("docprops/", "customxml/"):
         aussen.add("t_metadaten")
-    if p.da("xl/embeddings/", "xl/activex/"):
+    if p.da("xl/embeddings/", "xl/activex/") or p.fremde():
         aussen.add("t_einbettungen")
     if p.da("xl/charts/", "xl/chartsheets/"):
         aussen.add("t_diagramme")

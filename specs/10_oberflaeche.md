@@ -61,11 +61,13 @@ Knöpfe dieselbe Rundung von 6px (`--radius-md`, `--radius-karte`, `--radius-fel
 wie die Sprachwahl, über der Karte statt als Lasche darauf. Ab 48em stehen «… mit Tags» und
 «… geschwärzt» als zwei grüne Knöpfe (`.dokpaar`), darunter der Splitknopf
 (`T-OBERFLAECHE-122`). Seit 3.0.0-test.55 steht jeder farbige Hauptknopf in einer Leiste
-direkt unter seiner Karte (`.unterleiste`: Maskieren unter 01, «Verlässt Ihr Gerät» mit dem
+direkt unter seiner Karte (`.unterleiste`: Maskieren unter 01, der
 Sendeknopf unter 03, Einpflegen unter 04, Kopieren unter 05), wie «In Prompt übernehmen»
-unter 02; im Kartenfuss bleiben die grauen Nebenknöpfe (`T-OBERFLAECHE-123`). Seit 3.0.0-test.56 sind 03 und 04 weisse Karten mit grauem Rand wie
+unter 02; im Kartenfuss bleiben die grauen Nebenknöpfe (`T-OBERFLAECHE-123`). Der Abstand von der Karte zu
+ihrem Hauptknopf ist nebeneinander und untereinander derselbe (`T-GROESSEN-1`). «Verlässt Ihr
+Gerät» steht seit 3.1.0 mit dem Namen des Dienstes im Tooltip des Sendeknopfs (`T-OBERFLAECHE-50`). Seit 3.0.0-test.56 sind 03 und 04 weisse Karten mit grauem Rand wie
 die übrigen; Rot tragen nur der Punkt vor dem Titel, der Ring am Zug und unter der Karte der
-Sendeknopf mit «Verlässt Ihr Gerät». Nach dem Übernehmen leuchtet der ganze Kasten «Prompt &
+Sendeknopf. Nach dem Übernehmen leuchtet der ganze Kasten «Prompt &
 maskierter Text» auf (`T-OBERFLAECHE-124`). «Vokabular einpflegen» ist seit test.57 grün;
 das HTML trägt `data-ansicht="maske"` von Anfang an, und der Startbildschirm geht erst nach
 dem ersten Zeichnen weg (`T-OBERFLAECHE-125`). Tooltips sagen in einem kurzen Satz, was ein
@@ -96,7 +98,7 @@ nebeneinander von Anfang an offen unter dem Promptfeld, im Fluss statt als Tafel
 Schritte, dann jede Karte mit ihrem Hauptknopf darunter, der untere «Neu» vor «Kopieren». Der
 Fokusrahmen trägt die Farbe der Spalte und wird am Rand der Spalte nicht abgeschnitten
 (`T-OBERFLAECHE-140`). Hilfe und Bedienung zeigen das Fenster, wie es ist: die Karten mit
-ihren Namen statt mit Nummern, der rote Punkt «Verlässt Ihr Gerät» statt einer Zone, in der
+ihren Namen statt mit Nummern, in der
 Bedienung die Reiter als Laschen wie in der App (`T-OBERFLAECHE-141`).
 
 - **Maskieren:** 01 links, daneben ein Kasten aus 02 und Vokabular, geteilt wie zwei
@@ -319,6 +321,11 @@ schwarze Schrift der roten Spalte nimmt sie aus (`T-OBERFLAECHE-97`).
   in der Höhe mittig, gestapelt über dem Fenster, dreispaltig über der Kachel, die
   arbeitet. «Abbrechen» und nach 15 Minuten die Zeitgrenze brechen die Anfrage ab
   (`T-OBERFLAECHE-107`). Bei PDF zählt er Seiten (`T-SCAN-PDF-12`).
+  Seit 3.1.0 steht darunter, was gerade geschieht («Werte werden geschwärzt · Seite 12 von
+  60»), auch für Word, Excel, PowerPoint und OpenDocument (ohne Seiten). Beim
+  Erstellen einer Datei steht keine Restzeit, weil die Schritte verschieden schnell sind;
+  dort, und sonst bis eine Restzeit feststeht, zählt die verstrichene Zeit («seit 8 s»), damit ein stehender
+  Balken nicht wie ein Absturz aussieht (`T-OBERFLAECHE-36`, `T-DOKUMENTE-BUERO-28`).
   Solange er steht, ist der Rest der Seite gesperrt (`inert`) und blasser; nur der
   Dialog bleibt bedienbar, auch wenn er in einer Kachel sitzt (seit 3.1.0, Meldung
   21.12.2026: während «PDF wird erstellt» liess sich weiterklicken; `T-GROESSEN-3`).
@@ -376,8 +383,8 @@ herunterladen und wieder einlesen; der Dienst sieht diese Datei nie.
 | Dialog | Inhalt |
 |---|---|
 | Einstellungen | Suche, dann Darstellung, Schriftart, Allgemein (nur Fenster), Server (nur Fenster), Dienste, Klartext-Tags, Eigene Regeln. Fuss mit Abbrechen und «Speichern & schliessen» |
-| Hilfe, Impressum | Aus `seiten.js`, ohne Nachladen. Die Hilfe (seit 3.0.0 neu gegliedert) beginnt mit einem Inhaltsverzeichnis (`["inhalt"]`, je Überschrift ein Knopf, der hinrollt) und erklärt in zehn nummerierten Abschnitten unter anderem je Format, was mit der Datei passiert, «Mit Tags oder geschwärzt» (zwei Karten mit Muster, `["zwei", …]`) und die Platzhalter nach Gruppen. Tabellen im Rahmen, Schritte 01 bis 05 als grüne Marke, Platzhalter im Text als Marke, der Satz «selbst nachsehen» als gelber Merkkasten (`["merke", …]`). Jede Blockart muss der Zeichner kennen (`test_oberflaeche.js` Punkt 62) |
-| Willkommen | Fünf Seiten und Schluss, Punkte, Zurück, Weiter, Sprachwahl, «Nicht mehr anzeigen» |
+| Hilfe, Impressum | Aus `seiten.js`, ohne Nachladen. Die Hilfe (seit 3.0.0 neu gegliedert) beginnt mit einem Inhaltsverzeichnis (`["inhalt"]`, je Überschrift ein Knopf, der hinrollt) und erklärt in zehn nummerierten Abschnitten unter anderem je Format, was mit der Datei passiert, «Mit Tags oder geschwärzt» (zwei Karten mit Muster, `["zwei", …]`) und die Platzhalter nach Gruppen. Tabellen im Rahmen, Schritte 01 bis 05 als grüne Marke, Platzhalter im Text als Marke, der Satz «selbst nachsehen» als gelber Merkkasten (`["merke", …]`). Seit 3.1.0 steht in Abschnitt 01 die bewegte Systemskizze (`["skizze"]`, hell und dunkel je Sprache aus `tools/systemskizze.py`) mit einem Knopf zum Anhalten (`T-APP-26`); wer im System weniger Bewegung wünscht, sieht das fertige Bild. Jede Blockart muss der Zeichner kennen (`test_oberflaeche.js` Punkt 62) |
+| Willkommen | Sieben Seiten und Schluss (beim ersten Start vier), Punkte, Zurück, Weiter, Sprachwahl, «Nicht mehr anzeigen» |
 | Bedienung | Seit 2.5. Drei Seiten mit kleiner Szene: Maske setzen, Typ ändern oder Maske entfernen, dasselbe im Vokabular; untereinander eine vierte: die Reiter «Text» und «Vokabular» mit einem Satz aus fünf verschiedenen Tags (seit 3.0.0-test.27), seit test.33 aus den Klassen der echten Karte mit Kopf, Fuss und «In Prompt». Steht wie Willkommen knapp über der Mitte (seit test.28). Gebaut aus denselben Bausteinen wie Tagmenü und Vokabular; Zeiger und Menü stehen an der gemessenen Stelle. Erscheint eine Sekunde nach dem ersten Maskieren, bis «Nicht mehr anzeigen» gesetzt ist. Die Szene ist mindestens 18rem hoch, damit das Menü auch auf dem Handy ganz hineinpasst |
 | Frage | Eigener Dialog, nie `window.confirm` |
 
@@ -463,6 +470,12 @@ keinen Entwurf mehr; `ausliefern.fish` hält sonst an (`T-OBERFLAECHE-96`).
   Textfeldern gar nicht. Einstieg ist deshalb der Hauptknopf der Kachel.
 - **Escape** schliesst Menüs, Dialoge und die vergrösserte Kachel.
 - **Pfeile im Willkommen** blättern.
+- **Ctrl+Enter** (Mac: Cmd+Enter) im Originaltext maskiert, in der Antwort setzt es die echten
+  Werte ein (seit 3.1.0, `T-BROWSER-10`).
+- **Rückgängig** steht unter dem maskierten Text, sobald eine Maske entfernt wurde, und holt sie
+  zurück, solange seither nichts am Text geschah. Im Vokabular steht es dort, wo dieses den Text
+  verdeckt (Handy, vergrössert); inzwischen geänderte Werte bleiben (`T-OBERFLAECHE-143`,
+  `T-BROWSER-12`).
 - **F5 und Strg-R** fragen im eigenen Dialog nach, solange ein Wörterbuch besteht.
 
 Die Fokusfolge prüft `T-OBERFLAECHE-94` mit einer Attrappe, die den Fokus mitschreibt.

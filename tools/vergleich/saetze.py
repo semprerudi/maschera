@@ -117,7 +117,7 @@ def frei() -> list[dict]:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("satz", choices=("wiki", "frei", "synthetisch"))
-    ap.add_argument("--model", default=str(WURZEL / "runs/ch-v71f"))
+    ap.add_argument("--model", default=str(WURZEL / "runs/ch-v74b"))
     ap.add_argument("--n", type=int, default=300, help="nur synthetisch")
     ap.add_argument("--seed", type=int, default=99, help="nur synthetisch")
     ap.add_argument("--aus", default=None, help="Vorgabe: runs/vergleich/<satz>.json")

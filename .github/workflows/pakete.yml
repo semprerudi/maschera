@@ -59,7 +59,7 @@ jobs:
     runs-on: macos-15   # Apple Silicon (arm64). macos-14 ist seit 2.11.2026 abgeschaltet
     timeout-minutes: 120
     env:
-      # Dieselbe Zahl wie `MINIMUM` in macos_bauen.py (test_fenster 33).
+      # Dieselbe Zahl wie `MINIMUM` in macos_bauen.py (test_verpackung 33).
       MACOSX_DEPLOYMENT_TARGET: "14.0"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -177,7 +177,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: "3.13"
-      # torch einzeln vom CPU-Index und ohne Abhaengigkeiten (test_fenster 32);
+      # torch einzeln vom CPU-Index und ohne Abhaengigkeiten (test_verpackung 32);
       # onnxruntime auf DERSELBEN Fassung wie im Intel-Paket, damit der Vergleich
       # den Laeufer misst, der ausgeliefert wird.
       # Seit 2.8.0 (G8) nur aus den Sperrlisten, jedes Rad mit Pruefsumme.
@@ -194,12 +194,12 @@ jobs:
           python -c "
           from pathlib import Path
           from core import modell
-          modell.hole(modell.manifest('ch'), Path('runs/ch-v71f'))
+          modell.hole(modell.manifest('ch'), Path('runs/ch-v74b'))
           "
       - name: Export ONNX FP32
-        run: python tools/build_release.py --checkpoint runs/ch-v71f --out onnx-fp32 --no-trim --no-quantize
+        run: python tools/build_release.py --checkpoint runs/ch-v74b --out onnx-fp32 --no-trim --no-quantize
       - name: Vergleich mit torch (bricht ab, wenn etwas kippt)
-        run: python tools/onnx_vergleich.py --torch runs/ch-v71f --onnx onnx-fp32 --streng
+        run: python tools/onnx_vergleich.py --torch runs/ch-v74b --onnx onnx-fp32 --streng
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: onnx-fp32
@@ -212,7 +212,7 @@ jobs:
     runs-on: macos-15-intel   # der letzte x86_64-Runner, bis etwa August 2027
     timeout-minutes: 120
     env:
-      # Dieselbe Zahl wie `MINIMUM` in macos_bauen.py (test_fenster 33).
+      # Dieselbe Zahl wie `MINIMUM` in macos_bauen.py (test_verpackung 33).
       MACOSX_DEPLOYMENT_TARGET: "13.4"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1

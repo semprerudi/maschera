@@ -1,7 +1,7 @@
 """Das Modell finden — und wenn es fehlt, es holen. Auf Befehl, nie von selbst.
 
     from core import modell
-    ort = modell.suche("ch-v71f")          # None, wenn es fehlt
+    ort = modell.suche("ch-v74b")          # None, wenn es fehlt
     m   = modell.manifest()               # woher, wie gross, welche Pruefsumme
     modell.hole(m, ziel, melde=...)        # holt und prueft
 
@@ -404,7 +404,7 @@ def hole(m: dict[str, Any], ziel: Path, melde: Callable[[str, int, int], None] |
     return ziel
 
 
-def pruefe_beim_start(ort: Path, m: dict[str, Any], gewichte: bool = True) -> list[str]:
+def pruefe_beim_start(ort: Path, m: dict[str, Any], teil: str = "alle") -> list[str]:
     """Die Dateien eines Modells gegen das Manifest, beim Start.
 
     Nur wenn der Ordner das Modell des Manifests ist (gleicher Name); eigene
@@ -414,14 +414,15 @@ def pruefe_beim_start(ort: Path, m: dict[str, Any], gewichte: bool = True) -> li
     ausgetauschtes `model.safetensors` fuehrt keinen Code aus, kann aber
     still mehr durchlassen. 1,2 GB zu hashen dauert rund eine halbe bis
     wenige Sekunden; `app/serve.py` laesst das deshalb NEBEN dem Laden des
-    Modells laufen, das dieselbe Datei ohnehin liest. `gewichte=False` nur
-    fuer Pruefungen ohne Gewichte.
+    Modells laufen, das dieselbe Datei ohnehin liest. `teil`: `alle`, `klein`
+    (Konfiguration und Tokenizer, vor dem Laden) oder `gross` (die Gewichte).
     """
     if ort.name != m["name"]:
         return []
     schaeden = []
     for name in PFLICHT:
-        if name == "model.safetensors" and not gewichte:
+        if (teil == "klein" and name == "model.safetensors") or (
+                teil == "gross" and name != "model.safetensors"):
             continue
         pfad = ort / name
         if not pfad.is_file():

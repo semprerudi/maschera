@@ -1,7 +1,7 @@
 # MASCHERA : fiche technique sécurité informatique
 
 Pour la sécurité informatique et la protection des données d'une organisation qui
-souhaite exploiter MASCHERA comme serveur. État : version 3.0.0. Allemand :
+souhaite exploiter MASCHERA comme serveur. État : version 3.1.0. Allemand :
 [DATENBLATT.md](DATENBLATT.md), anglais : [DATASHEET.md](DATASHEET.md), italien :
 [SCHEDA_TECNICA.md](SCHEDA_TECNICA.md). L'installation est décrite dans
 [GUIDE_SERVEUR.md](GUIDE_SERVEUR.md).
@@ -97,13 +97,25 @@ peut modifier (`T-API-45`, `T-OBERFLAECHE-101`) :
 Une règle erronée interrompt le démarrage, avec le motif dans le journal du conteneur.
 Ainsi, une règle n'est jamais ignorée en silence.
 
+### Déploiement sur des ordinateurs Windows
+
+L’installeur signé se déploie avec Intune, SCCM ou une stratégie de groupe, sans fenêtre, pour tous
+les comptes d’un ordinateur (depuis 3.1.0, session avec droits élevés) :
+
+```powershell
+MASCHERA-latest-x64-setup.exe /ALLUSERS /VERYSILENT /NORESTART
+```
+
+La version Windows lit les mêmes règles dans `C:\ProgramData\MASCHERA`. Sans `/ALLUSERS`, MASCHERA
+s’installe seulement pour la personne connectée, sans droits d’administrateur.
+
 ## Conteneur
 
 | | |
 |---|---|
 | Base | `python:3.13-slim`, fixée par somme de contrôle ; à chaque construction avec les mises à jour de sécurité de Debian |
 | Utilisateur | `maschera` (UID 10001), pas root |
-| Modèle `compose.yaml` | système de fichiers en lecture seule, `/tmp` en tmpfs avec `noexec`, `nosuid`, `nodev` ; toutes les capabilities retirées ; `no-new-privileges` ; mémoire limitée à 3 Go (`T-FENSTER-43`) |
+| Modèle `compose.yaml` | système de fichiers en lecture seule, `/tmp` en tmpfs avec `noexec`, `nosuid`, `nodev` ; toutes les capabilities retirées ; `no-new-privileges` ; mémoire limitée à 6 Go (`T-VERPACKUNG-43`) |
 | Port | 4141 dans le conteneur ; le modèle ne le publie que sur `127.0.0.1` |
 | Contrôle de santé | `GET /api/zustand` toutes les 30 secondes |
 | Taille | environ 3,1 Go, modèle compris |
@@ -132,7 +144,7 @@ Ainsi, une règle n'est jamais ignorée en silence.
 ## Qualité de la détection
 
 Mesurée avec le modèle fourni ; chiffres et méthode dans le
-[README](../README.md). Sur 2000 textes générés, 0,04 % des caractères de données
+[README](../README.md). Sur 2000 textes générés, 0,01 % des caractères de données
 personnelles sont restés lisibles ; sur neuf documents réels, aucune des 280 données
 n'a été manquée, sur 40 biographies de Wikipédia 0,8 % des données sont restées en partie
 lisibles. Les documents

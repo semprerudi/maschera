@@ -37,7 +37,7 @@ if not __package__:
 from core import umgebung  # noqa: E402
 umgebung.abschotten()
 
-# Bis 2.7 hiess das Modul `app/app.py`, wie der Ordner: `from app import …`
+# Bis 2.7 hiess das Modul `app`, wie der Ordner: `from app import …`
 # war zweideutig (Ordner auf dem Suchpfad UND Namensraumpaket) und traf je
 # nach Umgebung die falsche Seite. Seit 2.8.0 heisst es `oberflaeche`
 # (Gemini Ge2), und die Frage stellt sich nicht mehr.

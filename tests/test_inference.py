@@ -12,7 +12,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from core.inference import Scored, filter_text, merge
+from core.laeufer import Scored
+from core.inference import filter_text, merge
 from packs import load_pack
 
 PACK = load_pack("ch")
@@ -270,7 +271,7 @@ if not _ueberspringen_6:
 # Ein Balken, der ueber 100 % hinauslaeuft, sagt dem Anwender genau eines:
 # dass hier niemand zaehlt. Und er ist die einzige Rueckmeldung waehrend
 # eines Laufs, der Minuten dauern kann.
-from core.inference import fensterzahl
+from core.laeufer import fensterzahl
 
 
 def _wirklich(token: int, nutz: int, step: int) -> int:
@@ -303,7 +304,7 @@ print(f"   {'OK  ' if not _daneben else 'FEHL'} Fensterzahl: Ansage == "
 # einem zweiten Pass dazu und duerfen nur O oder ein neues Label sein.
 print("\nZ. Zwei Koepfe: alte Labels wie das Ausgangsmodell, neue nur dazu")
 import numpy as _np
-from core.inference import kopf_paesse
+from core.laeufer import kopf_paesse
 _rng = _np.random.default_rng(7)
 _logits = _rng.normal(size=(50, 95)) * 4
 _alt_allein = kopf_paesse(_logits[:, :91], None)[0]
@@ -319,12 +320,14 @@ print("   OK   Pass alt == Ausgangsmodell, Pass neu nur O und neue Labels"
       if not failures else "   FEHL siehe oben")
 
 print("\nZ2. Zerstueckelte Titel werden eine Spanne, Namen und Orte nicht")
-from core.inference import Scored as _Sc, _zusammenfuegen
+from core.laeufer import Scored as _Sc, _zusammenfuegen
+from core.woerter import woerter as _woerter
+_LISTEN = _woerter(PACK)
 _t = "il consigliere federale Rossi, Bern Zürich\nMutter\nVater"
 _r = _zusammenfuegen([_Sc("JOBTITLE", 3, 14, .9), _Sc("JOBTITLE", 15, 23, .7),
                       _Sc("CITY", 31, 35, .9), _Sc("CITY", 36, 42, .9),
                       _Sc("FAMILYROLE", 43, 49, .9),
-                      _Sc("FAMILYROLE", 50, 55, .9)], _t)
+                      _Sc("FAMILYROLE", 50, 55, .9)], _t, _LISTEN)
 _w = [(x.tag, _t[x.start:x.end]) for x in _r]
 check(("JOBTITLE", "consigliere federale") in _w,
       f"Titelteile nicht zusammengefuegt: {_w}")
@@ -336,7 +339,7 @@ print("   OK   ein Titel, zwei Orte, keine Verbindung ueber die Zeile"
       if not failures else "   FEHL siehe oben")
 
 print("\nZ3. Satzzeichen am Rand von JOBTITLE/FAMILYROLE fallen weg, alte Tags bleiben")
-from core.inference import _rand_saeubern
+from core.laeufer import _rand_saeubern
 _vorher = len(failures)
 _t = "Stand (EGBA) -/UID, avv. Rossi, Leiter (a. i.); Mutter: (Bern) -/"
 def _st(teil, tag="JOBTITLE"):
@@ -344,7 +347,7 @@ def _st(teil, tag="JOBTITLE"):
     return _Sc(tag, i, i + len(teil), .9)
 _r = _rand_saeubern([_st("(EGBA)"), _st("-/UID,"), _st("avv."),
                      _st("Leiter (a. i.);"), _st("Mutter:", "FAMILYROLE"),
-                     _st("(Bern)", "CITY"), _st("-/")], _t)
+                     _st("(Bern)", "CITY"), _st("-/")], _t, _LISTEN)
 _w = [(x.tag, _t[x.start:x.end]) for x in _r]
 check(("JOBTITLE", "EGBA") in _w, f"Klammern nicht abgeschnitten: {_w}")
 check(("JOBTITLE", "UID") in _w, f"«-/» und Komma nicht abgeschnitten: {_w}")
@@ -354,7 +357,7 @@ check(("FAMILYROLE", "Mutter") in _w, f"Doppelpunkt nicht abgeschnitten: {_w}")
 check(("CITY", "(Bern)") in _w, f"altes Tag veraendert: {_w}")
 check(not any(v == "-/" or v == "" for _, v in _w), f"Spanne ohne Buchstaben blieb: {_w}")
 import inspect as _insp
-from core.inference import spannen_aus_paessen as _sap
+from core.laeufer import spannen_aus_paessen as _sap
 check("_rand_saeubern(" in _insp.getsource(_sap),
       "spannen_aus_paessen saeubert die Raender nicht (beide Laeufer gehen dort durch)")
 print("   OK   EGBA, UID, avv., Leiter (a. i.), Mutter; CITY unveraendert, «-/» weg"
@@ -970,7 +973,7 @@ print("\nZ22. Nachname mit Partikel bleibt Person, auch wenn das Modell ORG sagt
 # Gegenpruefung 12.12.2026: «von Gunten», «de la Tour», «d'Alessandro»,
 # «van der Berg» kamen als ORG; wer ORG ausschaltet, las sie im Klartext.
 _n22 = len(failures)
-from core.inference import NAMENSTAGS as _NT22
+_NT22 = _LISTEN.tags_namen
 for _t22, _treffer22, _name22 in (
         ("Auftraggeberin: Dr. phil. Verena von Gunten, Thun",
          [("ORG", "Dr. phil. Verena von Gunten, Thun")], "von Gunten"),
@@ -1073,6 +1076,278 @@ check(("FULLNAME", "Meier") in [(s.tag, _t25[s.start:s.end]) for s in _s25],
       f"Initiale ohne Anrede mitgenommen: {[(s.tag, _t25[s.start:s.end]) for s in _s25]}")
 if len(failures) == _n25:
     print("   OK   nach Anrede und am Zeilenanfang dabei, sonst nicht")
+
+print("\nZ26. Ein Name, den das Modell fuer eine Firma haelt, bleibt mit Firmen im Klartext maskiert (seit 3.1.0)")
+# Anlass: eigene Leckprobe vom 22.12.2026, 93 Werte in vier Sprachen. Mit
+# ORG im Klartext standen ueber 20 Namen offen («Josiane Pittet», «Nguyen Thi
+# Mai»), weil das Modell sie ORG nannte. Das Gewicht auf «Person» lag daneben.
+from core.laeufer import Scored as _Sc26
+from core.laeufer import artgewicht as _ag26
+
+_n26 = len(failures)
+
+
+class _Fest26:
+    """Ein Scorer mit festen Spannen: (Wert, Tag, Personengewicht)."""
+    def __init__(self, *werte):
+        self.werte = werte
+
+    def score(self, text):
+        return [_Sc26(tag, text.index(w), text.index(w) + len(w), 0.9, person)
+                for w, tag, person in self.werte]
+
+
+_t26 = "Das Kind lebt bei Josiane Pittet. Rechnung an Livit AG, Kopie an Migros."
+_sc26 = _Fest26(("Josiane Pittet", "ORG", 0.2), ("Livit AG", "ORG", 0.3), ("Migros", "ORG", 0.01))
+_m26 = filter_text(_t26, PACK, _sc26, excluded={"ORG"}).masked
+check("Pittet" not in _m26 and "Josiane" not in _m26, f"Name als Firma bleibt offen: {_m26}")
+check("Livit AG" in _m26 and "Migros" in _m26, f"eine Firma im Klartext wurde maskiert: {_m26}")
+_m26 = filter_text(_t26, PACK, _sc26).masked
+check(_m26.count("[ORG_") == 3, f"ohne Klartext-Art aendert sich der Tag: {_m26}")
+# Eine Person vor ihrer Firma im selben Treffer, ein Titel in Grossbuchstaben,
+# eine nackte Zahl (Foliennummer).
+_t26 = "Sandro Bernasconi bei Muster Treuhand AG. DR. MED. CHRISTINE ZURBRIGGEN. PROF. DR. ANNA KELLER. SM DR EGZ. ## 1"
+_sc26 = _Fest26(("Sandro Bernasconi bei Muster Treuhand AG", "ORG", 0.0),
+                ("DR. MED. CHRISTINE ZURBRIGGEN", "ORG", 0.0),
+                ("PROF. DR. ANNA KELLER", "ORG", 0.0), ("SM DR EGZ", "ORG", 0.0),
+                ("1", "ORG", 0.0))
+_m26 = filter_text(_t26, PACK, _sc26, excluded={"ORG"}).masked
+check(all(w not in _m26 for w in ("Sandro", "Bernasconi", "CHRISTINE", "ZURBRIGGEN",
+                                   "ANNA", "KELLER")),
+      f"Name in einer Firmenspanne bleibt offen: {_m26}")
+check("Muster Treuhand AG" in _m26 and "SM DR EGZ" in _m26, f"Firma oder Kuerzel maskiert: {_m26}")
+_m26 = filter_text(_t26, PACK, _sc26).masked
+check(_m26.endswith("## 1"), f"eine nackte Zahl wurde als Firma maskiert: {_m26}")
+# Das Gewicht: gerechnet ueber die alten Labels, nur Namenstags.
+_lab26 = ["O", "B-FULLNAME", "I-FULLNAME", "B-ORG", "B-JOBTITLE"]
+_w26 = _ag26(_np.array([[0.0, 2.0, 2.0, 3.0, 50.0], [9.0, 0.0, 0.0, 0.0, 0.0]]), _lab26, 4, _LISTEN.tags_namen)
+_e26 = 2 * _np.exp(2.0) / (1 + 2 * _np.exp(2.0) + _np.exp(3.0))
+check(abs(_w26[0] - _e26) < 1e-9 and _w26[1] < 0.001, f"Personengewicht falsch: {_w26}")
+if len(failures) == _n26:
+    print("   OK   Name maskiert, Firmen bleiben, ohne Klartext-Art unveraendert")
+
+print("\nZ27. Dieselbe Person bekommt im ganzen Text denselben Platzhalter (seit 3.1.0)")
+# Anlass: der Beispielbrief der Webseite. Die Spannen sind die, die ch-v71f
+# dort liefert: im Briefkopf anders zerlegt als in Anrede und Gruss.
+import re
+
+from core.nachbearbeitung import namen_angleichen as _an27
+from core.masking import Span as _Sp27
+from core.masking import restore as _re27
+
+_n27 = len(failures)
+
+
+class _Fest27:
+    """Ein Scorer mit festen Stellen: (Wert, Tag, wievieltes Vorkommen)."""
+    def __init__(self, *werte):
+        self.werte = werte
+
+    def score(self, text):
+        aus = []
+        for wert, tag, n in self.werte:
+            a = [m.start() for m in re.finditer(re.escape(wert), text)][n]
+            aus.append(_Sc26(tag, a, a + len(wert), 0.95, 0.0))
+        return aus
+
+
+def _m27(text, *werte, **kw):
+    r = filter_text(text, PACK, _Fest27(*werte), **kw)
+    check(_re27(r.masked, r.dictionary) == text, f"Rueckfuehrung falsch: {r.masked}")
+    return r.masked
+
+
+_t27 = "Markus Muster\nz.H. Frau T. Meier\nSehr geehrte Frau Meier\nMarkus Muster"
+_a27 = _m27(_t27, ("Markus", "FULLNAME", 0), ("Muster", "FULLNAME", 0), ("T. Meier", "FULLNAME", 0),
+            ("Meier", "FULLNAME", 1), ("Markus", "GIVENNAME", 1), ("Muster", "FULLNAME", 1))
+check(_a27 == "[GIVENNAME_1] [FULLNAME_1]\nz.H. Frau [GIVENNAME_2] [FULLNAME_2]\n"
+              "Sehr geehrte Frau [FULLNAME_2]\n[GIVENNAME_1] [FULLNAME_1]", f"Brief de: {_a27}")
+_a27 = _m27("Della signora T. Pedrazzini\nGentile signora Pedrazzini", ("T", "GIVENNAME", 0),
+            ("Pedrazzini", "FULLNAME", 0), ("Pedrazzini", "GIVENNAME", 1))
+check(_a27 == "Della signora [GIVENNAME_1] [FULLNAME_1]\nGentile signora [FULLNAME_1]",
+      f"Brief it: {_a27}")
+# Was NICHT angefasst wird
+_t27 = "Martin Huber traf Paul Martin."
+_w27 = [_Sp27("GIVENNAME", 0, 6), _Sp27("FULLNAME", 7, 12), _Sp27("GIVENNAME", 18, 22),
+        _Sp27("FULLNAME", 23, 29)]
+check(_an27(_t27, _w27, _LISTEN) == _w27, "Martin ist einmal Vor- und einmal Nachname: bleibt")
+_a27 = _m27("Hans-Peter Muster kam. Herr Muster ging. Peter blieb.",
+            ("Hans-Peter Muster", "FULLNAME", 0), ("Muster", "FULLNAME", 1))
+check("Peter" not in _a27, f"Teil eines Vornamens mit Bindestrich steht offen: {_a27}")
+_a27 = _m27("Anna Weber schreibt. Frau Weber wartet.", ("Anna Weber", "FULLNAME", 0),
+            ("Weber", "FULLNAME", 1), excluded={"GIVENNAME"})
+check("Anna" not in _a27, f"Vornamen im Klartext decken einen Namen auf: {_a27}")
+if len(failures) == _n27:
+    print("   OK   Vorname, Nachname, Initiale gleich im ganzen Text, nichts wird offener")
+
+print("\nZ28. Das Alter in Klammern hinter einem Namen (seit 3.1.0)")
+# «Deniz (7)» und «Ela (4)» standen in der Leckprobe vom 22.12.2026 offen.
+import re as _neu28_re
+_n28 = len(failures)
+_t28 = "Kinder: Deniz (7), Ela Kaya (4 ans), Mia (112) und Livit (12). Siehe Anhang (3)."
+_sc28 = _Fest26(("Deniz", "GIVENNAME", 0.9), ("Ela Kaya", "FULLNAME", 0.9),
+                ("Mia", "GIVENNAME", 0.9), ("Livit", "ORG", 0.0))
+_m28 = filter_text(_t28, PACK, _sc28).masked
+check(_neu28_re.search(r"\] \(\[AGE_\d+\]\), .*\(\[AGE_\d+\] ans\)", _m28) is not None,
+      f"Alter hinter dem Namen bleibt offen: {_m28}")
+check(all(z in _m28 for z in ("(112)", "(12)", "Anhang (3)")) and _m28.count("[AGE_") == 2,
+      f"eine andere Zahl in Klammern wurde maskiert: {_m28}")
+_m28 = filter_text(_t28, PACK, _sc28, excluded={"AGE"}).masked
+check("(7)" in _m28 and "(4 ans)" in _m28, f"Alter im Klartext gewaehlt, trotzdem maskiert: {_m28}")
+if len(failures) == _n28:
+    print("   OK   hinter Personen maskiert, hinter Firmen und Verweisen nicht")
+
+print("\nZ29. Ausweiskategorie nach dem Etikett, Webadresse als Ganzes (seit 3.1.0)")
+_n29 = len(failures)
+for _t29 in ("Ausweiskategorie: B", "Aufenthaltsbewilligung (C)", "Permis de séjour : B",
+             "Type de permis: L", "Permesso di soggiorno: Ci", "Residence permit: B",
+             "Permit type: G", "Permit category: C", "Permit type:  L",
+             "Ausweiskategorie\tB", "Schutzstatus: S", "Aufenthaltstitel: B",
+             "Titre de séjour : C", "Titolo di soggiorno: B",
+             "holds a residence permit\n(B)"):
+    _m29 = filter_text(_t29 + "\nweiter", PACK, _Fest26()).masked
+    check("[PERMIT_TYPE_1]" in _m29 and not re.search(r"[:(\t]\s*(?:Ci|[BCLGS])\b", _m29),
+          f"Kategorie offen: {_m29}")
+for _t29 in ("Permis: L'office décide", "Bewilligung: Bern", "Punkt B", "Ausweis: b) Kopie",
+             "Ausweis\n\n(B) Beilagen", "Siehe Bewilligung, Punkt (B).", "Ausweis: S. 3",
+             "Permit: N/A"):
+    check("[PERMIT_TYPE" not in filter_text(_t29, PACK, _Fest26()).masked,
+          f"keine Kategorie, trotzdem maskiert: {_t29}")
+_sc29 = _Fest26(("muster-treuhand", "ORG", 0.9), ("ch", "EMAIL", 0.9))
+_m29 = filter_text("Siehe muster-treuhand.ch im Netz", PACK, _sc29).masked
+check(_m29 == "Siehe [URL_1] im Netz", f"Webadresse nur in Teilen maskiert: {_m29}")
+_m29 = filter_text("Siehe muster-treuhand.ch im Netz", PACK, _sc29, excluded={"URL"}).masked
+check("muster-treuhand" not in _m29, f"Webadressen im Klartext decken die Firma auf: {_m29}")
+_sc29 = _Fest26(("Zürich", "CITY", 0.9), ("Meier", "FULLNAME", 0.9))
+check(filter_text("Ort Zürich.Meier kommt", PACK, _sc29).masked == "Ort [CITY_1].[FULLNAME_1] kommt",
+      "ein fehlendes Leerzeichen gilt als Webadresse")
+if len(failures) == _n29:
+    print("   OK   vier Sprachen, nur mit Etikett; Adresse ein Platzhalter")
+
+print("\nZ30. Verteiltes Gewicht und Vorname vor Nachname (seit 3.1.0)")
+_n30 = len(failures)
+
+
+class _Gewicht30:
+    """Ein Modell mit vorgegebenen Treffern: (Wert, Art, Gewicht, Person)."""
+
+    def __init__(self, *treffer):
+        self.treffer = treffer
+
+    def score(self, text):
+        return [Scored(a, text.index(w), text.index(w) + len(w), g, p)
+                for w, a, g, p in self.treffer]
+
+
+_t30 = "our case officer Dr. Patrick Moser at noon"
+for _art30, _g30, _p30, _soll30 in (
+        ("ORG", 0.33, 0.48, True), ("CITY", 0.10, 0.48, True),
+        ("GIVENNAME", 0.25, 0.49, True), ("ORG", 0.33, 0.10, False)):
+    _m30 = filter_text(_t30, PACK, _Gewicht30(("Patrick Moser", _art30, _g30, _p30))).masked
+    check(("Moser" not in _m30) == _soll30,
+          f"{_art30} {_g30}, Person {_p30}: {_m30}")
+_t30 = "Sandro Bernasconi, Helvetia Treuhand AG, und Frau Regula Meier"
+_m30 = filter_text(_t30, PACK, _Gewicht30(
+    ("Sandro", "ORG", 0.95, 0.04), ("Bernasconi", "FULLNAME", 0.9, 0.9),
+    (", Helvetia Treuhand AG, und Frau", "ORG", 0.9, 0.06),
+    ("Regula Meier", "FULLNAME", 0.9, 0.9)), excluded={"ORG"}).masked
+check("Sandro" not in _m30, f"Vorname vor dem Nachnamen offen: {_m30}")
+check("Helvetia Treuhand AG" in _m30, f"Firma mit Anhang als Name maskiert: {_m30}")
+_m30 = filter_text("Nestlé Keller und Stiftung Meier", PACK, _Gewicht30(
+    ("Stiftung", "ORG", 0.9, 0.0), ("Meier", "FULLNAME", 0.9, 0.9)), excluded={"ORG"}).masked
+check("Stiftung" in _m30, f"ein Firmenwort vor einem Namen gilt als Vorname: {_m30}")
+if len(failures) == _n30:
+    print("   OK   Person ueber der Schwelle bleibt; Vorname gehoert zum Nachnamen")
+
+print("\nZ31. Ein Ort, den das Modell fuer eine Firma haelt, bleibt mit Firmen im Klartext maskiert (seit 3.1.0)")
+# Anlass: «Frau Brunner lebt in Aarau, E-Mail …» war ein einziger Firmentreffer;
+# mit ORG im Klartext blieb der Ort offen, in allen 16 geprobten Orten.
+_n31 = len(failures)
+
+
+class _Ort31:
+    """Ein Modell mit vorgegebenen Firmentreffern: (Wert, Ortsgewicht)."""
+
+    def __init__(self, *treffer):
+        self.treffer = treffer
+
+    def score(self, text):
+        return [Scored("ORG", text.index(w), text.index(w) + len(w), 0.6, 0.0, o)
+                for w, o in self.treffer]
+
+
+for _t31, _w31, _o31, _weg31, _da31 in (
+        ("Kontakt: sie lebt in Aarau, E-Mail folgt.", "sie lebt in Aarau", 0.03, "Aarau", "lebt in"),
+        ("Elle habite à Vevey, tél. 1", "Elle habite à Vevey", 0.03, "Vevey", "habite à"),
+        ("Vive a Locarno, tel. 1", "Vive a Locarno", 0.03, "Locarno", "Vive a"),
+        ("She moved to Chur, email 1", "She moved to Chur", 0.03, "Chur", "moved to"),
+        ("Wohnort Wil, Tel. 1", "Wohnort Wil", 0.006, "Wil", "Wohnort"),
+        ("Sie lebt in Aarau, Tel. 1", "Aarau", 0.03, "Aarau", "lebt in"),
+        ("Er zog nach Büren an der Aare.", "Er zog nach Büren an der Aare", 0.03, "Aare", "zog nach"),
+        ("Treffpunkt Olten, 14 Uhr", "Olten", 0.4, "Olten", "Treffpunkt"),
+        ("Er arbeitet in Muster Treuhand AG.", "Muster Treuhand AG", 0.3, None, "Muster Treuhand AG"),
+        ("Hilfe für Kinder in Not, Spende", "Kinder in Not", 0.0, None, "Kinder in Not"),
+        ("Bestellung bei Migros.", "Migros", 0.02, None, "Migros"),
+        # Gemini N6, 23.12.2026
+        ("Ärzte ohne Grenzen in Genf sucht Personal.", "Ärzte ohne Grenzen in Genf sucht", 0.026, "Genf", "sucht Personal"),
+        ("Bei Helvetia Treuhand AG in Bern.", "Helvetia Treuhand AG in Bern", 0.0, "Bern", "Helvetia Treuhand AG in"),
+        ("La Banque Romande SA à Vevey, tél.", "Banque Romande SA à Vevey", 0.0, "Vevey", "Banque Romande SA à"),
+        ("Gemeinde Bern, Schalter 1", "Bern", 0.0, "Bern", "Gemeinde"),
+        ("À Luzern et Chavannes, ok", "et Chavannes", 0.19, "Chavannes", " et "),
+        ("Raiffeisen in La Chaux-de-Fonds, Schalter", "Raiffeisen in La Chaux-de-Fonds", 0.0, "La Chaux-de-Fonds", "Raiffeisen in"),
+        ("Die Muster AG in Bern und Thun sowie Chur.", "Muster AG in Bern und Thun sowie Chur", 0.0, "Thun", "Muster AG in"),
+        ("Konto bei Banque de Genève.", "Banque de Genève", 0.0, None, "Banque de Genève")):
+    _m31 = filter_text(_t31, PACK, _Ort31((_w31, _o31)), excluded={"ORG"}).masked
+    check(_weg31 is None or _weg31 not in _m31, f"Ort als Firma offen: {_m31}")
+    check(_da31 in _m31, f"mehr als der Ort maskiert: {_m31}")
+_t31 = "Kontakt: sie lebt in Aarau, E-Mail folgt."
+_m31 = filter_text(_t31, PACK, _Ort31(("sie lebt in Aarau", 0.03)), excluded={"ORG", "CITY"}).masked
+check("Aarau" in _m31, f"Orte sind im Klartext gewollt, trotzdem maskiert: {_m31}")
+_m31 = filter_text(_t31, PACK, _Ort31(("sie lebt in Aarau", 0.03))).masked
+check(_m31.count("[ORG_") == 1 and "Aarau" not in _m31, f"ohne Klartext-Art aendert sich der Tag: {_m31}")
+if len(failures) == _n31:
+    print("   OK   Ort nach einem Ortswort abgetrennt, Firmen bleiben")
+
+print("\nZ32. Personen zwischen Firmen in einem einzigen Treffer (seit 3.1.0)")
+# Gemini N4, 23.12.2026: der Treffer endet auf eine Firma, also blieb er mit
+# ORG im Klartext ganz stehen, samt den Personen darin.
+_n32 = len(failures)
+
+
+class _Kette32:
+    """Ein Modell mit einem Firmentreffer und seinem Personengewicht."""
+
+    def __init__(self, wert, person):
+        self.wert, self.person = wert, person
+
+    def score(self, text):
+        a = text.index(self.wert)
+        return [Scored("ORG", a, a + len(self.wert), 0.4, self.person, 0.0)]
+
+
+for _w32, _p32, _weg32, _da32 in (
+        (", Banque Romande SA, et Mme Claire Rochat chez Migros SA", 0.0, ["Claire", "Rochat"], ["Banque Romande SA", "Migros SA"]),
+        ("Studio Rossi Sagl, e Signora Giulia Conti presso Coop SA", 0.0, ["Giulia", "Conti"], ["Studio Rossi Sagl", "Coop SA"]),
+        ("Keller Bau AG und Peter Meier, Helvetia Treuhand AG", 0.02, ["Peter", "Meier"], ["Keller Bau AG", "Helvetia Treuhand AG"]),
+        ("Deniz, Muster Immobilien AG, und", 0.06, ["Deniz"], ["Muster Immobilien AG"]),
+        ("chat, Hug & Partner GmbH", 0.4, ["chat"], ["Hug & Partner GmbH"]),
+        # Gegenlese 23.12.2026: Bindewort vor der Firma, Gewicht nahe null, und das
+        # Muster ORG_FIRMA nahm «Rochat und Muster Bau GmbH» als eine Firma.
+        ("Claire Rochat und Muster Bau GmbH", 0.0, ["Claire", "Rochat"], ["Muster Bau GmbH"]),
+        ("Migros SA, Claire Rochat et Nestlé SA", 0.002, ["Claire", "Rochat"], ["Migros SA", "Nestlé SA"]),
+        ("Rossi SA, Giulia Ferrari e Bianchi SA.", 0.004, ["Giulia", "Ferrari"], ["Rossi SA", "Bianchi SA"]),
+        ("Beat Lüthi and Example Trading Ltd", 0.0, ["Beat", "Lüthi"], ["Example Trading Ltd"]),
+        ("Claire Rochat und", 0.29, ["Claire", "Rochat"], []),
+        # «von der Emmi» koennte ein Nachname sein: die zweite Firma geht mit.
+        ("Gerber AG aus Thun und Frau Lüthi von der Emmi AG", 0.0, ["Lüthi"], ["Gerber AG"]),
+        ("Strub und Partner AG", 0.0, [], ["Strub und Partner AG"]),
+        ("Helvetia Treuhand AG, Migros, Coop und Livit AG", 0.05, [], ["Helvetia Treuhand AG", "Migros", "Coop", "Livit AG"])):
+    _t32 = ("Ro" if _w32.startswith("chat") else "Notiz ") + _w32 + " liegt vor."
+    _m32 = filter_text(_t32, PACK, _Kette32(_w32, _p32), excluded={"ORG"}).masked
+    check(not any(w in _m32 for w in _weg32), f"Person in der Firmenkette offen: {_m32}")
+    check(all(w in _m32 for w in _da32), f"eine sichtbare Firma ging verloren: {_m32}")
+if len(failures) == _n32:
+    print("   OK   elf Ketten geteilt, zwei reine Firmenketten bleiben")
 
 if failures:
     print(f"FEHLGESCHLAGEN — {len(failures)}:")

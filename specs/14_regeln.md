@@ -6,7 +6,7 @@
 python3 tools/run_tests.py
 ```
 
-Keine Abhängigkeiten ausser PyYAML und Flask für den Grossteil. Kein Modell,
+Der Grossteil braucht nur, was `requirements.txt` nennt. Kein Modell,
 keine GPU, keine Downloads nötig. Einige Erfahrungen stecken in der Art, wie
 hier geprüft wird:
 

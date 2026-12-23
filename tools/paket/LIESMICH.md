@@ -32,10 +32,10 @@ Wer MASCHERA in einer Organisation betreibt, beginnt mit
 ### Das Modell holen
 
 Die Gewichte sind nicht im Repository — 1,2 GB gehören nicht in Git. Das
-Abbild erwartet sie unter `runs/ch-v71f` im Projektstamm:
+Abbild erwartet sie unter `runs/ch-v74b` im Projektstamm:
 
 ```fish
-hf download semprerudi/maschera-ch-v71f --local-dir runs/ch-v71f
+hf download semprerudi/maschera-ch-v74b --local-dir runs/ch-v74b
 ```
 
 `.dockerignore` lässt aus `runs/` **nur** dieses eine Verzeichnis in den
@@ -51,7 +51,7 @@ fish tools/paket/bauen.fish
 
 | | |
 |---|---|
-| `runs/ch-v71f` | 1,26 GB — das Modell, **torch statt ONNX** |
+| `runs/ch-v74b` | 1,26 GB — das Modell, **torch statt ONNX** |
 | Abhängigkeiten | 1,23 GB — torch 746 MB, transformers 109, sympy 72, pymupdf 64 |
 | Python-Unterbau | rund 130 MB |
 | MASCHERA selbst | unter 1 MB |
@@ -171,10 +171,10 @@ maschera.example.ch {
         # Hash erzeugen mit: caddy hash-password
         anwender <BCRYPT-HASH>
     }
-    # 50 MB: grosse PDF und Mailarchive laufen sonst in ein 413,
+    # 100 MB, mehr als die 80 MB von MASCHERA: grosse PDF und Mailarchive laufen sonst in ein 413,
     # und die Meldung sagt dann nicht, woran es lag.
     request_body {
-        max_size 50MB
+        max_size 100MB
     }
     reverse_proxy 127.0.0.1:4141
 }
@@ -279,13 +279,13 @@ Die eigenen Regeln jedes Benutzers kommen dazu.
 | | warum |
 |---|---|
 | `packs/*/nomenclatures/` | rund 100 MB, und **die Laufzeit liest sie nicht**. Nur `packs/ch/generators/injector.py` greift darauf zu, und der erzeugt synthetische Trainingsdaten |
-| `runs/*` ausser `ch-v71f` | andere Trainingsläufe |
+| `runs/*` ausser `ch-v74b` | andere Trainingsläufe |
 | `release/` | der ONNX-Bau |
 | `*.jsonl` | Trainingsdaten |
 | `tests/`, `docs/`, `beispiele/` | Entwicklung |
 
 Aus `tools/` geht seit 2.7.0 **nichts** mit: Dokumentleser, Mitschreiber und
-`TorchScorer` liegen in `core/`. `tests/test_fenster.py` Punkt 12 hält fest, dass
+`TorchScorer` liegen in `core/`. `tests/test_verpackung.py` Punkt 12 hält fest, dass
 `app/` nichts aus `tools/` importiert und keine Verpackung etwas daraus mitnimmt.
 
 ---
@@ -299,7 +299,7 @@ fish tools/paket/appimage_bauen.fish
 Ergebnis: `dist/MASCHERA-<fassung>-x86_64.AppImage`, **rund 1,4 GB**.
 Eine Datei, kein root, kein Paketmanager, läuft auf Arch wie auf Ubuntu.
 
-Braucht `appimagetool` und `uv`, und das Modell unter `runs/ch-v71f`
+Braucht `appimagetool` und `uv`, und das Modell unter `runs/ch-v74b`
 wie beim Docker-Bau.
 
 ⚠️ **Warum `uv` und nicht das System-Python.** Eine AppImage wird zur

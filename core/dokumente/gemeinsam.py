@@ -13,9 +13,7 @@ from core.hinweise import Hinweis
 
 
 # Teile, die nicht gelesen, aber in der maskierten Datei ganz geleert werden:
-# kein Hinweis, denn dort bleibt nichts stehen (Meldung 21.12.2026: «warum
-# liest MASCHERA sie nicht? … einfach alles rausloeschen» — das tat sie schon,
-# der Hinweis sagte das Gegenteil). Geprueft in test_dokumente_buero 25.
+# kein Hinweis, denn dort bleibt nichts stehen. Geprueft in test_dokumente_buero 25.
 GELEERT = frozenset({"t_metadaten"})
 
 
@@ -59,7 +57,7 @@ MAILENDUNGEN = {".eml", ".msg"}
 # die Endung — eine Datei mit falschem Namen bleibt, was sie ist.
 OLE2 = bytes.fromhex("d0cf11e0a1b11ae1")
 PDFENDUNGEN = {".pdf"}
-# Vorlagen (seit 3.0.0-test.33) sind innen dasselbe Format mit einer anderen
+# Vorlagen sind innen dasselbe Format mit einer anderen
 # Typangabe; sie werden gelesen und als Vorlage desselben Typs maskiert.
 DOCXENDUNGEN = {".docx", ".dotx"}
 # Seit 2.10.0 (S14). `.xlsm` ist eine Excel-Mappe mit Makros, innen gleich;

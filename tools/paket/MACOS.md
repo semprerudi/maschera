@@ -43,7 +43,7 @@ und wie man drankommt, gehört nicht in dieses Repository.
 | | |
 |---|---|
 | `MASCHERA-<fassung>-<arch>.dmg` | arm64 und x86_64, siehe Abschnitt 2 |
-| enthält | `MASCHERA.app` mit Python, Modell `ch-v71f` als ONNX FP32 mit onnxruntime 1.23.2 (seit 2.10.0 auch arm64 ohne PyTorch) |
+| enthält | `MASCHERA.app` mit Python, Modell `ch-v74b` als ONNX FP32 mit onnxruntime 1.23.2 (seit 2.10.0 auch arm64 ohne PyTorch) |
 | lädt im Betrieb | **nichts** |
 | signiert | **nein**, vorerst — siehe Abschnitt 7 |
 

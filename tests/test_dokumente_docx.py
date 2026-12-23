@@ -566,6 +566,98 @@ except SystemExit as _e19:
           f"falscher Schluessel: {getattr(_e19, 'schluessel', None)}")
 print("   OK   kein eigenes ZIP mehr, doppelter Teil abgewiesen mit docx_kaputt")
 
+print("20. Word muss die maskierte Datei oeffnen: feste Formen, eindeutige Namen, gueltige Ziele")
+# Meldung vom 22.12.2026: ein maskierter Projektauftrag ging in Word nicht mehr
+# auf, mit und ohne Platzhalter. LibreOffice und die XSD-Schemas nehmen alle
+# diese Faelle an, deshalb stehen sie hier einzeln.
+import re
+
+from core.dokumente import docx_maske as _dm20
+from core.dokumente import nachlese as _nl20
+from core.dokumente import schwarz as _sw20
+from core.textform import absaetze_straffen as _st20
+from core.textform import wert_spannen as _ws20
+
+_v = len(failures)
+_lang20 = "Projektleitung, Stellvertretung und Kontakt im Projekt: Hans Muster"[-64:]
+_k20 = (
+    '<w:p><w:r><w:rPr><w:b/><w14:ligatures w14:val="none"/></w:rPr>'
+    '<w:t>Hans Muster</w:t></w:r></w:p>'
+    '<w:p><w:r><w:rPr><w:lang w:val="it-IT"/></w:rPr><w:t>Petra Beispiel, CH, IT</w:t></w:r></w:p>'
+    f'<w:p><w:sdt><w:sdtPr><w:alias w:val="{_lang20}"/><w:tag w:val="Hans Muster"/><w:dropDownList>'
+    '<w:listItem w:displayText="Hans Muster" w:value="Hans Muster"/>'
+    '<w:listItem w:displayText="Petra Beispiel" w:value="Petra Beispiel"/></w:dropDownList></w:sdtPr>'
+    '<w:sdtContent><w:r><w:t>Hans Muster</w:t></w:r></w:sdtContent></w:sdt></w:p>'
+    '<w:p><w:sdt><w:sdtPr><w:date w:fullDate="2026-06-22T00:00:00Z"><w:lid w:val="de-CH"/></w:date></w:sdtPr>'
+    '<w:sdtContent><w:r><w:t>22.06.2026</w:t></w:r></w:sdtContent></w:sdt></w:p>'
+    '<w:p><w:hyperlink w:anchor="_Toc233380547"><w:r><w:t>Kapitel</w:t></w:r><w:r><w:instrText xml:space="preserve">'
+    ' PAGEREF _Toc233380547 \\h </w:instrText></w:r></w:hyperlink><w:fldSimple w:instr=" REF _Ref233380548 \\h "/>'
+    '<w:r><w:instrText> AUTHOR "Hans Muster" </w:instrText></w:r></w:p>'
+    '<w:p><w:sdt><w:sdtPr><w:id w:val="1234567890"/><w:tag w:val="1234567890"/></w:sdtPr><w:sdtContent/></w:sdt>'
+    '<w:r><w:drawing><wp:docPr id="1234567890" name="Bild 1234567890"/></w:drawing></w:r>'
+    '<w:r><w:pict><v:shape id="Form" o:gfxdata="UEsDBBQA/IT/BgAI" alt="x"/></w:pict></w:r></w:p>'
+    '<w:p><w:r><w:rPr><w:b/><w:rPrChange w:id="9" w:author="Kim Bearbeiter" w:date="2026-06-22T10:00:00Z"><w:rPr/>'
+    '</w:rPrChange></w:rPr><w:t>an Hans Muster heute</w:t></w:r></w:p>'
+    '<w:p><w:bookmarkStart w:id="5" w:name="_Toc233380547"/><w:bookmarkEnd w:id="5"/>'
+    '<w:bookmarkStart w:id="6" w:name="Hans_Muster"/><w:bookmarkEnd w:id="6"/>'
+    '<w:hyperlink w:anchor="Hans_Muster"><w:r><w:t>dort</w:t></w:r></w:hyperlink></w:p>'
+    '<w:p><w:ins w:id="1" w:author="Hans Muster" w:date="2026-06-22T10:00:00Z"><w:r><w:t>neu</w:t></w:r></w:ins></w:p>')
+_ns20 = NS + (
+    ' xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml"'
+    ' xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"'
+    ' xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office"')
+_b20 = _io13.BytesIO()
+with zipfile.ZipFile(_b20, "w") as z:
+    z.writestr("word/document.xml", f"<w:document {_ns20}><w:body>{_k20}</w:body></w:document>")
+    z.writestr("word/_rels/document.xml.rels", (
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '<Relationship Id="r1" Type="x/hyperlink" Target="https://www.muster.ch/a/Hans%20Muster?x=1#y" TargetMode="External"/>'
+        '<Relationship Id="r2" Type="x/hyperlink" Target="mailto:hans@muster.ch" TargetMode="External"/></Relationships>'))
+    z.writestr("word/people.xml", '<w15:people xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml">'
+               '<w15:person w15:author="Hans Muster"><w15:presenceInfo w15:providerId="AD" w15:userId="u1"/></w15:person>'
+               '<w15:person w15:author="Petra Beispiel"><w15:presenceInfo w15:providerId="AD" w15:userId="u2"/></w15:person></w15:people>')
+_wb20 = {"[FULLNAME_1]": "Hans Muster", "[FULLNAME_2]": "Petra Beispiel", "[COUNTRY_1]": "CH", "[ORG_1]": "IT",
+         "[DATE_1]": "22.06.2026", "[DATE_2]": "2026-06-22", "[DATE_3]": "_Toc233380547", "[IDDOC_1]": "1234567890", "[URL_1]": "www.muster.ch", "[EMAIL_1]": "hans@muster.ch"}
+for _tags in (True, False):
+    with _sw20.ohne_tags(not _tags), _nl20.melden() as _rest20:
+        _lt20 = _st20(_dm20.lesetext(_b20.getvalue())[0])
+        _neu20, _ = _dm20.schreiben(_b20.getvalue(), _ws20(_lt20, _wb20, leerraum=True), woerterbuch=_wb20)
+    with zipfile.ZipFile(_io13.BytesIO(_neu20)) as z:
+        _d, _r, _p20 = (z.read(n).decode() for n in ("word/document.xml", "word/_rels/document.xml.rels", "word/people.xml"))
+    _wie = "mit" if _tags else "ohne"
+    check(not _rest20, f"{_wie} Tags: Nachlese meldet {_rest20}")
+    check(set(re.findall(r'<w:(?:lang|lid) w:val="([^"]*)"', _d)) == {"de-CH", "it-IT"},
+          f"{_wie} Tags: Sprachangabe veraendert")
+    check('w:date="2026-06-22T10:00:00Z"' in _d and "fullDate" not in _d, f"{_wie} Tags: Datum")
+    for _a in ("displayText", "value"):
+        _w = re.findall(rf'<w:listItem[^>]* w:{_a}="([^"]*)"', _d)
+        check(len(set(_w)) == 2 and "Muster" not in str(_w), f"{_wie} Tags: Auswahlliste {_a} {_w}")
+    check(all(len(a) <= 64 for a in re.findall(r'<w:alias w:val="([^"]*)"', _d)), f"{_wie} Tags: Titel zu lang")
+    _z = re.findall(r'Target="([^"]*)"', _r)
+    check(all(re.fullmatch(r"[\w:/.?=#%&@+-]+", x, re.A) for x in _z) and "Muster" not in _r and "muster" not in _r,
+          f"{_wie} Tags: Link-Ziel ungueltig {_z}")
+    # Zweite Meldung vom 22.12.2026: die Sprungmarken des Inhaltsverzeichnisses
+    # standen als Daten im Vokabular und wurden in der Datei ersetzt.
+    check("_Toc" not in _lt20 and "_Ref" not in _lt20 and "AUTHOR" in _lt20, f"Sprungmarke im Lesetext: {_lt20}")
+    check(_d.count("_Toc233380547") == 3 and "_Ref233380548" in _d, f"{_wie} Tags: Sprungmarke ersetzt")
+    _m = re.findall(r'w:(?:name|anchor)="([^"]*)"', _d)
+    check(all(re.fullmatch(r"\w+", x) for x in _m) and len(set(_m)) == 2 and "Muster" not in str(_m),
+          f"{_wie} Tags: Name einer Sprungmarke ungueltig {_m}")
+    # An der Datei des Anwenders gefunden: eine Bildnummer mit zehn Ziffern
+    # galt als Kennung, und «IT» stand zufaellig in der kodierten Formkopie.
+    check('<w:id w:val="1234567890"/>' in _d and '<wp:docPr id="1234567890"' in _d,
+          f"{_wie} Tags: Laufnummer ersetzt")
+    check("Bild 1234567890" not in _d and '<w:tag w:val="1234567890"' not in _d,
+          f"{_wie} Tags: Kennung in einem Textattribut bleibt stehen")
+    check('<v:shape id="Form" alt="x"/>' in _d, f"{_wie} Tags: Formkopie nicht sauber entfernt")
+    # Der Bearbeiter steht nicht im Vokabular: die Nachlese saehe ihn nicht.
+    check("Bearbeiter" not in _d and _d.count("<w:rPrChange ") == 1,
+          f"{_wie} Tags: Bearbeiter einer Formataenderung bleibt stehen")
+    check(_p20.count("<w15:person ") == 1 and "u2" not in _p20, f"{_wie} Tags: Personen doppelt")
+    check(re.search(r'<w:color [^>]*/>.*?<w14:ligatures', _d) is not None, f"{_wie} Tags: Formatierung in falscher Reihenfolge")
+if len(failures) == _v:
+    print("   OK   Sprache, Datum, Auswahlliste, Laengen, Links, Personen, Reihenfolge")
+
 print()
 if failures:
     print(f"{len(failures)} Pruefung(en) fehlgeschlagen.")

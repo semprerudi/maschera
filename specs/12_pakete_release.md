@@ -4,11 +4,11 @@
 
 | Paket | Grösse | Modell | Für wen |
 |---|---|---|---|
-| AppImage x86_64 | rund 1,4 GB | fährt mit | Linux, eine Datei ohne Installation, mit zsync-Aktualisierung; die Update-Angabe steht seit 2.6.0 als `gh-releases-zsync`, damit Gear Lever und der CachyOS-Paketinstaller die GitHub-Quelle kennen (T-FENSTER-38) |
+| AppImage x86_64 | rund 1,4 GB | fährt mit | Linux, eine Datei ohne Installation, mit zsync-Aktualisierung; die Update-Angabe steht seit 2.6.0 als `gh-releases-zsync`, damit Gear Lever und der CachyOS-Paketinstaller die GitHub-Quelle kennen (T-VERPACKUNG-38) |
 | Flatpak x86_64 | rund 0,2 GB, dazu die KDE-Laufzeit | wird nach Zustimmung geholt, 1,2 GB | Debian, Ubuntu, Fedora, openSUSE und andere |
 | Windows-Installer x64 | rund 1,3 GB | fährt mit | Windows 11, ohne Administratorrechte, seit 3.1.0 signiert (Certum) |
 | macOS arm64 | rund 1,2 GB | fährt mit | Macs mit Apple-Chip ab macOS 14, nicht signiert |
-| macOS Intel | rund 1,2 GB | fährt mit, als ONNX FP32 | Intel-Macs ab macOS 13.4, nicht signiert, onnxruntime statt torch ([EN-037](15_entscheide.md)), PyMuPDF 1.28.2 statt 2.2 ([EN-033](15_entscheide.md)) |
+| macOS Intel | rund 1,2 GB | fährt mit, als ONNX FP32 | Intel-Macs ab macOS 13.4, nicht signiert, onnxruntime statt torch ([EN-037](15_entscheide.md)), PyMuPDF 1.28.2 statt 2.3 ([EN-033](15_entscheide.md)) |
 | Docker | rund 3,1 GB | fährt mit | Betrieb als Dienst, Port nur auf `127.0.0.1` |
 | Arch | Bauanleitung, vorerst nur im Entwicklungsbaum und nicht im veröffentlichten Quellcode; `aur_vorbereiten.py` setzt Fassung und Prüfsumme eines Releases ein und erzeugt `.SRCINFO` für das AUR | wird nach Zustimmung geholt | `tools/paket/PKGBUILD`, System-Python |
 
@@ -35,8 +35,8 @@ Release-Lauf prüft die Grenze nach dem Bau. Die Paketlisten stehen in
 | macOS | `tools/paket/MACOS.md`, `macos_bauen.py` |
 
 Alle Verpackungen teilen dieselben Listen (`DATEN`, `WERKZEUGE`,
-`tools/paket/draussen.txt`). `T-FENSTER-12` und `T-FENSTER-26` halten das fest.
-Trainingsartefakte und Pickle-Dateien fahren nicht mit (`T-FENSTER-25`).
+`tools/paket/draussen.txt`). `T-VERPACKUNG-12` und `T-VERPACKUNG-26` halten das fest.
+Trainingsartefakte und Pickle-Dateien fahren nicht mit (`T-VERPACKUNG-25`).
 
 ## Release
 
@@ -56,12 +56,17 @@ lässt seit 3.0.0 nur Tags `v*` zu, nicht `main` (Einstellung auf GitHub).
 Prüfsumme und gültiger Signatur von Asseco/Certum und gibt weder Geheimnis noch Code aus.
 Ein Lauf von Hand von `pakete.yml` ohne `signieren` bleibt unsigniert. Ein Probelauf von `release.yml`
 (`workflow_dispatch` auf einem Probezweig) signiert, wenn die Umgebung den Zweig für die Dauer
-der Probe zulässt; er legt kein Release an. Prüfung: T-FENSTER-48.
+der Probe zulässt; er legt kein Release an. Prüfung: T-RELEASE-48.
 
 Was `release.yml` nach dem Bau liest, bleibt liegen: `MASCHERA_APPDIR_BEHALTEN` lässt
 `dist/AppDir` für die glibc-Prüfung und die SBOM stehen, lokal räumt der Bau es weg. Inno Setup
 meldet seine Fassung über FileVersion oder den Uninstall-Eintrag, nicht über ProductVersion
-(dort `0.0.0.0`), und muss genau 6.7.1 sein. Prüfung: T-FENSTER-50.
+(dort `0.0.0.0`), und muss genau 6.7.1 sein. Prüfung: T-RELEASE-50.
+
+Der Windows-Installer legt MASCHERA ohne Administratorrechte in den Benutzerordner. Seit 3.1.0
+nimmt er über die Befehlszeile `/ALLUSERS` an (erhöhte Sitzung, mit `/VERYSILENT` ohne Fenster)
+und installiert für alle Konten nach `C:\Program Files\MASCHERA`. Eine MSI gibt es nicht: Intune
+und SCCM verteilen die signierte EXE. Prüfung: T-RELEASE-51.
 
 1. Vor dem Release wird der Diff seit dem letzten Release durchgegangen: `specs/`, README
    und `SECURITY.md` nachführen, neue oder geänderte Anforderungen eintragen, dann
@@ -91,7 +96,7 @@ meldet seine Fassung über FileVersion oder den Uninstall-Eintrag, nicht über P
    `:latest` und wird mit cosign signiert, dazu ein signierter
    Herkunftsnachweis (seit 2.8.0, NFA-083), seit 2.9.0 auch für jede Datei des Release;
    scheitert ein Paket, geht kein Abbild unter
-   einem Namen hinaus (seit 2.6.0, T-FENSTER-26).
+   einem Namen hinaus (seit 2.6.0, T-VERPACKUNG-26).
 6. Der Server zieht das signierte Abbild.
    Willkommensbilder und Bildschirmfotos enthalten weder Fassung noch Laufzeit. Ersetzt
    wird nur, was anders aussieht; hochgeladen nur, was sich an der Seite geändert hat.
@@ -146,7 +151,7 @@ der alles in einer Datei steckt. Zum Vergleich:
 | **Docker** | rund 3,1 GB | fährt mit | eigene |
 
 ⚠️ **Hier steht bewusst keine Fassungsnummer.** Sie hat genau eine Quelle
-(`app/serve.py`), und `tests/test_fenster.py` Punkt 7 hält das fest, eine
+(`app/serve.py`), und `tests/test_verpackung.py` Punkt 7 hält das fest, eine
 Zahl in einem Dokument wäre die zweite und bliebe beim nächsten Erhöhen
 zurück. Die Werte unten ändern sich mit jeder neuen Abhängigkeit, nicht
 mit jeder Fassung.
@@ -166,7 +171,7 @@ kommt; die 2,86 GB sind die Summe der Dateien darin.
 
 | Posten | entpackt | Anteil | wofür |
 |---|---:|---:|---|
-| **Das Modell** `ch-v71f` | 1206 MB | 41 % | die Erkennung selbst |
+| **Das Modell** `ch-v74b` | 1206 MB | 41 % | die Erkennung selbst |
 | **PyTorch** (CPU) | 712 MB | 24 % | rechnet das Modell |
 | **PyQt6 / Qt 6** | 515 MB | 18 % | das Fenster |
 | **Python-Unterbau** | 104 MB | 4 % | eigener Python 3.13 |
@@ -192,7 +197,7 @@ verhindert werden soll.
 
 #### Das Modell: 1206 MB
 
-`runs/ch-v71f`, ein **ModernBERT** zur Token-Klassifikation. Es liest den
+`runs/ch-v74b`, ein **ModernBERT** zur Token-Klassifikation. Es liest den
 Text und sagt für jedes Token, ob es Teil eines Personendatums ist und
 welcher Art.
 

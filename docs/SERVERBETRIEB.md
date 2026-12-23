@@ -2,7 +2,7 @@
 
 Diese Anleitung richtet MASCHERA als Docker-Dienst für mehrere Personen ein: hinter
 der Anmeldung der Organisation, mit eigenen Einstellungen je Person und mit Vorgaben
-der IT. Stand: Fassung 3.0.0. Englisch: [SERVER_SETUP.md](SERVER_SETUP.md),
+der IT. Stand: Fassung 3.1.0. Englisch: [SERVER_SETUP.md](SERVER_SETUP.md),
 französisch: [GUIDE_SERVEUR.md](GUIDE_SERVEUR.md), italienisch: [GUIDA_SERVER.md](GUIDA_SERVER.md).
 Was der Dienst speichert und wohin er sich verbindet, steht im
 [Datenblatt IT-Sicherheit](DATENBLATT.md).
@@ -10,7 +10,7 @@ Was der Dienst speichert und wohin er sich verbindet, steht im
 ## 1. Was Sie brauchen
 
 - Einen Linux-Server mit Docker und Docker Compose, x86-64.
-- Arbeitsspeicher: die Vorlage begrenzt den Dienst auf 3 GB; dazu kommt der Proxy.
+- Arbeitsspeicher: die Vorlage begrenzt den Dienst auf 6 GB (im Ruhezustand rund 2); dazu kommt der Proxy.
 - Rund 5 GB Platz für das Abbild.
 - Einen Namen im internen Netz, etwa `maschera.firma.ch`, mit TLS-Zertifikat.
 - Eine Anmeldung, die einen Benutzernamen in einer Kopfzeile weiterreicht: oauth2-proxy
@@ -21,14 +21,14 @@ Der Server braucht keine Verbindung ins Internet, ausser um das Abbild zu holen.
 ## 2. Das Abbild holen und prüfen
 
 ```sh
-docker pull ghcr.io/semprerudi/maschera:3.0.0
+docker pull ghcr.io/semprerudi/maschera:3.1.0
 ```
 
 Die Signatur zeigt, dass das Abbild aus dem Release-Ablauf des Repositorys stammt:
 
 ```sh
-cosign verify ghcr.io/semprerudi/maschera:3.0.0 \
-    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v3.0.0 \
+cosign verify ghcr.io/semprerudi/maschera:3.1.0 \
+    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v3.1.0 \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
@@ -56,7 +56,7 @@ Davor steht der TLS-Proxy, den Sie schon betreiben (nginx, Traefik, Caddy), und 
 ```yaml
 services:
   maschera:
-    image: ghcr.io/semprerudi/maschera:3.0.0
+    image: ghcr.io/semprerudi/maschera:3.1.0
     restart: unless-stopped
     environment:
       MASCHERA_WIRT: maschera.firma.ch
@@ -71,7 +71,7 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
-    mem_limit: 4g
+    mem_limit: 6g
 
   anmeldung:
     image: quay.io/oauth2-proxy/oauth2-proxy:latest
@@ -92,8 +92,8 @@ volumes:
   maschera-config:
 ```
 
-**Speicher:** `mem_limit: 4g` lässt Platz für den Dienst samt Modell (rund 2 GB) und
-einen Dokumentleser, der für ein grosses gescanntes PDF bis 3 GB Adressraum nutzen darf.
+**Speicher:** `mem_limit: 6g` lässt Platz für den Dienst samt Modell (rund 2 GB) und
+einen grossen Scan: 76 MB mit 37 Seiten brauchten zusammen 5 GB. Ohne grosse Scans genügen 4 GB.
 Mit weniger beendet der Kernel den Container, statt dass der Leser geordnet abbricht.
 
 Und `.env`, mit den Werten aus der App-Registrierung bei Ihrem Anmeldedienst:
@@ -233,6 +233,10 @@ docker compose pull maschera
 docker compose up -d
 ```
 
+**Von neuen Fassungen erfahren:** MASCHERA fragt nie von sich aus nach. Auf GitHub «Watch»,
+«Custom», «Releases» wählen oder den Feed
+`https://github.com/semprerudi/maschera/releases.atom` abonnieren.
+
 Einstellungen und Vorgaben bleiben. Die Neuerungen stehen im Menü unter
 «Versionshinweise» und auf der Release-Seite.
 
@@ -265,7 +269,7 @@ Vorgaben:
 
 ```sh
 docker run -d --name maschera -p 127.0.0.1:4141:4141 \
-    ghcr.io/semprerudi/maschera:3.0.0
+    ghcr.io/semprerudi/maschera:3.1.0
 ```
 
 Danach `http://127.0.0.1:4141` im Browser. So ist der Dienst nur von diesem Rechner aus

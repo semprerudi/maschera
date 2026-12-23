@@ -197,7 +197,7 @@ def _versteckte_stile(wurzel: Any) -> set[str]:
 
 def _kopf_fuss(p: Paket, gesehen: set[str]) -> list[str]:
     """Kopf- und Fusszeilen der Seitenvorlagen und der eigene Text der
-    Masterfolien (`styles.xml`), gelesen seit 3.0.0-test.33; vorher nur
+    Masterfolien (`styles.xml`), gelesen seit 3.0.0; vorher nur
     gemeldet. Platzhalter der Masterfolien (Titel, Gliederung, Datum,
     Seitenzahl) tragen nur Mustertext und bleiben weg. Jede Zeile einmal."""
     w = p.xml_oder_nichts("styles.xml")
@@ -294,7 +294,7 @@ def odf_zu_text(roh: bytes, name: str = "eingabe.odt"
     if uebrig:
         les.gesehen.add("t_fotos")
     zeilen += bildzeilen
-    if p.da("object "):
+    if p.da("object ") or p.fremde():
         les.gesehen.add("t_einbettungen")
 
     if les.tabellen:

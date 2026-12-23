@@ -1,14 +1,39 @@
 /* MASCHERA, Oberflaeche: Die Horcher (`verbinde()`), grosse Kachel, Einpflegen, Leeren und Neu.
  *
- * Teil von `app/static/js/`; Reihenfolge und Begruendung in
- * `grund.js` und `index.html`.
+ * Teil von `app/static/js/`; Begruendung in
+ * `grund.js`.
  */
 
 "use strict";
 
+import { $, BEISPIEL, DIENSTE, el, fehlerText, frage, frageSchliessen, laufBeenden, meldungsZeile,
+  neuladenErlauben, neuladenErlaubt, setzeRegeln, t, themaAnwenden, warnungText, z, zurueckwandeln } from "./grund.js";
+import { KNOPFBILDER, zeichenSinnbild } from "./sinnbilder.js";
+import { protokoll } from "./meldung.js";
+import { ausgehend, auswahlOderWort, finalText, kontextSchliessen, pruefePlatzhalter, rolltUm,
+  schreibfeld, tippWeg, zeichneFeldKontext, zeichneHinweise, zeichneKontext, zeichneMaskiert,
+  zeichneVokabular, ZULETZT_SPEICHER } from "./kontext.js";
+import { adresseGeaendert, antwortEinfuegen, antwortUebernehmen, befundeLeeren, befundFuer,
+  dienstJetzt, einstellungenAbbrechen, einstellungenOeffnen, einstellungenSchliessen,
+  einstFiltern, einstMomentaufnahme, feldMarkieren, gesendeteDienste, GROESSEN, kannNeuStarten,
+  merkeFenster, regelnSchalterZeigen, schluesselKopieren, schnittstelleSetzen, schriftAnwenden,
+  SCHRIFTEN, sichereEinstellungen, THEMEN, vorlagenAuf, vorlageNehmen, vorlagenMenuSetzen,
+  vorlageSpeichern, zeichneDienstliste, zeichnePruefknopf } from "./einstellungen.js";
+import { ablageFernMass, ablageGrossAuf, ablageGrossZu, ablageOben, burgerAuf,
+  dienstOeffnenAlsVerweis, dienstUeberVerweis, hintergrundSchliesst, imEigenenFenster,
+  seiteSchliessen, zeichneDienstmenu, ZIEH_NETZ_MS } from "./menue.js";
+import { ablegen, ansichtWaehlen, dokumentHerunter, fokusOhneSprung, kiSperreZeigen, laufen,
+  pfeilWeg, reiterWaehlen, reiterZeigen, rollBehaelter, schieneEinrichten, schrittMitteMarkieren,
+  sendeBeschriftung, spracheWaehlen, springeZu, tabWeg, verlaufGefolgt, vorschauFolgt,
+  vorschauVorgabe, warteAbbrechen, zeichne } from "./ansicht.js";
+import { textHerunter, vokabularEinlesen, vokabularSichern } from "./vokabular.js";
+import { anleitungAusrichten, anleitungBlaettern, anleitungSchliessen, anlSeiten,
+  fussEinpassenBald, markeSetzen, suchStand, tagsMerken, willkommenBlaettern, willkommenNummern,
+  willkommenSchliessen } from "./start.js";
+
 /* Bei offenem Tagmenue rollt der Finger nur seine Liste, nie die Seite
  * dahinter. Der Zuhoerer haengt NUR, solange das Menue offen ist, und nimmt
- * sich danach selbst weg (Meldung 19.12.2026): ein dauernder Zuhoerer mit
+ * sich danach selbst weg: ein dauernder Zuhoerer mit
  * `passive: false` laesst Firefox bei jeder Fingerbewegung auf die Seite
  * warten, und die klebende Kopfzeile hinkte hinterher. */
 function tagmenuWisch(e) {
@@ -36,6 +61,14 @@ function verbinde() {
     zeichne();
   });
   $("knopf-maskieren").addEventListener("click", () => laufen());
+  // Ctrl+Enter (Mac: Cmd+Enter) loest den Hauptknopf des Felds aus (seit 3.1.0).
+  for (const [feld, knopf] of [["orig", "knopf-maskieren"], ["antwort04", "knopf-einpflegen04"]]) {
+    $(feld).addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" || !(e.ctrlKey || e.metaKey) || e.isComposing) return;
+      e.preventDefault();
+      if (!$(knopf).disabled) $(knopf).click();
+    });
+  }
   // «Beispiel» beginnt von vorne wie «Neu» (seit 2.1, Feedback
   // 20.10.2026): dieselbe eine Frage, dann ALLES leer und das Beispiel in 01.
   // Vorher blieben Prompt, Uebernahme, Antwort und Ergebnis stehen, und
@@ -117,8 +150,8 @@ function verbinde() {
     }
     // Apple Mail & Co. liefern ein Versprechen statt einer Datei. Kein
     // stilles Nichts: sagen, was zu tun ist, und welche Dateien gehen. Die
-    // Typen der Quelle stehen seit 3.0.0-test.26 im Protokoll, nicht mehr in
-    // der Meldung (Meldung 15.12.2026): fuer den Anwender sagten sie nichts.
+    // Typen der Quelle stehen seit 3.0.0 im Protokoll, nicht mehr in
+    // der Meldung: fuer den Anwender sagten sie nichts.
     const typen = Array.prototype.slice.call(
       (e.dataTransfer && e.dataTransfer.types) || []).join(", ");
     protokoll("ablage_ohne_datei", { typen });
@@ -152,10 +185,9 @@ function verbinde() {
     $("ablage-fern").hidden = true;
     $("ablage-fern").classList.remove("drueber");
   }
-  // Steht 01 nicht im Bild, erscheint die Ablage in der Mitte des Fensters
-  // (Feedback 10.12.2026). Weiter unten abgelegt heisst: neu beginnen.
+  // Steht 01 nicht im Bild, erscheint die Ablage in der Mitte des Fensters. Weiter unten abgelegt heisst: neu beginnen.
   function erstesImBild() {
-    // Seit 3.0.0-test.57: gezaehlt wird, was von Zeile und Textfeld unter
+    // Seit 3.0.0: gezaehlt wird, was von Zeile und Textfeld unter
     // Kopfzeile und Schrittleiste noch zu sehen ist. Weniger als 160 px,
     // und die ferne Ablage uebernimmt.
     const r = $("rumpf01").getBoundingClientRect();
@@ -179,8 +211,7 @@ function verbinde() {
   // ⚠️ SEIT 23.10.2026: das Ende sagen die Ereignisse, nicht eine kurze Uhr.
   // Bis dahin schloss alles nach 250 ms ohne `dragover`. Ruht die Maus,
   // feuern Browser `dragover` aber nur noch etwa alle 350 ms (±200), und
-  // die grosse Ablage fiel unter einer still gehaltenen Datei zusammen
-  // (Feedback 23.10.2026). Jetzt schliessen `drop`, `dragend` und das
+  // die grosse Ablage fiel unter einer still gehaltenen Datei zusammen. Jetzt schliessen `drop`, `dragend` und das
   // Verlassen des Fensters; die Uhr ist nur noch das Netz, wenn keines
   // davon kommt, und laeuft ueber der Ablage gar nicht.
   document.addEventListener("dragover", (e) => {
@@ -188,7 +219,7 @@ function verbinde() {
     e.preventDefault();
     $("ziehschleier").hidden = false;
     document.body.classList.add("zieht");
-    // Nur EINE Ablage (Meldung 15.12.2026): stand 01 halb unter der
+    // Nur EINE Ablage: stand 01 halb unter der
     // Kopfzeile, wuchs die grosse dort und die ferne erschien zusaetzlich.
     // Ist 01 nicht im Bild, bleibt die grosse zu.
     fern.hidden = erstesImBild();
@@ -290,7 +321,7 @@ function verbinde() {
     $("kopfzeile").classList.toggle("gerollt", gerollt);
     // Untereinander klebt die Schrittleiste unter der Kopfzeile, und der
     // Inhalt verschwindet unter IHR; dort gehoert der Schatten hin (seit
-    // 3.0.0-test.57, Meldung 19.12.2026). Das CSS waehlt, welcher zeigt.
+    // 3.0.0). Das CSS waehlt, welcher zeigt.
     $("schritte").classList.toggle("gerollt", gerollt);
   };
   // Beide Roller anhoeren — welcher es ist, haengt an der Breite, und die
@@ -309,7 +340,7 @@ function verbinde() {
       wurzel.setProperty("--schritthoehe", $("schritte").offsetHeight + "px");
     }
     // Die Fusszeile: untereinander passt die Karte samt ihr ins Bild (seit
-    // 3.0.0-test.40); sie bricht je Sprache anders um.
+    // 3.0.0); sie bricht je Sprache anders um.
     if ($("fusszeile")) {
       wurzel.setProperty("--fusshoehe", $("fusszeile").offsetHeight + "px");
     }
@@ -341,10 +372,9 @@ function verbinde() {
     if (e.key === "Escape") kontextSchliessen();
   });
   $("einst-suche").addEventListener("input", einstFiltern);
-  // «Prompt & maskierter Text» klappt auf und zu (Feedback 21.10.2026);
+  // «Prompt & maskierter Text» klappt auf und zu;
   // zugeklappt gehoert die ganze Hoehe dem Promptfeld.
-  // Untereinander ist Platz: dort steht sie offen, acht Zeilen hoch
-  // (Meldung 18.12.2026).
+  // Untereinander ist Platz: dort steht sie offen, acht Zeilen hoch.
   z.hinausAuf = vorschauVorgabe();
   window.matchMedia("(max-width: 81.24em), (max-height: 44em)")
     .addEventListener("change", vorschauFolgt);
@@ -375,8 +405,7 @@ function verbinde() {
     z.vokSuche = e.target.value;
     zeichneVokabular();
   });
-  // Bei offenem Tagmenue rollt NUR seine Liste, wo die Maus auch steht
-  // (Feedback 20.10.2026). Ohne das reichte der Browser das Rad ueber Kopf
+  // Bei offenem Tagmenue rollt NUR seine Liste, wo die Maus auch steht. Ohne das reichte der Browser das Rad ueber Kopf
   // und Suchzeile, und am Ende der Liste, an die Seite dahinter weiter.
   // `passive: false`, sonst gilt `preventDefault()` nicht.
   document.addEventListener("wheel", (e) => {
@@ -393,7 +422,7 @@ function verbinde() {
   // Das Vorlagenmenue haengt an einer festen Stelle: beim Rollen der Seite
   // (nicht seiner eigenen Liste) und bei Groessenaenderung geht es zu.
   //
-  // ⚠️ Nur wenn das Rollen den KNOPF bewegt (Feedback 26.10.2026). In der
+  // ⚠️ Nur wenn das Rollen den KNOPF bewegt. In der
   // schmalen Ansicht rollt beim Neuzeichnen die Schrittleiste zum aktuellen
   // Schritt, und dieses Rollen schloss das Menue im selben Augenblick, in
   // dem es aufging: der Knopf tat scheinbar nichts.
@@ -461,7 +490,7 @@ function verbinde() {
   $("knopf-willkommen-zurueck").addEventListener("click",
     () => willkommenBlaettern(-1));
   $("knopf-willkommen-weiter").addEventListener("click", () => {
-    if (z.willkommenSeite >= willkommenSeiten().length - 1) {
+    if (z.willkommenSeite >= willkommenNummern().length - 1) {
       willkommenSchliessen(false);
     } else {
       willkommenBlaettern(1);
@@ -685,7 +714,7 @@ function verbinde() {
 
   // Der maskierte Text wandert in den Anhang, und es geht weiter zu 03.
   // Zwei Knoepfe, ein Weg: untereinander steht derselbe Knopf auch unter dem
-  // Vokabular (Feedback 25.11.2026), wer dort korrigiert, geht von dort weiter.
+  // Vokabular, wer dort korrigiert, geht von dort weiter.
   const uebernehmen = () => {
     // ⚠️ HIER wandert der maskierte Text hinueber, nirgends sonst.
     z.uebernommen = true;
@@ -693,8 +722,7 @@ function verbinde() {
     // es, dann bleibt ein Haken stehen, solange uebernommen ist.
     z.uebernahmeLaeuft = true;
     setTimeout(() => { z.uebernahmeLaeuft = false; zeichne(); }, UEBERNAHME_DAUER);
-    // Der Haken allein war zu klein, um ihn zu bemerken (Feedback
-    // 25.11.2026): der ganze Balken leuchtet zweimal auf. Aufgeklappt wird
+    // Der Haken allein war zu klein, um ihn zu bemerken: der ganze Balken leuchtet zweimal auf. Aufgeklappt wird
     // er nicht, sonst laege die Tafel ueber dem Promptfeld, in dem der
     // Fokus gleich steht.
     const klappe = $("hinaus-klappe");
@@ -787,7 +815,7 @@ function verbinde() {
     const knopf = $("knopf-dienstmenu");
     menuStellen($("dienstmenu"), knopf.closest(".sendegruppe") || knopf);
   }
-  // Dasselbe fuer jedes Menue an einem Splitknopf (seit 3.0.0-test.19 auch
+  // Dasselbe fuer jedes Menue an einem Splitknopf (seit 3.0.0 auch
   // das Dokumentmenue in 02).
   function menuStellen(menu, gruppe) {
     const k = gruppe.getBoundingClientRect();
@@ -1051,10 +1079,13 @@ function verbinde() {
     e.preventDefault();
     const n = Object.keys(z.antwort.woerterbuch).length;
     if (!(await frage(t().neuladenFrage.replace("{}", String(n))))) return;
-    neuladenErlaubt = true;
+    neuladenErlauben();
     window.location.reload();
   });
 
+  // Wer die Seite waehrend der Arbeit verlaesst, laesst auf dem Server nichts
+  // weiterrechnen.
+  window.addEventListener("pagehide", () => { if (z.laeuft) laufBeenden(z.laufKennung); });
   window.addEventListener("beforeunload", (e) => {
     if (neuladenErlaubt || !hatWoerterbuch()) return;
     e.preventDefault();
@@ -1073,7 +1104,7 @@ function abgleichOrig() {
 
 /* Eine HANDLUNG springt in eine Kachel: dann gilt wieder der Ablauf, nicht
  * der zuletzt angetippte Schritt. Sonst blieb der Ring an 02 haengen, wer
- * vorher «Prüfen» angetippt hatte (Feedback 20.10.2026). Das Antippen in
+ * vorher «Prüfen» angetippt hatte. Das Antippen in
  * der Schrittleiste springt weiter ueber `springeZu()` und behaelt seine
  * Mitte.
  */
@@ -1085,7 +1116,7 @@ function handlungSprung(kennung, unten = false) {
 
 /* Die Zeile zwischen 04 und 05 (nur untereinander sichtbar): waehrend des
  * Einpflegens mit Ladezeichen, danach bleibt sie mit gruenem Haken stehen,
- * solange 05 ein Ergebnis traegt (Feedback 21.10.2026). Mit «Neu»,
+ * solange 05 ein Ergebnis traegt. Mit «Neu»,
  * «Beispiel», einem neuen Lauf oder geleertem 05 geht sie.
  */
 function zeichneEinpflegenZeile() {
@@ -1108,8 +1139,7 @@ function zeichneEinpflegenZeile() {
  */
 const GROSS_AUF = ["M15 3h6v6", "M9 21H3v-6", "m21 3-7 7", "m3 21 7-7"];
 const GROSS_ZU = ["M4 14h6v6", "M20 10h-6V4", "m14 10 7-7", "m3 21 7-7"];
-/* Die Bewegung ist die der Webseite beim Bildschirmfoto (Feedback
- * 22.10.2026): 320 ms, schnell los und stark abbremsend
+/* Die Bewegung ist die der Webseite beim Bildschirmfoto: 320 ms, schnell los und stark abbremsend
  * (`cubic-bezier(.2,.7,.2,1)`, wie `site/zoom.js`). Lage vorher und
  * nachher messen und den Rahmen der festen Tafel vom alten Rechteck ins neue
  * laufen lassen. Beim Schliessen umgekehrt, und erst am Ende kehrt sie ins
@@ -1125,7 +1155,7 @@ function grossBewegung(kachel, von, nach, zurueck) {
   if (typeof kachel.animate !== "function" || !von || !nach) return null;
   // Nur der RAHMEN bewegt sich: Lage, Breite und Hoehe der festen Tafel.
   // Mit `transform: scale` schrumpften Kopf, Knoepfe und Schrift mit, und
-  // das ruckelte (Feedback 22.10.2026). So ordnet sich der Inhalt in jedem
+  // das ruckelte. So ordnet sich der Inhalt in jedem
   // Bild neu an und behaelt seine Groesse.
   const rahmen = (r) => ({
     left: r.left + "px", top: r.top + "px",
@@ -1134,7 +1164,7 @@ function grossBewegung(kachel, von, nach, zurueck) {
     // Die gemessenen Rechtecke tragen eine Verschiebung aus dem CSS schon
     // in sich (das grosse Vokabular steht mit `translateX(-50%)` mittig).
     // Liefe sie in der Bewegung mit, stuende die Tafel um eine halbe Breite
-    // daneben, bis zum letzten Bild (Feedback 25.11.2026).
+    // daneben, bis zum letzten Bild.
     transform: "none",
   });
   return kachel.animate(
@@ -1160,7 +1190,7 @@ function kachelGross(kennung) {
     // `von` ist das Ziel der Bewegung (der Platz im Raster), `nach` die Lage,
     // in der die Kachel gerade steht: die Verschiebung rechnet vom
     // jetzigen Rechteck aus. Vertauscht wuchs die Kachel beim Schliessen
-    // noch weiter (Feedback 22.10.2026).
+    // noch weiter.
     const a = grossBewegung(kachel, grossVon, kachel.getBoundingClientRect(), true);
     if (typeof grund.animate === "function" && !neu) {
       grund.animate([{ opacity: 1 }, { opacity: 0 }],
@@ -1192,7 +1222,7 @@ function kachelGross(kennung) {
   const kachel = $(neu);
   if (!kachel) return;
   grossVon = kachel.getBoundingClientRect();
-  // Ein Platzhalter haelt ihren Platz im Raster frei (Feedback 22.10.2026):
+  // Ein Platzhalter haelt ihren Platz im Raster frei:
   // ohne ihn rueckte die Nachbarkachel derselben Spalte nach oben, lag
   // hinter der Tafel, und beim Zurueckgehen fehlte sie.
   const stil = getComputedStyle(kachel);
@@ -1233,13 +1263,13 @@ function blitzen(kennung, ms) {
 
 /* Die Aufloesung der Antwort aus Bereich 04.
  *
- * Seit 2.1 sieht man, was geschieht (Feedback 20.10.2026): eine Sekunde
+ * Seit 2.1 sieht man, was geschieht: eine Sekunde
  * lang leuchtet zuerst das Vokabular, das angewendet wird, daneben «wird
  * angewendet» mit Ladezeichen; danach leuchtet 05, wo das Ergebnis steht.
  * Das Ergebnis selbst wartet nicht auf die Bewegung — nur Ring, Wort und
  * Sprung folgen dem Takt.
  */
-/* Takt (Feedback 20.10.2026: 05 erst, wenn das Vokabular erloschen ist):
+/* Takt:
  * Ring am Vokabular bis 450 ms, dann 0.2 s Ausblenden (`transition` an
  * `.bereich::after`), erst danach der Ring an 05. Waehrenddessen haelt
  * `z.einpflegenLaeuft` den Dauerring `.amzug` von 05 zurueck — er kaeme
@@ -1255,13 +1285,12 @@ async function einpflegen(text) {
   $("vok-anwenden-text").textContent = t().anwenden;
   wort.classList.add("an");
   // Untereinander steht das Vokabular weit oben. Damit man den Schritt
-  // trotzdem sieht, leuchtet zwischen 04 und 05 eine eigene Zeile auf
-  // (Feedback 21.10.2026). Nebeneinander blendet das CSS sie aus.
+  // trotzdem sieht, leuchtet zwischen 04 und 05 eine eigene Zeile auf. Nebeneinander blendet das CSS sie aus.
   z.einpflegenLaeuft = true;
   z.schrittMitte = null;
   zeichneEinpflegenZeile();
   schrittMitteMarkieren();
-  // Gleich ans Ende (seit 3.0.0-test.58, Meldung 19.12.2026): dort sieht man
+  // Gleich ans Ende: dort sieht man
   // die Zeile mit dem Ladezeichen, 05 sich fuellen und danach «eingepflegt».
   springeZu("version");
   blitzen("bvok", EINPFLEGEN_VOK);
@@ -1274,7 +1303,7 @@ async function einpflegen(text) {
       zeichneEinpflegenZeile();
       // Das Ende des Weges. Untereinander GANZ nach unten, nicht nur an den
       // Anfang von 05: sonst blieben Knoepfe, «+ Neu» und Fusszeile unter
-      // dem Rand (Feedback 21.10.2026).
+      // dem Rand.
       // Ziel ist die Fassungsnummer in der Fusszeile; der Rollstand wird am
       // Seitenende von selbst begrenzt. Nebeneinander tut `springeZu` nichts.
       springeZu("version");
@@ -1385,3 +1414,6 @@ async function neuOk() {
   if (weiteres) return frage(t().neuAlles);
   return true;
 }
+
+export { abgleichOrig, ANLEITUNG_VERZUG, grossKnoepfeZeichnen, handlungSprung, hatWoerterbuch,
+  kachelGross, tagmenuWischAn, verbinde, verwerfenOk, zeichneEinpflegenZeile };

@@ -7,22 +7,23 @@ Jede Prüfung mit ihren Punkten. Die Kennung `T-<DATEI>-<PUNKT>` ist stabil, sol
 | Prüfung | Punkte | Meldungen |
 |---|---:|---:|
 | `tests/test_alignment.py` | 9 | 21 |
-| `tests/test_api.py` | 69 | 509 |
-| `tests/test_app.py` | 26 | 120 |
+| `tests/test_api.py` | 73 | 534 |
+| `tests/test_app.py` | 28 | 128 |
 | `tests/test_befunde.py` | 7 | 8 |
-| `tests/test_browser.py` | 8 | 20 |
+| `tests/test_browser.py` | 12 | 32 |
+| `tests/test_bruecke.py` | 1 | 8 |
 | `tests/test_ch_checksums.py` | 4 | 10 |
 | `tests/test_dist_frisch.py` | 4 | 4 |
-| `tests/test_dokumente_buero.py` | 25 | 155 |
-| `tests/test_dokumente_docx.py` | 20 | 83 |
+| `tests/test_dokumente_buero.py` | 32 | 200 |
+| `tests/test_dokumente_docx.py` | 21 | 98 |
 | `tests/test_evaluate.py` | 9 | 27 |
-| `tests/test_fenster.py` | 51 | 387 |
+| `tests/test_fenster.py` | 21 | 171 |
 | `tests/test_gold_berufe.py` | 3 | 14 |
 | `tests/test_gold_ersetzen.py` | 7 | 17 |
 | `tests/test_gold_markup.py` | 7 | 15 |
 | `tests/test_goldpfad.py` | 7 | 10 |
-| `tests/test_groessen.py` | 3 | 7 |
-| `tests/test_inference.py` | 31 | 120 |
+| `tests/test_groessen.py` | 3 | 9 |
+| `tests/test_inference.py` | 38 | 151 |
 | `tests/test_injector.py` | 10 | 18 |
 | `tests/test_jslint.py` | 2 | 3 |
 | `tests/test_labelvertrag_eingefroren.py` | 5 | 8 |
@@ -30,23 +31,25 @@ Jede Prüfung mit ihren Punkten. Die Kennung `T-<DATEI>-<PUNKT>` ist stabil, sol
 | `tests/test_mail.py` | 15 | 90 |
 | `tests/test_masking.py` | 12 | 18 |
 | `tests/test_modell.py` | 20 | 90 |
-| `tests/test_oberflaeche.js` | 143 | 852 |
-| `tests/test_pack.py` | 4 | 12 |
+| `tests/test_oberflaeche.js` | 145 | 872 |
+| `tests/test_pack.py` | 4 | 17 |
 | `tests/test_patterns.py` | 13 | 26 |
 | `tests/test_rauschen.py` | 7 | 15 |
 | `tests/test_regressionen.py` | 1 | 14 |
-| `tests/test_scan_pdf.py` | 14 | 58 |
-| `tests/test_schnittstelle.py` | 5 | 52 |
+| `tests/test_release.py` | 6 | 43 |
+| `tests/test_scan_pdf.py` | 21 | 102 |
+| `tests/test_schnittstelle.py` | 5 | 58 |
 | `tests/test_schreibweisen.py` | 1 | 0 |
 | `tests/test_schriften.py` | 6 | 15 |
-| `tests/test_specs.py` | 16 | 52 |
+| `tests/test_specs.py` | 16 | 55 |
 | `tests/test_streuung.py` | 4 | 12 |
 | `tests/test_typen.py` | 0 | 0 |
 | `tests/test_user_rules.py` | 14 | 60 |
-| `tests/test_varianten.py` | 6 | 24 |
+| `tests/test_varianten.py` | 7 | 28 |
+| `tests/test_verpackung.py` | 24 | 167 |
 | `tests/test_vertrauen.py` | 9 | 17 |
 | `tests/test_vorlieben.py` | 7 | 18 |
-| **Summe** | **608** | **2989** |
+| **Summe** | **644** | **3211** |
 
 ## `tests/test_alignment.py`
 
@@ -820,6 +823,43 @@ Die Endpunkte aus `specs/07_api.md`.
 - Name blieb in der Tabelle
 - Rand der Zelle nicht erhalten: …
 
+### T-API-64: PDF: Alternativtexte, Ziele und Programmdaten gehen nicht mit (seit 3.1.0)
+
+- …: die Probe traegt den Namen nicht
+- Nachlese blind fuer …
+- …: Name noch in der Datei (…)
+- …: Rest gemeldet
+
+### T-API-65: Ein halbes Emoji im Text bringt den Dienst nicht zu Fall (seit 3.1.0)
+
+- …: … bei einem halben Emoji
+- …: ganzes Emoji verloren
+
+### T-API-66: Jede Anfrage hat ihren eigenen Stand, und Abbrechen beendet sie (seit 3.1.0)
+
+- fremder Stand sichtbar: …
+- der Stand bleibt stehen
+- eine ungueltige Kennung geht durch
+- Abbruch ohne Lauf
+- eine abgesagte Anfrage rechnet trotzdem: …
+- der Lauf ist unbekannt
+- der Leser lief weiter: …
+- ein Unterprozess des Lesers lebt noch
+- die Rechnung im Dienst laeuft weiter
+- nach den Laeufen bleibt etwas im Speicher
+
+### T-API-67: 80 MB: jede Grenze hinter dem Upload traegt sie (seit 3.1.0)
+
+- Uploadgrenze: …
+- der Proxy schneidet vor MASCHERA ab
+- Zeitgrenze des Lesers passt nicht zwischen Vorgabe und Oberflaeche
+- ein Buero-Paket voller Bilder passt nicht
+- Bild und XML teilen eine Grenze
+- Bilder haben keine Grenze
+- PDF: Text …, Bilder …: …
+- Bild …: …
+- Bild …: erst ausgepackt, dann abgewiesen
+
 ## `tests/test_app.py`
 
 Auslieferung der Oberflaeche, C1.
@@ -873,11 +913,13 @@ Auslieferung der Oberflaeche, C1.
 - /schriften/… -> …
 - /maschera.css -> …
 - falscher Typ fuer CSS: …
+- …: andere Datei als in HERKUNFT.md
 
 ### T-APP-10: Die Oberflaechenlogik wird ausgeliefert
 
 - /js/… -> …
 - falscher Typ: …
+- ein fremder Eintrag fuer .js gewinnt: ……
 - ruft /api/anonymisieren nicht auf
 - die Oberflaeche benutzt innerHTML
 - die Oberflaeche benutzt outerHTML
@@ -923,7 +965,7 @@ Auslieferung der Oberflaeche, C1.
 - kein Lokalzeiger im Kopf
 - … ONLINE-Plaketten, sie sind zum Sendeknopf gewandert
 - Spalte 3 ist nicht abgesetzt
-- kein staendiger ONLINE-Hinweis am Sendeknopf
+- der Sendeknopf sagt im Tooltip nicht, dass der Text das Geraet verlaesst
 - … Sprachen mit ONLINE-Hinweis statt 4
 - der Hinweis nennt den Dienst nicht oder an mehr als einer Stelle
 
@@ -945,7 +987,7 @@ Auslieferung der Oberflaeche, C1.
 - …: dort steht noch «Pseudonymisierung»
 - dist/AppDir/maschera.desktop traegt noch das alte Wort, die AppImage ist aelter als die Quelle
 - appimage_bauen.fish schreibt keine `X-AppImage-Version` in den Eintrag, Gearlever zeigt dann keine Fassung an
-- die Fassung steht im Bauskript als feste Zeichenkette statt aus `fassung.fish`, siehe test_fenster.py Punkt 7
+- die Fassung steht im Bauskript als feste Zeichenkette statt aus `fassung.fish`, siehe test_verpackung.py Punkt 7
 - appimage_bauen.fish sieht die geschriebene Fassung nicht nach, ein Tippfehler faende erst der Anwender in Gearlever
 - der Startbildschirm kennt nicht genau die vier Bediensprachen
 - …: der Startbildschirm fuehrt andere Saetze als de, fehlt …, zuviel …
@@ -1021,6 +1063,18 @@ Auslieferung der Oberflaeche, C1.
 - app/…:…: «…» ohne Paketnamen, richtig: from app import …
 - app/…: Suchpfad-Eingriff «…», erlaubt ist nur der Stamm unter `if not __package__:`
 - app/…: mehr als ein Startzweig
+
+### T-APP-26: Die Systemskizze der Hilfe stammt aus ihrem Bauer
+
+- skizze/… weicht ab: python3 tools/systemskizze.py
+- /skizze/… kommt nicht
+- … laesst sich nicht anhalten
+- in app/static/skizze/ liegt eine fremde Datei
+
+### T-APP-27: core/ laedt sich nicht im Kreis (seit 3.1.0)
+
+- Ladekreis: die Pruefung sieht kaum Importe
+- Ladekreis in core/: …
 
 ## `tests/test_befunde.py`
 
@@ -1101,7 +1155,46 @@ Die Oberflaeche in einem echten Browser (seit 2.7.0, Gesamtanalyse G17).
 
 - «Vokabular einpflegen» steht nicht rechts: …
 - Zeichen und Wort nicht 8 px auseinander: …
-- …, …: Sendehinweis nicht ganz lesbar: …
+- …, …: Sendeknopf ohne Hinweis im Tooltip: …
+
+### T-BROWSER-9: Erster Start in der Sprache des Geraets, Kopf lesbar, Punkte gross genug (seit 3.1.0)
+
+- …: die Oberflaeche beginnt in «…»
+- …: Kontrast … unter 4.5
+- Punkte im Willkommen zu klein: …
+
+### T-BROWSER-10: Nach dem Neuladen gilt, was gespeichert ist (seit 3.1.0)
+
+- der erste Start folgt nicht dem Geraet
+- die gewaehlte Sprache ist nach dem Neuladen weg
+- die lesbaren Typen sind nach dem Neuladen nicht geladen
+- nach dem Neuladen fehlt, dass Firmen lesbar bleiben
+
+### T-BROWSER-11: Zwei Anwender zugleich, einer bricht ab (seit 3.1.0)
+
+- der Scan war schon fertig, die Probe misst nichts
+- der Server liest nach «Abbrechen» weiter
+- gemeinsame Kennungen: …
+
+### T-BROWSER-12: «Rückgängig» steht dort, wo entfernt wurde (seit 3.1.0)
+
+- …: erreichbar sind …
+- …: der Eintrag kam nicht zurueck
+
+## `tests/test_bruecke.py`
+
+Die Bruecke im eigenen Fenster gegen das installierte pywebview.
+
+### T-BRUECKE-39: Bruecke im eigenen Fenster ohne new Function (CSP script-src 'self')
+
+- api.js der installierten pywebview baut die Bruecke noch mit new Function
+- Ersatz ruft _checkValue/_jsApiCallback nicht mit dem Namen
+- einrichten() meldet keinen Erfolg
+- eingehaengte load_js_files liefert …
+- ohne util meldet einrichten() Erfolg
+- fenster.py richtet die Bruecke nicht vor webview.start ein
+- CSP erlaubt unsafe-eval
+- create_window ohne text_select=True: pywebview sperrt sonst die Textauswahl per Inline-Stil
 
 ## `tests/test_ch_checksums.py`
 
@@ -1301,6 +1394,7 @@ Excel, PowerPoint und OpenDocument einlesen (seit 2.10.0, S14).
 ### T-DOKUMENTE-BUERO-15: Ohne Tags: echt geschwaerzt, fester Block, schwarz auf Schwarz
 
 - der Schalter steht nach `ohne_tags` nicht wieder auf Tags
+- der Schalter gilt auch fuer einen fremden Auftrag
 - …: Platzhalter lesbar: …
 - …: kein Block in der Datei
 - …: Werte in der Datei: …
@@ -1382,6 +1476,71 @@ Excel, PowerPoint und OpenDocument einlesen (seit 2.10.0, S14).
 ### T-DOKUMENTE-BUERO-25: Dokumenteigenschaften: kein Hinweis, weil die Datei sie leert (Meldung 21.12.2026)
 
 - …: Name aus den Eigenschaften blieb in …
+
+### T-DOKUMENTE-BUERO-26: Namen als Kennung, weiche Trennzeichen, Seriendruck, unbekannte Teile (seit 3.1.0)
+
+- Word: Name blieb in …
+- Word: das weiche Trennzeichen blieb neben dem Platzhalter
+- Word: ein unbekannter Teil wird nicht gemeldet
+- Excel: Name als Kennung blieb
+- Excel: der neue Tabellenname ist fuer Excel ungueltig
+- Nachlese blind fuer einen Namen als Kennung
+
+### T-DOKUMENTE-BUERO-27: Excel, PowerPoint und OpenDocument bleiben gueltig: Bezuege, Zahlenformate, Tabellen, Diagramme
+
+- … Tags: Link-Ziel ungueltig …
+- … Tags: Sprungziel im Blatt ersetzt
+- … Tags: Zellbezug ersetzt
+- … Tags: Formel zerstoert
+- … Tags: Kopfzeile zu lang
+- … Tags: Titel zu lang
+- … Tags: Tabellenkopf … …
+- … Tags: Zahlenformat
+- … Tags, …: Text als Diagrammzahl
+- … Tags, …: Diagrammbezug
+- … Tags: Pivot ungueltig
+- … Tags: Pivot-Werte nicht gemeldet oder falsche Warnung …
+- ODS: Bereich ungueltig
+- ODS: Name einer Formatvorlage ersetzt
+- ODS: Datum blieb versteckt im Feld
+
+### T-DOKUMENTE-BUERO-28: Word, Excel, PowerPoint und OpenDocument melden, wie weit sie sind (seit 3.1.0)
+
+- …: kein laufender Stand: … bis …
+- …: Schritte …
+- …: ein grosser Teil bewegt den Balken nicht (…)
+- Muster werden je Aufruf neu gebaut (…)
+- gemerkte Muster finden anderes
+
+### T-DOKUMENTE-BUERO-29: Daten anderer Programme (customXml) fallen ganz weg, samt Abmeldung (seit 3.1.0)
+
+- …: Wert in den fremden Daten
+- …: Verweis ins Leere …
+- …: Huelle blieb …
+- …: zu viel abgemeldet
+
+### T-DOKUMENTE-BUERO-30: Jedes Bild wird einmal gelesen, mehrere zugleich, mit demselben Ergebnis (seit 3.1.0)
+
+- der Dienst merkt sich Bildtexte ueber die Anfrage hinaus
+- …: … statt 3 Lesungen (zwei Bilder, ein geschwaerztes)
+- vorgelesene Bilder werden noch einmal gelesen (…)
+- zugleich gelesen ergibt etwas anderes
+- Word: in einem Zug entsteht eine andere Datei als in zwei Schritten
+- PowerPoint: zugleich gelesen entsteht eine andere Datei
+- Word: Name im Bild nicht geschwaerzt
+
+### T-DOKUMENTE-BUERO-31: Nach einem Platzhalter bleibt der Rest des Laufs lesbar (seit 3.1.0)
+
+- Tags …: der Rest steht im schwarzen Lauf: …
+- Tags …: Platzhalter falsch hinterlegt
+- leerer Lauf ohne Grund
+
+### T-DOKUMENTE-BUERO-32: Unbekannte Teile werden gemeldet, nicht still kopiert (seit 3.1.0)
+
+- …: Meldung ohne Grund
+- …: … beim Einlesen nicht gemeldet
+- …: … nach dem Maskieren nicht gemeldet: …
+- …: Fehlalarm
 
 ## `tests/test_dokumente_docx.py`
 
@@ -1530,6 +1689,24 @@ DOCX einlesen, ohne neue Abhaengigkeit, ohne Word, ohne Beispieldatei.
 - doppelte Kopfzeile nicht abgewiesen
 - falscher Schluessel: …
 
+### T-DOKUMENTE-DOCX-20: Word muss die maskierte Datei oeffnen: feste Formen, eindeutige Namen, gueltige Ziele
+
+- … Tags: Nachlese meldet …
+- … Tags: Sprachangabe veraendert
+- … Tags: Datum
+- … Tags: Auswahlliste … …
+- … Tags: Titel zu lang
+- … Tags: Link-Ziel ungueltig …
+- Sprungmarke im Lesetext: …
+- … Tags: Sprungmarke ersetzt
+- … Tags: Name einer Sprungmarke ungueltig …
+- … Tags: Laufnummer ersetzt
+- … Tags: Kennung in einem Textattribut bleibt stehen
+- … Tags: Formkopie nicht sauber entfernt
+- … Tags: Bearbeiter einer Formataenderung bleibt stehen
+- … Tags: Personen doppelt
+- … Tags: Formatierung in falscher Reihenfolge
+
 ## `tests/test_evaluate.py`
 
 Test der Auswertung (SPEC §4, §11).
@@ -1630,29 +1807,6 @@ Das eigene Fenster: Adresse, Port und dass die Wahl bleibt.
 - eine Uebersteuerung durch MASCHERA_PORT wurde gespeichert
 - fenster.py laesst sich noch einen zufaelligen Port geben, dann horcht der Dienst jedes Mal woanders, und die Einstellung des Anwenders bewirkt nichts
 
-### T-FENSTER-6: Der Vorgabeport hat GENAU EINEN Verwalter
-
-- in tools/paket/ wurde KEINE Portangabe gefunden, die Muster greifen nicht mehr, und dann prueft dieser Punkt nichts
-
-### T-FENSTER-7: Die Fassungsnummer hat GENAU EINEN Verwalter
-
-- keine VERSION in app/serve.py
-
-### T-FENSTER-8: Beide Bauwege sehen nach, dass torch die CPU-Fassung ist
-
-- appimage_bauen.fish exportiert nicht ueber onnx_bauen.fish oder sieht nicht nach, dass torch und transformers fehlen
-- Dockerfile sieht nicht nach, dass torch und transformers im Abbild fehlen
-- … sieht nicht nach, ob torch die CPU-Fassung ist, ein Fehlgriff waere unsichtbar, weil CUDA-torch laeuft und nur 2 GB schwerer ist
-- … liest `torch.__version__` nicht, dann prueft es etwas anderes als die eingebaute Fassung
-
-### T-FENSTER-9: Qt wird ueber `qtpy` geholt, nie direkt
-
-- Qt wird direkt geholt statt ueber `qtpy`: …, damit haengt die Bindung an dieser Zeile und nicht an QT_API, und die Anwendung laeuft teils auf der einen, teils auf der anderen
-
-### T-FENSTER-10: Kein Name wird vor seinem Import im selben Rumpf benutzt
-
-- hier wird ein Name vor seinem Import im selben Rumpf benutzt, das ist ein UnboundLocalError, und zwar erst zur Laufzeit und nur in dem Zweig, der ihn erreicht: …
-
 ### T-FENSTER-11: Der Prozess heisst maschera und nicht python
 
 - benenne() bricht ab: …
@@ -1660,32 +1814,6 @@ Das eigene Fenster: Adresse, Port und dass die Wahl bleibt.
 - benenne() konnte gar nichts setzen
 - app/… heisst als Prozess …, nicht 'maschera', `killall python` trifft dann alles andere mit: …
 - app/fenster.py benennt den Prozess nicht
-
-### T-FENSTER-12: Der Dienst importiert nichts aus tools/, keine Verpackung nimmt etwas daraus mit
-
-- app/ importiert aus tools/: …
-- … legt tools/ noch auf den Suchpfad
-- … nimmt noch … aus tools/ mit
-- draussen.txt fuehrt nur … Eintraege, geleert?
-- draussen.txt laesst die Generatoren samt injector.py nicht draussen
-- der Windows-Zwischenstand enthaelt …
-- Windows nimmt tools/ noch mit
-- Windows nimmt den Dokumentleser oder den Mitschreiber nicht mit
-- Bytecode im Windows-Zwischenstand: …
-- … laesst … nicht weg, Werkstattdateien fahren zum Anwender (siehe draussen.txt)
-- … liefert … nicht mit
-- … liefert die Lizenzen der Bibliotheken nicht mit
-- … nennt sich in der ERSTEN Fassungsangabe …, app/serve.py sagt …, zwei Fassungen fuer ein Paket
-- keine Fassungsangabe in tools/paket/ gefunden, metainfo.xml traegt eine, die Suche greift nicht mehr
-- SECURITY.md nennt …, VERSION … gehoert zu …
-
-### T-FENSTER-13: Wer aus der Maske ein Symbol macht, legt sie aufs Quadrat
-
-- … macht aus maske.svg ein Symbol, legt sie aber nicht aufs Quadrat, es wird in der Leiste verzogen, und das meldet niemand als Fehler
-- nur … Stelle(n) gefunden, die aus der Maske ein Symbol machen, erwartet sind mindestens fuenf; die Suche greift nicht mehr
-
-### T-FENSTER-14: Kein Bauskript ueberschreibt die Einstellungen des Anwenders
-
 
 ### T-FENSTER-15: Die Zwischenablage toetet das Fenster nicht mehr
 
@@ -1800,15 +1928,6 @@ Das eigene Fenster: Adresse, Port und dass die Wahl bleibt.
 - … Farbliteral(e) im Startbildschirm ausserhalb der Marken: …
 - die hellen Werte des Startbildschirms haben sich verschoben
 
-### T-FENSTER-22: Flatpak und Abbild fuehren dieselben Pakete
-
-- torch oder transformers wieder in requirements-flatpak.txt
-- andere Pakete: nur im Abbild …, nur im Flatpak …
-- …: Abbild …, Flatpak …
-- PyQt steht in requirements-flatpak.txt, es kommt aus dem BaseApp, ein zweites waeren 525 MB doppelt
-- pywebview[qt] im Flatpak zieht PyQt6 nach
-- die Index-Zeilen (CPU-torch) unterscheiden sich
-
 ### T-FENSTER-23: Die Bruecken zur Seite zeigen nur ihre Methoden
 
 - die Bruecke traegt oeffentliche Felder: …, pywebview reicht sie an die Seite weiter und steigt in sie hinein
@@ -1834,18 +1953,6 @@ Das eigene Fenster: Adresse, Port und dass die Wahl bleibt.
 - ein zweiter Start holt das Fenster unter Windows nicht hervor
 - der Horchfaden endet nicht mit dem Programm
 
-### T-FENSTER-25: Kein Paket nimmt Pickle-Dateien aus dem Modellordner mit
-
-- windows_bauen.MODELL_DRAUSSEN fuehrt nicht alle Endungen: …
-- Dockerfile setzt MASCHERA_ONNX nicht
-- Dockerfile exportiert nicht runs/… oder nimmt onnx/… nicht ins Abbild
-- .dockerignore laesst runs/…/ nicht in den Bau-Kontext
-- .dockerignore laesst … im Modellordner nicht weg
-- appimage_bauen.fish loescht … im Modellordner nicht
-- onnx_zusammenstellen bricht bei einem sauberen Export ab: …
-- der ONNX-Ordner im Paket enthaelt …
-- onnx_zusammenstellen baut weiter, obwohl eine Datei von pruefsummen.json abweicht
-
 ### T-FENSTER-28: Der Hilfsprozess der Standardbibliothek wird erkannt, fremder Code nicht
 
 - der Tracker-Aufruf wird nicht erkannt: …, …
@@ -1862,60 +1969,6 @@ Das eigene Fenster: Adresse, Port und dass die Wahl bleibt.
 - MASCHERA_PORT=… gilt als Portnummer
 - ohne Variable gilt ein Port
 
-### T-FENSTER-26: Der macOS-Bau teilt die Listen mit Windows, die Workflows sind zahm
-
-- macos_bauen.py benutzt … nicht, dann laufen die Listen von Windows und macOS auseinander
-- tools/paket/macos-symbol-1024.png fehlt
-- das macOS-Symbol misst …x…
-- macos_bauen.py gibt PyInstaller kein Symbol mit (--icon, iconutil)
-- unerwartete Workflows: …
-- …: ein Job laeuft auf einem *-latest-Laeufer
-- … darf mehr als lesen: …
-- … nutzt pull_request_target, das liehe Beitraegen von aussen Geheimnisse und Schreibrechte
-- …: nur … Actions gefunden, die Wache sucht an der falschen Stelle
-- …: Action nicht auf einen Commit festgenagelt: …
-- scorecard.yml: Jobs oder Rechte anders: …
-- scorecard.yml: andere Ausloeser: …
-- scorecard.yml greift auf Geheimnisse zu
-- publiccode.yml laeuft nicht nur bei Aenderung der Datei: …
-- publiccode.yml: Pruefer fehlt oder kommentiert Pull Requests
-- publiccode.yml: checkout behaelt die Anmeldung
-- publiccode.yml: maintenance.contacts fehlt
-- publiccode.yml: intendedAudience.countries ohne CH
-- publiccode.yml: description.….genericName (veraltet)
-- publiccode.yml: description.….shortDescription ueber 150
-- publiccode.yml: description.….features ueber 100
-- der Paket-Workflow startet nicht nur von Hand: …
-- release.yml startet nicht nur bei einem Tag: …
-- release.yml legt auch im Probelauf ein Release an
-- release.yml pusht das Abbild auch im Probelauf
-- release.yml setzt im Job docker schon Namen auf das Abbild
-- release.yml benennt das Abbild nicht erst nach dem Release
-- release.yml: Job abbild setzt :latest nicht oder signiert nicht
-- release.yml: Job abbild haengt keine geprüfte Herkunftsangabe an
-- release.yml: Job docker hat noch das Recht zum Signieren
-- release.yml: SHA256SUMS wird nicht signiert
-- release.yml: keine geprueften Herkunftsnachweise fuer alle Dateien
-- release.yml: keine SBOM fuer …
-- Flatpak: Ballast nicht entfernt
-- Flatpak-SBOM ohne onnxruntime oder pymupdf: …
-- release.yml: keine Liste fuer die Flatpak-SBOM
-- release.yml: kein Job tests aus tests.yml
-- release.yml: Job … baut ohne gruene Pruefungen
-- Dockerfile: Grundabbild nicht auf einen Digest festgelegt: …
-- release.yml: Container-Abbild nicht auf einen Digest festgelegt: …
-- release.yml: trivy fehlt, ohne feste Fassung, Pruefsumme oder Abbruch
-- release.yml baut das Abbild ohne `pull: true`
-- der Testlauf startet bei etwas anderem als Push, Pull Request und dem Release: …
-- tests.yml: Job tests oder ruff fehlt
-- dependabot.yml hat keinen pip-Eintrag mehr
-- dependabot.yml: pip … hebt die Untergrenze auf die neueste Fassung an
-
-### T-FENSTER-29: Die Bauten holen das neueste Python, nicht das, was gerade daliegt
-
-- bauen.fish: `docker build` ohne `--pull`
-- appimage_bauen.fish: kein `uv python upgrade`
-
 ### T-FENSTER-30: Herunterladen ist im eigenen Fenster eingeschaltet
 
 - fenster.py schaltet ALLOW_DOWNLOADS nicht ein; jeder Download-Knopf tut still nichts
@@ -1927,8 +1980,8 @@ Das eigene Fenster: Adresse, Port und dass die Wahl bleibt.
 - …: beim ersten fremden Import fehlten Schalter: …
 - AppRun setzt ORT_DISABLE_TELEMETRY nicht
 - Dockerfile setzt ORT_DISABLE_TELEMETRY nicht
-- core/inference.py schaltet die Telemetrie von onnxruntime nicht ab
-- core/inference.py laedt das Modell ohne use_kernels=False
+- core/laeufer.py schaltet die Telemetrie von onnxruntime nicht ab
+- core/laeufer.py laedt das Modell ohne use_kernels=False
 - …: pymupdf in einer aufgeloesten Liste zieht onnxruntime nach
 - requirements-pdf.txt: pymupdf ohne Untergrenze >=2.2 (Brotli 1.2.1, CVE-2026-111497)
 - requirements-pdf-macos-intel.txt traegt nicht genau pymupdf==1.28.2
@@ -1942,57 +1995,6 @@ Das eigene Fenster: Adresse, Port und dass die Wahl bleibt.
 - …: Rueckgriff auf `import fitz` (nur `fitz` hatten Fassungen vor 1.24)
 - …: pywebview nicht auf >=6.2.1,<7 festgelegt (…)
 
-### T-FENSTER-32: Kein Zusatzindex: torch einzeln vom CPU-Index, alles andere von PyPI
-
-- zu wenige Paketlisten gefunden: …
-- …: «…» setzt eine weitere Paketquelle; sie gaelte fuer jedes Paket der Liste
-- …: --extra-index-url
-- …: torch vom CPU-Index MIT Abhaengigkeiten: …
-- …: holt das torch-Rad nicht einzeln vom CPU-Index
-
-### T-FENSTER-33: Mac-Pakete: Minimum je Architektur, Intel ohne torch
-
-- macos_bauen.py: MINIMUM nicht gefunden
-- pakete.yml: Job … fehlt
-- pakete.yml …: MACOSX_DEPLOYMENT_TARGET nicht …
-- pakete.yml …: keine Pruefung der Programmdateien fuer …
-- pakete.yml …: kein Vergleich mit der Referenz
-- pakete.yml …: Rauchtest bricht den Lauf nicht ab
-- requirements-macos-intel.txt traegt …
-- requirements-macos-intel.txt: onnxruntime nicht fest auf 1.23.2
-- pakete.yml: ONNX-Export ohne strengen Vergleich mit torch
-- pakete.yml: Export prueft nicht mit derselben onnxruntime wie das Paket
-- pakete.yml: Intel-Modell nicht als unbeschnittenes FP32 exportiert
-- release.yml: das Intel-DMG kommt nicht ins Release
-- fenster.py: suche_onnx steht nicht vor der Suche nach runs/
-- macho_pruefen weist ein passendes Buendel zurueck: …
-- macho_pruefen uebersieht ein zu hohes Minimum
-- macho_pruefen uebersieht die falsche Architektur
-- macho_pruefen uebersieht die Info.plist
-- macho_pruefen liest fette Dateien oder Java-Klassen falsch: …
-
-### T-FENSTER-34: Windows-Rauchtest haelt das Release an; Windows und Mac bauen ohne torch
-
-- pakete.yml: Windows-Rauchtest haelt das Release nicht an (…)
-- pakete.yml: der Windows-Rauchtest vergleicht nicht mit der Referenz
-- release.yml ruft pakete.yml nicht auf
-- windows_bauen.onnx_quelle bricht bei torch oder transformers nicht ab
-- windows_bauen.py oder macos_bauen.py ruft onnx_quelle nicht auf
-- …: baut weiter ohne onnxruntime in der Importliste
-- …: nennt torch noch ausserhalb der Abbruchpruefung
-- pakete.yml …: baut nicht aus dem ONNX-Export
-- pakete.yml …: installiert noch torch
-- pakete.yml …: Rauchtest prueft nicht, dass mit ONNX gerechnet wird
-- pakete.yml …: MCP wird nicht gemessen
-
-### T-FENSTER-35: Gegenpruefung 28.11.2026 (gering): kein Zugriffsprotokoll, vier Schalter, pip weg
-
-- das Abbild schreibt ein Zugriffsprotokoll (NFA-031)
-- … setzt … nicht
-- die AppImage behaelt pip
-- das Flatpak bringt gunicorn mit, startet aber nie den Dienst
-- windows_bauen.importe liest die Werkstattdateien aus draussen.txt mit
-
 ### T-FENSTER-36: Gesamtanalyse 1.12.2026 (G10): Startfehler im Fenster maskiert, mit CSP
 
 - Fehlertext als HTML eingesetzt: …
@@ -2000,137 +2002,6 @@ Das eigene Fenster: Adresse, Port und dass die Wahl bleibt.
 - Fehlerseite ohne eigene CSP
 - ein Abbruch beim Start erscheint nicht im Fenster
 - main setzt den Fehlertext wieder selbst ins HTML
-
-### T-FENSTER-37: Gesamtanalyse 1.12.2026 (G5): ruff mit festen Regeln und festem Job
-
-- pyproject.toml: ruff prueft nicht alle vereinbarten Klassen: …
-- pyproject.toml: unbegruendete Ausnahmen in ruff: …
-- tests.yml: kein Job ruff mit fester Fassung aus sperre/werkzeuge.txt
-- ausliefern.fish liest die ruff-Fassung nicht aus sperre/werkzeuge.txt
-
-### T-FENSTER-38: AppImage: Update-Angabe im GitHub-Format, damit Paketmanager die Quelle kennen
-
-- appimage_bauen.fish setzt keine gh-releases-zsync-Angabe
-- release.yml baut die AppImage nicht mit der GitHub-Adresse
-
-### T-FENSTER-39: Bruecke im eigenen Fenster ohne new Function (CSP script-src 'self')
-
-- api.js der installierten pywebview baut die Bruecke noch mit new Function
-- Ersatz ruft _checkValue/_jsApiCallback nicht mit dem Namen
-- einrichten() meldet keinen Erfolg
-- eingehaengte load_js_files liefert …
-- ohne util meldet einrichten() Erfolg
-- fenster.py richtet die Bruecke nicht vor webview.start ein
-- CSP erlaubt unsafe-eval
-- create_window ohne text_select=True: pywebview sperrt sonst die Textauswahl per Inline-Stil
-
-### T-FENSTER-40: Testlaeufer: --nur waehlt aus, --streng macht Uebersprungenes zum Fehler
-
-- ohne --streng: rc=…, …
-- mit --streng: rc=… statt 1
-- --nur waehlte nicht genau eine Pruefung
-
-### T-FENSTER-41: Ballast der Python-Umgebung: eine Liste, beide Bauwege lesen sie
-
-- ballast.txt ist leer
-- das Dockerfile liest ballast.txt nicht
-- appimage_bauen.fish liest ballast.txt nicht
-- … importiert …, das ballast.txt aus dem Paket nimmt
-
-### T-FENSTER-42: Eingefrorene Pakete lassen `kernels` draussen
-
-- AUSSCHLIESSEN nennt kernels nicht
-- windows_bauen.py gibt AUSSCHLIESSEN und ballast.txt nicht an PyInstaller
-- macos_bauen.py gibt AUSSCHLIESSEN und ballast.txt nicht an PyInstaller
-- ballast_module liest ballast.txt falsch: …
-- das Dockerfile laesst kernels drin
-- appimage_bauen.fish laesst kernels drin
-- das Flatpak bringt kernels mit
-
-### T-FENSTER-43: Der Container ist gehaertet, in beiden Compose-Dateien
-
-- …: nicht schreibgeschuetzt
-- …: /tmp ohne noexec,nosuid,nodev
-- …: ohne no-new-privileges
-- …: Faehigkeiten nicht abgelegt
-
-### T-FENSTER-44: Docker und AppImage installieren nur aus Sperrlisten mit Pruefsummen
-
-- sperre/…: nicht von sperren.fish erzeugt
-- sperre/…: Zeile ohne feste Fassung: …
-- sperre/…: … Paket(e) ohne Pruefsumme
-- sperre/: unerwartete oder fehlende Listen: …
-- sperre/… traegt nicht genau torch in der CPU-Fassung: …
-- sperre/macos-intel-numpy.txt traegt nicht das numpy der Intel-Liste (… Eintraege)
-- sperre/… traegt mehr als PyMuPDF
-- sperre/…: … gehoert nicht hinein
-- sperre/…: … aus … fehlt
-- sperre/…: …==… verletzt «…» aus …
-- …: liest sperre/… nicht
-- …: installiert noch aus einer offenen Liste
-- …: zu wenige pip-Aufrufe gefunden (…)
-- …: pip ohne Pruefsummen: …
-
-### T-FENSTER-45: Die Pruefungen laufen auf den Fassungen, die ausgeliefert werden
-
-- tests.yml: Jobs … statt tests, ruff, neueste
-- tests.yml, Job tests: sperre/….txt nicht mit --require-hashes
-- tests.yml, Job tests: torch nicht ohne Index aus dem geprueften Download
-- tests.yml, Job tests: installiert noch aus einer offenen Liste
-- tests.yml, Job tests: Fassungsabgleich nicht direkt vor den Pruefungen (…)
-- tests.yml: der Fassungsabgleich liest nicht alle drei Sperrlisten oder haelt nicht an
-- tests.yml, Job neueste: haelt den Lauf an (continue-on-error fehlt)
-- tests.yml, Job neueste: laeuft auch im Release
-- tests.yml, Job neueste: installiert nicht die neuesten Fassungen
-- …: pip install ohne Pruefsumme: …
-
-### T-FENSTER-46: Das Flatpak traegt dieselben Fassungen wie die Sperrlisten
-
-- flatpak-python-deps.json: nur … Raeder
-- Flatpak: Rad ohne lesbare Fassung: …
-- Flatpak: … steht in keiner Sperrliste
-- Flatpak: … … statt … wie in den Sperrlisten
-- flatpak_deps.py: ohne Vorgabe aus den Sperrlisten oder ohne WEGLASSEN
-
-### T-FENSTER-47: Das AUR-Paket bekommt Fassung und Pruefsumme, nie SKIP
-
-- aur_vorbereiten: Fassung, pkgrel oder Pruefsumme nicht ersetzt
-- aur_vorbereiten: PKGBUILD ohne sha256sums ging still durch
-
-### T-FENSTER-48: Windows wird im Release mit Certum signiert, das Geheimnis nur im Signier-Job
-
-- pakete.yml: kein Job windows-signieren in der Umgebung signatur nach dem Bau
-- pakete.yml: ein CERTUM-Geheimnis ausserhalb von windows-signieren
-- pakete.yml: windows-signieren meldet nicht an oder signiert nicht
-- release.yml signieren: …, Kapitel 12 sagt …
-- certum_anmelden.ps1: Installer ohne Pruefsumme oder Signaturpruefung
-- certum_anmelden.ps1: Geheimnis oder Code in der Ausgabe
-- Workflow: Inno Setup ohne feste Fassung
-- pakete.yml: ein Windows-Job holt Inno Setup nicht ueber inno_setup.ps1
-- inno_setup.ps1: ohne feste Fassung, Fassungspruefung oder Signaturpruefung
-- inno_setup.ps1: Aussteller von ISCC.exe nicht geprueft
-- windows_bauen.py: Signatur ohne Zeitstempel oder ohne Nachpruefung
-- maschera.iss: Installer oder Deinstallierer unsigniert
-
-### T-FENSTER-49: Ausgeliefert wird, was geprueft ist: gemeinsame Pakete mit gleicher Fassung
-
-- sperre/…: anders als geprueft (Paket, Fassung, geprueft): …
-- sperren.fish: die ausgelieferten Listen sind nicht gegen die gepruefte gesperrt
-
-### T-FENSTER-50: Was release.yml nach dem Bau liest, raeumt der Bau nicht weg
-
-- release.yml liest dist/AppDir, baut aber ohne MASCHERA_APPDIR_BEHALTEN
-- appimage_bauen.fish raeumt AppDir auch mit MASCHERA_APPDIR_BEHALTEN weg
-- inno_setup.ps1: Fassung nur aus ProductVersion oder nur am Anfang verglichen
-- maschera.iss sucht das Modell unter …, windows_bauen.py legt es unter … ab
-- release.yml ruft pakete.yml mit signieren, aber ohne secrets: inherit
-- Signier-Job bekommt nicht alles, was maschera.iss liest: … gegen …
-- Signier-Job laedt den Ordner nicht nach dist/windows-bau
-- certum_anmelden.ps1: TOTP nicht aus totp.ps1 oder ohne Selbsttest vor dem ersten Code
-- TOTP-Rechnung doppelt oder wieder mit -shl (Typregeln von PowerShell)
-- totp.ps1: Normwerte … stimmen nicht
-- totp.ps1: nicht drei Verfahren im Selbsttest
-- certum_anmelden.ps1: Zertifikat ohne @(...) zugewiesen, .Count scheitert unter StrictMode
 
 ## `tests/test_gold_berufe.py`
 
@@ -2283,6 +2154,7 @@ Die Oberflaeche in zwoelf Bildschirmgroessen (seit 3.0.0-test.48).
 ### T-GROESSEN-1: Zwoelf Bildschirmgroessen, je beide Ansichten und vier Sprachen
 
 - …: Beispiel oder Maskieren nicht klickbar (…)
+- …, …, …: Abstand Karte zu Hauptknopf, …
 - …, …, …: …
 - …, …, …: Karten oder Knoepfe nicht auf einer Linie: …
 - …, …: Karten enden je Ansicht anders: …
@@ -2291,6 +2163,7 @@ Die Oberflaeche in zwoelf Bildschirmgroessen (seit 3.0.0-test.48).
 
 - Lasche ohne Ring: …
 - Lasche mit Ring: …
+- Linie unter … bei Faktor …: …
 
 ### T-GROESSEN-3: Waehrend des Wartens ist der Rest der Seite gesperrt
 
@@ -2513,6 +2386,58 @@ Test der Stufenzusammenfuehrung (SPEC §3, §4).
 - Anrede «M.» mitmaskiert: …
 - Initiale ohne Anrede mitgenommen: …
 
+### T-INFERENCE-Z26: Ein Name, den das Modell fuer eine Firma haelt, bleibt mit Firmen im Klartext maskiert (seit 3.1.0)
+
+- Name als Firma bleibt offen: …
+- eine Firma im Klartext wurde maskiert: …
+- ohne Klartext-Art aendert sich der Tag: …
+- Name in einer Firmenspanne bleibt offen: …
+- Firma oder Kuerzel maskiert: …
+- eine nackte Zahl wurde als Firma maskiert: …
+- Personengewicht falsch: …
+
+### T-INFERENCE-Z27: Dieselbe Person bekommt im ganzen Text denselben Platzhalter (seit 3.1.0)
+
+- Rueckfuehrung falsch: …
+- Brief de: …
+- Brief it: …
+- Martin ist einmal Vor- und einmal Nachname: bleibt
+- Teil eines Vornamens mit Bindestrich steht offen: …
+- Vornamen im Klartext decken einen Namen auf: …
+
+### T-INFERENCE-Z28: Das Alter in Klammern hinter einem Namen (seit 3.1.0)
+
+- Alter hinter dem Namen bleibt offen: …
+- eine andere Zahl in Klammern wurde maskiert: …
+- Alter im Klartext gewaehlt, trotzdem maskiert: …
+
+### T-INFERENCE-Z29: Ausweiskategorie nach dem Etikett, Webadresse als Ganzes (seit 3.1.0)
+
+- Kategorie offen: …
+- keine Kategorie, trotzdem maskiert: …
+- Webadresse nur in Teilen maskiert: …
+- Webadressen im Klartext decken die Firma auf: …
+- ein fehlendes Leerzeichen gilt als Webadresse
+
+### T-INFERENCE-Z30: Verteiltes Gewicht und Vorname vor Nachname (seit 3.1.0)
+
+- … …, Person …: …
+- Vorname vor dem Nachnamen offen: …
+- Firma mit Anhang als Name maskiert: …
+- ein Firmenwort vor einem Namen gilt als Vorname: …
+
+### T-INFERENCE-Z31: Ein Ort, den das Modell fuer eine Firma haelt, bleibt mit Firmen im Klartext maskiert (seit 3.1.0)
+
+- Ort als Firma offen: …
+- mehr als der Ort maskiert: …
+- Orte sind im Klartext gewollt, trotzdem maskiert: …
+- ohne Klartext-Art aendert sich der Tag: …
+
+### T-INFERENCE-Z32: Personen zwischen Firmen in einem einzigen Treffer (seit 3.1.0)
+
+- Person in der Firmenkette offen: …
+- eine sichtbare Firma ging verloren: …
+
 ## `tests/test_injector.py`
 
 Test des Injektors (SPEC §8, §11).
@@ -2613,7 +2538,7 @@ Lange Dokumente: das Modell muss den SCHLUSS sehen, nicht nur den Kopf.
 
 - OnnxScorer schaltet die Abschneidung des Tokenizers nicht ab, alles ab Token 512 sieht das Modell nie
 - OnnxScorer holt die Offsets MIT Sondertoken, dann zeigen sie auf Stellen, die es im Text nicht gibt
-- OnnxScorer setzt die Sondertoken nicht je FENSTER. Werden sie einmal fuer den ganzen Text gesetzt und danach geschnitten, bekommt jedes Fenster ausser dem ersten eine Eingabeform, die das Modell im Training nie gesehen hat
+- Die gemeinsame Schleife (`_Laeufer`) setzt die Sondertoken nicht je FENSTER. Werden sie einmal fuer den ganzen Text gesetzt und danach geschnitten, bekommt jedes Fenster ausser dem ersten eine Eingabeform, die das Modell im Training nie gesehen hat
 
 ### T-LANGES-DOKUMENT-2: Der Tokenizer schneidet den Text nicht mehr ab
 
@@ -3370,12 +3295,11 @@ Die Oberflaechenlogik gegen eine strenge DOM-Attrappe.
 - das getroffene Wort wird nicht markiert, keine Rueckmeldung
 - die Sinnbilder werden nicht ueber createElementNS gebaut
 
-### T-OBERFLAECHE-50: Der Hinweis am Sendeknopf ist immer sichtbar
+### T-OBERFLAECHE-50: Der Sendeknopf sagt im Tooltip, dass der Text das Geraet verlaesst
 
-- der lange Satz steht nicht im Tooltip
-- der Tooltip kommt nicht aus `onlineWarnung`
-- am Knopf steht nicht «Verlaesst dein Geraet»
-- der Hinweis wird wieder weggeklappt
+- …: der Tooltip beginnt nicht mit «Verlaesst Ihr Geraet»: …
+- …: der Tooltip nennt den Dienst nicht: …
+- der Hinweis steht wieder als eigene Zeile ueber dem Sendeknopf
 
 ### T-OBERFLAECHE-51: Die Hoehe misst, was auf dem Handy wirklich da ist
 
@@ -3484,7 +3408,7 @@ Die Oberflaechenlogik gegen eine strenge DOM-Attrappe.
 - seiteZeigen() fehlt
 - Kopfstueck oder Zeichner stehen nicht mehr unter der Wache
 - der Einseiter wird ueber innerHTML gebaut
-- die Hilfe hat ihre Karten, den Merkkasten oder das Inhaltsverzeichnis verloren
+- die Hilfe hat Karten, Merkkasten, Inhaltsverzeichnis oder Skizze verloren
 - die Hilfe geht nicht auf
 - die Hilfe hat keinen Titel
 - die Hilfe ist leer
@@ -3800,7 +3724,8 @@ Die Oberflaechenlogik gegen eine strenge DOM-Attrappe.
 - die grosse Ablage geht beim Ziehen nicht auf oder nicht zu
 - die grosse Ablage nimmt keine Datei an
 - Willkommen nicht in vier Sprachen
-- statt 7 Seiten
+- statt 8 Seiten
+- : Vergleich weicht von maschera.ch ab
 - : Seite 2 nennt nicht alle Dateiformate
 - traegt einen Gedankenstrich
 - ist der deutsche Text
@@ -3809,7 +3734,7 @@ Die Oberflaechenlogik gegen eine strenge DOM-Attrappe.
 - der Start zeigt den Willkommensschirm nicht ohne Marke
 - die Bildflaeche ist nicht mehr voll breit
 - die Bilder des Willkommensschirms werden wieder zugeschnitten
-- hell und dunkel der Willkommensbilder wechseln nicht mehr
+- hell und dunkel der Willkommensbilder oder der Skizze wechseln nicht mehr
 - der Willkommensschirm geht nicht auf
 - Weiter blaettert nicht
 - Blaettern laeuft ueber den Anfang hinaus
@@ -3934,7 +3859,7 @@ Die Oberflaechenlogik gegen eine strenge DOM-Attrappe.
 - die Einstellungen zeigen eine kaputte einstellungen.json nicht an
 - die Kachelhoehe ist nicht auf 3 zu 5 begrenzt
 
-### T-OBERFLAECHE-100: Umbau Schritt 4: die Oberflaeche in Teilen, eine Reihenfolge
+### T-OBERFLAECHE-100: Umbau Schritt 4: die Oberflaeche in Teilen, ein Einstieg
 
 - index.html laedt …, unter js/ liegen …
 - maschera.js liegt wieder da: zwei Quellen fuer dieselbe Oberflaeche
@@ -3943,6 +3868,8 @@ Die Oberflaechenlogik gegen eine strenge DOM-Attrappe.
 - ausliefern.fish: Muster ui_neu nicht gefunden
 - ausliefern.fish zaehlt … nicht als Oberflaeche
 - start() steht nicht am Ende des letzten Teils
+- … wird importiert
+- start() wird nicht genau einmal gerufen
 
 ### T-OBERFLAECHE-101: Seit 2.9.0: Vorgaben der IT sperren und zeigen
 
@@ -4262,8 +4189,32 @@ Die Oberflaechenlogik gegen eine strenge DOM-Attrappe.
 
 - die Hilfe beschreibt noch die orange gestrichelte Zone
 - die Hilfe verweist auf einen nummerierten Schritt
+- die Hilfe beschreibt einen Hinweis, den es am Knopf nicht mehr gibt
 - [^
 - die Reiter der Bedienung sind keine Laschen wie in der App
+
+### T-OBERFLAECHE-142: Seit 3.1.0: was lesbar hinausgeht, steht ueber dem Sendeknopf
+
+- auf dem Handy fehlt «Verlaesst Ihr Geraet»
+- die Zeile steht da, obwohl alles maskiert wird
+- mit der Maus steht der Satz doppelt (Tooltip und Zeile)
+
+### T-OBERFLAECHE-143: Seit 3.1.0: Einstellungen gelten nach dem Neuladen, jeder Lauf hat seine Kennung, ein Schritt zurueck
+
+- der Hinweis folgt der Einstellung statt dem letzten Lauf
+- der Hinweis nennt, was der Lauf maskiert hat
+- kein «Rückgängig» nach dem Entfernen
+- «Rückgängig» stellt nicht alles her
+- kein «Rückgängig» im Vokabular
+- «Rückgängig» verwirft eine Aenderung im Vokabular
+- «Rückgängig» wuerde eine neuere Aenderung verwerfen
+- eine Kennung ausserhalb eines Laufs
+- der Lauf traegt keine Kennung
+- Abbrechen beendet die Arbeit auf dem Server nicht
+- die Kennung bleibt nach dem Lauf stehen
+- erster Start: nicht vier Seiten
+- kein Weg zu allen Seiten
+- im Menue nicht alle Seiten
 
 ## `tests/test_pack.py`
 
@@ -4288,10 +4239,15 @@ Der Pack ist ein Parameter, kein fester Name (seit 2.8.0, Gemini Ge4, Opus G2).
 
 - serve.py mit MASCHERA_PACK=xx lief an: …
 
-### T-PACK-4: Die Wortlisten der Nachbearbeitung kommen aus dem Pack
+### T-PACK-4: Die Wortlisten der Nachbearbeitung kommen aus dem Pack, auch aus einem zweiten
 
-- core.inference.… ist nicht die Liste des Packs (…)
-- core/inference.py traegt wieder eine Wortliste (Zeile …)
+- core.woerter.… ist nicht die Liste des Packs
+- der erste Pack verwirft «Zorp»
+- der zweite Pack bekommt die Leerwoerter des ersten
+- die Webendungen kommen nicht aus dem Pack
+- ein Tippfehler im Namen einer Liste faellt nicht auf
+- core/….py laedt den Pack beim Import
+- core/….py traegt wieder eine Wortliste (Zeile …)
 
 ## `tests/test_patterns.py`
 
@@ -4423,6 +4379,71 @@ Regressionen: bekannte Fehlerklassen von PII-Erkennern.
 - … Platzhalter kleben an einem Wortzeichen: …
 - amount-Decoys nicht einheitlich: …
 
+## `tests/test_release.py`
+
+Der Weg vom Commit zum Release: Pruefungen, Signatur, Uebergabe der Bauten.
+
+### T-RELEASE-37: Gesamtanalyse 1.12.2026 (G5): ruff mit festen Regeln und festem Job
+
+- pyproject.toml: ruff prueft nicht alle vereinbarten Klassen: …
+- pyproject.toml: unbegruendete Ausnahmen in ruff: …
+- tests.yml: kein Job ruff mit fester Fassung aus sperre/werkzeuge.txt
+- ausliefern.fish liest die ruff-Fassung nicht aus sperre/werkzeuge.txt
+
+### T-RELEASE-40: Testlaeufer: --nur waehlt aus, --streng macht Uebersprungenes zum Fehler
+
+- ohne --streng: rc=…, …
+- mit --streng: rc=… statt 1
+- --nur waehlte nicht genau eine Pruefung
+
+### T-RELEASE-45: Die Pruefungen laufen auf den Fassungen, die ausgeliefert werden
+
+- tests.yml: Jobs … statt tests, ruff, neueste
+- tests.yml, Job tests: sperre/….txt nicht mit --require-hashes
+- tests.yml, Job tests: torch nicht ohne Index aus dem geprueften Download
+- tests.yml, Job tests: installiert noch aus einer offenen Liste
+- tests.yml, Job tests: Fassungsabgleich nicht direkt vor den Pruefungen (…)
+- tests.yml: der Fassungsabgleich liest nicht alle drei Sperrlisten oder haelt nicht an
+- tests.yml, Job neueste: haelt den Lauf an (continue-on-error fehlt)
+- tests.yml, Job neueste: laeuft auch im Release
+- tests.yml, Job neueste: installiert nicht die neuesten Fassungen
+- …: pip install ohne Pruefsumme: …
+
+### T-RELEASE-48: Windows wird im Release mit Certum signiert, das Geheimnis nur im Signier-Job
+
+- pakete.yml: kein Job windows-signieren in der Umgebung signatur nach dem Bau
+- pakete.yml: ein CERTUM-Geheimnis ausserhalb von windows-signieren
+- pakete.yml: windows-signieren meldet nicht an oder signiert nicht
+- release.yml signieren: …, Kapitel 12 sagt …
+- certum_anmelden.ps1: Installer ohne Pruefsumme oder Signaturpruefung
+- certum_anmelden.ps1: Geheimnis oder Code in der Ausgabe
+- Workflow: Inno Setup ohne feste Fassung
+- pakete.yml: ein Windows-Job holt Inno Setup nicht ueber inno_setup.ps1
+- inno_setup.ps1: ohne feste Fassung, Fassungspruefung oder Signaturpruefung
+- inno_setup.ps1: Aussteller von ISCC.exe nicht geprueft
+- windows_bauen.py: Signatur ohne Zeitstempel oder ohne Nachpruefung
+- maschera.iss: Installer oder Deinstallierer unsigniert
+
+### T-RELEASE-50: Was release.yml nach dem Bau liest, raeumt der Bau nicht weg
+
+- release.yml liest dist/AppDir, baut aber ohne MASCHERA_APPDIR_BEHALTEN
+- appimage_bauen.fish raeumt AppDir auch mit MASCHERA_APPDIR_BEHALTEN weg
+- inno_setup.ps1: Fassung nur aus ProductVersion oder nur am Anfang verglichen
+- maschera.iss sucht das Modell unter …, windows_bauen.py legt es unter … ab
+- release.yml ruft pakete.yml mit signieren, aber ohne secrets: inherit
+- Signier-Job bekommt nicht alles, was maschera.iss liest: … gegen …
+- Signier-Job laedt den Ordner nicht nach dist/windows-bau
+- certum_anmelden.ps1: TOTP nicht aus totp.ps1 oder ohne Selbsttest vor dem ersten Code
+- TOTP-Rechnung doppelt oder wieder mit -shl (Typregeln von PowerShell)
+- totp.ps1: Normwerte … stimmen nicht
+- totp.ps1: nicht drei Verfahren im Selbsttest
+- certum_anmelden.ps1: Zertifikat ohne @(...) zugewiesen, .Count scheitert unter StrictMode
+
+### T-RELEASE-51: Windows: ohne Zutun ohne Administratorrechte, fuer den ganzen Rechner nur per Befehl
+
+- Rechte des Installers: …
+- WINDOWS.md nennt den Befehl fuer Organisationen nicht
+
 ## `tests/test_scan_pdf.py`
 
 Ein gescanntes PDF ohne Textebene, der stille Nullbefund.
@@ -4510,7 +4531,10 @@ Ein gescanntes PDF ohne Textebene, der stille Nullbefund.
 - nach dem Lauf meldet noch jemand
 - /api/lesen meldet die Seiten nicht: … …
 - nach /api/lesen steht die Anzeige noch auf «laeuft»
-- /api/dokument meldet nicht drei Durchgaenge Seite um Seite: … …
+- /api/dokument meldet nicht steigend bis zum Schluss: … …
+- /api/dokument nennt die Schritte nicht: …
+- die Seiten fehlen in der Meldung
+- Stand: …
 - nach /api/dokument steht die Anzeige noch auf «laeuft»
 
 ### T-SCAN-PDF-13: Nach dem Schwaerzen bleibt der Rest der Zeile stehen (seit 3.0.0-test.48)
@@ -4526,6 +4550,68 @@ Ein gescanntes PDF ohne Textebene, der stille Nullbefund.
 
 - Leserbefehl nimmt … …
 - stdin-Lauf geht nicht mehr
+
+### T-SCAN-PDF-15: Schief, quer, auf dem Kopf, im Schatten, blass (seit 3.1.0)
+
+- Texterkennung fehlt, Punkt 15 nicht pruefbar
+- …: nicht gelesen …
+- …: Drehvermerk der Seite geaendert
+- …: Wert blieb lesbar
+- …: neben den Balken verschwand …
+
+### T-SCAN-PDF-16: Scan und Bild in einem Zug, Seiten zugleich gelesen, gleiches Ergebnis (seit 3.1.0)
+
+- zugleich gelesen steht ein anderer Text da
+- der Prueftext enthaelt die Werte nicht
+- PDF: in einem Zug entsteht etwas anderes als in zwei Schritten
+- Bild: in einem Zug entsteht etwas anderes als in zwei Schritten
+- ein gescheiterter Teilprozess laesst Seiten aus
+- Fortschritt zaehlt … statt 5 Seiten
+- verteilt wurden die Seiten …
+
+### T-SCAN-PDF-17: Quer eingefuegte Bilder in einer Textseite, auch mit Drehvermerk (seit 3.1.0)
+
+- Bild …, Vermerk …: nicht gelesen
+- Drehvermerk geaendert
+- Bild …, Vermerk …: Balken im Text falsch
+- Bild …, Vermerk …: … der Seite geaendert
+- eine der zwei Stellen fehlt
+
+### T-SCAN-PDF-18: Die Gliederung fuer Vorleseprogramme bleibt, ihre Texte nicht (seit 3.1.0)
+
+- Gliederung falsch: …
+- ein Name steht noch im Strukturbaum
+- Texte stehen noch im Strukturbaum
+- Lage oder Sprache fehlen
+- Verbindung zur Seite fehlt: …
+
+### T-SCAN-PDF-19: Ein einzelner Name im Bild, in jeder Lage (seit 3.1.0)
+
+- …, … Grad: nicht gelesen
+- eine Buchstabenfolge auf dem Kopf gilt als Name
+
+### T-SCAN-PDF-20: Kein Name in versteckten Angaben eines PDF (seit 3.1.0)
+
+- …: Name noch in der Datei
+- eine erlaubte Einstellung ging verloren
+- …: Verweis verloren
+- die Ebene ist nicht mehr umschaltbar
+- die Nachlese uebersieht einen PDF-Namen
+- ein Schriftname gilt als Rest
+- ein Name der Norm gilt als Rest
+- die Nachlese uebersieht einen kurzen PDF-Namen
+
+### T-SCAN-PDF-21: Ein Brotli-Name zufaellig in Bilddaten haelt nichts auf, als Filter schon (seit 3.1.0)
+
+- …: die Bilddaten wurden veraendert
+- …: die Bytes fuer weitere Leser weichen ab
+- …: nicht geschwaerzt
+- …: das Original erreicht MuPDF
+- …: gilt als unveraendert
+- …: …
+- …: geschwaerzt statt abgewiesen
+- der Koeder: Seite nicht gelesen
+- der Koeder bringt einen Brotli-Filter zu MuPDF
 
 ## `tests/test_schnittstelle.py`
 
@@ -4590,6 +4676,12 @@ Die Schnittstelle fuer andere Programme: `/v1` und die MCP-Bruecke (seit 2.10.0,
 - unbekannte mask_id schrieb eine Datei
 - unmask_to_file schrieb …
 - eine .md wurde abgewiesen
+- mask_file las … aus einem versteckten Ordner
+- MASCHERA_MCP_ORDNER: … … …
+- MASCHERA_MCP_ORDNER=… gibt jeden Ordner frei
+- die Bruecke kennt eine andere Uploadgrenze
+- eine zu grosse Datei wird gelesen
+- zu grosse Datei: …
 - unbekannte Methode
 - ein Wert ging an das Modell: ……
 - Woerterbuch oder Original in einer Ausgabe der Bruecke
@@ -4740,6 +4832,9 @@ Der Anforderungskatalog in `specs/` bleibt wahr.
 - Kapitel 12 uneinig: …
 - …: … … statt … wie in Kapitel 12
 - Kapitel 12 ohne Groesse: …
+- README.de.md nennt keine Leckrate mehr
+- docs/….md: Leckrate … statt … wie im README
+- …: andere PyMuPDF als in der Sperrliste (…)
 - release-unten.md: … … statt …
 - …: … … statt …
 - …: Windows-Installer noch als unsigniert beschrieben
@@ -4894,6 +4989,13 @@ Variantengeneratoren: alle Kombinationen statt einzelner Faelle.
 - Generator: … ohne gueltige Pruefziffer
 - Nummer … (Gruppen …, Vorsatz …) mit Trenner …: … Ziffern im Klartext
 
+### T-VARIANTEN-1B: Unsichtbare Zeichen in Nummern, an jeder Stelle
+
+- U+… bleibt im Text (…, Stelle …)
+- U+…: die Karte zeigt auf andere Zeichen
+- U+…: Wert in der Datei nicht gefunden (…)
+- ein Verbinder mit Bedeutung wurde entfernt
+
 ### T-VARIANTEN-2: Mails: Verschachtelung, Kodierung, Zeichensatz, Textart
 
 - Mail … … … …: …
@@ -4929,6 +5031,249 @@ Variantengeneratoren: alle Kombinationen statt einzelner Faelle.
 - kaputter Content-Type (…): keine Absage mail_kaputt
 - ZIP mit ungueltigem Eintragsnamen: keine Absage docx_kaputt
 - kaputte .msg: keine Absage msg_unlesbar
+
+## `tests/test_verpackung.py`
+
+Die Pakete: was hineinkommt, was draussen bleibt, welche Fassungen.
+
+### T-VERPACKUNG-6: Der Vorgabeport hat GENAU EINEN Verwalter
+
+- in tools/paket/ wurde KEINE Portangabe gefunden, die Muster greifen nicht mehr, und dann prueft dieser Punkt nichts
+
+### T-VERPACKUNG-7: Die Fassungsnummer hat GENAU EINEN Verwalter
+
+- keine VERSION in app/serve.py
+
+### T-VERPACKUNG-8: Beide Bauwege sehen nach, dass torch die CPU-Fassung ist
+
+- appimage_bauen.fish exportiert nicht ueber onnx_bauen.fish oder sieht nicht nach, dass torch und transformers fehlen
+- Dockerfile sieht nicht nach, dass torch und transformers im Abbild fehlen
+- … sieht nicht nach, ob torch die CPU-Fassung ist, ein Fehlgriff waere unsichtbar, weil CUDA-torch laeuft und nur 2 GB schwerer ist
+- … liest `torch.__version__` nicht, dann prueft es etwas anderes als die eingebaute Fassung
+
+### T-VERPACKUNG-9: Qt wird ueber `qtpy` geholt, nie direkt
+
+- Qt wird direkt geholt statt ueber `qtpy`: …, damit haengt die Bindung an dieser Zeile und nicht an QT_API, und die Anwendung laeuft teils auf der einen, teils auf der anderen
+
+### T-VERPACKUNG-10: Kein Name wird vor seinem Import im selben Rumpf benutzt
+
+- hier wird ein Name vor seinem Import im selben Rumpf benutzt, das ist ein UnboundLocalError, und zwar erst zur Laufzeit und nur in dem Zweig, der ihn erreicht: …
+
+### T-VERPACKUNG-12: Der Dienst importiert nichts aus tools/, keine Verpackung nimmt etwas daraus mit
+
+- app/ importiert aus tools/: …
+- … legt tools/ noch auf den Suchpfad
+- … nimmt noch … aus tools/ mit
+- draussen.txt fuehrt nur … Eintraege, geleert?
+- draussen.txt laesst die Generatoren samt injector.py nicht draussen
+- der Windows-Zwischenstand enthaelt …
+- Windows nimmt tools/ noch mit
+- Windows nimmt den Dokumentleser oder den Mitschreiber nicht mit
+- Bytecode im Windows-Zwischenstand: …
+- … laesst … nicht weg, Werkstattdateien fahren zum Anwender (siehe draussen.txt)
+- … liefert … nicht mit
+- … liefert die Lizenzen der Bibliotheken nicht mit
+- … nennt sich in der ERSTEN Fassungsangabe …, app/serve.py sagt …, zwei Fassungen fuer ein Paket
+- keine Fassungsangabe in tools/paket/ gefunden, metainfo.xml traegt eine, die Suche greift nicht mehr
+- SECURITY.md nennt …, VERSION … gehoert zu …
+
+### T-VERPACKUNG-13: Wer aus der Maske ein Symbol macht, legt sie aufs Quadrat
+
+- … macht aus maske.svg ein Symbol, legt sie aber nicht aufs Quadrat, es wird in der Leiste verzogen, und das meldet niemand als Fehler
+- nur … Stelle(n) gefunden, die aus der Maske ein Symbol machen, erwartet sind mindestens fuenf; die Suche greift nicht mehr
+
+### T-VERPACKUNG-14: Kein Bauskript ueberschreibt die Einstellungen des Anwenders
+
+
+### T-VERPACKUNG-22: Flatpak und Abbild fuehren dieselben Pakete
+
+- torch oder transformers wieder in requirements-flatpak.txt
+- andere Pakete: nur im Abbild …, nur im Flatpak …
+- …: Abbild …, Flatpak …
+- PyQt steht in requirements-flatpak.txt, es kommt aus dem BaseApp, ein zweites waeren 525 MB doppelt
+- pywebview[qt] im Flatpak zieht PyQt6 nach
+- die Index-Zeilen (CPU-torch) unterscheiden sich
+
+### T-VERPACKUNG-25: Kein Paket nimmt Pickle-Dateien aus dem Modellordner mit
+
+- windows_bauen.MODELL_DRAUSSEN fuehrt nicht alle Endungen: …
+- Dockerfile setzt MASCHERA_ONNX nicht
+- Dockerfile exportiert nicht runs/… oder nimmt onnx/… nicht ins Abbild
+- .dockerignore laesst runs/…/ nicht in den Bau-Kontext
+- .dockerignore laesst … im Modellordner nicht weg
+- appimage_bauen.fish loescht … im Modellordner nicht
+- onnx_zusammenstellen bricht bei einem sauberen Export ab: …
+- der ONNX-Ordner im Paket enthaelt …
+- onnx_zusammenstellen baut weiter, obwohl eine Datei von pruefsummen.json abweicht
+
+### T-VERPACKUNG-26: Der macOS-Bau teilt die Listen mit Windows, die Workflows sind zahm
+
+- macos_bauen.py benutzt … nicht, dann laufen die Listen von Windows und macOS auseinander
+- tools/paket/macos-symbol-1024.png fehlt
+- das macOS-Symbol misst …x…
+- macos_bauen.py gibt PyInstaller kein Symbol mit (--icon, iconutil)
+- unerwartete Workflows: …
+- …: ein Job laeuft auf einem *-latest-Laeufer
+- … darf mehr als lesen: …
+- … nutzt pull_request_target, das liehe Beitraegen von aussen Geheimnisse und Schreibrechte
+- …: nur … Actions gefunden, die Wache sucht an der falschen Stelle
+- …: Action nicht auf einen Commit festgenagelt: …
+- scorecard.yml: Jobs oder Rechte anders: …
+- scorecard.yml: andere Ausloeser: …
+- scorecard.yml greift auf Geheimnisse zu
+- publiccode.yml laeuft nicht nur bei Aenderung der Datei: …
+- publiccode.yml: Pruefer fehlt oder kommentiert Pull Requests
+- publiccode.yml: checkout behaelt die Anmeldung
+- publiccode.yml: maintenance.contacts fehlt
+- publiccode.yml: intendedAudience.countries ohne CH
+- publiccode.yml: description.….genericName (veraltet)
+- publiccode.yml: description.….shortDescription ueber 150
+- publiccode.yml: description.….features ueber 100
+- der Paket-Workflow startet nicht nur von Hand: …
+- release.yml startet nicht nur bei einem Tag: …
+- release.yml legt auch im Probelauf ein Release an
+- release.yml pusht das Abbild auch im Probelauf
+- release.yml setzt im Job docker schon Namen auf das Abbild
+- release.yml benennt das Abbild nicht erst nach dem Release
+- release.yml: Job abbild setzt :latest nicht oder signiert nicht
+- release.yml: Job abbild haengt keine geprüfte Herkunftsangabe an
+- release.yml: Job docker hat noch das Recht zum Signieren
+- release.yml: SHA256SUMS wird nicht signiert
+- release.yml: keine geprueften Herkunftsnachweise fuer alle Dateien
+- release.yml: keine SBOM fuer …
+- Flatpak: Ballast nicht entfernt
+- Flatpak-SBOM ohne onnxruntime oder pymupdf: …
+- release.yml: keine Liste fuer die Flatpak-SBOM
+- release.yml: kein Job tests aus tests.yml
+- release.yml: Job … baut ohne gruene Pruefungen
+- Dockerfile: Grundabbild nicht auf einen Digest festgelegt: …
+- release.yml: Container-Abbild nicht auf einen Digest festgelegt: …
+- release.yml: trivy fehlt, ohne feste Fassung, Pruefsumme oder Abbruch
+- release.yml baut das Abbild ohne `pull: true`
+- der Testlauf startet bei etwas anderem als Push, Pull Request und dem Release: …
+- tests.yml: Job tests oder ruff fehlt
+- dependabot.yml hat keinen pip-Eintrag mehr
+- dependabot.yml: pip … hebt die Untergrenze auf die neueste Fassung an
+
+### T-VERPACKUNG-29: Die Bauten holen das neueste Python, nicht das, was gerade daliegt
+
+- bauen.fish: `docker build` ohne `--pull`
+- appimage_bauen.fish: kein `uv python upgrade`
+
+### T-VERPACKUNG-32: Kein Zusatzindex: torch einzeln vom CPU-Index, alles andere von PyPI
+
+- zu wenige Paketlisten gefunden: …
+- …: «…» setzt eine weitere Paketquelle; sie gaelte fuer jedes Paket der Liste
+- …: --extra-index-url
+- …: torch vom CPU-Index MIT Abhaengigkeiten: …
+- …: holt das torch-Rad nicht einzeln vom CPU-Index
+
+### T-VERPACKUNG-33: Mac-Pakete: Minimum je Architektur, Intel ohne torch
+
+- macos_bauen.py: MINIMUM nicht gefunden
+- pakete.yml: Job … fehlt
+- pakete.yml …: MACOSX_DEPLOYMENT_TARGET nicht …
+- pakete.yml …: keine Pruefung der Programmdateien fuer …
+- pakete.yml …: kein Vergleich mit der Referenz
+- pakete.yml …: Rauchtest bricht den Lauf nicht ab
+- requirements-macos-intel.txt traegt …
+- requirements-macos-intel.txt: onnxruntime nicht fest auf 1.23.2
+- pakete.yml: ONNX-Export ohne strengen Vergleich mit torch
+- pakete.yml: Export prueft nicht mit derselben onnxruntime wie das Paket
+- pakete.yml: Intel-Modell nicht als unbeschnittenes FP32 exportiert
+- release.yml: das Intel-DMG kommt nicht ins Release
+- fenster.py: suche_onnx steht nicht vor der Suche nach runs/
+- macho_pruefen weist ein passendes Buendel zurueck: …
+- macho_pruefen uebersieht ein zu hohes Minimum
+- macho_pruefen uebersieht die falsche Architektur
+- macho_pruefen uebersieht die Info.plist
+- macho_pruefen liest fette Dateien oder Java-Klassen falsch: …
+
+### T-VERPACKUNG-34: Windows-Rauchtest haelt das Release an; Windows und Mac bauen ohne torch
+
+- pakete.yml: Windows-Rauchtest haelt das Release nicht an (…)
+- pakete.yml: der Windows-Rauchtest vergleicht nicht mit der Referenz
+- release.yml ruft pakete.yml nicht auf
+- windows_bauen.onnx_quelle bricht bei torch oder transformers nicht ab
+- windows_bauen.py oder macos_bauen.py ruft onnx_quelle nicht auf
+- …: baut weiter ohne onnxruntime in der Importliste
+- …: nennt torch noch ausserhalb der Abbruchpruefung
+- pakete.yml …: baut nicht aus dem ONNX-Export
+- pakete.yml …: installiert noch torch
+- pakete.yml …: Rauchtest prueft nicht, dass mit ONNX gerechnet wird
+- pakete.yml …: MCP wird nicht gemessen
+
+### T-VERPACKUNG-35: Gegenpruefung 28.11.2026 (gering): kein Zugriffsprotokoll, vier Schalter, pip weg
+
+- das Abbild schreibt ein Zugriffsprotokoll (NFA-031)
+- … setzt … nicht
+- die AppImage behaelt pip
+- das Flatpak bringt gunicorn mit, startet aber nie den Dienst
+- windows_bauen.importe liest die Werkstattdateien aus draussen.txt mit
+
+### T-VERPACKUNG-38: AppImage: Update-Angabe im GitHub-Format, damit Paketmanager die Quelle kennen
+
+- appimage_bauen.fish setzt keine gh-releases-zsync-Angabe
+- release.yml baut die AppImage nicht mit der GitHub-Adresse
+
+### T-VERPACKUNG-41: Ballast der Python-Umgebung: eine Liste, beide Bauwege lesen sie
+
+- ballast.txt ist leer
+- das Dockerfile liest ballast.txt nicht
+- appimage_bauen.fish liest ballast.txt nicht
+- … importiert …, das ballast.txt aus dem Paket nimmt
+
+### T-VERPACKUNG-42: Eingefrorene Pakete lassen `kernels` draussen
+
+- AUSSCHLIESSEN nennt kernels nicht
+- windows_bauen.py gibt AUSSCHLIESSEN und ballast.txt nicht an PyInstaller
+- macos_bauen.py gibt AUSSCHLIESSEN und ballast.txt nicht an PyInstaller
+- ballast_module liest ballast.txt falsch: …
+- das Dockerfile laesst kernels drin
+- appimage_bauen.fish laesst kernels drin
+- das Flatpak bringt kernels mit
+
+### T-VERPACKUNG-43: Der Container ist gehaertet, in beiden Compose-Dateien
+
+- …: nicht schreibgeschuetzt
+- …: /tmp ohne noexec,nosuid,nodev
+- …: ohne no-new-privileges
+- …: Faehigkeiten nicht abgelegt
+
+### T-VERPACKUNG-44: Docker und AppImage installieren nur aus Sperrlisten mit Pruefsummen
+
+- sperre/…: nicht von sperren.fish erzeugt
+- sperre/…: Zeile ohne feste Fassung: …
+- sperre/…: … Paket(e) ohne Pruefsumme
+- sperre/: unerwartete oder fehlende Listen: …
+- sperre/… traegt nicht genau torch in der CPU-Fassung: …
+- sperre/macos-intel-numpy.txt traegt nicht das numpy der Intel-Liste (… Eintraege)
+- sperre/… traegt mehr als PyMuPDF
+- sperre/…: … gehoert nicht hinein
+- sperre/…: … aus … fehlt
+- sperre/…: …==… verletzt «…» aus …
+- …: liest sperre/… nicht
+- …: installiert noch aus einer offenen Liste
+- …: zu wenige pip-Aufrufe gefunden (…)
+- …: pip ohne Pruefsummen: …
+
+### T-VERPACKUNG-46: Das Flatpak traegt dieselben Fassungen wie die Sperrlisten
+
+- flatpak-python-deps.json: nur … Raeder
+- Flatpak: Rad ohne lesbare Fassung: …
+- Flatpak: … steht in keiner Sperrliste
+- Flatpak: … … statt … wie in den Sperrlisten
+- flatpak_deps.py: ohne Vorgabe aus den Sperrlisten oder ohne WEGLASSEN
+
+### T-VERPACKUNG-47: Das AUR-Paket bekommt Fassung und Pruefsumme, nie SKIP
+
+- aur_vorbereiten: Fassung, pkgrel oder Pruefsumme nicht ersetzt
+- aur_vorbereiten: PKGBUILD ohne sha256sums ging still durch
+
+### T-VERPACKUNG-49: Ausgeliefert wird, was geprueft ist: gemeinsame Pakete mit gleicher Fassung
+
+- sperre/…: anders als geprueft (Paket, Fassung, geprueft): …
+- sperren.fish: die ausgelieferten Listen sind nicht gegen die gepruefte gesperrt
 
 ## `tests/test_vertrauen.py`
 

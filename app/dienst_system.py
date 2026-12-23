@@ -46,7 +46,7 @@ def registriere(app: Flask, z: Zustand, VERSION: str) -> None:
             # Kommt der Browser ueber einen lokalen Namen? Dann laeuft die
             # Erkennung auf seinem Geraet, und die Oberflaeche sagt «100%
             # lokal». Unter jedem anderen Namen steht ein Server dazwischen,
-            # dann sagt sie «Speichert nichts» (Feedback 25.10.2026).
+            # dann sagt sie «Speichert nichts».
             "lokal": wirt_von(request.host) in WIRTE_LOKAL,
             # Fuer «Systeminfo» im Menue (seit 2.6.0, Gesamtanalyse G23):
             # grob genug, dass es nichts ueber den Rechner verraet ausser dem,
@@ -66,7 +66,7 @@ def registriere(app: Flask, z: Zustand, VERSION: str) -> None:
             # Anmelde-Proxy den Zugang zu `/v1/`.
             "schnittstelle_schalter": bool(app.config.get("SITZUNG")),
             # «Fehler melden» im Menue: nur auf der Teststufe mit Meldefach
-            # (seit 3.0.0-test.24, `app/dienst_meldung.py`).
+            # (seit 3.0.0, `app/dienst_meldung.py`).
             "meldungen": dienst_meldung.fach(VERSION) is not None,
         }
         return jsonify(antwort)

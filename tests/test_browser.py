@@ -32,7 +32,7 @@ except ImportError:
     print("UEBERSPRUNGEN: Playwright nicht installiert (requirements-dev.txt).")
     raise SystemExit(0)
 
-from browser_dienst import dienst_starten
+from browser_dienst import dienst_starten, mit_namen
 
 failures: list[str] = []
 
@@ -51,6 +51,21 @@ def bereit(seite) -> None:
     # wer vorher schliesst, wird von ihm wieder ueberdeckt. Der Ordner ist
     # leer, also erscheint er sicher.
     seite.wait_for_selector("#willkommen:not([hidden])", timeout=30000)
+
+
+def scan(seiten: int) -> bytes:
+    """Ein erfundenes PDF aus lauter Bildern, jedes anders."""
+    import pymupdf
+    with pymupdf.open() as aus:
+        for n in range(seiten):
+            with pymupdf.open() as text:
+                s = text.new_page()
+                for z in range(40):
+                    s.insert_text((60, 60 + z * 18), f"Seite {n} Zeile {z}: der Termin steht fest, {n * z}", fontsize=11)
+                bild = s.get_pixmap(dpi=200).tobytes("jpeg")
+            aus.new_page().insert_image(pymupdf.paper_rect("a4"), stream=bild)
+        roh: bytes = aus.tobytes()
+    return roh
 
 
 def willkommen_zu(seite) -> None:
@@ -95,7 +110,7 @@ with tempfile.TemporaryDirectory() as konf:
                 print(f"UEBERSPRUNGEN: Chromium fehlt ({str(e).splitlines()[0]}); "
                       "einmal: python3 -m playwright install chromium")
                 raise SystemExit(0) from None
-            seite = browser.new_page(viewport={"width": 1400, "height": 900})
+            seite = mit_namen(browser.new_page(viewport={"width": 1400, "height": 900}))
             konsole: list[str] = []
             seite.on("console", lambda m: konsole.append(m.text)
                      if m.type in ("error", "warning") else None)
@@ -176,8 +191,8 @@ with tempfile.TemporaryDirectory() as konf:
 
             print("\n6. Auf dem Handy rollt nichts seitwaerts")
             vor = len(failures)
-            handy = browser.new_page(viewport={"width": 375, "height": 812},
-                                     is_mobile=True, has_touch=True)
+            handy = mit_namen(browser.new_page(viewport={"width": 375, "height": 812},
+                                     is_mobile=True, has_touch=True))
             handy.goto(adresse)
             bereit(handy)
             for zustand in ("Willkommen", "Arbeitsfläche"):
@@ -195,9 +210,9 @@ with tempfile.TemporaryDirectory() as konf:
             # Franzoesisch und Italienisch sind oft laenger als Deutsch; eine
             # Beschriftung, die nur deutsch passt, schiebt die Seite breit.
             vor = len(failures)
-            dunkel = browser.new_page(viewport={"width": 375, "height": 812},
+            dunkel = mit_namen(browser.new_page(viewport={"width": 375, "height": 812},
                                       is_mobile=True, has_touch=True,
-                                      color_scheme="dark")
+                                      color_scheme="dark"))
             dunkel.goto(adresse)
             bereit(dunkel)
             willkommen_zu(dunkel)
@@ -270,23 +285,172 @@ with tempfile.TemporaryDirectory() as konf:
                 }""")
                 check(not weit, f"Zeichen und Wort nicht 8 px auseinander: {weit}")
             hinweis = """() => {
-                const t = document.getElementById('onlinewarnung-text');
-                const r = t.getBoundingClientRect();
-                return {text: t.textContent.trim(), breite: r.width,
-                        sichtbar: getComputedStyle(t).display !== 'none'
-                                  && getComputedStyle(t).visibility !== 'hidden',
-                        abgeschnitten: t.scrollWidth > t.clientWidth + 1};
+                const k = document.getElementById('knopf-senden');
+                return k.title || k.getAttribute('data-titel') || '';
             }"""
             for name, s_ in (("breit", seite), ("Handy", handy)):
                 for sprache in ("de", "fr", "it", "en"):
                     s_.evaluate(f"() => spracheWaehlen('{sprache}')")
                     s_.wait_for_function(f"() => z.sprache === '{sprache}'")
                     h = s_.evaluate(hinweis)
-                    check(h["sichtbar"] and h["breite"] > 0 and h["text"]
-                          and not h["abgeschnitten"],
-                          f"{name}, {sprache}: Sendehinweis nicht ganz lesbar: {h}")
+                    wort = s_.evaluate("() => t().zoneHinaus")
+                    check(h.startswith(wort),
+                          f"{name}, {sprache}: Sendeknopf ohne Hinweis im Tooltip: {h}")
             if len(failures) == vor:
-                print("   OK   Einpflegen rechts, Sendehinweis in vier Sprachen ganz lesbar")
+                print("   OK   Einpflegen rechts, Sendehinweis in vier Sprachen im Tooltip")
+            print("\n9. Erster Start in der Sprache des Geraets, Kopf lesbar, Punkte gross genug (seit 3.1.0)")
+            vor = len(failures)
+            lum = """(e) => {
+                const k = document.createElement('canvas').getContext('2d');
+                const rgb = (c) => { k.fillStyle = c; k.fillRect(0, 0, 1, 1);
+                    return [...k.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+                const l = (c) => rgb(c).map((v) => v / 255).map((v) =>
+                    v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+                    .reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+                let g = e;
+                while (g.parentElement && getComputedStyle(g).backgroundColor === 'rgba(0, 0, 0, 0)')
+                    g = g.parentElement;
+                const a = l(getComputedStyle(e).color), b = l(getComputedStyle(g).backgroundColor);
+                return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+            }"""
+            for gebiet, soll in (("fr-CH", "fr"), ("it-CH", "it"), ("en-GB", "en"),
+                                 ("de-CH", "de"), ("pt-PT", "de")):
+                welt = mit_namen(browser.new_context(locale=gebiet, viewport={"width": 1400, "height": 900}))
+                s_ = welt.new_page()
+                s_.route("**/api/einstellungen", lambda r: r.fulfill(json={
+                    **r.fetch().json(), "eigene": False, "sprache": "de"}))
+                s_.goto(adresse)
+                bereit(s_)
+                ist = s_.evaluate("() => z.sprache")
+                check(ist == soll, f"{gebiet}: die Oberflaeche beginnt in «{ist}»")
+                if soll == "fr":
+                    for wahl in (".sprachgruppe button:not([aria-pressed=true])", ".vokabular-leer"):
+                        for e in s_.locator(wahl).all():
+                            if e.is_visible():
+                                k = e.evaluate(lum)
+                                check(k >= 4.5, f"{wahl}: Kontrast {k:.2f} unter 4.5")
+                    s_.evaluate("() => willkommenZeigen()")
+                    masse = s_.evaluate("""() => [...document.querySelectorAll('.willkommen-punkte .punkt')]
+                        .map((p) => { const r = p.getBoundingClientRect(),
+                            i = parseFloat(getComputedStyle(p, '::after').top) || 0;
+                            return r.width - 2 * i; })""")
+                    check(masse and min(masse) >= 24, f"Punkte im Willkommen zu klein: {masse}")
+                welt.close()
+            if len(failures) == vor:
+                print("   OK   vier Sprachen, Portugiesisch faellt auf Deutsch, Kontrast ab 4.5")
+            print("\n10. Nach dem Neuladen gilt, was gespeichert ist (seit 3.1.0)")
+            # Beide Fehler sah nur der ganze Weg: speichern, neu laden, ansehen.
+            vor = len(failures)
+            welt = mit_namen(browser.new_context(locale="fr-CH", viewport={"width": 1400, "height": 900}))
+            s_ = welt.new_page()
+            gemerkt: dict = {}
+
+            def einst(weg) -> None:
+                # Ein frischer Anwender: bis zum ersten Speichern `eigene: false`.
+                if weg.request.method == "PUT":
+                    gemerkt.update(weg.request.post_data_json, eigene=True)
+                    weg.fulfill(json=gemerkt)
+                    return
+                weg.fulfill(json=gemerkt or {**weg.fetch().json(), "eigene": False, "sprache": "de"})
+            s_.route("**/api/einstellungen", einst)
+            s_.goto(adresse)
+            bereit(s_)
+            check(s_.evaluate("() => z.sprache") == "fr", "der erste Start folgt nicht dem Geraet")
+            s_.locator("#willkommen-sprachen button", has_text="DE").click()
+            s_.wait_for_function("() => z.sprache === 'de'")
+            s_.wait_for_timeout(400)
+            s_.evaluate("""() => fetch('/api/vorlieben', {method: 'PUT',
+                headers: {'Content-Type': 'application/json'}, body: JSON.stringify({klartext: ['ORG']})})""")
+            s_.reload()
+            bereit(s_)
+            check(s_.evaluate("() => z.sprache") == "de", "die gewaehlte Sprache ist nach dem Neuladen weg")
+            # Vor dem ersten Lauf: danach sagt es der Server (`antwort.ohne`).
+            check("ORG" in s_.evaluate("() => z.klartext || []"),
+                  "die lesbaren Typen sind nach dem Neuladen nicht geladen")
+            willkommen_zu(s_)
+            s_.click("#knopf-beispiel")
+            # Ctrl+Enter im Textfeld maskiert.
+            s_.focus("#orig")
+            s_.keyboard.press("Control+Enter")
+            s_.wait_for_function("() => z.antwort && z.antwort.spans", timeout=60000)
+            s_.evaluate("() => { document.getElementById('knopf-uebernahme').click(); ansichtWaehlen('ki'); }")
+            check("ORG" in s_.inner_text("#senden-klartext"),
+                  "nach dem Neuladen fehlt, dass Firmen lesbar bleiben")
+            s_.evaluate("""() => fetch('/api/vorlieben', {method: 'PUT',
+                headers: {'Content-Type': 'application/json'}, body: JSON.stringify({klartext: []})})""")
+            welt.close()
+            if len(failures) == vor:
+                print("   OK   Sprache und lesbare Typen halten, Ctrl+Enter maskiert")
+
+            print("\n11. Zwei Anwender zugleich, einer bricht ab (seit 3.1.0)")
+            vor = len(failures)
+            a, b = (mit_namen(browser.new_page(viewport={"width": 1400, "height": 900})) for _ in range(2))
+            fragen: dict[str, set] = {"a": set(), "b": set()}
+            for name, s_ in (("a", a), ("b", b)):
+                s_.on("request", lambda q, n=name: fragen[n].add(q.url.split("lauf=")[-1])
+                      if "/api/fortschritt" in q.url else None)
+                s_.goto(adresse)
+                bereit(s_)
+                willkommen_zu(s_)
+            # Ein Scan mit vielen Seiten braucht Sekunden, der kurze Text nicht.
+            with tempfile.NamedTemporaryFile(suffix=".pdf") as datei:
+                datei.write(scan(12))
+                datei.flush()
+                a.set_input_files("#datei", datei.name)
+                a.wait_for_function("() => z.laeuft", timeout=10000)
+                b.click("#knopf-beispiel")
+                b.click("#knopf-maskieren")
+                b.wait_for_function("() => z.antwort && z.antwort.spans", timeout=60000)
+                kennung = a.evaluate("() => z.laufKennung")
+                stand = "(k) => fetch('/api/fortschritt?lauf=' + k).then((r) => r.json())"
+                for _ in range(100):        # der Leseprozess braucht einen Moment
+                    if a.evaluate(stand, kennung)["aktiv"]:
+                        break
+                    a.wait_for_timeout(100)
+                check(a.evaluate(stand, kennung)["aktiv"], "der Scan war schon fertig, die Probe misst nichts")
+                a.click("#knopf-warten-ab")
+                a.wait_for_function("() => !z.laeuft", timeout=5000)
+                for _ in range(30):
+                    if not a.evaluate(stand, kennung)["aktiv"]:
+                        break
+                    a.wait_for_timeout(100)
+                check(not a.evaluate(stand, kennung)["aktiv"], "der Server liest nach «Abbrechen» weiter")
+            check(fragen["a"] and not (fragen["a"] & fragen["b"]), f"gemeinsame Kennungen: {fragen}")
+            if len(failures) == vor:
+                print("   OK   getrennte Staende, der abgebrochene Lauf endet auf dem Server")
+
+            print("\n12. «Rückgängig» steht dort, wo entfernt wurde (seit 3.1.0)")
+            # Auf dem Handy und im grossen Vokabular verdeckte der Reiter die
+            # einzige Zeile (Gemini N7).
+            vor = len(failures)
+            for name, breite, oeffnen in (
+                    ("breit", 1400, None), ("gross", 1400, "#bvok .gross-knopf"), ("Handy", 390, "#reiter-vok")):
+                s_ = mit_namen(browser.new_page(viewport={"width": breite, "height": 844}))
+                s_.goto(adresse)
+                bereit(s_)
+                willkommen_zu(s_)
+                s_.evaluate("() => document.getElementById('knopf-beispiel').click()")
+                s_.evaluate("() => document.getElementById('knopf-maskieren').click()")
+                s_.wait_for_function("() => z.antwort && z.antwort.spans && !z.laeuft", timeout=60000)
+                if oeffnen:
+                    s_.click(oeffnen)
+                anzahl = s_.evaluate("() => Object.keys(z.antwort.woerterbuch).length")
+                s_.locator("#bvok .vok-weg").first.click()
+                s_.wait_for_function("() => z.entfernt", timeout=5000)
+                # Was obenauf liegt, nicht was `visible` heisst: im grossen
+                # Vokabular liegt Bereich 02 sichtbar darunter.
+                oben = s_.evaluate("""() => [...document.querySelectorAll('[id^=knopf-rueckgaengig]')]
+                    .filter((k) => { const r = k.getBoundingClientRect();
+                      return r.width && k.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); })
+                    .map((k) => k.id)""")
+                check(len(oben) == 1, f"{name}: erreichbar sind {oben}")
+                if oben:
+                    s_.click("#" + oben[0], timeout=3000)
+                    check(s_.evaluate("() => Object.keys(z.antwort.woerterbuch).length") == anzahl,
+                          f"{name}: der Eintrag kam nicht zurueck")
+                s_.close()
+            if len(failures) == vor:
+                print("   OK   breit, vergroessert und auf dem Handy genau ein Knopf, und er wirkt")
             browser.close()
     finally:
         dienst.send_signal(signal.SIGINT)

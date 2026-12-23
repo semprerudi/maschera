@@ -1,10 +1,19 @@
 /* MASCHERA, Oberflaeche: Das Burgermenue: Seiten, Fehler melden, Versionshinweise, Dienstmenue.
  *
- * Teil von `app/static/js/`; Reihenfolge und Begruendung in
- * `grund.js` und `index.html`.
+ * Teil von `app/static/js/`; Begruendung in
+ * `grund.js`.
  */
 
 "use strict";
+
+import "../seiten.js";
+import { I18N } from "./texte.js";
+import { $, el, fehlerText, maskeAdresse, serverFehler, t, vorgaben, z } from "./grund.js";
+import { MENUEBILDER, zeichenSinnbild } from "./sinnbilder.js";
+import { meldungMoeglich, testMeldungZeigen } from "./meldung.js";
+import { dialogVonOben, dienstAlphabetisch, sichereEinstellungen } from "./einstellungen.js";
+import { dokumentHerunter, zeichne } from "./ansicht.js";
+import { anleitungZeigen, tagsMerken, willkommenZeigen } from "./start.js";
 
 /* ========================================================================
  * Das Burgermenue
@@ -81,15 +90,7 @@ function ablagefachMoeglich() {
 
 /* Hilfe und Impressum stehen in `seiten.js`. Die Begruendung steht dort
  * im Kopf.
- *
- * Unter node gibt es kein `<script>` davor, also wird sie hier nachgeladen.
- * Im Browser ist sie da, und `require` gibt es nicht — die Abfrage deckt
- * beide Faelle ohne einen zweiten Ladeweg.
  */
-if (typeof globalThis.MASCHERA_SEITEN === "undefined"
-    && typeof require === "function") {
-  require("./seiten.js");
-}
 const SEITEN = globalThis.MASCHERA_SEITEN;
 
 /* Ein Stueck Text in einen Knoten haengen — Zeichenkette oder Liste.
@@ -115,7 +116,7 @@ function seitenWert(text) {
 /* Platzhalter wie «[FULLNAME_1]» im Lesetext als kleine Marke, wie in der
  * App (Hilfe seit 3.0.0). Text und Marke ueber createElement. Ein «→» in
  * einem Menuepfad wird ein gezeichneter Pfeil: Pfeile sind in MASCHERA
- * immer Zeichnungen, nie Schriftzeichen (Meldung 18.12.2026). */
+ * immer Zeichnungen, nie Schriftzeichen. */
 const PLATZHALTER_IM_TEXT = /\[[A-Z][A-Z0-9_]*_\d+\]|→/g;
 const SEITENBILDER = { rechts: ["M5 12h14", "m12 5 7 7-7 7"] };
 function textMitMarken(knoten, text) {
@@ -160,6 +161,35 @@ function textHinein(knoten, inhalt) {
  * Der Untertitel kommt aus `spruch1`/`spruch2` — denselben Schluesseln, die
  * der Startbildschirm benutzt.
  */
+/* Die bewegte Systemskizze (seit 3.1.0): zwei Bilder, hell und dunkel, das
+ * CSS zeigt das passende. Ein Bild laesst sich nicht anhalten; mit `#still`
+ * zeigt die Datei stattdessen das fertige Bild ohne Bewegung. */
+function seitenSkizze(st) {
+  const huelle = el("figure", "seite-skizze");
+  const rollen = el("div", "seite-skizze-bild");
+  // Schmal rollt die Skizze seitwaerts, auch mit den Pfeiltasten.
+  rollen.tabIndex = 0;
+  const sprache = Object.keys(I18N).find((k) => k === z.sprache) || "de";
+  const bilder = ["hell", "dunkel"].map((art) => {
+    const bild = el("img", "bild-" + art);
+    bild.alt = st.skizzeAlt;
+    bild.addEventListener("error", () => { huelle.hidden = true; });
+    rollen.append(bild);
+    return [bild, "skizze/" + sprache + "-" + art + ".svg"];
+  });
+  const knopf = el("button", "tat");
+  knopf.type = "button";
+  let laeuft = true;
+  const zeige = () => {
+    for (const [bild, datei] of bilder) bild.src = datei + (laeuft ? "" : "#still");
+    knopf.textContent = laeuft ? st.skizzeHalt : st.skizzeLauf;
+  };
+  knopf.addEventListener("click", () => { laeuft = !laeuft; zeige(); });
+  zeige();
+  huelle.append(rollen, knopf);
+  return huelle;
+}
+
 function seitenKopf(st) {
   const kopf = el("div", "seite-kopf");
   const bild = el("img", "maske");
@@ -198,8 +228,7 @@ function seiteZeigen(welche) {
   // Ueberschrift ein Knopf, der zu ihr rollt. Knoepfe und keine Anker mit
   // `href="#…"`: ein Anker veraenderte die Adresse des Fensters.
   // Mit Inhaltsverzeichnis (nur die Hilfe) sind die Abschnitte nummeriert
-  // und stehen je in einem eigenen `section` (Feedback 18.12.2026:
-  // «schoener und uebersichtlicher»).
+  // und stehen je in einem eigenen `section`.
   const nummeriert = bloecke.some(([a]) => a === "inhalt");
   const ueber = [];
   let ziel = rumpf;
@@ -258,6 +287,8 @@ function seiteZeigen(welche) {
         tab.append(l, textHinein(el("div", "seite-tab-rechts"), rechts));
       }
       ziel.append(tab);
+    } else if (art === "skizze") {
+      ziel.append(seitenSkizze(st));
     } else if (art === "zwei") {
       // Zwei Karten nebeneinander, je mit einem Muster, wie die Stelle in
       // der Datei aussieht: mit Tag im schwarzen Block, oder nur der Block.
@@ -299,7 +330,7 @@ function ablageGrossSetzen(ebene, l) {
   ebene.style.width = l.width + "px"; ebene.style.height = l.height + "px";
 }
 /* Die oberste Zeile im Fenster, die nicht unter Kopfzeile oder klebender
- * Schrittleiste liegt (seit 3.0.0-test.57, Meldung 19.12.2026). Stand 01
+ * Schrittleiste liegt. Stand 01
  * halb weggerollt, wuchs die grosse Ablage ueber die Kopfzeile hinaus. */
 function ablageOben() {
   let oben = 0;
@@ -331,7 +362,7 @@ function ablageGrossAuf() {
   ablageGrossSetzen(ebene, { top, left: start.left, width: start.width,
                              height: Math.max(0, ende - top) });
 }
-// Die ferne Ablage so gross wie die grosse in 01 (Feedback 12.12.2026), auch
+// Die ferne Ablage so gross wie die grosse in 01, auch
 // wenn 01 gerade nicht im Bild ist: gemessen wird dieselbe Zeile und dasselbe
 // Textfeld. Hoechstens so gross, dass sie ganz ins Fenster passt.
 function ablageFernMass(fern) {
@@ -340,8 +371,7 @@ function ablageFernMass(fern) {
   const unten = ablageGrossLage($("rumpf01"), kachel);
   let breite = start.width;
   let hoehe = unten.top + unten.height - start.top;
-  // In der KI-Ansicht ist 01 ausgeblendet und misst null (Meldung
-  // 19.12.2026: ein schmaler Streifen mit umbrochenem Text). Dann gilt die
+  // In der KI-Ansicht ist 01 ausgeblendet und misst null. Dann gilt die
   // Breite einer sichtbaren Karte und die Haelfte der Fensterhoehe.
   if (hoehe < 120) {
     const sichtbar = [...document.querySelectorAll("main.raster .bereich")]
@@ -367,7 +397,7 @@ function ablageGrossZu() {
 function seiteSchliessen() { $("seite").hidden = true; }
 
 /* Ein Klick auf den Hintergrund schliesst einen Dialog, aber nur, wenn der
- * Druck UND das Loslassen dort liegen (Feedback 23.10.2026). Wer in einem
+ * Druck UND das Loslassen dort liegen. Wer in einem
  * Feld Text markiert und die Maus dabei ueber den Rand zieht, loest sonst
  * beim Loslassen einen `click` am gemeinsamen Vorfahren aus, also am
  * Hintergrund, und der Dialog schloss mitten im Markieren.
@@ -415,7 +445,7 @@ async function neuesteZeigen(seite) {
   if (seite) rumpf.append(verweis);
 }
 
-/* «Fehler melden» (seit 2.7.0, Rueckmeldung 2.12.2026): ein Dialog statt
+/* «Fehler melden»: ein Dialog statt
  * eines Verweises. Er sagt, was in eine Meldung gehoert, warnt vor echten
  * Personendaten und zeigt die Systeminfo (Gesamtanalyse G23), bevor sie
  * kopiert wird. Nur Felder aus `/api/zustand` und die Sprache der
@@ -441,7 +471,7 @@ function systeminfoText(d) {
 }
 
 async function fehlerMeldenZeigen(eintrag) {
-  // Auf der Teststufe mit Meldefach das eigene Formular (seit 3.0.0-test.24).
+  // Auf der Teststufe mit Meldefach das eigene Formular.
   if (meldungMoeglich()) { testMeldungZeigen(); return; }
   const st = t();
   $("seite-titel").textContent = st.mFehler;
@@ -695,7 +725,7 @@ function burgerAuf(offen) {
   zeichneBurger();
 }
 
-/* Das Menue am Splitknopf fuer das maskierte Dokument (seit 3.0.0-test.19):
+/* Das Menue am Splitknopf fuer das maskierte Dokument:
  * zwei Wege, je mit dem Zeichen zum Herunterladen. Der gewaehlte wird
  * gemerkt und steht danach links im Knopf (wie das Haekchen davor,
  * Entscheid 12.12.2026), und die Datei kommt sofort.
@@ -740,3 +770,8 @@ function zeichneDienstmenu() {
     menu.append(b);
   }
 }
+
+export { ablagefachMoeglich, ablageFernMass, ablageGrossAuf, ablageGrossZu, ablageOben, auchLokal,
+  burgerAuf, dienstOeffnenAlsVerweis, dienstUeberVerweis, hintergrundSchliesst, imEigenenFenster,
+  ladeAdressen, SEITEN, seitenKopf, seiteSchliessen, zeichneBurger, zeichneDienstmenu,
+  zeichneDokumentmenu, ZIEH_NETZ_MS };

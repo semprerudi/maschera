@@ -104,6 +104,7 @@ Alle Elemente mit Kennung aus `app/static/index.html`, in der Reihenfolge der Da
 | `vok-anwenden` | `span` | anwenden |
 | `vok-anwenden-text` | `span` |  |
 | `zahl-vokabular` | `span` | zahlen |
+| `hinweise-vok` | `div` |  |
 | `vok-suche` | `input` | vok-suche suchfeld suchweg |
 | `legende` | `div` | legende |
 | `vokabular-inhalt` | `div` |  |
@@ -149,8 +150,8 @@ Alle Elemente mit Kennung aus `app/static/index.html`, in der Reihenfolge der Da
 | `hinaus-unter` | `span` | teil-unter |
 | `hinaus` | `div` |  |
 | `unter03` | `div` | unterleiste |
-| `onlinewarnung` | `p` | onlinewarnung |
-| `onlinewarnung-text` | `span` |  |
+| `senden-klartext` | `p` | senden-hinweis |
+| `senden-aussen` | `p` | senden-hinweis nur-finger |
 | `knopf-senden` | `button` | tat senden |
 | `senden-text` | `span` |  |
 | `knopf-dienstmenu` | `button` | tat senden pfeil |
@@ -183,6 +184,7 @@ Alle Elemente mit Kennung aus `app/static/index.html`, in der Reihenfolge der Da
 | `lauf` | `div` | lauf unbestimmt |
 | `lauf-fuellung` | `i` |  |
 | `lauf-wort` | `div` | lauf-wort |
+| `lauf-schritt` | `div` | lauf-schritt |
 | `knopf-warten-ab` | `button` | tat neben warten-ab |
 | `warten-ab-text` | `span` |  |
 | `seite` | `div` | einst-hintergrund |

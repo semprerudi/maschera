@@ -1,0 +1,47 @@
+# Zusatzvorlagen IT, seit 3.1.0. Siehe die deutsche Datei.
+templates:
+  - id: it_zusatz_contatti
+    text: |
+      Persone di contatto
+
+      {ORG}: {GIVENNAME} {FULLNAME}
+      {ORG}: {GIVENNAME} {FULLNAME}, {JOBTITLE}
+      {ORG}: {GIVENNAME} {FULLNAME}
+  - id: it_zusatz_barra
+    text: |
+      Responsabile: {GIVENNAME} {FULLNAME} / {ORG}
+      Copia a: {ORG} / {GIVENNAME} {FULLNAME}
+      Approvato da {GIVENNAME} {FULLNAME} ({ORG}) il {DATE}
+  - id: it_zusatz_lavoro
+    text: |
+      {GIVENNAME} {FULLNAME} lavora per {ORG} dal {DATE}. Prima {GIVENNAME} era presso {ORG}, insieme a {GIVENNAME} {FULLNAME}.
+  - id: it_zusatz_contratto
+    text: |
+      Tra {ORG}, rappresentata da {GIVENNAME} {FULLNAME}, e {ORG}, rappresentata da {GIVENNAME} {FULLNAME}, si conviene quanto segue.
+  - id: it_zusatz_a_nome
+    text: |
+      A nome di {ORG}
+      {GIVENNAME} {FULLNAME}
+
+      Per la controparte, {ORG}
+      {GIVENNAME} {FULLNAME}
+  - id: it_zusatz_liste
+    text: |
+      {FULLNAME} {GIVENNAME}, coniugata
+      {FULLNAME} {GIVENNAME}, divorziato, due figli
+  - id: it_zusatz_nur_firma
+    text: |
+      La ditta {ORG} consegna venerdì. La fattura di {ORG} è pagata, quella di {ORG} no.
+  - id: it_zusatz_versal
+    versal: true
+    text: |
+      Signor {GIVENNAME} {FULLNAME}
+      {@address}
+
+      Signora {GIVENNAME} {FULLNAME}, {ORG}
+  - id: it_zusatz_ort
+    text: |
+      Prima viveva a {CITY}, adesso si è trasferito a {CITY}. Il viaggio da {CITY} a {CITY} dura mezz'ora.
+  - id: it_zusatz_ort_kurz
+    text: |
+      La riunione di {CITY} è annullata. Incontreremo {GIVENNAME} a {CITY}.

@@ -1,4 +1,4 @@
-"""Fehler melden, NUR auf der Teststufe (seit 3.0.0-test.24).
+"""Fehler melden, NUR auf der Teststufe.
 
 Rueckmeldung 14.12.2026: auf maschera-test soll man einen Fehler mit Text,
 beliebig vielen Bildschirmfotos und dem Testprotokoll melden koennen. Die
@@ -13,7 +13,7 @@ Jede Fassung, die hinausgeht, traegt kein `-test`; dort ist der Endpunkt
 404 wie `/api/senden` (T-API-59).
 
 Geschrieben wird, was der Anwender abschickt: sein Text, seine Bilder, seine
-Testdateien (seit 3.0.0-test.26, Meldung 15.12.2026: «nicht nur Bilder») und
+Testdateien und
 das Protokoll, das ihm das Formular vorher zeigt. Das Protokoll fuehrt keine
 Inhalte (`app/static/js/meldung.js`), aber gepruefte Form hat es hier nicht:
 es ist JSON bis zu einer Grenze, mehr nicht.

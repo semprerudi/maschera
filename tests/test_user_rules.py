@@ -156,7 +156,8 @@ print("\n5. Eigene Regeln: Wettbewerb ueber die Laenge, keine Stufe")
 # Rangtabelle in `merge`, nicht von der
 # Reihenfolge in einer Liste. Ein Feld `stage`, das dokumentiert ist und
 # nichts bewirkt, waere ein Knopf ohne Wirkung.
-from core.inference import merge as _merge, Scored as _Scored
+from core.inference import merge as _merge
+from core.laeufer import Scored as _Scored
 
 _R5 = """
 version: 1

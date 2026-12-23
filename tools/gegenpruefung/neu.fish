@@ -18,6 +18,9 @@
 #   --gesamt      Gesamtanalyse statt Bereiche: auftrag-gesamt.md (Code,
 #                 Architektur, Tests, Doku, Lieferkette, GitHub, Hugging
 #                 Face, Prozess). Mit Tag: prueft das Veroeffentlichte.
+#   --seit C      Nachpruefung (mit --kandidat): nur, was sich seit Commit C
+#                 geaendert hat, auftrag-nach.md. Legt den alten Stand nach
+#                 vorher/ und alle Aenderungen nach aenderungen.diff.
 #   --ordner O    Pruefordner statt ~/pruefung, etwa ~/pruefung-lokal fuer
 #                 ein lokales Modell neben Antigravity. Eigenes venv und
 #                 eigene Modellkopie; die Berichte gehen an denselben Ort.
@@ -43,7 +46,7 @@
 
 set -l BEREICHE pdf word mail api muster regeln oberflaeche pakete
 
-argparse 'k/kandidat' 'b/bereich=' 'g/gesamt' 'o/ordner=' -- $argv
+argparse 'k/kandidat' 'b/bereich=' 'g/gesamt' 's/seit=' 'o/ordner=' -- $argv
 or exit 1
 
 set -l basis $HOME/pruefung
@@ -74,7 +77,18 @@ end
 set -l auftrag auftrag.md
 if set -q _flag_gesamt
     set auftrag auftrag-gesamt.md
-    set bereich "Gesamtanalyse, zuerst Abschnitt 1a (Neues, Leckproben mit Dateien), dann Teile A bis L"
+    set bereich "Gesamtanalyse, zuerst Abschnitt 1a (Neues, Leckproben mit Dateien), dann Teile A bis L samt C1 (aktuelle Sicherheitsluecken)"
+end
+
+if set -q _flag_seit
+    if not set -q _flag_kandidat; or set -q _flag_gesamt
+        echo "--seit gilt nur mit --kandidat und ohne --gesamt."
+        exit 1
+    end
+    git -C $projekt merge-base --is-ancestor $_flag_seit HEAD
+    or begin; echo "«$_flag_seit» ist kein frueherer Stand."; exit 1; end
+    set auftrag auftrag-nach.md
+    set bereich "Nachpruefung seit "(git -C $projekt rev-parse --short $_flag_seit)", Teile N1 bis N6"
 end
 
 set -l wer gemini
@@ -127,6 +141,23 @@ else
     set commit (git -C $basis/maschera rev-parse HEAD)
 end
 
+rm -rf $basis/vorher $basis/aenderungen.diff
+if set -q _flag_seit
+    # Der alte Stand mit SEINEM Werkzeug: es weiss, was damals intern war.
+    set -l baum (mktemp -d)
+    git -C $projekt worktree add --quiet --detach $baum/alt $_flag_seit
+    or exit 1
+    # Die persoenlichen Muster liegen nicht in Git; ohne sie prueft das Werkzeug weniger.
+    cp $projekt/VERBOTEN_INTERN.txt $baum/alt/ 2>/dev/null
+    python3 $baum/alt/tools/oeffentlich_paket.py --nach $basis/vorher >/dev/null
+    set -l rc $status
+    git -C $projekt worktree remove --force $baum/alt
+    rmdir $baum
+    test $rc -eq 0; or begin; echo "oeffentlich_paket.py (alter Stand) meldet Fehler."; exit 1; end
+    # Aus den zwei oeffentlichen Paketen, nie aus Git: so kann nichts Internes hinein.
+    cd $basis; git diff --no-index --no-color vorher maschera > aenderungen.diff
+end
+
 echo "== 2. Python-Umgebung"
 set -l py $basis/venv/bin/python
 test -x $py; or uv venv --quiet $basis/venv; or exit 1
@@ -164,6 +195,10 @@ or exit 1
 mkdir -p $basis/maschera/runs
 cp -r --reflink=auto $ort $basis/maschera/runs/
 echo "liegt in $basis/maschera/runs/"(path basename $ort)
+if set -q _flag_seit
+    mkdir -p $basis/vorher/runs
+    cp -r --reflink=auto $ort $basis/vorher/runs/
+end
 
 echo "== 4. Bericht"
 set -l datei $basis/berichte/(date +%Y-%m-%d)-$marke-$wer.md

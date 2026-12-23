@@ -122,33 +122,49 @@ check(r.returncode != 0 and "unbekannter Pack" in (r.stdout + r.stderr),
 if len(failures) == _vor:
     print("   OK   unbekannter Pack aus der Umgebung bricht den Start ab")
 
-print("\n4. Die Wortlisten der Nachbearbeitung kommen aus dem Pack")
-# Bis 2.7 standen Anreden, Titel, Gliederungswoerter und Rollenkuerzel als
-# Listen in `core/inference.py`. Geprueft wird, dass der Kern GENAU die
-# Mengen des Packs benutzt, nicht eine Kopie daneben.
+print("\n4. Die Wortlisten der Nachbearbeitung kommen aus dem Pack, auch aus einem zweiten")
+# Bis 2.7 standen Anreden, Titel und Gliederungswoerter im Kern. Bis 3.0.0 lud
+# der Kern sie beim Import: ein zweiter Pack im selben Prozess bekam still die
+# Woerter des ersten (Gemini G10).
 _vor = len(failures)
-import core.inference as _inf
+import dataclasses
+import types
 
-_nb = packs.load_pack().get_nachbearbeitung()
-for _name, _schl in [("LEERWOERTER", "leerwoerter"), ("GLIEDERWOERTER", "gliederwoerter"),
-                     ("TITEL", "titel"), ("TITEL_FORM", "titel_form"),
-                     ("FIRMENWOERTER", "firmenwoerter"), ("ROLLENKUERZEL", "rollenkuerzel"),
-                     ("_ANREDEN", "anreden"), ("_MEHRZAHL", "mehrzahl"), ("_UND", "und"),
-                     ("_TITEL_KLEIN", "titel_klein"), ("NACHRANG", "tags_nachrang"),
-                     ("ZUSAMMENHAENGEND", "tags_zusammenhaengend"), ("NAMENSTAGS", "tags_namen")]:
-    check(getattr(_inf, _name) is _nb[_schl],
-          f"core.inference.{_name} ist nicht die Liste des Packs ({_schl})")
-_baum = ast.parse((WURZEL / "core/inference.py").read_text(encoding="utf-8"))
-_lang = [k.lineno for k in ast.walk(_baum) if isinstance(k, ast.Constant)
-         and isinstance(k.value, str) and len(k.value.split()) > 12 and "\n" in k.value
-         and k.value.strip().split()[0].islower() and not k.value.lstrip().startswith(("Ein", "Die"))
-         and all(len(w) < 20 for w in k.value.split())
-         and k.lineno not in {n.body[0].lineno for n in ast.walk(_baum)
-                              if isinstance(n, (ast.FunctionDef, ast.ClassDef, ast.Module))
-                              and n.body and isinstance(n.body[0], ast.Expr)}]
-check(not _lang, f"core/inference.py traegt wieder eine Wortliste (Zeile {_lang[:3]})")
+from core.inference import merge
+from core.laeufer import Scored
+from core.woerter import Woerter, woerter
+
+_ch = packs.load_pack()
+_nb = _ch.get_nachbearbeitung()
+_listen = woerter(_ch)
+for _f in dataclasses.fields(Woerter):
+    check(getattr(_listen, _f.name) is _nb.get(_f.name),
+          f"core.woerter.{_f.name} ist nicht die Liste des Packs")
+# Ein erfundener Pack: «Zorp» ist dort ein Leerwort und «.zz» eine Webendung.
+_zwei = types.SimpleNamespace(**{n: getattr(_ch, n) for n in dir(_ch) if not n.startswith("_")})
+_zwei.get_nachbearbeitung = lambda: {**_nb, "leerwoerter": frozenset({"zorp"}),
+                                     "webendungen": frozenset({"zz"})}
+_treffer = [Scored("ORG", 0, 4, 0.99)]
+check([s.tag for s in merge("Zorp kommt.", _treffer, _ch)[0]] == ["ORG"], "der erste Pack verwirft «Zorp»")
+check(not merge("Zorp kommt.", _treffer, _zwei)[0], "der zweite Pack bekommt die Leerwoerter des ersten")
+check(woerter(_zwei).webname.search("muster.zz") is not None and _listen.webname.search("muster.zz") is None
+      and woerter(_zwei).webname.search("muster.ch") is None, "die Webendungen kommen nicht aus dem Pack")
+_zwei.get_nachbearbeitung = lambda: {**_nb, "leerwoertr": frozenset()}
+try:
+    woerter(_zwei)
+    check(False, "ein Tippfehler im Namen einer Liste faellt nicht auf")
+except ValueError:
+    pass
+for _d in ("inference", "nachbearbeitung", "laeufer", "woerter"):
+    _baum = ast.parse((WURZEL / f"core/{_d}.py").read_text(encoding="utf-8"))
+    check(not [k for k in _baum.body if isinstance(k, ast.Assign)
+               and any(isinstance(x, ast.Name) and x.id == "load_pack" for x in ast.walk(k))],
+          f"core/{_d}.py laedt den Pack beim Import")
+    _lang = [k.lineno for k in ast.walk(_baum) if isinstance(k, (ast.Set, ast.List, ast.Tuple))
+             and len(k.elts) > 8 and all(isinstance(e, ast.Constant) and isinstance(e.value, str) for e in k.elts)]
+    check(not _lang, f"core/{_d}.py traegt wieder eine Wortliste (Zeile {_lang[:3]})")
 if len(failures) == _vor:
-    print(f"   OK   {len(_nb)} Listen aus packs/{packs.VORGABE}/nachbearbeitung.yaml")
+    print(f"   OK   {len(_nb)} Listen aus packs/{packs.VORGABE}/nachbearbeitung.yaml, ein zweiter Pack hat seine eigenen")
 
 print()
 if failures:

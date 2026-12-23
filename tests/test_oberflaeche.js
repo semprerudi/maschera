@@ -307,6 +307,7 @@ let bestaetigt = true;
 let letzteFrage = null;
 let neuGeladen = 0;
 global.window = {
+  crypto: require("node:crypto").webcrypto,
   // ⚠️ Aufzeichnen statt verwerfen. Seit der Fuss im Rollfluss steht,
   // haengt der Schatten der Kopfzeile am `scroll` DES FENSTERS — mit
   // einem leeren `addEventListener` waere Punkt 44 gestapelt gruen
@@ -606,11 +607,11 @@ const M = OQ.laden(WURZEL);
 // ⚠️ Steuerbar, nicht fest auf «ja». Eine Wache, die immer bestaetigt wird,
 // ist keine gepruefte Wache — Punkt 30 braucht das Nein.
 let eingabeAntwort = null;
-M.frageErsetzen(async (m, opt) => {
+M.frageWeg = async (m, opt) => {
   letzteFrage = String(m || "");
   if (opt && typeof opt.vorschlag === "string") return eingabeAntwort;
   return bestaetigt;
-});
+};
 
 /* Eine Datei auf die Ablage ziehen. Der Horcher ist nicht `await`-bar — er
  * stoesst `ablegen()` nur an —, deshalb danach kurz warten. */
@@ -1567,7 +1568,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     const JS = OQ.text(WURZEL);
     const ohneKommentar = JS.replace(/\/\*[\s\S]*?\*\//g, "")
                             .replace(/^\s*\/\/.*$/gm, "");
-    pruefe(/fetch\("\/api\/fortschritt"\)/.test(ohneKommentar),
+    pruefe(/fetch\("\/api\/fortschritt\?lauf=" \+ z\.laufKennung\)/.test(ohneKommentar),
            "niemand fragt /api/fortschritt");
     // Kein setInterval: bei einem beschaeftigten Server stauen sich die
     // Anfragen, und die Anzeige haengt der Rechnung hinterher.
@@ -1660,6 +1661,50 @@ console.log("1. Alle Knoepfe sind verdrahtet");
            "die Maskierphase steht bei "
            + document.getElementById("lauf-fuellung").style.width);
 
+    // Was gerade geschieht, bei einem PDF mit der Seite, und wie lange schon
+    // (seit 3.1.0, Meldung vom 22.12.2026: «haengt es oder arbeitet es?»).
+    {
+      const uhrAlt = global.window.performance;
+      let uhr = 1000;
+      global.window.performance = { now: () => uhr };
+      const zS = (0, eval)("z");
+      zS.laufMessung = null;
+      zS.warteSeit = 1000;
+      const schritt = document.getElementById("lauf-schritt");
+      const wort = document.getElementById("lauf-wort");
+      const PDF = { aktiv: true, schritt: 500, von: 1000, phase: "seiten",
+                    was: "schwaerzen", seite: 12, seiten: 60 };
+      M.laufAnzeigen(PDF);
+      pruefe(schritt.textContent === "Werte werden geschwärzt · Seite 12 von 60",
+             "Schritt und Seite fehlen: " + schritt.textContent);
+      pruefe(wort.textContent === "50 %", "zu frueh eine Dauer: " + wort.textContent);
+      uhr = 9000;
+      M.laufAnzeigen(PDF);
+      pruefe(wort.textContent === "50 % · seit 8 s",
+             "bei stehendem Balken zaehlt nichts weiter: " + wort.textContent);
+      M.laufAnzeigen({ aktiv: true, schritt: 700, von: 1000, phase: "seiten",
+                       was: "kontrolle", seite: 0, seiten: 0 });
+      pruefe(schritt.textContent === "Ergebnis wird kontrolliert",
+             "Word nennt den Schritt nicht oder erfindet Seiten: " + schritt.textContent);
+      // Beim Erstellen einer Datei keine Restzeit: die Schritte sind
+      // verschieden schnell. Beim Lesen und Maskieren bleibt sie.
+      for (const [art, soll] of [["dokument", "60 % · seit 8 s"],
+                                 ["lesen", "60 % · noch etwa 5 s"]]) {
+        zS.warteArt = art;
+        zS.laufMessung = { zeit: 1000, schritt: 0, von: 1000, gezeigt: null,
+                           gezeigtAm: 0, aus: false };
+        M.laufAnzeigen({ aktiv: true, schritt: 600, von: 1000, phase: "seiten",
+                         was: "lesen", seite: 0, seiten: 0 });
+        pruefe(wort.textContent === soll, art + ": " + wort.textContent);
+      }
+      zS.warteArt = "";
+      M.laufAnzeigen({ aktiv: false, schritt: 0, von: 0, phase: "" });
+      pruefe(wort.textContent === "seit 8 s", "ohne Zahl keine Dauer: " + wort.textContent);
+      zS.laufMessung = null;
+      zS.warteSeit = 0;
+      global.window.performance = uhrAlt;
+    }
+
     M.laufAus();
     pruefe(kasten.hidden === true, "der Balken bleibt nach dem Lauf stehen");
 
@@ -1681,7 +1726,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     // Und die vier Sprachen — ein Balken, der nur deutsch beschriftet ist,
     // ist fuer drei Viertel der Oberflaeche keiner.
     for (const schluessel of ["lWartet", "lModell", "lMaskieren",
-                              "lRest"]) {
+                              "lRest", "lSeit", "lSeite", "lSchritt"]) {
       const n = (JS.match(new RegExp(schluessel + ":", "g")) || []).length;
       pruefe(n === 4, `${schluessel} steht ${n}x, viermal erwartet`);
     }
@@ -2420,26 +2465,24 @@ console.log("1. Alle Knoepfe sind verdrahtet");
   }
   if (!fehler) console.log("   OK   Wortgrenzen einig, Markierung gesetzt, drei Sinnbilder");
 
-  console.log("50. Der Hinweis am Sendeknopf ist immer sichtbar");
-  // Seit 2.0 (Feedback des Anwenders, 18.10.2026) steht am Knopf kurz
-  // «Verlaesst dein Geraet» — die Zone, die vorher als Leiste ueber der
-  // Spalte stand. Er wird NIE weggeklappt (vorher blieb eng nur ein Zeichen);
-  // der lange Satz mit dem Dienst steht als Tooltip, aus EINER Zeichenkette.
+  console.log("50. Der Sendeknopf sagt im Tooltip, dass der Text das Geraet verlaesst");
+  // Meldung 22.12.2026: als eigene Zeile zwischen Karte und Knopf riss der
+  // Hinweis eine Luecke auf. Er steht am Knopf selbst, mit dem Dienst.
   {
-    const js = OQ.text(WURZEL);
-    pruefe(/\$\("onlinewarnung"\)\.title = warnsatz;/.test(js),
-           "der lange Satz steht nicht im Tooltip");
-    pruefe(/const warnsatz = s\.onlineWarnung\.replace/.test(js),
-           "der Tooltip kommt nicht aus `onlineWarnung`");
-    pruefe(/\$\("onlinewarnung-text"\)\.textContent = s\.zoneHinaus;/.test(js),
-           "am Knopf steht nicht «Verlaesst dein Geraet»");
-    const css = fs.readFileSync(
-      path.join(WURZEL, "app/static/maschera.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-    const regeln = [...css.matchAll(/#onlinewarnung-text\s*\{([^}]*)\}/g)].map((m) => m[1]).join(" ");
-    pruefe(!/clip-path|display:\s*none|width:\s*1px/.test(regeln),
-           "der Hinweis wird wieder weggeklappt");
+    for (const sp of Object.keys(M.I18N)) {
+      M.zustand.sprache = sp;
+      M.zeichne();
+      const tipp = document.getElementById("knopf-senden").title || "";
+      pruefe(tipp.startsWith(M.I18N[sp].zoneHinaus + ". "), `${sp}: der Tooltip beginnt nicht mit «Verlaesst Ihr Geraet»: ${tipp}`);
+      pruefe(!tipp.includes("{}") && tipp.length > M.I18N[sp].zoneHinaus.length + 10,
+             `${sp}: der Tooltip nennt den Dienst nicht: ${tipp}`);
+    }
+    M.zustand.sprache = "de";
+    M.zeichne();
+    pruefe(!/onlinewarnung/.test(fs.readFileSync(path.join(WURZEL, "app/static/index.html"), "utf8")),
+           "der Hinweis steht wieder als eigene Zeile ueber dem Sendeknopf");
   }
-  if (!fehler) console.log("   OK   immer sichtbar, Tooltip aus derselben Quelle");
+  if (!fehler) console.log("   OK   Tooltip in vier Sprachen, mit dem Dienst");
 
   console.log("51. Die Hoehe misst, was auf dem Handy wirklich da ist");
   // ⚠️ Auf dem Handy muss die Fusszeile erreichbar bleiben. Klebt sie am
@@ -3121,8 +3164,8 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     const unbekannt = [...arten].filter(a => !teil.includes(`art === "${a}"`));
     pruefe(unbekannt.length === 0,
            "seiteZeigen() kennt diese Blockarten nicht: " + unbekannt.join(", "));
-    pruefe(["zwei", "merke", "inhalt"].every(a => arten.has(a)),
-           "die Hilfe hat ihre Karten, den Merkkasten oder das Inhaltsverzeichnis verloren");
+    pruefe(["zwei", "merke", "inhalt", "skizze"].every(a => arten.has(a)),
+           "die Hilfe hat Karten, Merkkasten, Inhaltsverzeichnis oder Skizze verloren");
 
     // Und er geht wirklich auf.
     const kasten = document.getElementById("seite");
@@ -5035,12 +5078,30 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     pruefe(/ablageGross\.addEventListener\("drop", abgelegt\)/.test(ohneK90),
            "die grosse Ablage nimmt keine Datei an");
 
-    // Der Willkommensschirm: vier Sprachen, je sieben Seiten, eigene Texte,
+    // Der Willkommensschirm: vier Sprachen, je acht Seiten, eigene Texte,
     // keine Gedankenstriche, Bilder fuer jede Seite ausser dem Schluss.
     const W = M.SEITEN.willkommen || {};
     pruefe(Object.keys(W).join(",") === "de,fr,it,en", "Willkommen nicht in vier Sprachen");
     for (const [spr, seiten] of Object.entries(W)) {
-      pruefe(seiten.length === 7, "Willkommen " + spr + ": " + seiten.length + " statt 7 Seiten");
+      pruefe(seiten.length === 8, "Willkommen " + spr + ": " + seiten.length + " statt 8 Seiten");
+      // Seite 7 (seit 3.1.0): der Vergleich als Tabelle, dieselben Zahlen wie auf maschera.ch.
+      const tab = (seiten[6] || [])[4] || [];
+      // Das README liegt auch im oeffentlichen Paket, `site/` nicht.
+      const zahlen = (z) => (z.match(/\d+[.,]\d(?=\s*%)/g) || []).map((x) => x.replace(",", "."));
+      const liesmich = fs.readFileSync(path.join(WURZEL, "README.md"), "utf8").split("\n");
+      const soll = ["| 40 Wikipedia", "| 16 everyday"].map((k) =>
+        zahlen(liesmich.find((z) => z.startsWith(k)) || ""));
+      const ist = JSON.stringify(tab.slice(1).map((r) => zahlen(r.slice(1).join(" "))));
+      pruefe(tab.length === 3 && soll.every((z) => z.length === 4) && ist === JSON.stringify(soll),
+             "Willkommen " + spr + ": Vergleich weicht vom README ab: " + ist);
+      const seite90 = path.join(WURZEL, "site", spr === "de" ? "" : spr, "index.html");
+      if (fs.existsSync(seite90)) {
+        const web = fs.readFileSync(seite90, "utf8");
+        const online = [1, 2].map((r) => [1, 2, 3, 4].map((s) =>
+          (web.match(new RegExp('data-i18n="vgl\\.w' + r + s + '">([^<]+)<')) || [])[1]));
+        pruefe(JSON.stringify(tab.slice(1).map((r) => r.slice(1))) === JSON.stringify(online),
+               "Willkommen " + spr + ": Vergleich weicht von maschera.ch ab");
+      }
       // Seite 2 (seit 3.0.0): Text oder ganze Datei, mit allen Formaten.
       pruefe(["Word", "PDF", "Excel", "PowerPoint", "OpenDocument"]
                .every((f) => String(seiten[1] && seiten[1][1]).includes(f)),
@@ -5050,6 +5111,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
         pruefe(JSON.stringify(seiten) !== JSON.stringify(W.de), "Willkommen " + spr + " ist der deutsche Text");
       }
       for (let n = 1; n < seiten.length; n++) {
+        if (seiten[n - 1][4]) continue;
         for (const art of ["hell", "dunkel"]) {
           const bild = path.join(WURZEL, "app/static/willkommen", spr, n + "-" + art + ".webp");
           pruefe(fs.existsSync(bild), "Bild fehlt: willkommen/" + spr + "/" + n + "-" + art + ".webp");
@@ -5059,7 +5121,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     const adr = JSON.parse(fs.readFileSync(path.join(WURZEL, "app/static/adressen.json"), "utf8"));
     pruefe(adr.eintraege.some((e) => e.dialog === "willkommen"),
            "der Willkommensschirm steht nicht im Burgermenue");
-    pruefe(/if \(markeGesetzt\("willkommen"\)\) beispielLeuchten\(\);\s*else willkommenZeigen\(0\);/.test(ohneK90),
+    pruefe(/if \(markeGesetzt\("willkommen"\)\) beispielLeuchten\(\);\s*else willkommenZeigen\(0, true\);/.test(ohneK90),
            "der Start zeigt den Willkommensschirm nicht ohne Marke");
 
     // Jede Seite gleich gross (Feedback 23.10.2026): feste Breite und Hoehe,
@@ -5071,16 +5133,16 @@ console.log("1. Alle Knoepfe sind verdrahtet");
            "der Willkommensschirm hat keine feste Breite oder stapelt die Seiten nicht mehr");
     pruefe(/\.willkommen-bild \{[^}]*width: 100%;/.test(css90),
            "die Bildflaeche ist nicht mehr voll breit");
-    pruefe(/blatt\.append\(schluss \? willkommenMarke\(\)\s*: willkommenBild\(String\(i \+ 1\)/.test(ohneK90),
+    pruefe(/blatt\.append\(schluss \? willkommenMarke\(\)\s*: willkommenBild\(String\(nummern\[i\] \+ 1\)/.test(ohneK90),
            "der Schluss hat keine Bildflaeche mit Maske und Schriftzug");
 
     // Jedes Bild ganz (Bild 1 ist breiter als 16:10), und hell und dunkel
     // wechseln mit der Darstellung.
     pruefe(/\.willkommen-bild img \{[^}]*object-fit: contain;/.test(css90),
            "die Bilder des Willkommensschirms werden wieder zugeschnitten");
-    pruefe(/\.willkommen-bild \.bild-dunkel \{ display: none; \}/.test(css90)
-           && /:root\[data-thema="dunkel"\] \.willkommen-bild \.bild-dunkel \{ display: block; \}/.test(css90),
-           "hell und dunkel der Willkommensbilder wechseln nicht mehr");
+    pruefe(/^:is\(\.willkommen-bild, \.seite-skizze-bild\) \.bild-dunkel \{ display: none; \}/m.test(css90)
+           && /:root\[data-thema="dunkel"\] :is\(\.willkommen-bild, \.seite-skizze-bild\) \.bild-dunkel \{ display: block; \}/.test(css90),
+           "hell und dunkel der Willkommensbilder oder der Skizze wechseln nicht mehr");
 
     // Und im Ablauf: zeigen, blaettern, Escape schliesst.
     const wk = document.getElementById("willkommen");
@@ -5175,7 +5237,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
                "Bild fehlt: willkommen/" + spr + "/3s-" + art + ".webp");
       }
     }
-    pruefe(/willkommenBild\(String\(i \+ 1\) \+ \(server \? "s" : ""\)\)/.test(ohneK92),
+    pruefe(/willkommenBild\(String\(nummern\[i\] \+ 1\) \+ \(server \? "s" : ""\)\)/.test(ohneK92),
            "Seite 3 zeigt auf dem Server das lokale Bild");
     if (fehler === vorher) console.log("   OK   Sprachwahl im Schirm, Serveranzeige mit Titel, Text und Bild");
   }
@@ -5627,8 +5689,8 @@ console.log("1. Alle Knoepfe sind verdrahtet");
            "kein Fokusrahmen fuer die randlosen Textfelder");
     // G23: Systeminfo nennt Fassung, Paket und System, aber keinen Pfad.
     const info = M.systeminfoText({ version: "2.6.0", paket: "AppImage", system: "Linux x86_64",
-      python: "3.13.9", modell: "/opt/erfunden/runs/ch-v71f", label_hash: "6abcddcc", tags: 47 });
-    pruefe(/MASCHERA 2\.6\.0/.test(info) && /AppImage/.test(info) && /ch-v71f/.test(info),
+      python: "3.13.9", modell: "/opt/erfunden/runs/ch-v74b", label_hash: "6abcddcc", tags: 47 });
+    pruefe(/MASCHERA 2\.6\.0/.test(info) && /AppImage/.test(info) && /ch-v74b/.test(info),
            "Systeminfo unvollstaendig: " + info);
     pruefe(!/opt|erfunden/.test(info), "Systeminfo traegt einen Pfad: " + info);
     // Ge24 (seit 2.8.0): die letzten Fehler stehen darin, ohne Liste keine Zeile.
@@ -5675,7 +5737,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
 
   {
     const vorher = fehler;
-    console.log("100. Umbau Schritt 4: die Oberflaeche in Teilen, eine Reihenfolge");
+    console.log("100. Umbau Schritt 4: die Oberflaeche in Teilen, ein Einstieg");
     // Die Reihenfolge steht nur in index.html. Ein Teil, den index.html nicht
     // laedt, fehlte im Browser still; ein geladener, den es nicht gibt, gaebe
     // einen 404 und eine halbe Oberflaeche.
@@ -5714,9 +5776,13 @@ console.log("1. Alle Knoepfe sind verdrahtet");
         pruefe(re.test(rel), `ausliefern.fish zaehlt ${rel} nicht als Oberflaeche`);
       }
     }
-    // Der Start steht im letzten Teil: vorher waeren nicht alle Namen da.
+    // Der Start steht im letzten Teil, und keiner importiert ihn: sonst liefe
+    // `start()`, bevor die anderen Module fertig geladen sind.
     const letzter = fs.readFileSync(OQ.dateien(WURZEL).slice(-1)[0], "utf8");
     pruefe(/\nstart\(\);\s*$/.test(letzter), "start() steht nicht am Ende des letzten Teils");
+    const einstieg = path.basename(OQ.dateien(WURZEL).slice(-1)[0]);
+    pruefe(!OQ.text(WURZEL).includes(`from "./${einstieg}"`), `${einstieg} wird importiert`);
+    pruefe((OQ.text(WURZEL).match(/^start\(\);$/gm) || []).length === 1, "start() wird nicht genau einmal gerufen");
     if (fehler === vorher) console.log(`   OK   ${geladen.length} Teile, alle geladen, start() zuletzt`);
   }
 
@@ -6640,7 +6706,13 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     // sich mit dem Ring zur Schlaufe). Seit test.58 klassische Reiter auf
     // einer Linie, der gewaehlte mit gruenem Balken (Meldung 19.12.2026:
     // der Umschalter sah nicht mehr nach Reitern aus).
-    pruefe(!/\.reiter\[aria-selected="true"\]::(after|before)/.test(CSS) && !/\.anl-r[12]::(after|before)/.test(CSS),
+    // Der eine erlaubte Streifen (22.12.2026) liegt zwischen den Seitenraendern
+    // und deckt nur die Rundungslinie; ein Ohr ragte seitlich heraus.
+    const streifen = [...CSS.matchAll(/(?:\.reiter\[aria-selected="true"\]|\.anl-reiter \.reiter)::(?:after|before) \{([^}]*)\}/g)].map((m) => m[1]);
+    // In der Anleitung schaltet `.anl-r1`/`.anl-r2` denselben Streifen nur ein und aus.
+    const schalter = [...CSS.matchAll(/\.anl-r[12]::(?:after|before) \{([^}]*)\}/g)].map((m) => m[1].trim());
+    pruefe(streifen.every((b) => /left: 0; right: 0;/.test(b) && !/radius|mask|gradient/.test(b))
+           && streifen.length === 2 && schalter.every((b) => /^(opacity|animation): [^;]*;$/.test(b)),
            "der Reiter traegt wieder Ohren, die in die Karte uebergehen");
     pruefe(/main\.raster > \.spalte > \.reiter02 \{[^}]*margin-bottom: calc\(-1 \* var\(--karten-abstand/.test(CSS)
            && /\n\.reiter \{[^}]*border-radius: var\(--radius-karte\) var\(--radius-karte\) 0 0;/.test(CSS)
@@ -6963,8 +7035,8 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     const iZ = st.indexOf("  await ladeAdressen();\n  zeichne();\n  startbildWeg();");
     pruefe(iZ > 0 && (st.match(/\$\("startbild"\)\.hidden = true/g) || []).length === 1,
            "der Startbildschirm geht vor dem ersten Zeichnen weg");
-    const ein = /\n\/\* Gruen seit 3\.0\.0-test\.57[\s\S]*?button\.tat\.einpflegen \{([^}]*)\}/.exec(CSS);
-    pruefe(ein && /background: var\(--haupt-flaeche\)/.test(ein[1]), "«Vokabular einpflegen» ist nicht gruen");
+    const ein = [...CSS.matchAll(/\nbutton\.tat\.einpflegen \{([^}]*)\}/g)];
+    pruefe(ein.length === 1 && /background: var\(--haupt-flaeche\)/.test(ein[0][1]), "«Vokabular einpflegen» ist nicht gruen");
     if (fehler === vorher) console.log("   OK   Ansicht im HTML, Startbild bis zum Zeichnen, Einpflegen gruen");
   }
 
@@ -7176,13 +7248,14 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     const vorher = fehler;
     const se = fs.readFileSync(path.join(WURZEL, "app/static/seiten.js"), "utf8");
     const hilfe = se.slice(se.indexOf("const HILFE_DE"), se.indexOf("const IMPRESSUM_DE"));
-    // Die Karten tragen seit 3.0.0 keine Nummern mehr, die Zone ist ein roter Punkt.
+    // Die Karten tragen seit 3.0.0 keine Nummern mehr, der Hinweis steht im Tooltip.
     const nummern = hilfe.match(/\b0[1-5] (Originaltext|Maskiert|Prompt|Antwort|Finaler|Texte|Masqué|Réponse|Testo|Mascherato|Risposta|Original|Masked|Answer|Final)/g);
     pruefe(!nummern, "die Hilfe nennt Karten mit alten Nummern: " + (nummern || []).join(", "));
     pruefe(!/gestrichelt|pointillés|tratteggiat|dashed orange/.test(hilfe),
            "die Hilfe beschreibt noch die orange gestrichelte Zone");
     pruefe(!/\b(Schritt|étape|passo|step) 0[1-5]\b|\b(aus|in) 0[1-5]\b/.test(hilfe),
            "die Hilfe verweist auf einen nummerierten Schritt");
+    pruefe(!/rote Punkt|point rouge|punto rosso|red dot/.test(hilfe), "die Hilfe beschreibt einen Hinweis, den es am Knopf nicht mehr gibt");
     const tx = fs.readFileSync(path.join(WURZEL, "app/static/js/texte.js"), "utf8");
     pruefe(!/hinausFolgt(Kurz|Knapp)?: "[^"]*\b02\b/.test(tx), "«Prompt & maskierter Text» verweist auf «02»");
     const cs = fs.readFileSync(path.join(WURZEL, "app/static/maschera.css"), "utf8");
@@ -7191,7 +7264,88 @@ console.log("1. Alle Knoepfe sind verdrahtet");
            "die Reiter der Bedienung sind keine Laschen wie in der App");
     pruefe(/\.anl-weiter \.anl-prompt \{[^}]*grid-column: 1 \/ -1;[^}]*white-space: nowrap;/.test(cs),
            "«In Prompt übernehmen» in der Bedienung ist halb breit und schneidet ab");
-    if (fehler === vorher) console.log("   OK   Karten mit Namen, roter Punkt statt Zone, Laschen wie in der App");
+    if (fehler === vorher) console.log("   OK   Karten mit Namen, Laschen wie in der App");
+  }
+
+  {
+    console.log("142. Seit 3.1.0: was lesbar hinausgeht, steht ueber dem Sendeknopf");
+    const vorher = fehler;
+    const alt = z.klartext, a01 = z.prompt;
+    z.prompt = "Bitte antworten.";
+    z.klartext = ["ORG"]; zeichne();
+    pruefe(!$("senden-klartext").hidden && /\bORG\b/.test($("senden-klartext").textContent),
+           "die Zeile nennt den lesbaren Typ nicht: " + $("senden-klartext").textContent);
+    pruefe($("senden-aussen").textContent === $("knopf-senden").title && !$("senden-aussen").hidden,
+           "auf dem Handy fehlt «Verlaesst Ihr Geraet»");
+    z.klartext = []; zeichne();
+    pruefe($("senden-klartext").hidden, "die Zeile steht da, obwohl alles maskiert wird");
+    z.klartext = alt; z.prompt = a01; zeichne();
+    const cs = fs.readFileSync(path.join(WURZEL, "app/static/maschera.css"), "utf8");
+    pruefe(/@media \(hover: hover\) \{ \.senden-hinweis\.nur-finger \{ display: none; \} \}/.test(cs),
+           "mit der Maus steht der Satz doppelt (Tooltip und Zeile)");
+    if (fehler === vorher) console.log("   OK   lesbare Typen genannt, Satz fuer Finger sichtbar");
+  }
+
+  {
+    console.log("143. Seit 3.1.0: Einstellungen gelten nach dem Neuladen, jeder Lauf hat seine Kennung, ein Schritt zurueck");
+    const vorher = fehler;
+    // Was lesbar hinausgeht, sagt der letzte Lauf, nicht die Einstellung von jetzt (G4).
+    const altA = z.antwort, altK = z.klartext, altP = z.prompt;
+    const alleKinder = (k) => [k, ...(k._kinder || []).flatMap(alleKinder)];
+    z.prompt = "Bitte antworten.";
+    z.antwort = { maskiert: "[FULLNAME_1] bei Muster AG", original: "x", hinweise: [], verworfen: [],
+      woerterbuch: { "[FULLNAME_1]": "Hans Muster" }, ohne: ["ORG"],
+      spans: [{ tag: "FULLNAME", platzhalter: "[FULLNAME_1]" }], kennzahlen: {} };
+    z.klartext = []; zeichne();
+    pruefe(!$("senden-klartext").hidden && /\bORG\b/.test($("senden-klartext").textContent),
+           "der Hinweis folgt der Einstellung statt dem letzten Lauf");
+    z.antwort.ohne = []; z.klartext = ["ORG"]; zeichne();
+    pruefe($("senden-klartext").hidden, "der Hinweis nennt, was der Lauf maskiert hat");
+    // Entfernen und zurueck (G29).
+    await handlungEntfernen({ ph: "[FULLNAME_1]" });
+    const knopf = alleKinder($("hinweise")).find((e) => e.id === "knopf-rueckgaengig");
+    pruefe(!!knopf && z.antwort.maskiert.startsWith("Hans"), "kein «Rückgängig» nach dem Entfernen");
+    if (knopf) for (const h of knopf._h.click) h({});
+    pruefe(z.antwort.maskiert === "[FULLNAME_1] bei Muster AG" && z.antwort.spans.length === 1
+           && z.antwort.woerterbuch["[FULLNAME_1]"] === "Hans Muster", "«Rückgängig» stellt nicht alles her");
+    // Ein Wert, der inzwischen von Hand geaendert wurde, bleibt (Gemini N7).
+    z.antwort.woerterbuch["[CITY_1]"] = "Aarau"; zeichne();
+    await handlungEntfernen({ ph: "[FULLNAME_1]" });
+    z.antwort.woerterbuch["[CITY_1]"] = "Olten";
+    const knopfVok = alleKinder($("hinweise-vok")).find((e) => e.id === "knopf-rueckgaengig-vok");
+    pruefe(!!knopfVok, "kein «Rückgängig» im Vokabular");
+    if (knopfVok) for (const h of knopfVok._h.click) h({});
+    pruefe(z.antwort.woerterbuch["[CITY_1]"] === "Olten" && z.antwort.woerterbuch["[FULLNAME_1]"] === "Hans Muster",
+           "«Rückgängig» verwirft eine Aenderung im Vokabular");
+    delete z.antwort.woerterbuch["[CITY_1]"];
+    await handlungEntfernen({ ph: "[FULLNAME_1]" });
+    z.antwort.maskiert += " neu"; zeichne();
+    pruefe(!alleKinder($("hinweise")).some((e) => e.id === "knopf-rueckgaengig"),
+           "«Rückgängig» wuerde eine neuere Aenderung verwerfen");
+    z.antwort = altA; z.klartext = altK; z.prompt = altP; z.entfernt = null; zeichne();
+    // Die Kennung: je Lauf neu, und Abbrechen nennt genau diese.
+    const a = neueKennung(), b = neueKennung();
+    pruefe(/^[0-9a-f]{32}$/.test(a) && a !== b, "keine gewuerfelte Kennung: " + a);
+    pruefe(!("X-Maschera-Lauf" in laufKopf()), "eine Kennung ausserhalb eines Laufs");
+    const echt = global.fetch, gesendet = [];
+    global.fetch = async (u, o) => { gesendet.push([String(u), (o || {}).body]); return { ok: true, json: async () => ({}) }; };
+    const signal = warteAuf("b02", "Probe", "maskieren");
+    const kennung = z.laufKennung;
+    pruefe(laufKopf()["X-Maschera-Lauf"] === kennung && /^[0-9a-f]{32}$/.test(kennung), "der Lauf traegt keine Kennung");
+    z.warteAbbruch.abort();
+    pruefe(signal.aborted && gesendet.some(([u, k]) => u === "/api/abbruch" && k.includes(kennung)),
+           "Abbrechen beendet die Arbeit auf dem Server nicht");
+    laufAus();
+    global.fetch = echt;
+    pruefe(z.laufKennung === "", "die Kennung bleibt nach dem Lauf stehen");
+    // Der erste Start zeigt vier Seiten, das Menue alle acht.
+    willkommenZeigen(0, true);
+    pruefe($("willkommen-punkte")._kinder.length === 4, "erster Start: nicht vier Seiten");
+    pruefe(alleKinder($("willkommen-buehne")).some((e) => e.textContent === t().wAlle), "kein Weg zu allen Seiten");
+    willkommenZeigen(0);
+    pruefe($("willkommen-punkte")._kinder.length === 8, "im Menue nicht alle Seiten");
+    willkommenSchliessen(false);
+    if (fehler === vorher) console.log("   OK   Hinweis aus dem Lauf, Rueckgaengig, Kennung und Abbruch, vier Seiten");
   }
 
   console.log("");

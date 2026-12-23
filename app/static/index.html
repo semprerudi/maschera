@@ -94,7 +94,7 @@
   </div>
 </header>
 
-<!-- Two views instead of five steps (since 3.0.0-test.37): masking is
+<!-- Two views instead of five steps (since 3.0.0): masking is
      often the end, the AI optional. The id «schritte» stays: its height is
      measured and jumps keep clear of it. -->
 <nav class="schritte ansichtwahl" id="schritte" aria-label="Ansicht"><!-- Stacked only: «New»
@@ -191,7 +191,7 @@
         </div>
       </div>
     </div>
-    <!-- Since 3.0.0-test.54 the main button of each card stands under it,
+    <!-- Since 3.0.0 the main button of each card stands under it,
          at one height with the others (feedback 19.12.2026). -->
     <div class="unterleiste" id="unter01">
       <button class="tat haupt weit" id="knopf-maskieren" disabled>
@@ -254,7 +254,7 @@
     </div>
     <div class="unterleiste" id="unter05">
         <!-- Stacked view only: the way back to the top, left of «Kopieren»
-             under tile 05 (since 3.0.0-test.57). -->
+             under tile 05 (since 3.0.0). -->
         <button class="tat haupt neu-unten" id="knopf-neu-unten">
           <svg class="rand-r" width="15" height="15" viewBox="0 0 24 24" fill="none"
             stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
@@ -376,6 +376,7 @@
           stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path
           d="M9 21H3v-6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/></svg></button>
       </div>
+      <div id="hinweise-vok"></div>
       <div class="vokabular-rumpf">
         <div class="vokabular-rollen">
           <div class="legende-reihe">
@@ -406,7 +407,7 @@
       </div>
     </div>
     <!-- The two ways onward, under masked text and vocabulary (since
-         3.0.0-test.37): the document as a split button, and on to the AI.
+         3.0.0): the document as a split button, and on to the AI.
          Copy and download of the text stay small in the footer of 02. -->
     <div class="weiterleiste" id="weiterleiste">
         <!-- Split button: the file as last chosen, the arrow offers both. -->
@@ -426,7 +427,7 @@
             stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>
         <div class="dokumentmenu" id="dokumentmenu" role="menu" hidden></div>
-        <!-- With enough room both ways as two buttons (since 3.0.0-test.54);
+        <!-- With enough room both ways as two buttons (since 3.0.0);
              the split button above only where it is narrow. -->
         <span class="dokpaar">
           <button class="tat dokwahl" id="knopf-dok-tags" type="button">
@@ -546,12 +547,10 @@
       </div>
     </div>
     <div class="unterleiste" id="unter03">
-      <!-- Since 2.0: the zone notice sits at the button, where data
-           actually leaves — "Leaves your device", the long sentence as
-           tooltip. Replaces the exclamation sign and the zone bar. -->
-      <p class="onlinewarnung" id="onlinewarnung">
-        <i aria-hidden="true"></i><span id="onlinewarnung-text"></span>
-      </p>
+      <!-- "Leaves your device": tooltip of the send button, a visible
+           line on touch. Above it: the types left in clear text. -->
+      <p class="senden-hinweis" id="senden-klartext" hidden></p>
+      <p class="senden-hinweis nur-finger" id="senden-aussen" hidden></p>
       <div class="sendegruppe">
         <button class="tat senden" id="knopf-senden" disabled>
           <svg class="rand-r" width="16" height="16" viewBox="0 0 24 24" fill="none"
@@ -658,6 +657,7 @@
     <div class="lauf unbestimmt" id="lauf">
       <div class="lauf-balken"><i id="lauf-fuellung"></i></div>
       <div class="lauf-wort" id="lauf-wort"></div>
+      <div class="lauf-schritt" id="lauf-schritt"></div>
     </div>
     <button class="tat neben warten-ab" id="knopf-warten-ab" type="button">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
@@ -1017,20 +1017,22 @@
 <div class="tipp knopftipp" id="knopftipp" role="tooltip" hidden></div>
 
 <!-- Help and imprint: one source, four languages. -->
-<script src="seiten.js"></script>
-<!-- The interface, in parts since 2.12.2026. Plain scripts sharing one global
-     scope, in this order; this list is the only place the order is kept
-     (the checks read it from here). -->
-<script src="js/texte.js"></script>
-<script src="js/grund.js"></script>
-<script src="js/meldung.js"></script>
-<script src="js/kontext.js"></script>
-<script src="js/einstellungen.js"></script>
-<script src="js/menue.js"></script>
-<script src="js/ansicht.js"></script>
-<script src="js/verbinde.js"></script>
-<script src="js/vokabular.js"></script>
-<script src="js/feldschiene.js"></script>
-<script src="js/start.js"></script>
+<script type="module" src="seiten.js"></script>
+<!-- The interface: native modules, no bundler (since 3.1.0). Each part names
+     what it takes from the others. This list loads them all at once; the
+     checks read it from here. -->
+<script type="module" src="js/texte.js"></script>
+<script type="module" src="js/grund.js"></script>
+<script type="module" src="js/sinnbilder.js"></script>
+<script type="module" src="js/meldung.js"></script>
+<script type="module" src="js/kontext.js"></script>
+<script type="module" src="js/einstellungen.js"></script>
+<script type="module" src="js/menue.js"></script>
+<script type="module" src="js/ansicht.js"></script>
+<script type="module" src="js/verbinde.js"></script>
+<script type="module" src="js/vokabular.js"></script>
+<script type="module" src="js/feldschiene.js"></script>
+<script type="module" src="js/start.js"></script>
+<script type="module" src="js/haupt.js"></script>
 </body>
 </html>

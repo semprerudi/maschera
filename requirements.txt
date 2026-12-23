@@ -3,7 +3,7 @@
 # Absichtlich kurz: jede Zeile kostet Groesse und eine Lizenzfrage.
 #
 # `torch` steht NICHT hier: diese Liste beschreibt den schlanken Weg ueber
-# ONNX (`--onnx`). Die ausgelieferten Pakete fahren mit torch — siehe
+# ONNX (`--onnx`), den seit 3.0.0 auch alle ausgelieferten Pakete nehmen; siehe
 # `tools/paket/requirements-paket.txt`.
 
 flask>=3.1.3          # der Kern, app/serve.py; ab 3.1.3 ohne bekannte Luecke

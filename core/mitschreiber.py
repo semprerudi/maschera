@@ -11,7 +11,7 @@ from core.masking import Span
 
 import bisect
 
-from core.inference import Scored
+from core.laeufer import Scored
 
 
 class Mitschreiber:

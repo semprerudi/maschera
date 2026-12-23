@@ -80,7 +80,9 @@ services:
     deploy:
       resources:
         limits:
-          memory: 3g
+          # Ein Scan von 76 MB (37 Seiten) braucht samt Modell 5 GB. Nur eine
+          # Obergrenze: im Ruhezustand sind es rund 2 GB.
+          memory: 6g
 
     # ⚠️ Kein Protokoll mit Inhalt und keine Zugriffszeilen: gunicorn laeuft
     # ohne `--access-logfile`, Werkzeug ist abgeschaltet. Hier landen nur

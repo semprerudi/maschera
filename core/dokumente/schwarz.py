@@ -26,6 +26,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterator
 from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any
 
@@ -33,38 +34,37 @@ from core.dokumente import xmlbaum
 from core.dokumente.paket import lokal as _lokal
 
 BLOCK = "\u2588" * 6
-_tags = True
+# Je Auftrag, nicht je Prozess: zwei Auftraege in zwei Faeden stoeren sich nicht.
+_tags: ContextVar[bool] = ContextVar("tags", default=True)
 
 
 def tags() -> bool:
     """Ob die Platzhalter in der Datei sichtbar sind."""
-    return _tags
+    return _tags.get()
 
 
 def tags_setzen(an: bool) -> None:
-    global _tags
-    _tags = bool(an)
+    _tags.set(bool(an))
 
 
 @contextmanager
 def ohne_tags(aus: bool = True) -> Iterator[None]:
     """Fuer Pruefungen im selben Prozess: ohne Tags schreiben, danach zurueck."""
-    alt = _tags
-    tags_setzen(not aus)
+    marke = _tags.set(not aus)
     try:
         yield
     finally:
-        tags_setzen(alt)
+        _tags.reset(marke)
 
 
 def anzeige(platzhalter: str) -> str:
     """Was in der Datei an der Stelle des Werts steht."""
-    return platzhalter if _tags else BLOCK
+    return platzhalter if tags() else BLOCK
 
 
 def _schrift() -> str:
     """Weiss auf Schwarz mit Tags, ohne Tags Schwarz auf Schwarz."""
-    return "FFFFFF" if _tags else "000000"
+    return "FFFFFF" if tags() else "000000"
 
 
 MARKE_AUF = "\x00"
@@ -85,10 +85,12 @@ _W_NACH_HIGHLIGHT = _W_NACH_COLOR[_W_NACH_COLOR.index("u"):]
 @dataclass
 class Lauf:
     """Ein Textelement in einem Lauf: Art (`w` oder `a`), Praefix der
-    Elemente (`w:`) und die Formatierung des Laufs als Bytes."""
+    Elemente (`w:`) und die Formatierung des Laufs als Bytes. `folgt`: im
+    selben Lauf steht noch etwas nach dem Textelement (Tabulator, Text)."""
     art: str
     praefix: str
     rpr: bytes
+    folgt: bool = False
 
 
 def _ns(tag: str) -> str:
@@ -107,7 +109,16 @@ def lauf(roh: bytes, t: Any) -> Lauf | None:
     m = re.match(rb"<([^\s/>:]+:)?t[\s/>]", roh[t.a0:t.a1 + 1])
     praefix = (m.group(1) or b"").decode() if m else ""
     rpr = next((k for k in r.kinder if _lokal(k.tag) == "rPr"), None)
-    return Lauf(art, praefix, roh[rpr.a0:rpr.e1] if rpr is not None else b"")
+    folgt = r.kinder[-1] is not t
+    if rpr is None:
+        return Lauf(art, praefix, b"", folgt)
+    # Die Kopie fuer die neuen Laeufe ohne `rPrChange`: sie truege den Namen
+    # des Bearbeiters unmaskiert und dieselbe Nummer ein zweites Mal.
+    aus, ab = b"", rpr.a0
+    for k in rpr.kinder:
+        if _lokal(k.tag) == "rPrChange":
+            aus, ab = aus + roh[ab:k.a0], k.e1
+    return Lauf(art, praefix, aus + roh[ab:rpr.e1], folgt)
 
 
 def _w_schwarz(rpr: bytes, p: str) -> bytes:
@@ -126,7 +137,9 @@ def _w_schwarz(rpr: bytes, p: str) -> bytes:
     innen = vorn + hinten
 
     def einsetzen(text: str, neu: str, vor: tuple[str, ...]) -> str:
-        lagen = [m.start() for n in vor
+        # Erweiterungen (`w14:ligatures`) stehen am Schluss, auch nach `color`.
+        lagen = [m.start() for m in [re.search(rf"<(?!/|{re.escape(p)})", text)] if m]
+        lagen += [m.start() for n in vor
                  for m in [re.search(rf"<{re.escape(p)}{n}[\s/>]", text)] if m]
         i = min(lagen) if lagen else len(text)
         return text[:i] + neu + text[i:]
@@ -205,6 +218,11 @@ def geteilt(text: str, l: Lauf) -> tuple[bytes, bool]:
     teile = stuecke(text)
     erst = "" if not teile or teile[0][1] else teile.pop(0)[0]
     aus = [xmlbaum.maskieren(erst)]
+    # Endet das Element auf einen Platzhalter und geht der Lauf danach weiter
+    # («Name<Tab>Rest» in einem Lauf), bekaeme der Rest die schwarze
+    # Formatierung und waere ohne Tags unlesbar: noch ein Lauf wie vorher.
+    if l.folgt and teile and teile[-1][1]:
+        teile.append(("", False))
     schwarz = schwarz_rpr(l).decode("utf-8")
     normal = l.rpr.decode("utf-8")
     for t, platzhalter in teile:

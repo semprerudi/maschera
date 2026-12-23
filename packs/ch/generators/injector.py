@@ -131,9 +131,9 @@ SEED = {
 
 
 @lru_cache(maxsize=1)
-def _nomenclatures() -> dict[str, list[dict]]:
+def _nomenclatures() -> dict[str, list[dict[str, Any]]]:
     """dist/ lesen, falls vorhanden. Sonst leer -> SEED greift."""
-    out: dict[str, list[dict]] = {}
+    out: dict[str, list[dict[str, Any]]] = {}
     if not DIST.exists():
         return out
     mapping = {
@@ -203,7 +203,7 @@ def _pick_locality(rng: random.Random) -> tuple[str, str]:
     return rng.choice(SEED_LOCALITY)
 
 
-def _pick_address(rng: random.Random) -> dict | None:
+def _pick_address(rng: random.Random) -> dict[str, Any] | None:
     """Strasse, PLZ und Ort aus EINEM Datensatz — sie gehoeren zusammen."""
     records = _nomenclatures().get("_ADDRESS")
     if not records:
@@ -212,7 +212,7 @@ def _pick_address(rng: random.Random) -> dict | None:
 
 
 @lru_cache(maxsize=32)
-def _weighted(tag: str) -> tuple[list, list]:
+def _weighted(tag: str) -> tuple[list[Any], list[Any]]:
     """Datensaetze und KUMULIERTE Gewichte je Tag — einmal berechnet.
 
     Die Gewichtungsliste bei jedem Namensgriff neu aufzubauen, ueber alle
@@ -311,7 +311,7 @@ def _in_haltezone(name: str) -> bool:
         % HALTEZONE == 0
 
 
-def _zone(tag: str, records: list) -> list:
+def _zone(tag: str, records: list[Any]) -> list[Any]:
     if _zonenmodus is None or not records:
         return records
     # Den Sprachzusatz abschneiden. `_weighted` wird auch mit "ORG@de"
@@ -716,12 +716,12 @@ def pick_decoy(kind: str, lang: str, rng: random.Random) -> str:
 # ---------------------------------------------------------------------------
 
 @lru_cache(maxsize=1)
-def _macros() -> dict:
+def _macros() -> dict[str, Any]:
     with (PACK_DIR / "macros.yaml").open(encoding="utf-8") as fh:
         return yaml.safe_load(fh)["macros"]
 
 
-def _expand_macro(name: str, rng: random.Random, lang: str = "de") -> list:
+def _expand_macro(name: str, rng: random.Random, lang: str = "de") -> list[Any]:
     """Makro aufloesen. Varianten mit `lang` gelten nur fuer diese Sprache.
 
     Ohne den Filter landete ", geboren am " in franzoesischen Vorlagen.
@@ -786,7 +786,7 @@ def _koeder(rng: random.Random, lang: str) -> str:
     return rng.choice(SEED_KOEDER.get(lang) or SEED_KOEDER["de"])
 
 
-def inject(template: dict, rng: random.Random) -> Example | None:
+def inject(template: dict[str, Any], rng: random.Random) -> Example | None:
     """Eine Vorlage fuellen. None, wenn der Round-Trip scheitert."""
     out: list[str] = []
     spans: list[Span] = []
@@ -918,6 +918,14 @@ def inject(template: dict, rng: random.Random) -> Example | None:
     if re.search(r"<[A-Z][A-Z0-9_]{2,}>", final):
         return None
 
+    # Vorlage ganz in Grossbuchstaben («FRAU ANNA MUSTER»). Aendert sich dabei
+    # die Laenge («ß»), stimmen die Spannen nicht mehr: verwerfen.
+    if template.get("versal"):
+        gross = final.upper()
+        if len(gross) != len(final):
+            return None
+        final = gross
+
     # --- Round-Trip: jede Spanne muss zeichengenau sitzen -------------------
     for s in spans:
         if not (0 <= s.start < s.end <= len(final)):
@@ -943,7 +951,7 @@ _ADJACENT = re.compile(r"\{[~@]?\w+\}[ \t]*\{[~@]?\w+\}")
 _LITERAL_ESCAPE = re.compile(r"\\[nrt]")
 
 
-def check_template(t: dict) -> list[str]:
+def check_template(t: dict[str, Any]) -> list[str]:
     """Befunde zu einer Vorlage. Leere Liste = in Ordnung."""
     problems: list[str] = []
     text = t.get("text", "")
@@ -976,7 +984,7 @@ def check_template(t: dict) -> list[str]:
     return problems
 
 
-def normalize_template(t: dict) -> dict:
+def normalize_template(t: dict[str, Any]) -> dict[str, Any]:
     """Literale Escapes in echte Zeichen wandeln."""
     text = t.get("text", "")
     text = text.replace("\\n", "\n").replace("\\t", "\t").replace("\\r", "")
@@ -1036,10 +1044,19 @@ def pruefe_decoy_stellung(text: str, template_id: str) -> str | None:
     return None
 
 
-def load_templates(lang: str | None = None, strict: bool = False) -> list[dict]:
-    out: list[dict] = []
+def load_templates(lang: str | None = None, strict: bool = False,
+                   zusatz: bool = False) -> list[dict[str, Any]]:
+    """`zusatz`: die Zusatzvorlagen (`templates/zusatz/`) statt der uebrigen.
+
+    Sie zielen auf einzelne Schwaechen des Modells und werden nur auf
+    Verlangen gezogen: `mess_synthetisch.py` misst weiter auf denselben
+    Texten, und die veroeffentlichten Zahlen bleiben vergleichbar.
+    """
+    out: list[dict[str, Any]] = []
     root = PACK_DIR / "templates"
     for path in sorted(root.rglob("*.yaml")):
+        if (path.parent.parent.name == "zusatz") != zusatz:
+            continue
         data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
         for t in data.get("templates", []):
             # Trainingssperre. Vorlagen und Dokumente des Testsets duerfen NIE
@@ -1076,7 +1093,8 @@ def load_templates(lang: str | None = None, strict: bool = False) -> list[dict]:
 
 
 def generate(n: int, seed: int = 0, lang: str | None = None,
-             rauschen: float = 0.0, zone: str | None = None) -> list[Example]:
+             rauschen: float = 0.0, zone: str | None = None,
+             zusatz: bool = False) -> list[Example]:
     """`rauschen` — Anteil der Namen und Orte mit einem Tippfehler (0.0–1.0).
     `zone` — None (alle Werte), "training" (neun Zehntel), "halten" (ein Zehntel).
     """
@@ -1084,7 +1102,7 @@ def generate(n: int, seed: int = 0, lang: str | None = None,
     _rauschrate = rauschen
     setze_zone(zone)
     rng = random.Random(seed)  # noqa: S311 (Trainingsdaten, reproduzierbar, keine Kryptographie)
-    templates = load_templates(lang)
+    templates = load_templates(lang, zusatz=zusatz)
     if not templates:
         raise SystemExit("keine Vorlagen gefunden")
     out: list[Example] = []

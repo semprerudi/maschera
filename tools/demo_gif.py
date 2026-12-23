@@ -398,7 +398,7 @@ def zu_mp4(video: Path, ziel: Path) -> None:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--model", default="runs/ch-v71f")
+    ap.add_argument("--model", default="runs/ch-v74b")
     ap.add_argument("--port", type=int, default=4198)
     ap.add_argument("--sprachen", default="de,en")
     ap.add_argument("--nach", default=None)

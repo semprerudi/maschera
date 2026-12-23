@@ -1,0 +1,57 @@
+# Was die Texterkennung ueber die Sprachen dieses Packs wissen muss (seit
+# 3.1.0, vorher fest in `core/dokumente/ocr.py` und `aufrecht.py`).
+
+# Tesseract-Sprachen; die Daten dazu liegen in `core/dokumente/tessdata/`.
+sprachen: deu+fra+ita+eng
+
+# Die Sprache an erster Stelle entscheidet ueber die Akzente: mit Deutsch
+# vorn wird aus «Libertà» «Libertä» und aus «Hélène» «Helene». Gemessen am
+# 22.12.2026 an gestoerten Briefseiten: Franzoesisch 47 statt 53 von 54
+# Werten, Italienisch 43 statt 53. Deutsch und Englisch brauchen es nicht.
+zuerst:
+  fr: fra+deu+ita+eng
+  it: ita+deu+fra+eng
+
+# Haeufige kurze Woerter je Sprache; die erste Sprache gilt im Zweifel. Ein
+# Text, der richtig herum gelesen wurde, enthaelt sie; Zeichensalat kaum.
+haeufig:
+  de: >-
+    der die das den dem des und von zu mit für auf ist im am an ein eine nicht
+    sie wir bis bei oder nach herr frau name datum strasse
+  fr: >-
+    le la les du de et est un une vous nous pour dans sur par au aux nom rue
+  it: >-
+    il lo la gli di del della che per con sono via un una signora signor data nome
+  en: >-
+    the of and to is in for you your are on by an date
+
+# Wie ueblich ein Buchstabe nach dem anderen ist, 0 bis 9: Zeilen und Spalten
+# in der Folge Wortgrenze, a bis z. Gebaut von `tools/buchstabenpaare.py`.
+paare: |
+  055554444434454350455343023
+  614441243423546130655431033
+  563027001600400600522500020
+  560405007505300610333400002
+  660027111620220500422400012
+  732332232402546120754231222
+  660006500600501500534500021
+  662007144610404510533500010
+  670007000601433500414402020
+  643535241023546420455120012
+  570127001503222600241500001
+  660006204612412600433500021
+  662146111621621500033410031
+  574136020600240540121400020
+  752356151512214500045300022
+  622442332313546330654543112
+  460036303600501550642400040
+  441004000501000200202810000
+  762346131603333500344420022
+  751506004504221530156401011
+  760106006500201530445301023
+  534445442413556130655010213
+  570127000700200600330300010
+  560007004700104500350304020
+  750306005500110330207200050
+  861235010302444510344311001
+  661126023602321500122502035

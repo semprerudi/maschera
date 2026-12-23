@@ -6,7 +6,7 @@ Quelle: `app/static/maschera.css`. Die Bedeutung steht in [11_design.md](../11_d
 
 ## Tokens
 
-131 Tokens, 81 davon im dunklen Thema anders.
+130 Tokens, 80 davon im dunklen Thema anders.
 
 | Token | Hell | Dunkel |
 |---|---|---|
@@ -90,7 +90,6 @@ Quelle: `app/static/maschera.css`. Die Bedeutung steht in [11_design.md](../11_d
 | `--bx-kante-stark` | `var(--color-neutral-400)` | `var(--color-neutral-400)` |
 | `--bx-dunkel` | `oklch(0.44 0.13 42)` | `oklch(0.62 0.13 38)` |
 | `--bx-tief` | `var(--color-neutral-400); --bx-dunkel: var(--color-neutral-400)` | `oklch(0.76 0.13 38)` |
-| `--bx-dunkel2` | `var(--color-neutral-700); --bx-aus-kante: var(--color-neutral-300)` | `oklch(0.62 0.13 38)` |
 | `--bx-matt` | `oklch(0.58 0.09 38)` | `oklch(0.68 0.08 38)` |
 | `--bx-matt2` | `var(--color-neutral-500); --bx-matt3: var(--color-neutral-500)` | `oklch(0.6 0.07 38)` |
 | `--bx-matt3` | `oklch(0.7 0.07 38)` | `oklch(0.55 0.06 38)` |
@@ -104,7 +103,7 @@ Quelle: `app/static/maschera.css`. Die Bedeutung steht in [11_design.md](../11_d
 | `--bx-hover` | `var(--color-neutral-200); --bx-matt: var(--color-neutral-500)` | `oklch(0.33 0.06 38)` |
 | `--bx-aus-schrift` | `oklch(0.66 0.038 38)` | `oklch(0.66 0.038 38)` |
 | `--bx-aus-flaeche` | `oklch(0.9 0.026 38)` | `oklch(0.3 0.026 38)` |
-| `--bx-aus-kante` | `oklch(0.86 0.038 38)` | `oklch(0.36 0.038 38)` |
+| `--bx-aus-kante` | `var(--color-neutral-300)` | `oklch(0.36 0.038 38)` |
 | `--bx-loeschen` | `oklch(0.55 0.17 25)` | `oklch(0.68 0.16 25)` |
 | `--bx-loeschen-kante` | `oklch(0.48 0.16 25)` | `oklch(0.6 0.15 25)` |
 | `--bx-senden-aus` | `oklch(0.87 0.045 35)` | `oklch(0.3 0.026 38)` |
@@ -160,12 +159,12 @@ Quelle: `app/static/maschera.css`. Die Bedeutung steht in [11_design.md](../11_d
 - `@media (max-width: 30em)`
 - `@media (max-width: 24em)`
 - `@container feld (max-width: 24rem)`
-- `@container fuss (max-width: 22rem)`
 - `@container fuss (max-width: 9rem)`
 - `@container teilkopf (max-width: 20rem)`
 - `@container teilkopf (max-width: 24rem)`
 - `@container teilkopf (max-width: 25rem)`
 - `@container teilkopf (max-width: 36rem)`
+- `@media (hover: hover)`
 - `@media (max-width: 20em)`
 - `@media (max-width: 30em)`
 - `@media (max-width: 33em)`

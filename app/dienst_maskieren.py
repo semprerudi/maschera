@@ -12,21 +12,21 @@ from pathlib import Path
 from flask import Flask, jsonify, request, send_file
 
 from core import vorlieben
-from core import fortschritt as seitenstand
 from core.dokumente import (ALLE, ALTE_BUEROENDUNGEN, ALTE_WORDENDUNGEN,
                             BILDENDUNGEN, FREMDE_BILDENDUNGEN, bild,
-                            bild_schwaerzen, bild_zu_text, buero_maskieren,
-                            lies_daten,
-                            pdf_schwaerzen, pdf_zu_text, word_lesetext,
-                            word_schreiben)
+                            bild_maskieren, buero_maskieren, lies_daten,
+                            pdf_maskieren, word_lesetext,
+                            word_maskieren)
+from core import fortschritt as seitenstand
 from core.dokumente import nachlese
 from core.hinweise import Abbruch, hinweis
 from core.masking import PLACEHOLDER_RE, restore
-from core.textform import absaetze_straffen, wert_spannen
+from core.textform import absaetze_straffen
 from app.dienst_antworten import (abgelehnt, begruendet, fehler, json_objekt, konsole,
                                   leer)
 from app.antwortformen import Hinweis, MaskierAntwort, ZurueckAntwort
-from app.dienst_hilfen import (_hinweise_ohne_modell, _sicherer_name, wahrheitswert)
+from app.dienst_hilfen import (_hinweise_ohne_modell, _sicherer_name, gueltige_kennung,
+                               lauf_kennung, wahrheitswert)
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, cast
 
@@ -40,7 +40,7 @@ BUERO_MASKE = {".pptx": _OOXML + "presentationml.presentation",
                ".xlsm": "application/vnd.ms-excel.sheet.macroEnabled.12",
                ".odt": _ODF + "text", ".ods": _ODF + "spreadsheet",
                ".odp": _ODF + "presentation",
-               # Vorlagen (seit 3.0.0-test.33) kommen als Vorlage zurueck.
+               # Vorlagen kommen als Vorlage zurueck.
                ".potx": _OOXML + "presentationml.template",
                ".xltx": _OOXML + "spreadsheetml.template",
                ".xltm": "application/vnd.ms-excel.template.macroEnabled.12",
@@ -57,7 +57,7 @@ if TYPE_CHECKING:
 
 def _mit_rest(rest: list[dict[str, Any]], antwort: Any) -> Any:
     """`X-Maschera-Rest`: was die Nachlese fand, als JSON in ASCII (seit
-    3.0.0-test.26). Fehlt der Kopf, ist nichts stehen geblieben."""
+    3.0.0). Fehlt der Kopf, ist nichts stehen geblieben."""
     if rest:
         antwort.headers["X-Maschera-Rest"] = json.dumps(rest[:50], ensure_ascii=True)
     return antwort
@@ -162,8 +162,8 @@ def registriere(app: Flask, z: Zustand,
             return fehler("Keine Datei erhalten.",
                           schluessel="keine_datei")
         hinweise: list[Hinweis] = []
-        # Die Seiten eines PDF gehen an den Balken (seit 3.0.0-test.19).
-        with seitenstand.lauf(z.melde, z.stand_aus, 1):
+        # Die Seiten eines PDF gehen an den Balken.
+        with z.lauf(lauf_kennung(), 1):
             text, fehlschlag = _datei_lesen(hinweise)
         if fehlschlag is not None:
             return fehlschlag
@@ -180,6 +180,12 @@ def registriere(app: Flask, z: Zustand,
 
     @app.post("/api/anonymisieren")
     def anonymisieren() -> ResponseReturnValue:
+        # Null Durchgaenge: hier zaehlen die Fenster des Modells, nicht die
+        # Seiten der Datei davor.
+        with z.lauf(lauf_kennung(), 0):
+            return _anonymisieren()
+
+    def _anonymisieren() -> ResponseReturnValue:
         hinweise: list[Hinweis] = []
         if z.ohne_modell:
             hinweise.extend(_hinweise_ohne_modell())
@@ -360,9 +366,12 @@ def registriere(app: Flask, z: Zustand,
         # ein `SystemExit`: ungefangen naehme er den Arbeitsprozess mit.
         try:
             with z.sperre:
+                stand = seitenstand.aktuell()
+                if stand is not None:
+                    stand.pruefen()     # abgebrochen, waehrend sie wartete
                 return _durchlauf(z, text, ohne, woerterbuch, regeln, hinweise)
         except Abbruch as e:
-            return begruendet(e, "Eigene Regel abgebrochen",
+            return begruendet(e, "Nicht maskiert",
                               schluessel="regeldatei_fehlerhaft")
 
     def _ausgabe_name(stamm: str, tags: bool) -> str:
@@ -419,7 +428,7 @@ def registriere(app: Flask, z: Zustand,
                               tags)
         roh = datei.read()
         # Was die Nachlese noch findet, haelt die Datei nicht mehr zurueck
-        # (seit 3.0.0-test.26, Entscheid 15.12.2026): sie geht hinaus, und
+        # (seit 3.0.0, Entscheid 15.12.2026): sie geht hinaus, und
         # `X-Maschera-Rest` sagt, welcher Platzhalter wo stehen blieb. Nie
         # der Wert.
         with nachlese.melden() as rest:
@@ -432,7 +441,9 @@ def registriere(app: Flask, z: Zustand,
             # Ueber das Woerterbuch in jedem Teil der Datei (seit 3.0.0,
             # `buero_maske.py`); der Lesetext wird dafuer nicht gebraucht.
             try:
-                neu = buero_maskieren(roh, endung, wb, tags)
+                # Ersetzen und zweimal nachlesen.
+                with z.lauf(lauf_kennung(), 3):
+                    neu = buero_maskieren(roh, endung, wb, tags)
             except (Exception, SystemExit) as e:  # noqa: BLE001
                 return begruendet(e, "Datei nicht maskiert",
                                   schluessel="buero_nicht_geschrieben")
@@ -442,12 +453,8 @@ def registriere(app: Flask, z: Zustand,
         if endung in BILDENDUNGEN:
             # Wie ein PDF, aber als Bild zurueck (seit 3.0.0, `bild.py`).
             try:
-                text, _ = bild_zu_text(roh)
-                gestrafft = absaetze_straffen(text)
-                neu = bild_schwaerzen(roh, endung, [
-                    (a, b, ph, gestrafft[a:b])
-                    for a, b, ph in wert_spannen(gestrafft, wb, leerraum=True)], tags,
-                    list(wb.values()))
+                with z.lauf(lauf_kennung(), 4):
+                    neu = bild_maskieren(roh, endung, wb, tags)
             except (Exception, SystemExit) as e:  # noqa: BLE001
                 return begruendet(e, "Bild nicht geschwaerzt",
                                   schluessel="bild_nicht_geschrieben")
@@ -457,18 +464,9 @@ def registriere(app: Flask, z: Zustand,
                              mimetype=art))
         if endung == ".pdf":
             try:
-                # Drei Durchgaenge ueber die Seiten: lesen, Karte der Zeichen,
-                # Nachlese. Der Balken zeigt sie (seit 3.0.0-test.19).
-                with seitenstand.lauf(z.melde, z.stand_aus, 3):
-                    text, _ = pdf_zu_text(roh)
-                    gestrafft = absaetze_straffen(text)
-                    # Leerraum passt auf Leerraum: ein Name auf zwei Zeilen ist
-                    # derselbe Wert (Gegenpruefung G2). Die Nachlese sucht jeden
-                    # Wert des Woerterbuchs, nicht nur die gefundenen.
-                    neu = pdf_schwaerzen(roh, [(a, b, ph, gestrafft[a:b]) for a, b, ph
-                                               in wert_spannen(gestrafft, wb,
-                                                               leerraum=True)],
-                                         tags, list(wb.values()))
+                # Lesen, Zeilen zerlegen, schwaerzen, nachlesen.
+                with z.lauf(lauf_kennung(), 4):
+                    neu = pdf_maskieren(roh, wb, tags)
             except (Exception, SystemExit) as e:  # noqa: BLE001
                 return begruendet(e, "PDF nicht geschwaerzt",
                                   schluessel="pdf_nicht_geschrieben")
@@ -476,9 +474,9 @@ def registriere(app: Flask, z: Zustand,
                              download_name=stamm + ".pdf",
                              mimetype="application/pdf"))
         try:
-            text, _, _ = word_lesetext(roh)
-            neu, _ = word_schreiben(roh, wert_spannen(absaetze_straffen(text), wb,
-                                                      leerraum=True), tags, wb)
+            # Lesen, ersetzen, nachlesen.
+            with z.lauf(lauf_kennung(), 3):
+                neu, _ = word_maskieren(roh, wb, tags)
         except (Exception, SystemExit) as e:  # noqa: BLE001
             return begruendet(e, "Word-Datei nicht geschrieben",
                               schluessel="docx_nicht_geschrieben")
@@ -490,13 +488,23 @@ def registriere(app: Flask, z: Zustand,
 
     @app.get("/api/fortschritt")
     def fortschritt() -> ResponseReturnValue:
-        """Wie weit ist der laufende Durchgang?
+        """Wie weit ist der Durchgang mit der Kennung `lauf`?
 
         Nimmt `z.sperre` NICHT: der Lauf haelt sie die ganze Zeit, und wer hier
         wartete, bekaeme die Antwort erst, wenn es nichts mehr zu melden gibt.
         Es steht nichts Vertrauliches darin: drei Zahlen und ein Wort.
         """
-        return jsonify(z.stand())
+        return jsonify(z.stand(gueltige_kennung(request.args.get("lauf"))))
+
+    @app.post("/api/abbruch")
+    def abbruch() -> ResponseReturnValue:
+        """Einen laufenden Durchgang beenden. Die Kennung kennt nur, wer ihn
+        gestartet hat; sie ist gewuerfelt."""
+        kennung = gueltige_kennung(json_objekt().get("lauf"))
+        if not kennung:
+            return fehler("Feld `lauf` fehlt oder ist keine Kennung.",
+                          schluessel="feld_lauf")
+        return jsonify({"abgebrochen": z.abbrechen(kennung)})
 
     # -- Zurueckwandeln -----------------------------------------------------
 

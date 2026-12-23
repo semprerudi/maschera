@@ -5,6 +5,8 @@ Seit 2.7.0 eine eigene Datei, vorher geschachtelt in `serve.baue()`
 """
 from __future__ import annotations
 
+import json
+import re
 import sys
 import time
 from collections import deque
@@ -13,7 +15,7 @@ from flask import jsonify, request
 
 from core.hinweise import Abgelehnt, Hinweis
 from app.dienst_hilfen import LEERER_BEFUND
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 if TYPE_CHECKING:
     from flask.typing import ResponseReturnValue
@@ -138,12 +140,23 @@ def warnung(*, schluessel: str, text: str, **werte: object) -> dict[str, Any]:
             "warnung_werte": werte}
 
 
+_HALBES_ZEICHEN = re.compile("[\ud800-\udfff]")
+
+
 def json_objekt() -> dict[str, Any]:
     """Der JSON-Koerper, wenn er ein Objekt ist, sonst ein leeres.
 
     `get_json() or {}` liess eine Liste `[1]` durch, und `.get()` darauf
     war ein Absturz mit 500 statt einer Absage mit 400. Mit einem leeren
     Objekt meldet jeder Endpunkt sein fehlendes Feld selbst.
+
+    Ein halbes Zeichen (`\\ud83d` ohne sein Gegenstueck, wenn ein Programm ein
+    Emoji mitten durchschneidet) wird zu U+FFFD: es laesst sich nicht als UTF-8
+    schreiben, und der ganze Text scheiterte daran mit 500.
     """
     daten = request.get_json(silent=True)
-    return daten if isinstance(daten, dict) else {}
+    if not isinstance(daten, dict):
+        return {}
+    if b"\\ud" in request.get_data(cache=True).lower():
+        daten = json.loads(_HALBES_ZEICHEN.sub("\ufffd", json.dumps(daten, ensure_ascii=False)))
+    return cast(dict[str, Any], daten)

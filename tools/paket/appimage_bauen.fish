@@ -44,8 +44,8 @@ for w in appimagetool uv
     end
 end
 
-if not test -f runs/ch-v71f/model.safetensors
-    echo "ABBRUCH: runs/ch-v71f/model.safetensors fehlt."
+if not test -f runs/ch-v74b/model.safetensors
+    echo "ABBRUCH: runs/ch-v74b/model.safetensors fehlt."
     echo "  Ohne Modell leckt jeder Name — eine AppImage ohne Modell"
     echo "  ist kein Betriebszustand, sondern eine Leckquelle."
     exit 1
@@ -140,17 +140,17 @@ find $BAU/usr/lib/maschera -name __pycache__ -type d -exec rm -rf {} + 2>/dev/nu
 # Das Modell als ONNX FP32 unter `onnx/<name>`, wo `fenster.py` es sucht
 # (`core/modell.suche_onnx`). Export samt Pruefsummen und strengem Vergleich
 # mit torch in `onnx_bauen.fish`; ohne die Pruefsummen startet es nicht.
-fish tools/paket/onnx_bauen.fish $BAU/usr/lib/maschera/onnx/ch-v71f
+fish tools/paket/onnx_bauen.fish $BAU/usr/lib/maschera/onnx/ch-v74b
 or exit 1
 # Und alles, was Pickle sein kann — im Modellordner hat nichts davon etwas
 # verloren, und eine Pickle-Datei im Paket kann beim Oeffnen Code ausfuehren.
-# Dieselbe Liste: `.dockerignore`, `windows_bauen.py`; `tests/test_fenster.py`
+# Dieselbe Liste: `.dockerignore`, `windows_bauen.py`; `tests/test_verpackung.py`
 # Punkt 25 haelt sie zusammen.
-find $BAU/usr/lib/maschera/onnx/ch-v71f -type f '(' -name '*.bin' -o -name '*.pt' \
+find $BAU/usr/lib/maschera/onnx/ch-v74b -type f '(' -name '*.bin' -o -name '*.pt' \
     -o -name '*.pth' -o -name '*.pkl' -o -name '*.ckpt' -o -name '*.pickle' ')' -delete
 
 # Die Lizenztexte fahren mit — das gebaute Paket steht unter AGPL-3.0, und
-# wer es weitergibt, gibt den Text mit. `tests/test_fenster.py` Punkt 12.
+# wer es weitergibt, gibt den Text mit. `tests/test_verpackung.py` Punkt 12.
 mkdir -p $BAU/usr/share/licenses/maschera
 cp LICENSE LICENSE-AGPL-3.0.txt LIZENZ.md $BAU/usr/share/licenses/maschera/
 # Dazu die Lizenzen der Bibliotheken (seit 2.8.0, Ge26).
@@ -200,7 +200,7 @@ cp tools/paket/maschera.desktop $BAU/maschera.desktop
 # Datei beim Einrichten um und wirft den Namen dabei weg.
 #
 # Hier erzeugt, nicht in `tools/paket/maschera.desktop` eingetragen: die
-# Fassung hat genau einen Verwalter (`tests/test_fenster.py` Punkt 7).
+# Fassung hat genau einen Verwalter (`tests/test_verpackung.py` Punkt 7).
 echo "X-AppImage-Version=$FASSUNG" >> $BAU/maschera.desktop
 # Und gleich nachgesehen: ein Tippfehler oder eine leere `$FASSUNG` faende
 # sonst erst der Anwender. Die Pruefung steht HIER und nicht in den

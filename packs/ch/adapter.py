@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 import yaml
 
@@ -19,13 +20,13 @@ PACK_DIR = Path(__file__).parent
 NAME = PACK_DIR.name
 
 
-def get_validators() -> dict:
+def get_validators() -> dict[str, Any]:
     """Tag -> Pruefsummenfunktion. Der Kern fragt hier, nie im Pack selbst."""
     from packs.ch.validators.checksums import VALIDATORS
     return VALIDATORS
 
 
-def get_generators() -> dict:
+def get_generators() -> dict[str, Any]:
     """Tag -> Generator fuer Uebungstexte (nur fuer das Training)."""
     from packs.ch.generators.identifiers import GENERATORS
     return GENERATORS
@@ -62,13 +63,13 @@ class Tag:
 
 
 @lru_cache(maxsize=1)
-def _load_taxonomy() -> dict:
+def _load_taxonomy() -> dict[str, Any]:
     with (PACK_DIR / "taxonomy.yaml").open(encoding="utf-8") as fh:
         return yaml.safe_load(fh)
 
 
 @lru_cache(maxsize=1)
-def get_oberflaeche() -> dict:
+def get_oberflaeche() -> dict[str, Any]:
     """`haeufig` (Liste) und `farben` (Tag -> Palette) fuer die Oberflaeche.
 
     Aus `oberflaeche.yaml` (seit 2.8.0, Ge4). Unbekannte Tags sind ein Fehler.
@@ -86,7 +87,7 @@ def get_oberflaeche() -> dict:
 
 @lru_cache(maxsize=1)
 def get_nachbearbeitung() -> dict[str, frozenset[str]]:
-    """Wortlisten und Tag-Gruppen fuer `core/inference.py` (seit 2.8.0, Ge4).
+    """Wortlisten und Tag-Gruppen fuer `core/woerter.py` (seit 2.8.0, Ge4).
 
     Aus `nachbearbeitung.yaml`. Die Tag-Gruppen muessen Tags des Packs
     nennen: ein Tippfehler waere sonst eine Regel, die nie greift.
@@ -103,6 +104,18 @@ def get_nachbearbeitung() -> dict[str, frozenset[str]]:
     for name, woerter in roh.items():
         aus[name] = frozenset(str(woerter).split())
     return aus
+
+
+@lru_cache(maxsize=1)
+def get_texterkennung() -> dict[str, Any]:
+    """Sprachen, haeufige Woerter und Buchstabenpaare fuer die Texterkennung
+    (`core/dokumente/ocr.py`, `aufrecht.py`). Aus `texterkennung.yaml`."""
+    with (PACK_DIR / "texterkennung.yaml").open(encoding="utf-8") as fh:
+        roh = yaml.safe_load(fh)
+    return {"sprachen": str(roh["sprachen"]),
+            "zuerst": {str(s): str(w) for s, w in roh["zuerst"].items()},
+            "haeufig": {str(s): frozenset(str(w).split()) for s, w in roh["haeufig"].items()},
+            "paare": tuple(str(roh["paare"] or "").split())}
 
 
 @lru_cache(maxsize=1)
@@ -151,7 +164,7 @@ SPRACHEN = ("de", "fr", "it", "en")
 
 
 @lru_cache(maxsize=1)
-def _bezeichnungen() -> dict:
+def _bezeichnungen() -> dict[str, Any]:
     pfad = PACK_DIR / "bezeichnungen.yaml"
     if not pfad.is_file():
         return {}

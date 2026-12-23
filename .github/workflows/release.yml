@@ -87,7 +87,7 @@ jobs:
       # Windows mit Certum (S10). 3.0.0 ging unsigniert hinaus: die TOTP-Rechnung
       # in PowerShell war falsch, und Certum lehnte die Anmeldung ab. Seit
       # totp.ps1 mit Selbsttest gruen (Probelauf 20.12.2026). Kapitel 12 sagt
-      # dasselbe, T-FENSTER-48 haelt beide gleich.
+      # dasselbe, T-RELEASE-48 haelt beide gleich.
       signieren: true
     # Ohne `inherit` kamen CERTUM_EMAIL und CERTUM_OTPAUTH im aufgerufenen
     # Workflow leer an, obwohl der Job in der Umgebung `signatur` steht
@@ -129,7 +129,7 @@ jobs:
           python -c "
           from pathlib import Path
           from core import modell
-          modell.hole(modell.manifest('ch'), Path('runs/ch-v71f'))
+          modell.hole(modell.manifest('ch'), Path('runs/ch-v74b'))
           "
       - name: Bauen
         env:
@@ -216,7 +216,7 @@ jobs:
           python -c "
           from pathlib import Path
           from core import modell
-          modell.hole(modell.manifest('ch'), Path('runs/ch-v71f'))
+          modell.hole(modell.manifest('ch'), Path('runs/ch-v74b'))
           "
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550  # v4.8.0

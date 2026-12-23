@@ -1,7 +1,7 @@
 # MASCHERA: scheda tecnica sicurezza informatica
 
 Per la sicurezza informatica e la protezione dei dati di un'organizzazione che
-intende gestire MASCHERA come server. Stato: versione 3.0.0. Tedesco:
+intende gestire MASCHERA come server. Stato: versione 3.1.0. Tedesco:
 [DATENBLATT.md](DATENBLATT.md), inglese: [DATASHEET.md](DATASHEET.md), francese:
 [FICHE_TECHNIQUE.md](FICHE_TECHNIQUE.md). L'installazione è descritta in
 [GUIDA_SERVER.md](GUIDA_SERVER.md).
@@ -96,13 +96,25 @@ persona può modificare (`T-API-45`, `T-OBERFLAECHE-101`):
 Una regola errata interrompe l'avvio, con il motivo nel registro del container. Così
 una regola non viene mai ignorata in silenzio.
 
+### Distribuzione su computer Windows
+
+Il programma di installazione firmato si distribuisce con Intune, SCCM o criteri di gruppo, senza
+finestre, per tutti gli account di un computer (dalla 3.1.0, sessione con privilegi elevati):
+
+```powershell
+MASCHERA-latest-x64-setup.exe /ALLUSERS /VERYSILENT /NORESTART
+```
+
+La versione Windows legge le stesse regole da `C:\ProgramData\MASCHERA`. Senza `/ALLUSERS` MASCHERA
+si installa solo per la persona collegata, senza diritti di amministratore.
+
 ## Container
 
 | | |
 |---|---|
 | Base | `python:3.13-slim`, fissata tramite somma di controllo; a ogni build con gli aggiornamenti di sicurezza di Debian |
 | Utente | `maschera` (UID 10001), non root |
-| Modello `compose.yaml` | file system in sola lettura, `/tmp` come tmpfs con `noexec`, `nosuid`, `nodev`; tutte le capabilities rimosse; `no-new-privileges`; memoria limitata a 3 GB (`T-FENSTER-43`) |
+| Modello `compose.yaml` | file system in sola lettura, `/tmp` come tmpfs con `noexec`, `nosuid`, `nodev`; tutte le capabilities rimosse; `no-new-privileges`; memoria limitata a 6 GB (`T-VERPACKUNG-43`) |
 | Porta | 4141 nel container; il modello la pubblica solo su `127.0.0.1` |
 | Controllo di salute | `GET /api/zustand` ogni 30 secondi |
 | Dimensione | circa 3,1 GB, modello compreso |
@@ -130,7 +142,7 @@ una regola non viene mai ignorata in silenzio.
 ## Quanto è buono il riconoscimento
 
 Misurato con il modello fornito; cifre e metodo nel [README](../README.md). Su 2000
-testi generati è rimasto leggibile lo 0,04 % dei caratteri di dati personali; su nove
+testi generati è rimasto leggibile lo 0,01 % dei caratteri di dati personali; su nove
 documenti reali nessuno dei 280 dati è sfuggito, su 40 biografie di Wikipedia lo 0,8 % dei
 dati è rimasto in parte leggibile. I documenti reali dell'organizzazione possono dare risultati
 diversi. Per questo il controllo prima della trasmissione resta obbligatorio.

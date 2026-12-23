@@ -2,7 +2,7 @@
 """Die Oberflaeche von MASCHERA.
 
     python3 app/oberflaeche.py --ohne-modell
-    python3 app/oberflaeche.py --model runs/ch-v71f
+    python3 app/oberflaeche.py --model runs/ch-v74b
 
 **Kein zweiter Server.** `oberflaeche.py` baut dieselbe Anwendung wie `serve.py`
 und haengt die Auslieferung der Oberflaeche daran. Ein Codepfad, eine
@@ -27,6 +27,7 @@ warnt: eine Maskierung mit gruener Anzeige, die keine ist.
 """
 from __future__ import annotations
 
+import mimetypes
 import sys
 from pathlib import Path
 
@@ -42,6 +43,9 @@ if not __package__:
 # aus. Begruendung und Liste in `core/umgebung.py`.
 from core import umgebung  # noqa: E402
 umgebung.abschotten()
+# Module nimmt der Browser nur mit diesem Typ. Windows liest ihn sonst aus der
+# Registry, und dort steht je nach installiertem Programm `text/plain`.
+mimetypes.add_type("text/javascript", ".js")
 
 from flask import Flask, jsonify, redirect, request, send_from_directory  # noqa: E402
 

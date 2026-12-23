@@ -37,13 +37,13 @@ flowchart TD
 | 5 | [07 API](07_api.md), [13 Sicherheit](13_sicherheit.md) | `T-API-3`, `T-API-10`, `T-APP-21` |
 | 6 | [10 Oberfläche](10_oberflaeche.md), [11 Design](11_design.md), [texte](erzeugt/texte.md), [design](erzeugt/design.md) | `T-OBERFLAECHE-1`, `T-OBERFLAECHE-94` |
 | 7 | [02 Funktional](02_funktional.md) | `T-FENSTER-1`, `T-FENSTER-19`, `T-MODELL-2` |
-| 8 | [12 Pakete und Release](12_pakete_release.md) | `T-FENSTER-12`, `T-FENSTER-32` |
+| 8 | [12 Pakete und Release](12_pakete_release.md) | `T-VERPACKUNG-12`, `T-VERPACKUNG-32` |
 
 ## Was nicht gleich herauskommt
 
 - **Die Gewichte:** Ein neues Training liefert ein anderes Modell, siehe
   [Was ein Neulauf liefert](08_synthese_training.md). Für dasselbe Verhalten
-  übernimmt man `ch-v71f`.
+  übernimmt man `ch-v74b`.
 - **Die Golddaten:** Sie sind nicht öffentlich, eigene Messwerte weichen ab.
 - **Das Aussehen im Detail:** Die Werte stehen im Katalog. Wer gleich aussehen will,
   nimmt `app/static/` als Vorlage.

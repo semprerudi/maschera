@@ -1,6 +1,6 @@
-"""Was die Nachlese findet: abbrechen oder melden (seit 3.0.0-test.26).
+"""Was die Nachlese findet: abbrechen oder melden.
 
-Bis 3.0.0-test.25 gab es keine Datei, sobald die Nachlese in der fertigen
+Bis 3.0.0 gab es keine Datei, sobald die Nachlese in der fertigen
 Datei noch einen Wert fand. Entscheid des Anwenders vom 15.12.2026:
 
     «Wir geben in jedem Fall das File wieder zurück und warnen den User,

@@ -217,6 +217,44 @@ pattern: (?:Ausweis|Bewilligung|permis|permesso|permit)\s+(?:Ci|[BCLGFNS])(?![\w
 flags: i
 ```
 
+## PERMIT_TYPE_ETIKETT
+
+```yaml
+tag: PERMIT_TYPE
+stage: 2
+pattern: (?:(?<=[:=(\t])|(?<=[:=(\t]\s)|(?<=[:=(\t]\s\s))(?<!Punkt \()(?<!Ziff\.
+  \()(?<!lit\. \()(?<!point \()(?<!punto \()(?<!item \()(?:Ci|[BCLGFNS])(?![\w'’/]|\.\s*\d)
+anchor_window: 40
+anchor_max_distance: 14
+anchor:
+  required: true
+  words:
+  - Ausweis
+  - Ausweiskategorie
+  - Ausweisart
+  - Bewilligung
+  - Bewilligungsart
+  - Bewilligungskategorie
+  - permis
+  - permis de séjour
+  - permis d'établissement
+  - autorisation de séjour
+  - permesso
+  - permesso di soggiorno
+  - permesso di dimora
+  - permesso di domicilio
+  - permit
+  - Schutzstatus
+  - Aufenthaltstitel
+  - Ausländerkategorie
+  - statut de protection
+  - titre de séjour
+  - statuto di protezione
+  - titolo di soggiorno
+  - protection status
+  - residence title
+```
+
 ## IDDOC
 
 ```yaml

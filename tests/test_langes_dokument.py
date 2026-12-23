@@ -21,7 +21,7 @@ einen saehe den Weg des anderen nicht.
 
 Seit der Gesamtanalyse vom 1.12.2026 (G16) misst Punkt 3 jeden Laeufer,
 dessen Modell da ist. Vorher brauchte er das ONNX-Modell unter `release/`;
-in einem Klon mit `runs/ch-v71f` lief damit der ausgelieferte Weg nie.
+in einem Klon mit `runs/ch-v74b` lief damit der ausgelieferte Weg nie.
 
 ⚠️ Ein Testset aus kurzen Golddokumenten (unter 512 Token) kann diesen
 Fehler STRUKTURELL nicht sehen. Diese Pruefung stellt den Fall deshalb
@@ -56,14 +56,14 @@ NAME = "Mathias Ramseyer und Toni La Rosa haben reagiert."
 TEXT = NAME + " " + FUELL * 10 + " " + NAME + " " + FUELL * 40 + " " + NAME
 STELLEN = [0, TEXT.index(NAME, 100), TEXT.rindex(NAME)]
 
-MODELL = WURZEL / "release" / "ch-v71f"
-TRAINING = WURZEL / "runs" / "ch-v71f"
+MODELL = WURZEL / "release" / "ch-v74b"
+TRAINING = WURZEL / "runs" / "ch-v74b"
 
 
 print("1. Der Quelltext schaltet die Abschneidung ab")
 # ⚠️ Diese Pruefung braucht KEIN Modell und laeuft deshalb auf jeder
 # Maschine. Sie haette den Fehler gefangen: `no_truncation()` fehlte.
-QUELLE = (WURZEL / "core" / "inference.py").read_text(encoding="utf-8")
+QUELLE = (WURZEL / "core" / "laeufer.py").read_text(encoding="utf-8")
 anfang = QUELLE.index("class OnnxScorer")
 klasse = QUELLE[anfang:]
 
@@ -74,8 +74,9 @@ check(re.search(r"encode\(\s*text\s*,\s*add_special_tokens=False",
                 klasse) is not None,
       "OnnxScorer holt die Offsets MIT Sondertoken — dann zeigen sie auf "
       "Stellen, die es im Text nicht gibt")
-check("[self.cls_id]" in klasse and "[self.sep_id]" in klasse,
-      "OnnxScorer setzt die Sondertoken nicht je FENSTER. Werden sie "
+check("[self.cls_id] + stueck + [self.sep_id]" in QUELLE
+      and QUELLE.count("def score(self, text: str) -> list[Scored]:\n") == 1,
+      "Die gemeinsame Schleife (`_Laeufer`) setzt die Sondertoken nicht je FENSTER. Werden sie "
       "einmal fuer den ganzen Text gesetzt und danach geschnitten, "
       "bekommt jedes Fenster ausser dem ersten eine Eingabeform, die das "
       "Modell im Training nie gesehen hat")
@@ -85,7 +86,7 @@ if not failures:
 
 print("\n2. Der Tokenizer schneidet den Text nicht mehr ab")
 # Der rohe Tokenizer ist in beiden Ordnern derselbe. Bis 2.7.0 stand hier
-# nur `release/`, und in einem Klon mit `runs/ch-v71f` lief der Punkt nie
+# nur `release/`, und in einem Klon mit `runs/ch-v74b` lief der Punkt nie
 # (Gegenpruefung 5.12.2026, G15).
 TOKENIZER = next((d / "tokenizer.json" for d in (MODELL, TRAINING)
                   if (d / "tokenizer.json").is_file()), None)
@@ -98,7 +99,7 @@ else:
     # Ohne Zutun schneidet er ab — das ist die Vorgabe aus dem Training,
     # und genau deshalb muss OnnxScorer sie ausdruecklich abschalten.
     vorher = len(roh.encode(TEXT).ids)
-    from core.inference import OnnxScorer
+    from core.laeufer import OnnxScorer
     if not (MODELL / "model.onnx").is_file():
         uebersprungen.append(f"{MODELL}/model.onnx fehlt")
         print(f"   ⚠ TEILWEISE — {MODELL}/model.onnx fehlt, "
@@ -127,7 +128,7 @@ def laeufer():
     else:
         uebersprungen.append(f"{TRAINING} fehlt")
     if (MODELL / "model.onnx").is_file():
-        from core.inference import OnnxScorer
+        from core.laeufer import OnnxScorer
         yield "ONNX", OnnxScorer(str(MODELL))
     else:
         uebersprungen.append(f"{MODELL}/model.onnx fehlt")
@@ -165,7 +166,7 @@ elif not (MODELL / "model.onnx").is_file():
     print("   ⚠ NICHT GELAUFEN — ohne ONNX kein Vergleich.")
 else:
     try:
-        from core.inference import OnnxScorer
+        from core.laeufer import OnnxScorer
         from evaluate_model import TorchScorer
         a = {(x.tag, x.start, x.end)
              for x in OnnxScorer(str(MODELL)).score(TEXT)}

@@ -459,12 +459,17 @@ def main() -> int:
     }
     if args.nur_kopf or args.lehrer:
         # Die Laeufer entscheiden die alten Labels dann getrennt von den neuen
-        # (`core.inference.kopf_paesse`). Mit --nur-kopf verhalten sich die
+        # (`core.laeufer.kopf_paesse`). Mit --nur-kopf verhalten sich die
         # alten Tags genau wie im Startmodell, mit --lehrer annaehernd (die
         # Distillation haelt sie fest, ohne sie einzufrieren).
-        vertrag["kopf_alt"] = len(json.loads(
-            (Path(args.start_von) / "pack.json").read_text(
-                encoding="utf-8"))["labels"])
+        start = json.loads((Path(args.start_von) / "pack.json").read_text(
+            encoding="utf-8"))
+        # Traegt das Startmodell schon alle Labels, kommen keine neuen dazu:
+        # dann gilt seine Grenze weiter. Sonst stuende hier die volle Zahl,
+        # und die Laeufer entschieden JOBTITLE und FAMILYROLE anders als bisher.
+        vertrag["kopf_alt"] = (start.get("kopf_alt", len(start["labels"]))
+                               if len(start["labels"]) == len(labels)
+                               else len(start["labels"]))
     (out / "pack.json").write_text(json.dumps(
         vertrag, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"\nModell und Labelvertrag in {out}")

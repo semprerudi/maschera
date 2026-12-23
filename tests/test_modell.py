@@ -476,7 +476,7 @@ with tempfile.TemporaryDirectory() as _t15:
     if all((_quelle / n).is_file() for n in _klein):
         for _n in _klein:
             (_ort / _n).write_bytes((_quelle / _n).read_bytes())
-        check(modell.pruefe_beim_start(_ort, _m15, gewichte=False) == [],
+        check(modell.pruefe_beim_start(_ort, _m15, teil="klein") == [],
               "echtes Modell als beschaedigt gemeldet")
         # Seit 2.8.0 die Gewichte mit (G11): fehlen sie, oder ist es eine
         # andere Datei, meldet der Start es.
@@ -498,7 +498,7 @@ with tempfile.TemporaryDirectory() as _t15:
         print("   (mit echtem Modell geprueft, samt Gewichten)")
     else:
         (_ort / "config.json").write_text("{}", encoding="utf-8")
-        _sch = modell.pruefe_beim_start(_ort, _m15, gewichte=False)
+        _sch = modell.pruefe_beim_start(_ort, _m15, teil="klein")
         check(any("config.json" in x for x in _sch), f"falsche config.json nicht erkannt: {_sch}")
     # Ein eigener Trainingslauf mit anderem Namen bleibt ungeprueft.
     _anders = Path(_t15) / "ch-eigener-lauf"

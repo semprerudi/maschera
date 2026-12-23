@@ -136,7 +136,8 @@ print("\nZerstueckelung laesst Zeichen im Klartext")
 print("   Original: '12/06/2025' -> '[DATE_1][DATE_2]2[DATE_3]'.")
 print("   Ohne diesen Erkenner zerfallen Daten in Teil-Platzhalter.\n")
 
-from core.inference import Scored, filter_text
+from core.laeufer import Scored
+from core.inference import filter_text
 from packs import load_pack
 
 PACK = load_pack("ch")

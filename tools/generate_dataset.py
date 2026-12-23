@@ -38,10 +38,13 @@ def main() -> int:
                     choices=["training", "halten"],
                     help="training = neun Zehntel der Werte, halten = das "
                          "zurueckgehaltene Zehntel (fuer den Auswertungssatz)")
+    ap.add_argument("--zusatz", action="store_true",
+                    help="nur die Zusatzvorlagen (templates/zusatz/) ziehen")
     a = ap.parse_args()
 
     pack = load_pack(aktiv())
-    examples = generate(a.n, seed=a.seed, rauschen=a.rauschen, zone=a.zone, lang=a.lang)
+    examples = generate(a.n, seed=a.seed, rauschen=a.rauschen, zone=a.zone, lang=a.lang,
+                        zusatz=a.zusatz)
 
     if a.show:
         for e in examples[:3]:

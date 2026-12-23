@@ -14,6 +14,7 @@ selbst und verlangt, dass KEINE stehen bleibt.
    gueltiger Pruefziffer. Danach darf im Text keine Ziffer mehr stehen.
    Geprueft wird die Musterschicht allein (`filter_text` ohne Modell): fuer
    Nummern ist sie zustaendig, das Modell ist dort Zugabe.
+1b. Unsichtbare Zeichen x Nummernart x Stelle, in der Textform.
 2. Mails: Verschachtelung x Kodierung x Zeichensatz x Textart. Der Name im
    innersten Teil muss im gelesenen Text stehen.
 3. PDF: Schreibweise des Filternamens x Schluessel x Trenner x Wertform x
@@ -52,6 +53,7 @@ WURZEL = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(WURZEL), str(WURZEL / "tools")]
 
 from core.inference import filter_text
+from core.textform import absaetze_straffen, straffen_mit_karte, wert_spannen
 from dokumente import mail_zu_text
 from packs import load_pack
 from packs.ch.validators import checksums as C
@@ -158,6 +160,36 @@ for etiketten, wert, laengen, vorn, trenner in NUMMERN:
                              f"mit Trenner {s!r}: {rest} Ziffern im Klartext")
 if not failures:
     print(f"   OK   {_n1} Formen, keine Ziffer im Klartext")
+
+print("1b. Unsichtbare Zeichen in Nummern, an jeder Stelle")
+# Bis 3.0.0 genuegte ein weiches Trennzeichen aus Word oder ein
+# Richtungszeichen aus Windows, und die ganze Nummer blieb stehen. Entfernt
+# wird es in der Textform, vor jedem Muster (`core/textform.py`).
+_vor1b = len(failures)
+UNSICHTBAR = ["\u00ad", "\u200b", "\u200c", "\u200d", "\u200e", "\u200f", "\u202a", "\u202c",
+              "\u2060", "\u2066", "\u2069", "\ufeff", "\U000e0041"]
+_n1b = 0
+for etiketten, wert, laengen, vorn, _ in NUMMERN:
+    v = {"CHE": "CHE-", "+(0)": "+"}.get(vorn, vorn) + " ".join(_gruppen(wert, laengen))
+    text = SAETZE[0].format(e=etiketten[0], v=v)
+    ab = text.index(v)
+    for u in UNSICHTBAR:
+        for i in (ab, ab + 1, ab + len(v) // 2, ab + len(v) - 1, ab + len(v)):
+            _n1b += 1
+            roh = text[:i] + u + text[i:]
+            glatt = absaetze_straffen(roh)
+            check(glatt == text, f"U+{ord(u):04X} bleibt im Text ({etiketten[0]}, Stelle {i - ab})")
+            _g, _q = straffen_mit_karte(roh)
+            check(_g == glatt and all(roh[q] == c for c, q in zip(_g, _q, strict=True)),
+                  f"U+{ord(u):04X}: die Karte zeigt auf andere Zeichen")
+            # Ohne die Nummer in der Meldung, wie oben.
+            _sp = wert_spannen(roh, {"[X_1]": v}, leerraum=True)
+            check(len(_sp) == 1 and v == absaetze_straffen(roh[_sp[0][0]:_sp[0][1]]),
+                  f"U+{ord(u):04X}: Wert in der Datei nicht gefunden ({etiketten[0]})")
+for _emoji in ("👨\u200d👩\u200d👧", "می\u200cخواهم"):
+    check(absaetze_straffen(_emoji) == _emoji, "ein Verbinder mit Bedeutung wurde entfernt")
+if len(failures) == _vor1b:
+    print(f"   OK   {_n1b} Formen, Emojis und Persisch unveraendert")
 
 # ---------------------------------------------------------------------------
 print("2. Mails: Verschachtelung, Kodierung, Zeichensatz, Textart")
@@ -309,16 +341,14 @@ import json, sys
 sys.path[:0] = [".", "tools"]
 import pymupdf
 from core.hinweise import Abbruch
-from dokumente import pdf_entschaerfen, pdf_verdeckter_filter, pdf_pruefen
+from dokumente import pdf_oeffnen
 aus = []
 for pfad in sys.argv[1:]:
     roh = open(pfad, "rb").read()
     try:
-        if pdf_verdeckter_filter(roh):
-            aus.append("pdf_brotli"); continue
-        dok = pymupdf.open(stream=pdf_entschaerfen(roh), filetype="pdf")
+        # Der Weg des Programms, seit 3.1.0 einer fuer Lesen und Schwaerzen.
+        dok, _, _ = pdf_oeffnen(roh)
         try:
-            pdf_pruefen(dok)
             "".join(s.get_text() for s in dok)
         finally:
             dok.close()

@@ -43,150 +43,40 @@ eingebettete Dateien (auch die Tabellen hinter Diagrammen), Makros.
 
 from __future__ import annotations
 
-import io
-import posixpath
 import re
-import zipfile
-from dataclasses import dataclass, field
 from typing import Any
 
 from core.dokumente import docx as dx
-from core.dokumente import nachlese, ocr, schwarz, xmlbaum
+from core.dokumente import schwarz, xmlbaum
+from core.dokumente.karte import Karte, Stelle, XML_SPACE, _WORDMARKE, _attr_wert, _melde
+from core.dokumente.paketmaske import (_ATTR_TEXT, _CUSTOMXML, _EIGENSCHAFT_BLEIBT, _OHNE_TEXT,
+    _PERSONENATTR, _THUMB, _attribute_ueberall, _bild_lesen, _bild_schwaerzen, _leeren,
+    _zip_neu, arbeit, bilder_nachlesen, bilder_ohne_angaben, gesamtnachlese, svg_zum_ersatzbild,
+    vorlesen)
 from core.dokumente.paket import Paket
 from core.dokumente.paket import lokal as _lokal
 from core.hinweise import Abbruch, Hinweis, hinweis
-from core.textform import absaetze_straffen, straffen_mit_karte, wert_spannen
+from core.textform import (absaetze_straffen, ohne_unsichtbare, straffen_mit_karte,
+                           wert_spannen)
 
 W = dx.W
 W_STRICT = dx.W_STRICT
 MC_FALLBACK = dx.MC + "Fallback"
-XML_SPACE = "{http://www.w3.org/XML/1998/namespace}space"
 
 # Die Wurzeln der Teile, die WordprocessingML-Absaetze tragen.
 _WORDTEILE = {"document", "hdr", "ftr", "footnotes", "endnotes", "comments",
               "glossaryDocument"}
+
 # Text in anderen Teilen (SmartArt, Formen, Formeln, Diagramme): nach lokalem
 # Namen und Namensraum. `c:v` sind die zwischengespeicherten Werte eines
 # Diagramms, dort stehen Beschriftungen wie Namen.
 _TEXT_ANDERS = set(dx.TEXT_ANDERS) | {
     "{http://schemas.openxmlformats.org/drawingml/2006/chart}v",
     "{http://purl.oclc.org/ooxml/drawingml/chart}v"}
+
 # Im Word-Teil: verborgener Text, der nicht in den gelesenen Text eingeht.
 _VERBORGEN = ("delText", "instrText")
-# Attribute mit freiem Text, die mitmaskiert werden (Alternativtexte, einfache
-# Felder).
-_ATTR_TEXT = {"docPr": ("descr", "title", "name"), "fldSimple": ("instr",)}
-# Attribute mit Namen von Personen: ersetzt, nicht erkannt.
-_PERSONENATTR = {"author": "MASCHERA", "initials": "M", "userId": ""}
-# Eigenschaften, die bleiben: Daten und Zaehler sagen nichts ueber Personen.
-_EIGENSCHAFT_BLEIBT = {"created", "modified", "revision", "TotalTime", "Pages",
-                       "Words", "Characters", "Lines", "Paragraphs",
-                       "CharactersWithSpaces", "DocSecurity", "ScaleCrop",
-                       "LinksUpToDate", "SharedDoc", "HyperlinksChanged",
-                       "AppVersion", "Application",
-                       # PowerPoint und Excel (seit 3.0.0-test.26): Zaehler
-                       # wie die von Word. Leer waren sie ungueltig, und
-                       # PowerPoint oeffnete die Datei nicht mehr
-                       # (Rueckmeldung 15.12.2026).
-                       "Slides", "Notes", "HiddenSlides", "MMClips"}
-# Typen, die nicht leer sein duerfen (xsd:int, xsd:boolean, xsd:dateTime).
-# Leer macht die Datei ungueltig; geleert wird deshalb zu einem neutralen
-# Wert. In `app.xml` bleiben Zahlen ganz: es sind Zaehler (Folien je
-# Abschnitt), und `HeadingPairs` muss zu `TitlesOfParts` passen.
-_VT_ZAHL = {"i1", "i2", "i4", "i8", "int", "ui1", "ui2", "ui4", "ui8", "uint",
-            "r4", "r8", "decimal", "cy", "error"}
-_DATUM_NEUTRAL = b"1970-01-01T00:00:00Z"
-_ODF_NEUTRAL = {"float": b"0", "percentage": b"0", "currency": b"0",
-                "date": b"1970-01-01", "time": b"PT0S", "boolean": b"false"}
-
-
-def _neutral(teil: str, name: str) -> bytes | None:
-    """Was statt des Inhalts hineinkommt; None heisst: bleibt stehen."""
-    if name in ("filetime", "date", "lastPrinted"):
-        return _DATUM_NEUTRAL
-    if name in _VT_ZAHL:
-        return None if teil.lower().endswith("app.xml") else b"0"
-    if name == "bool":
-        return None if teil.lower().endswith("app.xml") else b"false"
-    return b""
 _TRENNER = set("\n\t -")
-_THUMB = re.compile(r"^docprops/thumbnail\.[a-z]+$")
-# Alles unter `customXml/` ausser den Beziehungen: Daten der Bindungen und
-# eigene Teile eines Programms. Bis 12.12.2026 nur `item*.xml`
-# (Gegenpruefung G3).
-_CUSTOMXML = re.compile(r"^customxml/(?!_rels/).*\.xml$")
-# Teile, die als XML nachgelesen werden.
-# Was die Gesamtnachlese liest. `.svg` seit 3.0.0 (Gegenlese R3): Text in
-# einem SVG-Bild blieb sonst stehen, ohne dass es jemand sah.
-_XMLTEILE = (".xml", ".rels", ".vml", ".svg")
-
-
-@dataclass
-class Stelle:
-    """Ein Stueck Text in einer Datei, das im Lesetext ab `pos` steht."""
-    teil: str
-    a: int                  # Bytes des Inhalts bzw. des Attributwerts
-    b: int
-    text: str
-    pos: int = 0
-    attr: bool = False
-    # Wo ` xml:space="preserve"` einzufuegen waere (nach dem Elementnamen),
-    # -1, wenn es schon da ist oder das Element es nicht braucht.
-    preserve_bei: int = -1
-    # Der Lauf um das Textelement: dort wird ein Platzhalter schwarz
-    # hinterlegt (`schwarz.py`). None ausserhalb von Laeufen.
-    lauf: schwarz.Lauf | None = None
-    # Leerraum am Rand des Elements, den der Leser weggelassen hat (Rand
-    # einer Tabellenzelle, `strip()`): er steht nicht im Lesetext, bleibt in
-    # der Datei unveraendert stehen und zaehlt nicht zu `text`.
-    vorn: str = ""
-    hinten: str = ""
-
-
-@dataclass
-class Bild:
-    """Ein Bild mit erkanntem Text, der im Lesetext ab `pos` steht."""
-    teil: str
-    art: str                # "png" oder "jpeg"
-    text: str
-    pos: int = 0
-
-
-@dataclass
-class Karte:
-    text: str = ""
-    koerper: int = 0                     # Laenge des Koerpers im Lesetext
-    stellen: list[Stelle] = field(default_factory=list)
-    # Feste Aenderungen je Teil: (von, bis, neue Bytes)
-    fest: dict[str, list[tuple[int, int, bytes]]] = field(default_factory=dict)
-    weg: set[str] = field(default_factory=set)        # Teile, die entfallen
-    nicht: list[str] = field(default_factory=list)     # nicht maskiert
-    bilder: list[Bild] = field(default_factory=list)
-    ersetzt: dict[str, bytes] = field(default_factory=dict)  # ganze Teile neu
-    _abschnitte: list[str] = field(default_factory=list)
-
-    def abschnitt(self, text: str, stellen: list[Stelle]) -> None:
-        """Einen Abschnitt hinten anhaengen, mit Leerzeile davor."""
-        if not text.strip():
-            return
-        basis = sum(len(a) + 2 for a in self._abschnitte)
-        for s in stellen:
-            s.pos += basis
-        self.stellen.extend(stellen)
-        self._abschnitte.append(text)
-        self.text = "\n\n".join(self._abschnitte)
-
-    def bild(self, bild: Bild) -> None:
-        """Den erkannten Text eines Bilds hinten anhaengen."""
-        if not bild.text.strip():
-            return
-        bild.pos = sum(len(a) + 2 for a in self._abschnitte)
-        self.bilder.append(bild)
-        self._abschnitte.append(bild.text)
-        self.text = "\n\n".join(self._abschnitte)
-
-    def aendern(self, teil: str, a: int, b: int, neu: bytes) -> None:
-        self.fest.setdefault(teil, []).append((a, b, neu))
 
 
 def _w(wurzel: Any) -> str:
@@ -215,9 +105,7 @@ def _ausrichten(text: str, knoten: list[Any], teil: str, roh: bytes,
         vorn = hinten = ""
         i = _finden(text, t, pos)
         if i < 0:
-            # Der Leser streift den Rand einer Tabellenzelle ab (Meldung
-            # 21.12.2026: eine Word-Datei mit Leerzeichen am Zellenrand gab es
-            # nur noch als Text). Der Rest des Elements muss dann genau dort
+            # Der Leser streift den Rand einer Tabellenzelle ab. Der Rest des Elements muss dann genau dort
             # stehen; der abgestreifte Leerraum bleibt in der Datei.
             kern = t.strip()
             vorn = t[:len(t) - len(t.lstrip())]
@@ -246,12 +134,8 @@ def _finden(text: str, t: str, pos: int) -> int:
 def _gefuehrt(wurzel: Any, w: str, roh: bytes, teil: str
               ) -> tuple[str, list[Stelle]]:
     """Text eines Teils mit dem Leser von `docx.py`, dazu die Stellen."""
-    dx.SPUR = []
-    try:
-        text, _ = dx.docx_teiltext(wurzel, w, set())
-        spur = dx.SPUR
-    finally:
-        dx.SPUR = None
+    spur: list[Any] = []
+    text, _ = dx.docx_teiltext(wurzel, w, set(), spur)
     return text, _ausrichten(text, spur, teil, roh, w)
 
 
@@ -284,13 +168,20 @@ def _zeilen(teile: list[list[Any]], teil: str, roh: bytes, w: str,
         else:
             stellen = [s for s in stellen if s.pos < pos]
     return "\n".join(zeilen), stellen
+_FELD_TECHNISCH = re.compile(
+    _WORDMARKE + r'|\\[@#*]\s*(?:"[^"]*"|\w+)|\\\S'
+    r"|\b(?:TOC|PAGEREF|REF|NOTEREF|HYPERLINK|PAGE|NUMPAGES|SECTIONPAGES|SECTION|SEQ"
+    r"|DATE|TIME|CREATEDATE|SAVEDATE|PRINTDATE|FORMTEXT|FORMCHECKBOX|FORMDROPDOWN"
+    r"|MERGEFORMAT)\b"
+    r'|["\d\s;,.-]')
 
 
-def _attr_wert(k: Any, name: str) -> str:
-    for a, v in k.attrib.items():
-        if _lokal(a) == name:
-            return str(v)
-    return ""
+def _feld_technisch(text: str) -> bool:
+    """Ein Feldbefehl ohne freien Text (`PAGEREF _Toc233380547 \\h`). Er geht
+    nicht in den Lesetext: das Modell hielt die Zahl der Sprungmarke fuer ein
+    Datum, und das Inhaltsverzeichnis stand als 16 Daten im Vokabular (Meldung
+    vom 22.12.2026)."""
+    return not _FELD_TECHNISCH.sub("", text).strip()
 
 
 def _wordteil(karte: Karte, teil: str, roh: bytes, wurzel: Any,
@@ -327,14 +218,18 @@ def _wordteil(karte: Karte, teil: str, roh: bytes, wurzel: Any,
                 if k.tag == w + "p":
                     continue
                 if k.tag == w + name:
-                    gruppe.append(k)
+                    if name == "instrText" and _feld_technisch(k.text or ""):
+                        gedeckt.add(k.a1)
+                    else:
+                        gruppe.append(k)
                 stapel.extend(reversed(k.kinder))
             gruppen.append(gruppe)
         nimm(*_zeilen(gruppen, teil, roh, w))
     for k in wurzel.iter():
         namen = _ATTR_TEXT.get(_lokal(k.tag))
         for n in namen or ():
-            if _attr_wert(k, n).strip():
+            if _attr_wert(k, n).strip() and not (
+                    n == "instr" and _feld_technisch(_attr_wert(k, n))):
                 nimm(*_zeilen([[k]], teil, roh, w, attr=n))
     _rest(karte, teil, roh, wurzel, w, gedeckt)
 
@@ -376,7 +271,15 @@ def _anderer_teil(karte: Karte, teil: str, roh: bytes, wurzel: Any) -> None:
 def _personen(karte: Karte, teil: str, roh: bytes, wurzel: Any) -> None:
     """Autoren, Kuerzel, Benutzerkennungen ersetzen; Datenbindungen und
     Dokumentvariablen leeren."""
+    # `people.xml`: alle hiessen danach MASCHERA; einer genuegt.
+    doppelt: set[int] = set()
+    if _lokal(wurzel.tag) == "people":
+        for k in [k for k in wurzel.kinder if _lokal(k.tag) == "person"][1:]:
+            karte.aendern(teil, k.a0, k.e1, b"")
+            doppelt.update(id(x) for x in k.iter())
     for k in wurzel.iter():
+        if id(k) in doppelt:
+            continue
         for a in list(k.attrib):
             ersatz = _PERSONENATTR.get(_lokal(a))
             if ersatz is None or k.attrib[a] == ersatz:
@@ -385,36 +288,18 @@ def _personen(karte: Karte, teil: str, roh: bytes, wurzel: Any) -> None:
             if lage is not None:
                 karte.aendern(teil, lage[0], lage[1], ersatz.encode())
         name = _lokal(k.tag)
-        if name == "dataBinding":
+        if name in ("dataBinding", "mailMerge"):
+            # Seriendruck: Pfad, Anmeldename und Abfrage der Adressdatei.
             karte.aendern(teil, k.a0, k.e1, b"")
+        elif name == "date" and k.get(_w(wurzel) + "fullDate"):
+            # Das Datum eines Datumsfelds, unabhaengig vom sichtbaren Text.
+            m = re.search(rb"""\s[\w.-]+:fullDate\s*=\s*("[^"]*"|'[^']*')""", roh[k.a0:k.a1])
+            if m:
+                karte.aendern(teil, k.a0 + m.start(), k.a0 + m.end(), b"")
         elif name == "docVar":
             lage = xmlbaum.attr_lage(roh, k, "val")
             if lage is not None:
                 karte.aendern(teil, lage[0], lage[1], b"")
-
-
-def _leeren(karte: Karte, teil: str, wurzel: Any,
-            bleibt: set[str] = frozenset()) -> None:  # type: ignore[assignment]
-    """Den Text aller Blaetter leeren (Eigenschaften, Daten der Bindungen).
-
-    Zahlen, Ja/Nein und Daten werden nicht leer, sondern neutral
-    (`_neutral`): ein leeres `<vt:i4/>` oder `<Slides></Slides>` ist
-    ungueltig, und PowerPoint verweigerte die ganze Datei.
-    """
-    for k in wurzel.iter():
-        name = _lokal(k.tag)
-        if k.kinder or not k.a1 < k.e0 or name in bleibt:
-            continue
-        if teil.lower().startswith("docprops/"):
-            neu = _neutral(teil, name)
-        elif name == "user-defined":
-            # OpenDocument: der Typ steht im Attribut `meta:value-type`.
-            art = next((v for a, v in k.attrib.items() if a.endswith("}value-type")), "")
-            neu = _ODF_NEUTRAL.get(art, b"")
-        else:
-            neu = b""
-        if neu is not None:
-            karte.aendern(teil, k.a1, k.e0, neu)
 
 
 def _beziehungen(karte: Karte, teil: str, roh: bytes, wurzel: Any) -> None:
@@ -452,7 +337,9 @@ def _karte(roh: bytes, anzeige: str) -> tuple[Karte, Paket]:
     namen = sorted(paket.namen, key=lambda n: (n.lower() != "word/document.xml",
                                                n.lower()))
     medien: list[str] = []
+    fertig = arbeit(roh, "lesen")
     for teil in namen:
+        fertig(teil, 0.0)
         klein = teil.lower()
         if _THUMB.match(klein):
             karte.weg.add(teil)
@@ -461,7 +348,8 @@ def _karte(roh: bytes, anzeige: str) -> tuple[Karte, Paket]:
             if klein.startswith("word/media/"):
                 medien.append(teil)
             elif klein.startswith(("word/embeddings/", "word/activex/")) \
-                    or "afchunk" in klein or klein.endswith(".bin"):
+                    or "afchunk" in klein or klein.endswith(".bin") \
+                    or not klein.endswith(_OHNE_TEXT):
                 _melde(karte, "t_einbettungen")
             continue
         daten = paket.bytes(teil)
@@ -483,158 +371,11 @@ def _karte(roh: bytes, anzeige: str) -> tuple[Karte, Paket]:
                           koerper=klein == "word/document.xml")
             else:
                 _anderer_teil(karte, teil, daten, wurzel)
+    vorlesen(paket, medien, fertig)
     for teil in medien:
         _bild_lesen(karte, paket, teil)
+        fertig(teil)
     return karte, paket
-
-
-_BILDARTEN = ocr.BILDARTEN
-
-
-# Bildangaben, die nichts zum Bild beitragen und Personen tragen koennen:
-# PNG Text, Zeit und EXIF; JPEG EXIF und XMP (APP1), IPTC (APP13) und
-# Kommentar. Farbprofil (iCCP, APP2) und JFIF/Adobe bleiben, sonst kaeme
-# das Bild in anderen Farben zurueck.
-_PNG_WEG = {b"tEXt", b"zTXt", b"iTXt", b"eXIf", b"tIME"}
-_JPEG_WEG = {0xE1, 0xED, 0xFE}
-
-
-def angaben_entfernen(daten: bytes) -> bytes:
-    """Ein PNG oder JPEG ohne Angaben, die Bildpunkte Byte fuer Byte gleich.
-    Fuer Bilder, die nicht geschwaerzt werden (Gegenpruefung Gemini
-    12.12.2026, G5): bis dahin trugen sie Kamera, Ort und Zeit unveraendert
-    in die maskierte Datei. Was sich nicht sauber lesen laesst, kommt
-    unveraendert zurueck; der Hinweis «Bilder» meldet es weiter."""
-    if daten.startswith(b"\x89PNG\r\n\x1a\n"):
-        aus, i = [daten[:8]], 8
-        while i + 12 <= len(daten):
-            n = int.from_bytes(daten[i:i + 4], "big")
-            art = daten[i + 4:i + 8]
-            ende = i + 12 + n
-            if ende > len(daten):
-                return daten
-            if art not in _PNG_WEG:
-                aus.append(daten[i:ende])
-            i = ende
-            if art == b"IEND":
-                return b"".join(aus) + daten[i:]
-        return daten
-    if daten.startswith(b"\xff\xd8"):
-        aus, i = [daten[:2]], 2
-        while i + 4 <= len(daten) and daten[i] == 0xFF:
-            marke = daten[i + 1]
-            if marke == 0xDA:            # Bilddaten bis zum Schluss
-                return b"".join(aus) + daten[i:]
-            n = int.from_bytes(daten[i + 2:i + 4], "big")
-            ende = i + 2 + n
-            if n < 2 or ende > len(daten):
-                return daten
-            if marke not in _JPEG_WEG:
-                aus.append(daten[i:ende])
-            i = ende
-        return daten
-    return daten
-
-
-# Office legt ein Vektorbild (SVG) zweimal ab: als SVG, das angezeigt wird,
-# und als PNG, das nur aeltere Programme zeigen. Gelesen und geschwaerzt wird
-# das PNG; blieb das SVG verknuepft, zeigte PowerPoint oder Word weiter das
-# Original (Meldung 18.12.2026: Logo in einer .potx nicht maskiert).
-_SVG_EXT = re.compile(rb'<(?P<p>[\w.-]+:)?ext\s+uri="\{96DAC541-7B7A-43D3-8B79-37D633B846F1\}"'
-                      rb"\s*>.*?</(?P=p)ext\s*>", re.S)
-_BLIP = re.compile(rb"<(?P<p>[\w.-]+:)?blip\b(?P<attr>[^>]*?)(?<!/)>(?P<innen>.*?)"
-                   rb"</(?P=p)blip\s*>", re.S)
-_EINBETTUNG = re.compile(rb'\b[\w.-]+:embed="([^"]+)"')
-_BEZIEHUNG = re.compile(rb"<(?:[\w.-]+:)?Relationship\b[^>]*>")
-_LEERES_SVG = b'<svg xmlns="http://www.w3.org/2000/svg"/>'
-
-
-def _ziele(paket: Paket, teil: str) -> dict[str, str]:
-    """Kennung -> Teil im Paket, aus den Beziehungen eines Teils."""
-    ordner, name = posixpath.split(teil)
-    rels = posixpath.join(ordner, "_rels", name + ".rels")
-    if rels not in paket.namen:
-        return {}
-    aus: dict[str, str] = {}
-    for m in _BEZIEHUNG.finditer(paket.bytes(rels)):
-        el = m.group(0)
-        kennung = re.search(rb'\bId="([^"]+)"', el)
-        ziel = re.search(rb'\bTarget="([^"]+)"', el)
-        if not kennung or not ziel or b'TargetMode="External"' in el:
-            continue
-        z = ziel.group(1).decode()
-        pfad = z.lstrip("/") if z.startswith("/") else \
-            posixpath.normpath(posixpath.join(ordner, z))
-        aus[kennung.group(1).decode()] = pfad
-    return aus
-
-
-def svg_zum_ersatzbild(karte: Karte, paket: Paket) -> None:
-    """Zu jedem geschwaerzten PNG oder JPEG: das SVG daneben ausklinken und
-    leeren, damit Office das geschwaerzte Ersatzbild zeigt. Vor
-    `bilder_ohne_angaben` aufrufen: danach stehen auch ungeschwaerzte Bilder
-    in `karte.ersetzt`."""
-    geschwaerzt = {t for t in karte.ersetzt if t.lower().endswith(tuple(_BILDARTEN))}
-    if not geschwaerzt:
-        return
-    for teil in paket.namen:
-        if not teil.lower().endswith(".xml") or teil in karte.weg:
-            continue
-        daten = karte.ersetzt.get(teil) or paket.bytes(teil)
-        if b"96DAC541" not in daten:
-            continue
-        ziele = _ziele(paket, teil)
-        for m in _BLIP.finditer(daten):
-            e = _EINBETTUNG.search(m.group("attr"))
-            if not e or ziele.get(e.group(1).decode()) not in geschwaerzt:
-                continue
-            for x in _SVG_EXT.finditer(m.group("innen")):
-                karte.aendern(teil, m.start("innen") + x.start(),
-                              m.start("innen") + x.end(), b"")
-                svg = _EINBETTUNG.search(x.group(0))
-                ziel = ziele.get(svg.group(1).decode()) if svg else None
-                if ziel and ziel in paket.namen:
-                    karte.ersetzt[ziel] = _LEERES_SVG
-
-
-def bilder_ohne_angaben(karte: Karte, paket: Paket) -> None:
-    """Jedes PNG und JPEG, das nicht geschwaerzt wurde, ohne Angaben."""
-    for teil in paket.namen:
-        if teil in karte.ersetzt or teil in karte.weg:
-            continue
-        if not teil.lower().endswith(tuple(_BILDARTEN)):
-            continue
-        daten = paket.bytes(teil)
-        neu = angaben_entfernen(daten)
-        if neu != daten:
-            karte.ersetzt[teil] = neu
-
-
-def _bild_lesen(karte: Karte, paket: Paket, teil: str) -> None:
-    """Text in einem Bild: erkannt und angehaengt. Was keinen Text traegt
-    oder kein PNG/JPEG ist, wird gemeldet."""
-    art = next((a for e, a in _BILDARTEN.items() if teil.lower().endswith(e)),
-               None)
-    if art is None or not ocr.verfuegbar():
-        _melde(karte, "t_fotos")
-        return
-    try:
-        pdf, _, text, _ = ocr.bild_lesen(paket.bytes(teil), art)
-        pdf.close()
-    except Abbruch:
-        raise
-    except Exception:  # noqa: BLE001 (ein Bild, das MuPDF nicht liest)
-        _melde(karte, "t_fotos")
-        return
-    if not text.strip():
-        _melde(karte, "t_fotos")
-        return
-    karte.bild(Bild(teil, art, text))
-
-
-def _melde(karte: Karte, schluessel: str) -> None:
-    if schluessel not in karte.nicht:
-        karte.nicht.append(schluessel)
 
 
 def _straffen_mit_karte(text: str) -> tuple[str, list[int]]:
@@ -672,7 +413,21 @@ def schreiben(roh: bytes, spannen: list[tuple[int, int, str]],
     Platzhalter) im gestrafften Lesetext, wie die Kette sie liefert.
     `woerterbuch`: dazu jeder Wert, auch einer, der im Lesetext nicht steht;
     er wird in Attributen ersetzt und in der Nachlese gesucht."""
+    return _schreiben(roh, *_karte(roh, anzeige), spannen, woerterbuch)
+
+
+def maskieren(roh: bytes, wb: dict[str, str],
+              anzeige: str = "eingabe.docx") -> tuple[bytes, list[Hinweis]]:
+    """Lesen, jeden Wert suchen und schreiben in einem Zug: `lesetext` und
+    `schreiben` zusammen, aber die Datei und ihre Bilder nur einmal gelesen."""
     karte, paket = _karte(roh, anzeige)
+    spannen = wert_spannen(absaetze_straffen(karte.text), wb, leerraum=True)
+    return _schreiben(roh, karte, paket, spannen, wb)
+
+
+def _schreiben(roh: bytes, karte: Karte, paket: Paket,
+               spannen: list[tuple[int, int, str]],
+               woerterbuch: dict[str, str] | None) -> tuple[bytes, list[Hinweis]]:
     gestrafft, alt = _straffen_mit_karte(karte.text)
     weg: set[int] = set()
     anker: dict[int, str] = {}
@@ -689,10 +444,15 @@ def schreiben(roh: bytes, spannen: list[tuple[int, int, str]],
                 (quellen[0] - b.pos, quellen[-1] + 1 - b.pos, ph))
             continue
         weg.update(quellen)
+        # Unsichtbare Zeichen im Wert fehlen im gestrafften Text; sie fallen
+        # mit ihm weg.
+        weg.update(i for i in range(quellen[0], quellen[-1])
+                   if not ohne_unsichtbare(karte.text[i]))
         anker[quellen[0]] = ph
     for nr, stellen in im_bild.items():
         b = karte.bilder[nr]
-        karte.ersetzt[b.teil] = _bild_schwaerzen(paket.bytes(b.teil), b, stellen)
+        karte.ersetzt[b.teil] = _bild_schwaerzen(karte, paket.bytes(b.teil), b, stellen)
+    bilder_nachlesen(karte)
     for st in karte.stellen:
         bereich = range(st.pos, st.pos + len(st.text))
         if not any(i in weg for i in bereich):
@@ -728,291 +488,11 @@ def schreiben(roh: bytes, spannen: list[tuple[int, int, str]],
                       schluessel="docx_karte")
     wb = {ph: gestrafft[s:e] for s, e, ph in spannen}
     wb.update(woerterbuch or {})
-    _attribute_ueberall(karte, paket, wb)
+    # Ein Vokabular von vor 3.1.0 kann Sprungmarken als Werte tragen.
+    wb = {ph: w for ph, w in wb.items() if not re.fullmatch(_WORDMARKE, w.strip())}
+    _attribute_ueberall(karte, paket, wb, arbeit(roh, "ersetzen"))
     svg_zum_ersatzbild(karte, paket)
     bilder_ohne_angaben(karte, paket)
     datei = _zip_neu(roh, paket, karte, wb)
     gesamtnachlese(datei, wb, "docx_nachlese", _EIGENSCHAFT_BLEIBT)
     return datei, _hinweise(karte)
-
-
-def _ist_zahl(wert: str) -> bool:
-    """Eine kurze Zahl: Masse, Zaehler, Hausnummer, Postleitzahl. Ein Wert
-    wie eine Postleitzahl steht sonst in jedem dritten Attribut.
-
-    Ab neun Ziffern nicht mehr (Gegenpruefung Gemini 20.12.2026, G4): eine
-    AHV-Nummer ohne Punkte oder eine Telefonnummer am Stueck ist eine
-    Kennung, und Masse in Office-Dateien haben hoechstens acht Ziffern."""
-    w = wert.strip()
-    return w.isdigit() and len(w) < 9
-
-
-def _ohne_zahlen(wb: dict[str, str]) -> dict[str, str]:
-    """Fuer Attribute: Werte aus reinen Ziffern nicht. Eine Hausnummer «12»
-    steht sonst in jedem Datum (`w:date="2026-12-12"`) und zerstoerte es."""
-    return {ph: w for ph, w in wb.items() if w.strip() and not _ist_zahl(w)}
-
-
-def attr_ersetzt(text: str, wb: dict[str, str]) -> str | None:
-    """Der Attributwert mit Platzhaltern, oder None, wenn kein Wert darin
-    steht. Ohne Hervorhebung: ein Attribut kennt keine. Werte aus reinen
-    Ziffern bleiben aussen vor (`_ohne_zahlen`)."""
-    spannen = wert_spannen(text, _ohne_zahlen(wb), leerraum=True)
-    if not spannen:
-        return None
-    aus, i = [], 0
-    for a, b, ph in spannen:
-        aus += [text[i:a], schwarz.anzeige(ph)]
-        i = b
-    return "".join(aus) + text[i:]
-
-
-def attribute_ersetzen(karte: Karte, teil: str, roh: bytes, wurzel: Any,
-                       wb: dict[str, str], erledigt: Any = None) -> None:
-    """Jeder Wert des Woerterbuchs in jedem Attribut des Teils, ausser in
-    reinen Zahlen und ausser in `erledigt(element, lokaler Name)`. Was eine
-    andere Aenderung schon beruehrt, bleibt: die Nachlese sieht es dann.
-
-    Bis 12.12.2026 nur benannte Attribute (Alternativtexte, Felder). Werte
-    standen danach in Formularfeldern, Inhaltssteuerelementen, eigenen
-    Eigenschaften, Folien- und Feldnamen (Gegenpruefung G3, G4, Qwen 1a-2)."""
-    belegt = karte.fest.get(teil, [])
-    for k in wurzel.iter():
-        for voll, wert in k.attrib.items():
-            name = _lokal(voll)
-            if not wert or _ist_zahl(wert) or (erledigt and erledigt(k, name)):
-                continue
-            neu = attr_ersetzt(wert, wb)
-            if neu is None:
-                continue
-            lage = xmlbaum.attr_lage(roh, k, name)
-            if lage is None or any(a < lage[1] and lage[0] < b or a == b and
-                                   lage[0] <= a <= lage[1] for a, b, _ in belegt):
-                continue
-            karte.aendern(teil, lage[0], lage[1], xmlbaum.attr_maskieren(neu).encode())
-
-
-def _erledigt(k: Any, name: str) -> bool:
-    n = _lokal(k.tag)
-    return (name in _ATTR_TEXT.get(n, ()) or name in _PERSONENATTR
-            or n == "Relationship")
-
-
-def _attribute_ueberall(karte: Karte, paket: Paket, wb: dict[str, str]) -> None:
-    paket.gelesen = 0       # die Grenze gilt je Durchgang, wie in `_zip_neu`
-    for teil in paket.namen:
-        if teil in karte.weg or not teil.lower().endswith((".xml", ".rels")):
-            continue
-        daten = paket.bytes(teil)
-        attribute_ersetzen(karte, teil, daten, xmlbaum.lesen(daten), wb, _erledigt)
-
-
-def _alles_text(k: Any) -> str:
-    """Der Text unter `k` in Dokumentreihenfolge, ohne den eigenen `tail`."""
-    aus = [k.text or ""]
-    for kind in k.kinder:
-        aus += [_alles_text(kind), kind.tail or ""]
-    return "".join(aus)
-
-
-_ABSAETZE = {"p", "si", "is", "h"}
-
-
-def gesamtnachlese(neu: bytes, wb: dict[str, str], schluessel: str,
-                   bleibt: frozenset[str] | set[str] = frozenset()) -> None:
-    """Die fertige Datei Teil fuer Teil lesen, unabhaengig vom Maskierer: jeder
-    Text, jeder Absatz am Stueck und jedes Attribut (ausser reinen Zahlen),
-    auch in den Eigenschaften. Steht ein Wert des Woerterbuchs darin, gibt es
-    keine Datei. Bis 12.12.2026 las die Nachlese mit demselben Maskierer nach
-    und war blind fuer alles, was er nicht kennt (Gegenpruefung G3, G4).
-
-    Ausgenommen: in den Eigenschaften die Elemente in `bleibt` (Daten,
-    Zaehler, Programm, absichtlich stehen gelassen) und in Attributen Werte
-    aus reinen Ziffern, wie beim Ersetzen."""
-    from urllib.parse import unquote
-
-    from core.dokumente.paket import KOPF_ELEMENTE, kopf_getarnt, vml_lesbar
-    werte = {ph: w for ph, w in wb.items() if w.strip()}
-    attr_werte = _ohne_zahlen(wb)
-    if not werte:
-        return
-    with zipfile.ZipFile(io.BytesIO(neu)) as z:
-        for teil in z.namelist():
-            klein = teil.lower()
-            if not klein.endswith(_XMLTEILE):
-                continue
-            daten = z.read(teil)
-            if klein.endswith(".vml"):
-                daten = vml_lesbar(daten)
-            wurzel = xmlbaum.lesen(daten)
-            for notiz in xmlbaum.kommentare(daten):
-                for sp in wert_spannen(notiz, werte, leerraum=True):
-                    nachlese.befund(
-                        f"In der maskierten Datei stand noch ein Wert ({teil})",
-                        schluessel=schluessel, platzhalter=sp[2].strip("[]"), teil=teil)
-            zaehler = klein.startswith("docprops/") or klein == "meta.xml"
-            for k in wurzel.iter():
-                stuecke = []
-                if not (zaehler and (_lokal(k.tag) in bleibt
-                                     or _neutral(klein, _lokal(k.tag)) != b"")):
-                    stuecke = [t for t in (k.text, k.tail) if t]
-                if _lokal(k.tag) in KOPF_ELEMENTE and k.text:
-                    # Excel-Kopfzeile: roh hat «&LHans» keine Wortgrenze.
-                    stuecke.append(kopf_getarnt(k.text))
-                if _lokal(k.tag) in _ABSAETZE or (
-                        klein.endswith(".svg") and _lokal(k.tag) == "text"):
-                    # SVG seit 3.1.0: ein Name ueber zwei `<tspan>` verteilt.
-                    stuecke.append(_alles_text(k))
-                treffer = [sp for s in stuecke for sp in wert_spannen(s, werte, leerraum=True)]
-                treffer += [sp for v in k.attrib.values() if not _ist_zahl(v)
-                            for w in {v, unquote(v)}
-                            for sp in wert_spannen(w, attr_werte, leerraum=True)]
-                if treffer:
-                    # Platzhalter und Teil, nie der Wert (seit 3.0.0-test.24):
-                    # ohne die Datei war sonst nicht zu finden, was stehen
-                    # blieb (Rueckmeldung 14.12.2026, Word im Buero).
-                    # Seit 3.0.0-test.26 bricht das nur noch ausserhalb von
-                    # `nachlese.melden()` ab; in der App kommt die Datei mit
-                    # einer Warnung je Platzhalter.
-                    for sp in treffer:
-                        nachlese.befund(
-                            f"In der maskierten Datei stand noch ein Wert ({teil})",
-                            schluessel=schluessel, platzhalter=sp[2].strip("[]"), teil=teil)
-
-
-def _svg_ersetzen(daten: bytes, wb: dict[str, str]) -> bytes:
-    """Werte im Text eines SVG-Bilds (`<text>`, `<tspan>`, `<title>`) durch
-    ihre Platzhalter (seit 3.1.0, Gm-G5). Ein SVG mit geschwaerztem PNG daneben
-    ist schon leer (`svg_zum_ersatzbild`); eines ohne blieb stehen und wurde nur
-    gemeldet. Nur Text zwischen den Tags, keine Attribute: Pfade und Masse
-    bestehen aus Zahlen. Werte aus reinen Ziffern bleiben aussen vor, wie in
-    Attributen. Ein Wert, der ueber zwei Textknoten verteilt ist, bleibt
-    stehen; die Nachlese meldet ihn dann weiter."""
-    import html
-    if not wb:
-        return daten
-
-    def ein(m: re.Match[bytes]) -> bytes:
-        try:
-            klar = html.unescape(m.group(1).decode("utf-8"))
-        except UnicodeDecodeError:
-            return m.group(0)
-        neu = attr_ersetzt(klar, wb)
-        if neu is None:
-            return m.group(0)
-        return b">" + xmlbaum.maskieren(neu).encode("utf-8") + b"<"
-    return re.sub(rb">([^<>]+)<", ein, daten)
-
-
-def _prozent_ersetzen(daten: bytes, wb: dict[str, str]) -> bytes:
-    """Werte in Prozent-Schreibweise (`von%20Gunten` in einem Link-Ziel):
-    entschluesselt gesucht, wieder verschluesselt geschrieben. Die Kette
-    liest das Ziel, wie es steht, und fand den Namen mit `%20` nicht
-    (Gegenpruefung Gemini 20.12.2026, G5)."""
-    from urllib.parse import quote, unquote
-    if b"%" not in daten or not wb:
-        return daten
-    try:
-        wurzel = xmlbaum.lesen(daten)
-    except Abbruch:
-        return daten
-    aenderungen = []
-    for k in wurzel.iter():
-        for voll, wert in k.attrib.items():
-            klar = unquote(wert) if "%" in wert else wert
-            if klar == wert:
-                continue
-            neu = attr_ersetzt(klar, wb)
-            lage = xmlbaum.attr_lage(daten, k, _lokal(voll))
-            if neu is None or lage is None:
-                continue
-            neu = quote(neu, safe=":/?#[]@!$&'()*+,;=~")
-            aenderungen.append((lage[0], lage[1], xmlbaum.attr_maskieren(neu).encode()))
-    return _anwenden(daten, aenderungen) if aenderungen else daten
-
-
-def _zip_neu(roh: bytes, paket: Paket, karte: Karte,
-             wb: dict[str, str] | None = None) -> bytes:
-    # Die Grenze fuer das ganze Paket gilt je Durchgang; gelesen wurde schon
-    # einmal fuer die Karte.
-    paket.gelesen = 0
-    aus = io.BytesIO()
-    with zipfile.ZipFile(io.BytesIO(roh)) as alt, \
-            zipfile.ZipFile(aus, "w") as neu:
-        for info in alt.infolist():
-            if info.filename in karte.weg:
-                continue
-            daten = karte.ersetzt.get(info.filename) or paket.bytes(info.filename)
-            aenderungen = karte.fest.get(info.filename)
-            if aenderungen:
-                daten = _anwenden(daten, aenderungen)
-            if info.filename.lower().endswith(_XMLTEILE):
-                daten = _prozent_ersetzen(xmlbaum.ohne_kommentare(daten), wb or {})
-            if info.filename.lower().endswith(".svg"):
-                daten = _svg_ersetzen(daten, wb or {})
-            ziel = zipfile.ZipInfo(info.filename, info.date_time)
-            ziel.compress_type = info.compress_type
-            ziel.external_attr = info.external_attr
-            neu.writestr(ziel, daten)
-    return aus.getvalue()
-
-
-def _anwenden(daten: bytes, aenderungen: list[tuple[int, int, bytes]]) -> bytes:
-    """Von hinten nach vorne, damit die Lagen davor gueltig bleiben. Zwei
-    Aenderungen, die sich ueberschneiden, sind ein Fehler der Karte."""
-    reihe = sorted(aenderungen, key=lambda x: (x[0], x[1]), reverse=True)
-    grenze = len(daten) + 1
-    for a, b, neu in reihe:
-        if b > grenze:
-            raise Abbruch("Zwei Aenderungen ueberschneiden sich",
-                          schluessel="docx_karte")
-        daten = daten[:a] + neu + daten[b:]
-        grenze = a
-    return daten
-
-
-def _bild_schwaerzen(daten: bytes, bild: Bild,
-                     stellen: list[tuple[int, int, str]]) -> bytes:
-    """Die Werte im Bild schwaerzen; das Bild in seinem Format, in seiner
-    Groesse, ohne Angaben. `stellen` liegen im erkannten Text des Bilds."""
-    import pymupdf
-
-    from core.dokumente import pdf_maske
-    pdf, seite, text, textseite = ocr.bild_lesen(daten, bild.art)
-    try:
-        if text != bild.text:
-            raise Abbruch("Die Texterkennung las das Bild anders",
-                          schluessel="docx_karte")
-        t, lage = pdf_maske._seite_karte(seite, textseite)
-        if t != text:
-            raise Abbruch("Die Zeichen im Bild liessen sich nicht zuordnen",
-                          schluessel="docx_karte")
-        flach = [None if x is None else (0, x[0], x[1]) for x in lage]
-        werte = {text[a:b] for a, b, _ in stellen}
-        beschriftung = []
-        for a, b, ph in stellen:
-            von, bis = pdf_maske._ganze_woerter(text, a, b)
-            for i, (_, r, _z) in enumerate(pdf_maske._rechtecke(flach, von, bis)):
-                r = pdf_maske._breiter(r)
-                seite.add_redact_annot(r, fill=(0, 0, 0), cross_out=False)
-                if i == 0:
-                    beschriftung.append((r, ph))
-        seite.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_PIXELS,
-                               graphics=pymupdf.PDF_REDACT_LINE_ART_NONE,
-                               text=pymupdf.PDF_REDACT_TEXT_REMOVE)
-        for r, ph in beschriftung:
-            pdf_maske._beschriften(seite, r, ph)
-        groesse = pymupdf.Pixmap(daten)
-        matrix = pymupdf.Matrix(groesse.width / seite.rect.width,
-                                groesse.height / seite.rect.height)
-        pix = seite.get_pixmap(matrix=matrix, alpha=False)
-        neu: bytes = (pix.tobytes("png") if bild.art == "png"
-                      else pix.tobytes("jpeg", jpg_quality=92))
-    finally:
-        pdf.close()
-    pruef, _, nachher, _ = ocr.bild_lesen(neu, bild.art)
-    pruef.close()
-    if pdf_maske._werte_im_text(pdf_maske._PLATZHALTER.sub(" ", nachher), werte):
-        nachlese.befund("Im geschwaerzten Bild stand noch ein Wert", schluessel="docx_nachlese",
-                        teil=bild.teil)
-    return neu

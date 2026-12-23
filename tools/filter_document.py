@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Ein echtes Dokument durch die volle Kette schicken und lesbar berichten.
 
-    python3 tools/filter_document.py --model runs/ch-v71f brief.txt
-    python3 tools/filter_document.py --model runs/ch-v71f /pfad/zu/dokumenten/ --klartext
+    python3 tools/filter_document.py --model runs/ch-v74b brief.txt
+    python3 tools/filter_document.py --model runs/ch-v74b /pfad/zu/dokumenten/ --klartext
     python3 tools/filter_document.py brief.txt --ohne-modell
-    python3 tools/filter_document.py --model runs/ch-v71f /pfad/zu/dokumenten/ \\
+    python3 tools/filter_document.py --model runs/ch-v74b /pfad/zu/dokumenten/ \\
         --bericht /tmp/bericht.json --woerterbuch /tmp/dict.json
 
 Der Unterschied zu `evaluate_model.py`: dort braucht es Gold-Spannen, und es
@@ -350,7 +350,7 @@ def main() -> int:
     ap.add_argument("pfad", nargs="?", help="Datei oder Verzeichnis. "
                                  "txt, md, eml, mbox, pdf")
     ap.add_argument("--model", default=None,
-                    help="Trainingsordner, z.B. runs/ch-v71f")
+                    help="Trainingsordner, z.B. runs/ch-v74b")
     ap.add_argument("--onnx", default=None,
                     help="Release-Ordner mit model.onnx statt --model")
     ap.add_argument("--ohne-modell", action="store_true",
@@ -469,7 +469,7 @@ def main() -> int:
         print("Kette: Stufe 1 + 2 (Regex und Pruefsummen), OHNE Modell.")
         print("       Namen, Daten und Adressen bleiben im Klartext.")
     elif args.onnx:
-        from core.inference import OnnxScorer
+        from core.laeufer import OnnxScorer
         roh = OnnxScorer(args.onnx, args.max_length)
         roh.check_contract(pack)
         scorer = Mitschreiber(roh)

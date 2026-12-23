@@ -64,23 +64,48 @@ gefahrlos in einen KI-Dienst kopieren und die Antwort zurückverwandeln.
 Öffentlich:
 
 - Code und Releases: <https://github.com/semprerudi/maschera>
-- Modell: <https://huggingface.co/semprerudi/maschera-ch-v71f>
+- Modell: <https://huggingface.co/semprerudi/maschera-ch-v74b>
 - Webseite: <https://www.maschera.ch/en/>
 
-## 1a. Neu in 3.0.0: zuerst prüfen
+## 1a. Neu in 3.1.0: zuerst prüfen
 
-Seit der letzten Fassung (2.9.2) sind rund 60 Commits dazugekommen. Das
-meiste davon ist neue Angriffsfläche, die noch keine Gegenprüfung gesehen
-hat. Der oberste Abschnitt in `CHANGELOG.md` listet alles.
+Der oberste Abschnitt in `CHANGELOG.md` listet alles. Das meiste sind Korrekturen aus der
+Gegenprüfung vom 22.12.2026 (Bericht in `berichte/`), aus Rückmeldungen vom Testserver und aus dem
+nachgeführten Training. Prüfe, ob sie halten und ob sie
+Neues beschädigt haben.
 
 | Neu | Wo | Was zu prüfen ist |
 |---|---|---|
-| Datei maskiert zurück | `core/dokumente/docx_maske.py`, `pdf_maske.py`, `buero_maske.py`, `bild.py`; `POST /api/dokument` | Bleibt ein Wert irgendwo in der Datei stehen (andere Teile, Attribute, Metadaten, Bilder, Formeln, Blattnamen, alte Formularfelder)? Hält die Nachlese, was sie verspricht? |
-| PDF schwärzen | `pdf_maske.py` | Ist der Text wirklich entfernt oder nur verdeckt? Schriften ohne Breiten, gedrehter Text, Formulare, Anhänge |
-| Texterkennung | `core/dokumente/ocr.py`, `tessdata/` | Herkunft und Prüfsummen der Sprachdaten, Bildpunkte unter dem Balken, Bilder auf Textseiten |
-| ONNX statt PyTorch in Paketen | `core/inference.py`, `core/modell.py` (`zum_holen`), `packs/ch/modell.json` (Teil `onnx`) | Prüfsummen beim Holen und beim Start; was passiert bei einer vertauschten oder halben Datei |
-| Windows-Signatur | `.github/workflows/pakete.yml` (Job zum Signieren), `tools/paket/certum_anmelden.ps1` | Nur lesen: Geheimnisse, Rechte, wer den Job auslösen kann, was ins Protokoll gelangt. Das erste Release der Fassung 3 ging **unsigniert** hinaus (bekannt, Ursache gefunden, kommt mit der nächsten Fassung); das ist kein Befund, wohl aber jede Stelle, die für dieses erste Release trotzdem «signiert» sagt |
-| Arch und Flatpak ohne PyTorch | `tools/paket/PKGBUILD`, `tools/paket/ch.maschera.Maschera.yml` | Abhängigkeiten, Herkunft, gepinnt oder nicht |
+| Seiten aufrichten vor der Texterkennung | `core/dokumente/aufrecht.py`, `ocr.py` | Quer, auf dem Kopf, schräg, Schatten, blass; kurze Texte wie Ausweise; Zeit bei grossen Fotos. Offen ist bekannt: gedrehte Bilder innerhalb einer Textseite |
+| Balken folgen der Schreibrichtung | `core/dokumente/pdf_maske.py` (`erkannte_balken`) | Bleibt ein Zeichen neben einem schrägen Balken lesbar? |
+| Unsichtbare Zeichen | `core/textform.py` | Nummern und Namen mit weichen Trennstrichen; bleiben Emojis und arabische Schrift ganz? |
+| Orte ausserhalb der Anzeige im PDF | `pdf_maske.py` (`_nur_anzeige`) | Gibt es weitere Orte, die einen Wert tragen? |
+| Bereichsnamen, Seriendruck, unbekannte Teile in Office | `buero_maske.py`, `docx_maske.py` | Öffnet Word und Excel die Datei ohne Reparatur? Meldet auch PowerPoint unbekannte Teile? |
+| Namen, die das Modell Firma nennt | `core/nachbearbeitung.py` (`namen_im_klartext`) | Nur mit ORG im Klartext: offene Namen, zu Unrecht maskierte Firmen |
+| Neues Sprachmodell `ch-v74b` | `packs/ch/modell.json`, `specs/15_entscheide.md` EN-040 | Eigene Proben: Name neben Firma, Grossbuchstaben, Nachname zuerst, kleine Orte, vier Sprachen, auch mit ORG im Klartext. Hat es etwas verlernt? Stimmen die Zahlen in README, EN-040 und Modellkarte überein? |
+| Ausweiskategorie nach Etikett, Webadresse als Ganzes | `packs/ch/patterns.yaml` (`PERMIT_TYPE_ETIKETT`), `core/nachbearbeitung.py` (`webname_ganz`) | Verpasste Schreibweisen; zu Unrecht maskierte Buchstaben («Punkt (B)») und Sätze ohne Leerzeichen nach dem Punkt |
+| Geschwärztes PDF behält die Gliederung für Vorlesehilfen | `pdf_maske.py` (`_struktur`) | Trägt der Strukturbaum irgendwo noch einen Wert (`/Alt`, `/ActualText`, `/T`, `/E`, Rollennamen, Kennungen)? Bleibt das PDF gültig? |
+| Quer eingefügte Bilder, Seiten mit Drehvermerk | `ocr.py`, `pdf_maske.py` | Sitzen die Balken bei 90, 180 und 270 Grad, mit und ohne `/Rotate`? |
+| Word ohne Platzhalter, Rest des Textlaufs | `core/dokumente/schwarz.py` | Nichts Lesbares fehlt, kein Wert bleibt |
+| Mehrere Seiten und Bilder zugleich, Fortschritt | `ocr.py`, `core/fortschritt.py` | Abbruch, Speicher bei vielen Seiten, Vermischung zwischen zwei gleichzeitigen Anfragen |
+| Stille Windows-Installation für alle Konten | `tools/paket/maschera.iss`, `WINDOWS.md` | Rechte am Programmordner, Verhalten neben einer Installation im Benutzerordner (nur lesend prüfen) |
+| Hinweise über dem Sendeknopf, Vergleich im Willkommen | `app/static/js/ansicht.js`, `start.js`, `seiten.js` | Stimmt der Hinweis nach jeder Änderung? Sind die Vergleichszahlen gedeckt? |
+| Angehobene Bausteine | `tools/paket/sperre/*.txt`, `flatpak-python-deps.json` | Alle Listen gleich? Lücken siehe Abschnitt C1 |
+| Dateien bis 80 MB, Bilder zählen beim Auspacken getrennt | `app/dienst_hilfen.py`, `core/dokumente/paket.py`, `pdf.py`, `leser.py` | Kommt ein präpariertes PDF oder ZIP durch, das den Speicher füllt? Reicht die Zeit für einen langen Scan? |
+| Abbrechen beendet die Arbeit auf dem Server | `core/fortschritt.py`, `/api/abbruch` | Kann jemand die Arbeit eines anderen abbrechen oder sehen? Bleibt ein Prozess übrig? |
+| Sprache beim ersten Start | `app/static/js/einstellungen.js` | Browser in fr, it, en und in einer fremden Sprache; bleibt die Wahl nach dem Speichern? |
+
+Bekannt und offen, kein neuer Befund: schräg (nicht rechtwinklig) eingefügte Bilder in PDF-Textseiten, einige
+lange Funktionen (`registriere`), PyMuPDF 1.28.2 im Paket für Intel-Macs, die App wurde noch nie ganz mit einem
+Vorleseprogramm bedient. Neue Folgen davon sind ein Befund.
+
+**Der ganze Release zählt.** Abschnitt 1a kommt zuerst, ersetzt aber nichts: danach werden alle Teile A bis L
+am ganzen Projekt geprüft, auch das, was seit 3.0.0 gleich geblieben ist.
+
+**Zwei feste Stichproben (Pflicht):** (a) Jede Einstellung ändern, speichern, die Seite neu laden und
+die Wirkung prüfen, nicht nur die Anzeige. (b) Zwei Dateien zugleich in zwei Fenstern einlesen und eine
+abbrechen: Die andere läuft richtig zu Ende, ihr Balken zeigt nur die eigene Arbeit, und auf dem Server
+bleibt kein Prozess der abgebrochenen übrig.
 
 **Leckproben mit Dateien (Pflicht):** Baue mit fiktiven Daten je ein
 Dokument in Word, PDF (mit Text und mit einer gescannten Seite), PowerPoint,
@@ -114,10 +139,10 @@ suche das, was dort noch nicht steht.
 - Nichts installieren, nichts hochladen, kein `git push`, keine Konten, keine
   Anmeldung. Keine Issues, Kommentare oder Pull Requests auf GitHub, nichts
   auf Hugging Face.
-- **Netz nur lesend** und nur für die Teile H, J und K (GitHub, Hugging
+- **Netz nur lesend** und nur für die Teile C1, H, J und K (Lückenverzeichnisse, GitHub, Hugging
   Face, Webseite, öffentliche Seiten zu Mitbewerbern):
   öffentliche Seiten und die öffentliche GitHub-API ohne Anmeldung. Hast du
-  kein Netz, überspringe die Netzteile von H, J und K und nenne das in der Liste «nicht geprüft».
+  kein Netz, überspringe die Netzteile von C1, H, J und K und nenne das in der Liste «nicht geprüft».
 - Keine echten Personendaten verwenden oder erfinden, die echt aussehen
   könnten. Für Proben fiktive Namen, Adressen und Nummern.
 
@@ -150,7 +175,7 @@ suche das, was dort noch nicht steht.
 2. Alle Tests: `cd maschera; ../venv/bin/python tools/run_tests.py`.
    Ergebnis in den Bericht (bestanden, gescheitert, übersprungen, mit Grund).
    Ein Test, der hier scheitert, ist ein Befund.
-3. Den Server starten (`../venv/bin/python app/serve.py --model runs/ch-v71f`,
+3. Den Server starten (`../venv/bin/python app/serve.py --model runs/ch-v74b`,
    Adresse steht in
    der Ausgabe), gezielt bedienen, danach wieder beenden.
 4. Abschnitt 1a (Neues und Leckproben mit Dateien), dann die Teile A bis L
@@ -161,7 +186,7 @@ suche das, was dort noch nicht steht.
    (Abschnitt 5) schreiben.
 
 Arbeite alles in einem Zug ab, ohne Rückfrage. Reicht dein Kontext nicht für
-alles, arbeite in der Reihenfolge 1a, C, A, B, D, J, K, L, I, E, H, F, G ab
+alles, arbeite in der Reihenfolge 1a, C, C1, A, B, D, J, K, L, I, E, H, F, G ab
 und nenne die ausgelassenen.
 
 ## 4. Die Teile
@@ -248,6 +273,33 @@ von sich selbst verlangt?
   (Fassung, Prüfsumme oder Commit), Lizenz, bekannte Lücken (nur mit CVE
   oder Advisory), Urteil. Gibt es fremden JavaScript-Code? Ein Element ohne
   erkennbare Herkunft oder ohne Pin ist ein Befund.
+
+### C1. Aktuelle Sicherheitslücken (Pflicht, Netz, nur lesend)
+
+Stichtag ist das Datum im Kopf des Berichts. Dein Trainingswissen reicht dafür nicht: **schlage jede
+Lücke am Stichtag nach.** Quellen: <https://osv.dev> (API `https://api.osv.dev/v1/querybatch`, nur
+Paketname und Fassung senden), GitHub Advisory Database, NVD, die CISA-Liste ausgenutzter Lücken (KEV) und die
+Seiten der Hersteller. Ohne Netz: als «nicht geprüft» nennen, nichts aus dem Gedächtnis behaupten.
+
+- **Python:** jede Zeile aus `tools/paket/sperre/*.txt` und `tools/paket/flatpak-python-deps.json` mit
+  genauer Fassung abfragen, je Liste einzeln (die Pakete tragen verschiedene Fassungen).
+- **Eingebettetes C und C++**, das kein Paketverzeichnis zeigt: MuPDF und seine Bibliotheken (Brotli,
+  FreeType, HarfBuzz, OpenJPEG, libjpeg, zlib, Tesseract, Leptonica) in PyMuPDF; libwebp, libtiff und andere in Pillow;
+  Protobuf und Abseil in onnxruntime; Qt und Chromium in QtWebEngine; WebView2 unter Windows; OpenSSL und SQLite in Python.
+- **Python selbst**, das Grundabbild im `Dockerfile` (Debian), die KDE-Laufzeit im Flatpak.
+- **Bauwerkzeuge:** jede GitHub-Action mit ihrem Commit, Inno Setup, PyInstaller, cosign, trivy, uv; auch gemeldete
+  Übernahmen von Paketen oder Actions (Lieferkettenangriffe) der letzten sechs Monate.
+- **Angriffsarten, neu seit dem letzten Release**, gegen MASCHERA gehalten: präparierte PDF, Office- und
+  Mail-Dateien, lokale Server im Browser (DNS-Rebinding, Private Network Access), MCP-Server, manipulierte
+  Modelldateien (safetensors, ONNX mit externen Daten).
+- **Schon Bekanntes nachprüfen:** `specs/13_sicherheit.md` nennt CVE-2026-111497 (Brotli in MuPDF) und
+  CVE-2026-137940 (Pillow `ImageMath`, laut Projekt nicht erreichbar). Stimmt die Begründung am Code? Gibt es
+  inzwischen eine korrigierte Fassung?
+
+Je Treffer: Kennung, Link, betroffene und enthaltene Fassung, in welchem Paket, **erreichbar in MASCHERA ja/nein
+mit Codestelle**, korrigierte Fassung, Empfehlung (vor dem Release, nächste Fassung, nur dokumentieren). Schwere nach der
+Erreichbarkeit, nicht nach dem CVSS-Wert allein. Schreibe auch die Zahl der abgefragten Bestandteile und die Liste
+derer, für die du keine Auskunft fandest: ein leeres Ergebnis ohne Abfragezahl gilt als nicht geprüft.
 
 ### D. Tests und Qualitätssicherung (Dev)
 

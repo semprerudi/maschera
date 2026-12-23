@@ -3,8 +3,8 @@
 Tesseract steckt in PyMuPDF; MASCHERA liefert nur die Sprachdaten mit
 (`core/dokumente/ocr.py`). Nichts wird zur Laufzeit nachgeladen.
 
-Quelle: https://github.com/tesseract-ocr/tessdata_fast (Zweig `main`,
-geholt am 12.12.2026), Lizenz Apache-2.0. Die schnellen Modelle: auf einer
+Quelle: https://github.com/tesseract-ocr/tessdata_fast (Commit
+`87416418657359cb625c412a48b6e1d6d41c29bd` vom 1.8.2024, geholt am 12.12.2026), Lizenz Apache-2.0. Die schnellen Modelle: auf einer
 Briefseite unter einer Sekunde mit allen vier Sprachen.
 
 | Datei | SHA-256 |

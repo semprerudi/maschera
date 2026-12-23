@@ -114,8 +114,16 @@
 
   <releases>
     <!-- Die erste Angabe muss zur Fassung in app/serve.py passen
-         (test_fenster 12). Testbauten tragen `X.Y.Z-test.N` mit
+         (test_verpackung 12). Testbauten tragen `X.Y.Z-test.N` mit
          type="development"; Software-Stores zeigen das nicht als Release. -->
+    <release version="3.1.0" date="2026-12-23">
+      <description>
+        <p>Rotated, crooked and pale scans are read and redacted. Names with
+        a title and an initial are masked in full, and a better language model
+        finds more names and places. Redacted files keep fewer hidden traces,
+        masked Word files open reliably, and files up to 80 MB go through.</p>
+      </description>
+    </release>
     <release version="3.0.0" date="2026-12-20">
       <description>
         <p>MASCHERA now gives whole documents back masked, in their own format:

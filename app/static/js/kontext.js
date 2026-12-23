@@ -1,10 +1,20 @@
 /* MASCHERA, Oberflaeche: Spalte 2: der maskierte Text, Tooltips und das Kontextmenue als Korrekturweg, Vokabular, Hinweise, Beschriftung, 05.
  *
- * Teil von `app/static/js/`; Reihenfolge und Begruendung in
- * `grund.js` und `index.html`.
+ * Teil von `app/static/js/`; Begruendung in
+ * `grund.js`.
  */
 
 "use strict";
+
+import { $, el, farbe, frage, FREQUENT, GRUPPE_VON, hinweisSchluessel, hinweisText,
+  meldungenNeuSetzen, PH_RE, SRC_STYLE, t, TAG_GRUPPEN, typOf, vorgaben, z } from "./grund.js";
+import { KNOPFBILDER, MENUEBILDER, zeichenSinnbild } from "./sinnbilder.js";
+import { beschrifteRegeln, beschrifteSchnittstelle, zeichnePruefknopf } from "./einstellungen.js";
+import { auchLokal } from "./menue.js";
+import { knopfTitelSetzen, zeichne } from "./ansicht.js";
+import { grossKnoepfeZeichnen, tagmenuWischAn, zeichneEinpflegenZeile } from "./verbinde.js";
+import { meldeVok, zeichneRueckgaengig } from "./vokabular.js";
+import { suchfeldMitKreuz, suchStand, zeichneAnleitung, zeichneWillkommen } from "./start.js";
 
 /* --- Spalte 2: der maskierte Text --------------------------------------- */
 
@@ -56,7 +66,7 @@ function tippZeigen(ph) {
   const st = t();
   const herkunft = (st.maskiertDurch || {})[ph.dataset.quelle] || st.maskiertSonst;
   // Im Vokabular steht der Originalwert in der Spalte daneben; dort zeigt
-  // der Tooltip nur, wodurch und wie sicher (Feedback 20.10.2026).
+  // der Tooltip nur, wodurch und wie sicher.
   const zeilen = ph.dataset.ohneWert ? [] : [el("div", "tipp-wert", wert)];
   zeilen.push(el("div", "tipp-herkunft", herkunft));
   // Die Sicherheit in Prozent, wie Menschen sie lesen. Nur wo das Modell
@@ -162,7 +172,7 @@ function tippWeg() {
  * `ziel` haengt und die Klartext-Werte darin rahmt. */
 function klartextStuecke(ziel, spans) {
   // Was erkannt, aber bewusst nicht ersetzt wurde, bekommt einen hellgrauen
-  // Rahmen (Feedback 18.10.2026): sonst sieht «erkannt und stehen gelassen»
+  // Rahmen: sonst sieht «erkannt und stehen gelassen»
   // aus wie «uebersehen». Gesucht wird ueber den WERT in den Textstuecken
   // zwischen den Platzhaltern, nicht ueber die Position: die Positionen
   // gelten im Original, und jede Korrektur von Hand verschiebt den Text.
@@ -203,8 +213,7 @@ function zeichneMaskiert() {
 }
 
 /* Maskierten Text mit farbigen Platzhaltern in `ziel` setzen. Dieselbe
- * Darstellung in 02 und, seit 2.1, in der Vorschau von 03 (Feedback
- * 21.10.2026: «genau gleiche Optik»). Nur `textContent` und Elemente.
+ * Darstellung in 02 und, seit 2.1, in der Vorschau von 03. Nur `textContent` und Elemente.
  */
 function maskiertSetzen(ziel, text, alleSpannen) {
   const spans = alleSpannen.slice();
@@ -324,135 +333,6 @@ function auswahlOderWort(x, y) {
   const [a, b] = wortgrenzen(text, versatz);
   const wort = text.slice(a, b).trim();
   return wort || null;
-}
-
-/* Die Sinnbilder im Feldmenue. Inline gezeichnet, kein Nachladen von
- * aussen — und ueber `createElementNS`, damit kein `innerHTML` noetig ist.
- * Strichstil wie ueberall sonst: 24x24, keine Fuellung, `currentColor`.
- * Einfarbig: das Tagmenue darunter traegt farbige Punkte, und der
- * Unterschied zwischen den zwei Teilen soll sichtbar bleiben.
- */
-/* Die Zeichen des Burgermenues — dieselbe Familie wie die ganze
- * Oberflaeche: `viewBox="0 0 24 24"`, Strich, runde Enden, kein Fuellen.
- *
- * Fuer den Quellcode spitze Klammern und kein Firmenlogo: ein gefuelltes
- * Logo fiele aus der Strichfamilie heraus und waere eine fremde Marke in
- * einem Werkzeug, das sonst nur seine eigene traegt.
- *
- * Welcher Eintrag welches Zeichen bekommt, steht in `adressen.json` —
- * dort, wo der Eintrag selbst definiert wird.
- */
-const MENUEBILDER = {
-  // Kasten mit Pfeil hinaus
-  hinaus: ["M15 3h6v6", "M10 14 21 3",
-           "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"],
-  // Aufgeschlagenes Buch — «Willkommen»
-  buch: ["M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2Z",
-         "M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7Z"],
-  // Fragezeichen im Kreis
-  // Mauszeiger: die Anleitung zum Rechtsklick (seit 25.11.2026)
-  zeiger: ["M4 3l7 17 2.5-7.5L21 10Z", "m13.5 13.5 5 5"],
-  frage: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z",
-          "M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3", "M12 17h.01"],
-  // Globus
-  globus: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z", "M3 12h18",
-           "M12 3a15 15 0 0 1 0 18", "M12 3a15 15 0 0 0 0 18"],
-  // Pfeil auf eine Linie
-  herunter: ["M12 3v13", "m7 11 5 5 5-5", "M4 21h16"],
-  // Spitze Klammern
-  code: ["m8 8-5 4 5 4", "m16 8 5 4-5 4", "m14 4-4 16"],
-  // Waage
-  waage: ["M12 3v18", "M5 7h14", "M7 7 4 14h6L7 7Z", "M17 7l-3 7h6l-3-7Z",
-          "M8 21h8"],
-  // Briefumschlag
-  brief: ["M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z",
-          "m3 7 9 6 9-6"],
-  // Blatt mit Zeilen — «Versionshinweise» (seit 2.5)
-  notiz: ["M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z",
-          "M14 3v6h6", "M8 13h8", "M8 17h5"],
-  // Kreispfeil — «Nach Updates suchen»
-  kreispfeil: ["M21 12a9 9 0 1 1-2.6-6.4", "M21 3v6h-6"],
-  // Kaefer — «Fehler melden». Rumpf, Fuehler, sechs Beine.
-  kaefer: ["M12 20a6 6 0 0 0 6-6v-3a6 6 0 0 0-12 0v3a6 6 0 0 0 6 6Z",
-           "M9 7V6a3 3 0 1 1 6 0v1", "M12 20v-9",
-           "M6 13H2", "M22 13h-4",
-           "M3 5a4 4 0 0 0 3.5 4", "M21 5a4 4 0 0 1-3.5 4",
-           "M3 21a4 4 0 0 1 3.5-4", "M21 21a4 4 0 0 0-3.5-4"],
-};
-
-/* Die Zeichen an den Knoepfen — eine Quelle. Jede Bedienung traegt ein
- * Zeichen; es hilft, sich Dinge zu merken.
- *
- * Die Zeichnung steht einmal hier, gesetzt wird sie ueber
- * `zeichenSinnbild` — derselbe Weg wie bei `MENUEBILDER` und `SINNBILDER`.
- * `test_oberflaeche` Punkt 75 verlangt, dass jeder beschriftete Knopf
- * eines traegt.
- */
-const KNOPFBILDER = {
-  // Diskette — Speichern.
-  speichern: ["M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z",
-              "M17 21v-8H7v8", "M7 3v5h8"],
-  // Pulslinie — «antwortet dort etwas?». Nicht die Lupe: gesucht wird
-  // nichts, es wird eine Verbindung geprueft. Ein Zeichen wird in DER Groesse
-  // beurteilt, in der es steht (15 px), nicht in der, in der man es zeichnet.
-  pruefen: ["M3 12h4l2.5-7 5 14 2.5-7h4"],
-  // Kreispfeil: speichern und neu starten
-  neustart: ["M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", "M3 3v5h5"],
-  // Pluszeichen im Kreis — «einer mehr». Das nackte Plus traegt schon
-  // «+ Neu»; der Kreis unterscheidet die beiden auf einen Blick.
-  hinzufuegen: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z",
-                "M12 8v8", "M8 12h8"],
-  // Kreuz — schliessen. Dieselbe Form wie das X der Einseiten.
-  schliessen: ["M18 6 6 18", "m6 6 12 12"],
-  // Halbe Sonne, halber Mond — «automatisch», das System entscheidet.
-  automatisch: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z",
-                "M12 3a9 9 0 0 0 0 18Z"],
-  // Sonne
-  hell: ["M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10Z", "M12 2v2", "M12 20v2",
-         "m4.9 4.9 1.4 1.4", "m17.7 17.7 1.4 1.4", "M2 12h2", "M20 12h2",
-         "m6.3 17.7-1.4 1.4", "m19.1 4.9-1.4 1.4"],
-  // Mond
-  dunkel: ["M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"],
-  // Winkel: Rubrik auf- und zuklappen, wie die Pfeile im Kopf
-  runter: ["m6 9 6 6 6-6"],
-  hoch: ["m18 15-6-6-6 6"],
-};
-
-const SINNBILDER = {
-  // Schere
-  ausschneiden: ["M6 3v10", "M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z",
-                 "M18 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z",
-                 "M18 3 8.1 16.4", "M6 3l9.9 13.4"],
-  // Zwei Blaetter, wie beim Knopf «Kopieren» im Feld
-  kopieren: ["M9 9h11v11H9z",
-             "M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"],
-  // Klemmbrett
-  einfuegen: ["M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2",
-              "M9 2h6a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1Z"],
-};
-
-function zeichenSinnbild(name, karte) {
-  const NS = "http://www.w3.org/2000/svg";
-  const s = document.createElementNS(NS, "svg");
-  s.setAttribute("viewBox", "0 0 24 24");
-  // Eine GRUNDGROESSE. Ohne sie hat das Zeichen nur, was eine CSS-Regel ihm
-  // gibt — und wo die fehlt, steht der Knopf leer da (so am 16.10.2026 bei
-  // «Entfernen» im Vokabular, erst auf dem Bildschirmfoto bemerkt). Eine
-  // Regel im Stilblatt gewinnt weiter gegen das Attribut.
-  s.setAttribute("width", "1em");
-  s.setAttribute("height", "1em");
-  s.setAttribute("fill", "none");
-  s.setAttribute("stroke", "currentColor");
-  s.setAttribute("stroke-width", "2");
-  s.setAttribute("stroke-linecap", "round");
-  s.setAttribute("stroke-linejoin", "round");
-  s.setAttribute("aria-hidden", "true");
-  for (const d of ((karte || SINNBILDER)[name] || [])) {
-    const p = document.createElementNS(NS, "path");
-    p.setAttribute("d", d);
-    s.append(p);
-  }
-  return s;
 }
 
 /* Das Rechtsklickmenue in den Textfeldern.
@@ -720,7 +600,7 @@ function zeichneKontext(x, y, lage, lageBehalten) {
   kopf.append(el("div", "unter", lage.ph
     ? lage.ph + " · " + ((st.maskiertDurch || {})[lage.quelle] || st.maskiertSonst)
     : st.nichtMaskiert));
-  // Dass ein anderes Tag den Typ aendert, sah niemand (Feedback 25.11.2026).
+  // Dass ein anderes Tag den Typ aendert, sah niemand.
   if (lage.ph) kopf.append(el("div", "unter typhinweis", st.typHinweis));
   menu.append(kopf);
 
@@ -779,7 +659,7 @@ function zeichneKontext(x, y, lage, lageBehalten) {
     return b;
   };
 
-  /* Suche (Feedback 20.10.2026): filtert nach Tag und Bezeichnung. Treffer
+  /* Suche: filtert nach Tag und Bezeichnung. Treffer
    * bleiben in ihren Gruppen, und jede Gruppe mit Treffern steht offen — wer
    * «adr» tippt, sieht die Anschrift und nicht eine neue, flache Liste.
    *
@@ -811,7 +691,7 @@ function zeichneKontext(x, y, lage, lageBehalten) {
     const k = [...menu.querySelectorAll("button.tagwahl:not(:disabled)")];
     if (k.length === 1) { e.preventDefault(); k[0].click(); }
   });
-  // «Maske entfernen» und die Suche auf EINER Zeile (Feedback 20.10.2026).
+  // «Maske entfernen» und die Suche auf EINER Zeile.
   // Ohne Platzhalter gibt es nichts zu entfernen; dann hat die Suche die
   // Zeile fuer sich.
   const werkzeile = el("div", "werkzeile");
@@ -820,11 +700,11 @@ function zeichneKontext(x, y, lage, lageBehalten) {
   menu.append(werkzeile);
   suchfeldMitKreuz(feld);
   // Nur die Gruppen rollen (seit 2.1): Kopf und Suche stehen fest, und der
-  // Rollbalken laeuft nicht mehr ueber alles (Feedback 20.10.2026).
+  // Rollbalken laeuft nicht mehr ueber alles.
   const rollen = el("div", "tagrollen");
   menu.append(rollen);
 
-  /* Gruppen, jede aufklappbar — auch «Häufig» (Feedback 20.10.2026).
+  /* Gruppen, jede aufklappbar — auch «Häufig».
    *
    * Die Reihenfolge ist die von `TAG_GRUPPEN`, nicht alphabetisch. Sie folgt
    * dem Dokument: Person, Herkunft, Anschrift, Erreichbarkeit — so sucht
@@ -869,7 +749,7 @@ function zeichneKontext(x, y, lage, lageBehalten) {
       if (suche) return;
       if (offen) z.kontextOffen.delete(g);
       else z.kontextOffen.add(g);
-      // Der Kopf bleibt unter der Maus (Feedback 21.10.2026): vorher seine
+      // Der Kopf bleibt unter der Maus: vorher seine
       // Lage merken, neu zeichnen, und den Rollbereich so stellen, dass der
       // Kopf wieder genau dort steht. Sonst begann die neue Liste bei
       // `scrollTop = 0`, und alles sprang.
@@ -957,7 +837,11 @@ async function handlungEntfernen(lage) {
     kontextSchliessen();
     return;
   }
-  if (maskeEntfernen(lage.ph)) zeichne();
+  const vorher = { ...z.antwort, woerterbuch: { ...z.antwort.woerterbuch } };
+  if (maskeEntfernen(lage.ph)) {
+    z.entfernt = { ph: lage.ph, vorher: vorher, antwort: z.antwort, stand: z.antwort.maskiert };
+    zeichne();
+  }
   kontextSchliessen();
 }
 
@@ -993,16 +877,6 @@ async function handlungTag(lage, tag, meta) {
 }
 
 /* --- Spalte 2: Listen --------------------------------------------------- */
-
-function plakette(tag) {
-  const c = farbe(typOf(tag));
-  const s = el("span", "pill", tag);
-  s.style.background = c[0];
-  s.style.border = "1px solid " + c[1];
-  s.style.color = c[2];
-  return s;
-}
-
 
 /* Platzhalter wie Menschen sie zaehlen: Typ nach Alphabet, dann die Zahl. */
 function phVergleich(a, b) {
@@ -1044,8 +918,7 @@ function zeichneVokabular() {
                   (TAG_GRUPPEN[g] || [])[0]);
     }
   }
-  // Die Suche erst ab elf Eintraegen (Feedback 20.10.2026: lange Listen
-  // durchsuchbar). Bei einer Handvoll ist sie nur ein Feld mehr.
+  // Die Suche erst ab elf Eintraegen. Bei einer Handvoll ist sie nur ein Feld mehr.
   const lang = schluessel.length > 10;
   $("vok-suche").classList.toggle("suchweg", !lang);
   const vh = $("vok-suche").parentElement;
@@ -1069,7 +942,7 @@ function zeichneVokabular() {
   const tab = el("table", "vokabular");
   const kopf = el("tr");
   // Die vierte Spalte ohne sichtbare Ueberschrift: das spart Breite fuer den
-  // Originalwert (Feedback 18.10.2026). Vorgelesen wird sie trotzdem, und das
+  // Originalwert. Vorgelesen wird sie trotzdem, und das
   // Kreuz erklaert sich im Tooltip.
   const wegKopf = el("th", "vok-weg-kopf");
   wegKopf.setAttribute("aria-label", s.entfernen);
@@ -1086,7 +959,7 @@ function zeichneVokabular() {
   // Sortiert nach Platzhalter, nicht nach Fundreihenfolge — sonst springt
   // die Tabelle bei jedem Lauf, und man sucht Zeilen statt sie zu lesen.
   let treffer = 0;
-  // Natuerlich sortiert: `_2` vor `_10` (Feedback 25.11.2026). Als Text
+  // Natuerlich sortiert: `_2` vor `_10`. Als Text
   // stand `DATE_10` vor `DATE_1`.
   for (const ph of schluessel.sort(phVergleich)) {
     const typ = typOf(ph);
@@ -1098,7 +971,7 @@ function zeichneVokabular() {
 
     // DIESELBE Plakette wie im Text von 02, aus derselben Funktion: Farbe,
     // Schrift, Groesse und die Umrandung nach Herkunft koennen so nicht
-    // auseinanderlaufen (Feedback 18.10.2026).
+    // auseinanderlaufen.
     const td1 = el("td");
     const marke = platzhalter(ph, spanZu[ph]);
     marke.dataset.ohneWert = "1";
@@ -1150,7 +1023,7 @@ function zeichneVokabular() {
     weg.addEventListener("click", () => { handlungEntfernen({ ph: ph }); });
     td4.append(weg);
 
-    // Rechtsklick auf ID und Typ (Feedback 25.11.2026): dasselbe Menue wie
+    // Rechtsklick auf ID und Typ: dasselbe Menue wie
     // im maskierten Text, mit «Typ ändern» und «Maske entfernen».
     for (const zelle of [marke, art]) {
       zelle.addEventListener("contextmenu", (e) => {
@@ -1181,6 +1054,11 @@ function zeichneHinweise() {
   if (z.vokMeldung) {
     ziel.append(el("p", "hinweis warnhinweis", z.vokMeldung));
   }
+  zeichneRueckgaengig(ziel);
+  // Auch im Vokabular, wenn es den Text verdeckt: auf dem Handy im eigenen
+  // Reiter, am Desktop vergroessert. Sonst blendet das CSS die Zeile dort aus.
+  $("hinweise-vok").replaceChildren();
+  zeichneRueckgaengig($("hinweise-vok"));
   // Der Dialog zeigt NUR, was entstand, waehrend er offen war — siehe
   // meldeVok(). Eine Meldung aus Bereich 03 oder 05 («Vorlage gespeichert»)
   // hat dort nichts verloren.
@@ -1201,8 +1079,7 @@ function zeichneHinweise() {
   }
   // Die gemessene Dauer steht seit 2.1 im Kopf von 02, nicht mehr hier.
   // Die uebrigen ruhigen Hinweise stehen hinter dem Info-Zeichen im Kopf
-  // und klappen auf Klick unter dem Kopf auf (Feedback 21.10.2026: «alle
-  // Meldungen in den Header»). Warnungen oben bleiben immer sichtbar.
+  // und klappen auf Klick unter dem Kopf auf. Warnungen oben bleiben immer sichtbar.
   // Das Trennzeichen ist `·` — dasselbe wie im Untertitel der Kopfzeile und
   // in der Fusszeile.
   const info = $("hinweise-info");
@@ -1214,7 +1091,7 @@ function zeichneHinweise() {
     const p = el("p", "hinweis hinweiszeile");
     // Im Hinweis zu den Vorlieben traegt das Wort «Klartext» denselben
     // hellgrauen Rahmen wie die Stellen im Text darueber: so erklaert die
-    // Zeile, was der Rahmen bedeutet (Feedback 18.10.2026).
+    // Zeile, was der Rahmen bedeutet.
     const wort = t().klartextWort;
     const i = hs.some((h) => hinweisSchluessel(h) === "vorlieben") && wort
       ? zeile.indexOf(wort) : -1;
@@ -1241,7 +1118,7 @@ function zeichneBeschriftung() {
   $("titel-03").textContent = s.prompt;
   $("titel-04").textContent = s.antwort;
   $("titel-vokabular").textContent = s.vokabular;
-  // Kurz am Knopf, genau im Tooltip (Feedback 21.10.2026), wie in den
+  // Kurz am Knopf, genau im Tooltip, wie in den
   // anderen Fuessen.
   $("vok-herunter-text").textContent = s.herunterladen;
   $("vok-hoch-text").textContent = s.hochladen;
@@ -1255,16 +1132,15 @@ function zeichneBeschriftung() {
   $("vorlagen-filter").setAttribute("aria-label", s.tplSuchen);
   $("vorlage-sichern-text").textContent = s.spalteSichern;
   // Der Tooltip sagt, was der Knopf tut, und warnt: wird die Spalte eng,
-  // bleibt nur das Zeichen. Seit 3.0.0-test.57 (Meldung 19.12.2026) kurz:
+  // bleibt nur das Zeichen. Seit 3.0.0 kurz:
   // «auf der Platte» sagte nicht, welche, und «Speichern» stand doppelt.
   $("knopf-vorlage-sichern").title = s.tplWarnung;
   $("spruch").textContent = s.spruch;
-  // Auf einem Server waere «100% lokal» falsch: dort steht, was dort gilt
-  // (Feedback 25.10.2026). `lokal` meldet `/api/zustand`.
+  // Auf einem Server waere «100% lokal» falsch: dort steht, was dort gilt. `lokal` meldet `/api/zustand`.
   const lokal = auchLokal();
   $("lokalzeiger").textContent = lokal ? s.hundert : s.hundertS;
   $("lokalpille").title = lokal ? "" : s.hundertST;
-  // Kurz und einzeilig im Feld, die Formate im Tooltip (Feedback 22.10.2026).
+  // Kurz und einzeilig im Feld, die Formate im Tooltip.
   $("ablage-text").textContent = s.dropN;
   $("ablage-gross-text").textContent = s.dropGross;
   if (!$("willkommen").hidden) zeichneWillkommen(0);
@@ -1313,8 +1189,7 @@ function zeichneBeschriftung() {
   $("titel-02-gestapelt").textContent = $("titel-vok-gestapelt").textContent = s.maskierterText;
   $("herunter-final-text").textContent = s.herunterladen; $("einfuegen-antwort-text").textContent = s.einfuegen;
   // Seit 2.1 stehen diese Knoepfe im Fuss, oft nur als Zeichen. Der Tooltip
-  // sagt deshalb genau, WAS kopiert, geleert oder heruntergeladen wird
-  // (Feedback 20.10.2026). Nach `knopfTitelSetzen()`, damit er gewinnt.
+  // sagt deshalb genau, WAS kopiert, geleert oder heruntergeladen wird. Nach `knopfTitelSetzen()`, damit er gewinnt.
   for (const [kid, wort] of Object.entries(s.knopfTipps || {})) {
     const k = $(kid);
     if (!k) continue;
@@ -1481,11 +1356,10 @@ function zeichneHinaus() {
   $("hinaus-klappe").classList.toggle("leer", !z.uebernommen);
   zeichen03.classList.toggle("dreht", z.uebernahmeLaeuft);
   zeichen03.classList.toggle("fertig", z.uebernommen && !z.uebernahmeLaeuft);
-  // Was die Uebernahme bedeutet, steht im Balken selbst (Feedback
-  // 25.11.2026): der Text in 03 ist keine Kopie, er folgt 02.
+  // Was die Uebernahme bedeutet, steht im Balken selbst: der Text in 03 ist keine Kopie, er folgt 02.
   // Lang und kurz nebeneinander; welche steht, entscheidet die Breite des
   // Balkens (Container-Abfrage im CSS), nicht die des Fensters. Schmal brach
-  // die lange Zeile um und schob den Pfeil aus dem Balken (Feedback 25.11.2026).
+  // die lange Zeile um und schob den Pfeil aus dem Balken.
   $("hinaus-unter").replaceChildren(...(z.uebernommen
     ? [el("span", "unter-lang", s.hinausFolgt), el("span", "unter-kurz", s.hinausFolgtKurz),
        el("span", "unter-knapp", s.hinausFolgtKnapp)]
@@ -1506,8 +1380,7 @@ function zeichneHinaus() {
     maskiertSetzen(teil, anhang, (z.antwort && z.antwort.spans) || []);
     ziel.append(teil);
   }
-  // Keine Zeichenzahl mehr hinter dem Titel (Feedback 21.10.2026: sie
-  // irritierte nur).
+  // Keine Zeichenzahl mehr hinter dem Titel.
 }
 
 /* Was NICHT zurueckgewandelt werden konnte, ist der wichtigste Teil der
@@ -1597,3 +1470,8 @@ function zeichneFinal() {
   // derselbe Durchgang erst schreibt.
   $("knopf-leeren-final").disabled = !hat;
 }
+
+export { ausgehend, auswahlOderWort, finalText, knopftippEinrichten, kontextSchliessen,
+  platzhalter, pruefePlatzhalter, rolltUm, schreibfeld, tippWeg, zeichneBeschriftung,
+  zeichneFeldKontext, zeichneFinal, zeichneHinaus, zeichneHinweise, zeichneKontext,
+  zeichneMaskiert, zeichneVokabular, ZULETZT_SPEICHER };

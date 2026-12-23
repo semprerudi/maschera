@@ -4,7 +4,7 @@
 ; Werte und ruft ISCC. `Fassung` kommt aus `app/serve.py` — die einzige
 ; Quelle —, `Quelle` ist das Verzeichnis, das PyInstaller gebaut hat.
 ;
-; Installiert OHNE Administratorrechte in den Benutzerordner. Ein
+; Installiert ohne Zutun OHNE Administratorrechte in den Benutzerordner. Ein
 ; Werkzeug, das nichts ausser den eigenen Einstellungen schreibt, braucht
 ; keine Rechte am ganzen Rechner.
 
@@ -29,6 +29,11 @@ DefaultDirName={autopf}\MASCHERA
 DefaultGroupName=MASCHERA
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
+; Fuer Organisationen (seit 3.1.0): `setup.exe /ALLUSERS /VERYSILENT` aus einer
+; erhoehten Sitzung (Intune, SCCM, Gruppenrichtlinie) installiert fuer den ganzen
+; Rechner. Nur ueber die Befehlszeile: im Dialog bliebe die Frage fuer alle
+; anderen eine Huerde.
+PrivilegesRequiredOverridesAllowed=commandline
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputBaseFilename=MASCHERA-{#Fassung}-x64-setup

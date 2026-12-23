@@ -15,7 +15,9 @@ aus einem Gestaltungswerkzeug bringt typischerweise React ueber `unpkg.com`
 und die Schriften ueber Google mit; diese Pruefung ist der Grund, warum
 nichts davon in die Anwendung kommt.
 """
+import hashlib
 import re
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -195,6 +197,10 @@ a = c.get("/maschera.css")
 check(a.status_code == 200, f"/maschera.css -> {a.status_code}")
 check("css" in a.headers.get("Content-Type", ""),
       f"falscher Typ fuer CSS: {a.headers.get('Content-Type')!r}")
+_herkunft = (STATIC / "schriften/HERKUNFT.md").read_text(encoding="utf-8")
+for d in schriften:
+    check(f"`{d.name}`" in _herkunft and hashlib.sha256(d.read_bytes()).hexdigest() in _herkunft,
+          f"{d.name}: andere Datei als in HERKUNFT.md")
 print(f"   OK   maschera.css und {len(schriften)} Schriften erreichbar")
 
 print("10. Die Oberflaechenlogik wird ausgeliefert")
@@ -207,6 +213,13 @@ for _teil in js_dateien():
     check("javascript" in a.headers.get("Content-Type", "").lower(),
           f"falscher Typ: {a.headers.get('Content-Type')!r}")
     js += a.get_data(as_text=True) + "\n"
+# Windows liest den Typ aus der Registry; steht dort `text/plain`, nimmt der
+# Browser kein Modul, und die Seite bleibt leer.
+_typ10 = subprocess.run([sys.executable, "-c",
+    "import mimetypes; mimetypes.add_type('text/plain', '.js'); import app.oberflaeche; "
+    "print(mimetypes.guess_type('x.js')[0])"], cwd=WURZEL, capture_output=True, text=True)
+check(_typ10.stdout.strip().endswith("text/javascript"),
+      f"ein fremder Eintrag fuer .js gewinnt: {_typ10.stdout[-80:]}{_typ10.stderr[-200:]}")
 check("/api/anonymisieren" in js, "ruft /api/anonymisieren nicht auf")
 # ⚠️ `innerHTML` mit Serverdaten waere der Weg, ueber den Dokumentinhalt zu
 # ausfuehrbarem Markup wird. Der Text stammt aus einer Datei des Anwenders,
@@ -322,8 +335,8 @@ check(seite2.count("plakette online") == 0,
       f"{seite2.count('plakette online')} ONLINE-Plaketten — sie sind zum "
       f"Sendeknopf gewandert")
 check("spalte spalte-03 hinaus" in seite2, "Spalte 3 ist nicht abgesetzt")
-check('id="onlinewarnung"' in seite2,
-      "kein staendiger ONLINE-Hinweis am Sendeknopf")
+check('$("knopf-senden").title = s.zoneHinaus' in js,
+      "der Sendeknopf sagt im Tooltip nicht, dass der Text das Geraet verlaesst")
 # ⚠️ Der Hinweis muss in ALLEN VIER Sprachen dastehen und den Dienst nennen.
 # Ein Hinweis, den nur die deutsche Fassung hat, ist fuer drei Viertel der
 # Oberflaeche keiner.
@@ -417,7 +430,7 @@ check("X-AppImage-Version=$FASSUNG" in _bau,
 check('X-AppImage-Version=0' not in _bau
       and 'X-AppImage-Version="' not in _bau,
       "die Fassung steht im Bauskript als feste Zeichenkette statt aus "
-      "`fassung.fish` — siehe test_fenster.py Punkt 7")
+      "`fassung.fish` — siehe test_verpackung.py Punkt 7")
 
 # ⚠️⚠️ DIE ZAHL WIRD HIER NICHT GEPRUEFT — sie wird im BAU geprueft.
 #
@@ -863,6 +876,52 @@ for _p25 in sorted(_app25.glob("*.py")):
           f"app/{_p25.name}: mehr als ein Startzweig")
 if not any("Paket" in f or "Suchpfad" in f or "__init__" in f for f in failures):
     print("   OK   Paketimporte, nur der Stamm im Suchpfad beim Start als Datei")
+
+print("26. Die Systemskizze der Hilfe stammt aus ihrem Bauer")
+# Von Hand geaenderte SVG gingen beim naechsten Lauf von
+# `tools/systemskizze.py` still verloren.
+from tools import systemskizze as _s26
+for _n26, _svg26 in _s26.dateien().items():
+    _p26 = STATIC / "skizze" / _n26
+    check(_p26.is_file() and _p26.read_text(encoding="utf-8") == _svg26,
+          f"skizze/{_n26} weicht ab: python3 tools/systemskizze.py")
+    check(c.get(f"/skizze/{_n26}").status_code == 200, f"/skizze/{_n26} kommt nicht")
+    check("#still:target *{animation:none!important}" in _svg26,
+          f"{_n26} laesst sich nicht anhalten")
+check({p.name for p in (STATIC / "skizze").iterdir()} == set(_s26.dateien()),
+      "in app/static/skizze/ liegt eine fremde Datei")
+if not any("skizze" in f for f in failures):
+    print("   OK   acht Dateien, gleich dem Bauer, anhaltbar")
+
+print("27. core/ laedt sich nicht im Kreis (seit 3.1.0)")
+# Auch Importe in Funktionen zaehlen: sie verstecken den Kreis nur (seit 3.1.0).
+_core27 = _W24 / "core"
+_kanten27 = {}
+for _p27 in _core27.rglob("*.py"):
+    _teile27 = list(_p27.relative_to(_W24).with_suffix("").parts)
+    _paket27 = _teile27[:-1]
+    if _teile27[-1] == "__init__":
+        _teile27 = _teile27[:-1]
+    _ziele27 = set()
+    for _k27 in _ast25.walk(_ast25.parse(_p27.read_text(encoding="utf-8"))):
+        if isinstance(_k27, _ast25.Import):
+            _ziele27 |= {a.name for a in _k27.names}
+        elif isinstance(_k27, _ast25.ImportFrom):
+            _vor27 = _paket27[:len(_paket27) - _k27.level + 1] if _k27.level else []
+            _basis27 = ".".join([*_vor27, *([_k27.module] if _k27.module else [])])
+            _ziele27 |= {_basis27} | {f"{_basis27}.{a.name}" for a in _k27.names}
+    _kanten27[".".join(_teile27)] = _ziele27
+_kanten27 = {m: {z for z in zz if z in _kanten27 and z != m
+                 and not m.startswith(z + ".")} for m, zz in _kanten27.items()}
+_offen27 = dict(_kanten27)
+while _frei27 := [m for m, zz in _offen27.items() if not zz & _offen27.keys()]:
+    for _m27 in _frei27:
+        del _offen27[_m27]
+check(len(_kanten27) > 20 and sum(map(len, _kanten27.values())) > 20,
+      "Ladekreis: die Pruefung sieht kaum Importe")
+check(not _offen27, f"Ladekreis in core/: {sorted(_offen27)}")
+if not any("Ladekreis" in f for f in failures):
+    print(f"   OK   {len(_kanten27)} Module, kein Kreis")
 
 print()
 if failures:

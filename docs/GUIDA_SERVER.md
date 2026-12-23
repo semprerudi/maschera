@@ -2,7 +2,7 @@
 
 Questa guida installa MASCHERA come servizio Docker per più persone: dietro
 l'autenticazione dell'organizzazione, con impostazioni proprie per ogni persona e con
-regole stabilite dall'informatica. Stato: versione 3.0.0. Tedesco:
+regole stabilite dall'informatica. Stato: versione 3.1.0. Tedesco:
 [SERVERBETRIEB.md](SERVERBETRIEB.md), inglese: [SERVER_SETUP.md](SERVER_SETUP.md),
 francese: [GUIDE_SERVEUR.md](GUIDE_SERVEUR.md). Che cosa salva il servizio e dove si
 connette è descritto nella [scheda tecnica sicurezza informatica](SCHEDA_TECNICA.md).
@@ -11,7 +11,7 @@ In caso di divergenza tra le lingue, fa fede la versione tedesca.
 ## 1. Che cosa Le serve
 
 - Un server Linux con Docker e Docker Compose, x86-64.
-- Memoria: il modello limita il servizio a 3 GB; a questi si aggiunge il proxy.
+- Memoria: il modello limita il servizio a 6 GB (a riposo ne usa circa 2); a questi si aggiunge il proxy.
 - Circa 5 GB di spazio per l'immagine.
 - Un nome nella rete interna, per esempio `maschera.firma.ch`, con un certificato TLS.
 - Un'autenticazione che trasmette un nome utente in un'intestazione: oauth2-proxy
@@ -23,14 +23,14 @@ l'immagine.
 ## 2. Scaricare e verificare l'immagine
 
 ```sh
-docker pull ghcr.io/semprerudi/maschera:3.0.0
+docker pull ghcr.io/semprerudi/maschera:3.1.0
 ```
 
 La firma mostra che l'immagine proviene dal processo di rilascio del repository:
 
 ```sh
-cosign verify ghcr.io/semprerudi/maschera:3.0.0 \
-    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v3.0.0 \
+cosign verify ghcr.io/semprerudi/maschera:3.1.0 \
+    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v3.1.0 \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
@@ -61,7 +61,7 @@ trova il proxy TLS che Lei gestisce già (nginx, Traefik, Caddy), che inoltra
 ```yaml
 services:
   maschera:
-    image: ghcr.io/semprerudi/maschera:3.0.0
+    image: ghcr.io/semprerudi/maschera:3.1.0
     restart: unless-stopped
     environment:
       MASCHERA_WIRT: maschera.firma.ch
@@ -76,7 +76,7 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
-    mem_limit: 3g
+    mem_limit: 6g
 
   anmeldung:
     image: quay.io/oauth2-proxy/oauth2-proxy:latest
@@ -237,6 +237,10 @@ docker compose pull maschera
 docker compose up -d
 ```
 
+**Essere avvisati delle nuove versioni:** MASCHERA non le cerca mai da sola. Su GitHub scegliere
+«Watch», «Custom», «Releases», oppure abbonarsi al feed
+`https://github.com/semprerudi/maschera/releases.atom`.
+
 Impostazioni e regole restano. Le novità si trovano nel menu sotto «Note di
 rilascio» e sulla pagina del rilascio.
 
@@ -272,7 +276,7 @@ regole:
 
 ```sh
 docker run -d --name maschera -p 127.0.0.1:4141:4141 \
-    ghcr.io/semprerudi/maschera:3.0.0
+    ghcr.io/semprerudi/maschera:3.1.0
 ```
 
 Poi `http://127.0.0.1:4141` nel browser. Così il servizio è raggiungibile solo da

@@ -1,10 +1,21 @@
 /* MASCHERA, Oberflaeche: Kopf und Fuss einpassen, Marken, Anleitung, Willkommen, der Start und die Ausfuhr fuer die Pruefung.
  *
- * Teil von `app/static/js/`; Reihenfolge und Begruendung in
- * `grund.js` und `index.html`.
+ * Teil von `app/static/js/`; Begruendung in
+ * `grund.js`.
  */
 
 "use strict";
+
+import { I18N } from "./texte.js";
+import { $, el, farbe, fehlerText, gruppenSetzen, holeEinstellungen, holeTags, holeZustand,
+  meldungsZeile, oberflaecheSetzen, setzeEinstellungen, t, typOf, z } from "./grund.js";
+import { KNOPFBILDER, MENUEBILDER, zeichenSinnbild } from "./sinnbilder.js";
+import { knopftippEinrichten, platzhalter, zeichneBeschriftung } from "./kontext.js";
+import { dialogVonOben, ladeEinstellungen, ladeVorlagen, ladeVorlieben } from "./einstellungen.js";
+import { auchLokal, imEigenenFenster, ladeAdressen, SEITEN } from "./menue.js";
+import { gestapelt, knopfTitelSetzen, messeRollbalken, zeichne } from "./ansicht.js";
+import { abgleichOrig, verbinde } from "./verbinde.js";
+import { feldSchienenEinrichten } from "./feldschiene.js";
 
 async function ladeTags() {
   try {
@@ -25,7 +36,7 @@ async function ladeTags() {
  * absichtlich untereinander und zaehlt nicht.
  */
 function fussEinpassen() {
-  // `--zeilen` (seit 3.0.0-test.19): ein Fuss, der gewollt zwei Zeilen hat
+  // `--zeilen`: ein Fuss, der gewollt zwei Zeilen hat
   // (02 einspaltig), passt, solange es nicht mehr werden.
   const passt = (f) => {
     const kinder = [...f.children].filter((k) => k.offsetWidth > 0);
@@ -46,11 +57,10 @@ function fussEinpassen() {
     for (const k of gerankt) k.classList.remove("kurz");
     if (getComputedStyle(f).flexDirection === "column") continue;
     if (passt(f)) continue;
-    // Rangfolge (Feedback 21.10.2026): der Hauptknopf behaelt sein Wort am
+    // Rangfolge: der Hauptknopf behaelt sein Wort am
     // laengsten, dann Kopieren (Rang 2), dann Leeren und Herunterladen (3
     // und 4). Bearbeiten (5) gibt sein Wort zuerst ab, der Knopf fuer das
-    // maskierte Dokument (1) zuletzt: er ist der Grund, eine Datei abzulegen
-    // (Rueckmeldung 12.12.2026). Gekuerzt wird von hinten, Rang um Rang, und
+    // maskierte Dokument (1) zuletzt: er ist der Grund, eine Datei abzulegen. Gekuerzt wird von hinten, Rang um Rang, und
     // nach jedem Schritt neu gemessen.
     let fertig = false;
     const gekuerzt = [];
@@ -61,7 +71,7 @@ function fussEinpassen() {
       gekuerzt.push(diese);
       if (passt(f)) { fertig = true; break; }
     }
-    // Zurueckgeben, was nichts gebracht hat (seit 3.0.0-test.20): in einem
+    // Zurueckgeben, was nichts gebracht hat: in einem
     // Fuss mit zwei Zeilen kuerzte die zweite Zeile auch die Knoepfe der
     // ersten, die selbst Platz hatten. Vom wichtigsten Rang her versuchen.
     if (fertig) {
@@ -72,7 +82,7 @@ function fussEinpassen() {
     }
     if (!fertig) f.classList.add("eng");
   }
-  // Der Splitknopf schmal (Meldung 16.12.2026): ausgeschrieben
+  // Der Splitknopf schmal: ausgeschrieben
   // («PowerPoint mit Tags»), und nur wenn das nicht in seine Haelfte passt,
   // die Endung («PPTX geschwärzt»). Der ganze Satz steht im Tooltip.
   const dokKurz = $("herunter-dokument-kurz");
@@ -84,7 +94,7 @@ function fussEinpassen() {
     }
   }
   // Was jetzt gekuerzt ist, bekommt seinen Tooltip; was wieder Platz hat,
-  // verliert ihn (seit 3.0.0-test.26).
+  // verliert ihn.
   knopfTitelSetzen();
 }
 let fussGeplant = false;
@@ -97,7 +107,7 @@ function fussEinpassenBald() {
 }
 
 /* Jedes Suchfeld bekommt ein kleines Kreuz zum Leeren, sobald etwas darin
- * steht; es steht dort, wo sonst die Lupe ist (Feedback 21.10.2026). Ein
+ * steht; es steht dort, wo sonst die Lupe ist. Ein
  * `input` hat keine Kinder, deshalb eine Huelle, die die Lage des Feldes
  * uebernimmt. `suchStand()` nach jedem Setzen von aussen aufrufen.
  */
@@ -134,7 +144,7 @@ function suchfeldMitKreuz(feld) {
   suchStand(feld);
 }
 
-/* Die Kopfzeile in Stufen einpassen (Feedback 21.10.2026). Vorrang hat
+/* Die Kopfzeile in Stufen einpassen. Vorrang hat
  * die Wortmarke mit Schrift, danach die Sprachwahl als Knopfreihe. Passt
  * nicht alles, wird zuerst die Sprachwahl zum Pulldown, erst dann faellt
  * der Schriftzug. Gemessen wird die Summe der beiden Seiten gegen die
@@ -177,8 +187,7 @@ function kopfStufen(kopf, passt) {
   kopf.classList.remove("sprache-klein", "ohne-marke", "ohne-spruch",
                         "ohne-test", "ohne-lokal");
   if (passt()) return;
-  // Seit 23.10.2026 auch ausserhalb der Teststufe nach Platz (Feedback
-  // 23.10.2026): zuerst «100% lokal», dann der Spruch neben der Wortmarke.
+  // Seit 23.10.2026 auch ausserhalb der Teststufe nach Platz: zuerst «100% lokal», dann der Spruch neben der Wortmarke.
   kopf.classList.add("ohne-lokal");
   if (passt()) return;
   kopf.classList.add("ohne-spruch");
@@ -194,8 +203,7 @@ function kopfStufen(kopf, passt) {
   kopf.classList.add("ohne-marke");
 }
 
-/* Nicht nur bei `zeichne()` und `resize` messen (Feedback 20.10.2026: in 02
- * blieb `.eng` haengen, obwohl Platz war). Die Breite eines Fusses aendert
+/* Nicht nur bei `zeichne()` und `resize` messen. Die Breite eines Fusses aendert
  * sich auch, wenn die Schriften fertig geladen sind oder eine Kachel ihre
  * Breite ohne Fensteraenderung verschiebt. Deshalb ein Beobachter je Fuss
  * und ein Lauf, sobald die Schriften da sind. Ohne Beobachter (alte
@@ -348,8 +356,7 @@ function fensterBereit() {
 }
 
 /* Die vierte Seite der Bedienung: die Reiter ueber 02, nachgebaut aus den
- * Klassen der echten Karte (seit 3.0.0-test.33, Meldung vom 17.12.2026: «soll
- * aussehen wie die Applikation darunter»). Laschen buendig auf der Karte,
+ * Klassen der echten Karte. Laschen buendig auf der Karte,
  * die offene mit dem gruenen Ring; Kopf «02 Maskierter Text» mit Zaehlung;
  * im Fuss oben die Knoepfe des Reiters, darunter «In Prompt», das bleibt. */
 const ANL_ZEICHEN = {
@@ -413,7 +420,7 @@ function reiterSzene(szene, zeiger, ph) {
   fv.append(knopf("ghostknopf", "buchab", st.herunterladen),
             knopf("ghostknopf", "buchauf", st.hochladen));
   oben.append(ft, fv);
-  // «In Prompt uebernehmen» steht unter der Karte (seit 3.0.0-test.39), wie
+  // «In Prompt uebernehmen» steht unter der Karte, wie
   // in der App, halb breit rechts.
   const prompt = knopf("tat hinaus-weg anl-prompt", "pfeil", st.uebernahme);
   prompt.append(prompt.firstChild);
@@ -541,7 +548,7 @@ function anleitungSzene(nr) {
   const thead = el("thead"); thead.append(kopf);
   const tbody = el("tbody");
   // «Anna» wechselt von FULLNAME auf GIVENNAME: ein Wechsel, der fachlich
-  // stimmt (Feedback 25.11.2026; vorher wurde «Weber» zum Vornamen).
+  // stimmt.
   for (const [phName, wert, neu] of [["FULLNAME_1", "Anna", "GIVENNAME_1"],
                                      ["FULLNAME_2", "Weber", null]]) {
     const tr = el("tr", neu ? "anl-zeile1" : "anl-zeile2");
@@ -578,7 +585,7 @@ function anleitungSzene(nr) {
 
 /* Zeiger und Menue an die Stelle, auf die gezeigt wird. Gemessen, sobald
  * das Blatt steht: die Schrift laeuft je Sprache, Skala und Fensterbreite
- * anders, und feste Prozente trafen das Wort nicht (Feedback 25.11.2026).
+ * anders, und feste Prozente trafen das Wort nicht.
  * Das Menue geht wie das echte an der Klickstelle auf und bleibt in der
  * Flaeche. Die Werte landen als Variablen; die Keyframes lesen sie. */
 function anleitungAusrichten() {
@@ -710,7 +717,17 @@ function willkommenSeiten() {
   return w[z.sprache] || w.de || [];
 }
 
-function willkommenZeigen(nr) {
+/* Beim ersten Start vier Seiten statt acht: was MASCHERA tut, wo es laeuft, wer
+ * entscheidet, los (Gemini G29). Alle acht zeigen das Menue und der Knopf auf
+ * der letzten Seite. */
+const WILLKOMMEN_KURZ = [0, 2, 4, 7];
+function willkommenNummern() {
+  const alle = willkommenSeiten().map((_, n) => n);
+  return z.willkommenKurz ? alle.filter((n) => WILLKOMMEN_KURZ.includes(n)) : alle;
+}
+
+function willkommenZeigen(nr, kurz) {
+  z.willkommenKurz = kurz === true;
   z.willkommenSeite = nr;
   $("willkommen-nie").checked = markeGesetzt("willkommen");
   zeichneWillkommen(0);
@@ -730,6 +747,14 @@ function willkommenSchlussKnoepfe(st, sichtbar) {
     $("knopf-beispiel").click();
   });
   knoepfe.append(bsp);
+  if (z.willkommenKurz) {
+    const alle = el("button", "tat neben");
+    alle.type = "button";
+    if (!sichtbar) alle.tabIndex = -1;
+    alle.append(zeichenSinnbild("buch", MENUEBILDER), el("span", null, st.wAlle));
+    alle.addEventListener("click", () => willkommenZeigen(1));
+    knoepfe.append(alle);
+  }
   // Die Adresse kommt aus `adressen.json`, wie im Burgermenue; hier steht
   // keine zweite.
   const seite = z.adressen.find((e) => e && e.schluessel === "mWebseite");
@@ -746,8 +771,7 @@ function willkommenSchlussKnoepfe(st, sichtbar) {
   return knoepfe;
 }
 
-/* Der Schluss: Maske und Schriftzug wie im Kopf, in derselben Bildflaeche
- * (Feedback 23.10.2026: «damit auch dort etwas drin ist»). */
+/* Der Schluss: Maske und Schriftzug wie im Kopf, in derselben Bildflaeche. */
 function willkommenMarke() {
   const flaeche = el("div", "willkommen-bild marke-gross");
   const marke = el("div", "marke");
@@ -774,21 +798,43 @@ function willkommenBild(nr) {
   return huelle;
 }
 
+/* Seite «Im Vergleich»: eine echte Tabelle in der Bildflaeche, damit sie auch
+ * vorgelesen wird und jede Sprache ihre Zahlen schreibt. Je Werkzeug eine
+ * Zeile: mit fuenf Spalten fehlten auf dem Handy zwei. */
+function willkommenTabelle(zeilen) {
+  const flaeche = el("div", "willkommen-bild mit-tabelle");
+  const tab = el("table", "willkommen-tabelle");
+  zeilen[0].forEach((_, i) => {
+    const tr = el("tr", i === 1 ? "eigen" : null);
+    zeilen.forEach((spalte, k) => {
+      const zelle = el(i === 0 || k === 0 ? "th" : "td", null, spalte[i]);
+      if (i === 0) zelle.scope = "col";
+      else if (k === 0) zelle.scope = "row";
+      tr.append(zelle);
+    });
+    tab.append(tr);
+  });
+  flaeche.append(tab);
+  return flaeche;
+}
+
 function zeichneWillkommen(richtung) {
   const st = t();
-  const seiten = willkommenSeiten();
+  const alle = willkommenSeiten();
+  const nummern = willkommenNummern();
+  const seiten = nummern.map((n) => alle[n]);
   if (!seiten.length) return;
   const nr = Math.max(0, Math.min(z.willkommenSeite, seiten.length - 1));
   z.willkommenSeite = nr;
   const letzte = nr === seiten.length - 1;
 
   // ALLE Seiten liegen uebereinander in derselben Rasterzelle, sichtbar ist
-  // nur die aktuelle (Feedback 23.10.2026: keine leere Flaeche, gleich hoch).
+  // nur die aktuelle.
   // So ist der Rahmen genau so hoch wie die laengste Seite, bei jeder
   // Breite und in jeder Sprache, ohne eine gemessene Zahl im CSS.
   const buehne = $("willkommen-buehne");
   const lokal = auchLokal();
-  const blaetter = seiten.map(([titelLokal, textLokal, titelServer, textServer], i) => {
+  const blaetter = seiten.map(([titelLokal, textLokal, titelServer, textServer, tabelle], i) => {
     const schluss = i === seiten.length - 1;
     // Auf einem Server sagt Seite 3, was dort gilt, mit eigenem Bild.
     const server = !lokal && !!titelServer;
@@ -797,8 +843,9 @@ function zeichneWillkommen(richtung) {
     const blatt = el("div", i === nr ? "willkommen-blatt aktiv" : "willkommen-blatt");
     if (i !== nr) blatt.setAttribute("aria-hidden", "true");
     // Jede Seite traegt dieselbe Bildflaeche, der Schluss die Maske.
-    blatt.append(schluss ? willkommenMarke()
-                         : willkommenBild(String(i + 1) + (server ? "s" : "")));
+    if (tabelle) blatt.append(willkommenTabelle(tabelle));
+    else blatt.append(schluss ? willkommenMarke()
+                         : willkommenBild(String(nummern[i] + 1) + (server ? "s" : "")));
     const h = el("h2", "willkommen-titel", titel);
     if (i === nr) h.id = "willkommen-titel";
     blatt.append(h, el("p", "willkommen-text", text));
@@ -834,7 +881,7 @@ function zeichneWillkommen(richtung) {
 
 function willkommenBlaettern(schritt) {
   if (!schritt) return;
-  const n = willkommenSeiten().length;
+  const n = willkommenNummern().length;
   const ziel = z.willkommenSeite + schritt;
   if (ziel < 0 || ziel >= n) return;
   z.willkommenSeite = ziel;
@@ -900,8 +947,7 @@ async function start() {
   // das Element, wirft der naechste Aufruf mitten in der Funktion — und alles
   // danach bleibt unbeschriftet und unverdrahtet, ohne dass am Server etwas
   // auffaellt.
-  // Weg erst nach dem ersten Zeichnen (seit 3.0.0-test.57, Meldung
-  // 19.12.2026): im Serverbetrieb antwortet `Zustand` sofort, und fuer einen
+  // Weg erst nach dem ersten Zeichnen: im Serverbetrieb antwortet `Zustand` sofort, und fuer einen
   // Augenblick stand die ungezeichnete Seite da, alle sechs Karten auf
   // einmal. Bleibt etwas haengen, geht er spaetestens nach fuenf Sekunden.
   const startbildWeg = () => { $("startbild").hidden = true; };
@@ -929,7 +975,7 @@ async function start() {
   // EINSTELLUNGEN ZUERST. `ladeTags()` holt die Tagnamen in `z.sprache`, und
   // die steht erst fest, wenn die gespeicherte Sprache gelesen ist —
   // andersherum kaeme das Tagmenue in der Vorgabesprache.
-  await ladeEinstellungen();
+  await Promise.all([ladeEinstellungen(), ladeVorlieben()]);
   tagsLesen();
   zeichneBeschriftung();
   await ladeTags();
@@ -941,46 +987,10 @@ async function start() {
   // Webseite fuer den Schluss kommt aus `ladeAdressen()`.
   await fensterBereit();
   if (markeGesetzt("willkommen")) beispielLeuchten();
-  else willkommenZeigen(0);
+  else willkommenZeigen(0, true);
 }
 
-/* ⚠️ Nur fuer `tests/test_oberflaeche.js`. Im Browser gibt es `module`
- * nicht, also passiert hier nichts; unter node bekommt die Pruefung Zugriff
- * auf die Korrekturfunktionen, ohne dass sie ueber das DOM gehen muss.
- *
- * Das ist der ehrlichere Weg als eine Pruefung, die Klicks nachstellt und
- * dabei mehr die Attrappe prueft als den Code. */
-if (typeof module !== "undefined" && module.exports) {
-  module.exports = {
-    zustand: z, SRC_STYLE, FREQUENT, FARBE_VON, PH_RE, TAG_GRUPPEN, GRUPPE_VON,
-    MENUEBILDER, systeminfoText,
-    protokoll, protokollKoerper, protokollStand, PROTOKOLL, meldungMoeglich,
-    maskeEntfernen, wertMaskieren, tagWechseln, naechsterPlatzhalter,
-    auswahlOderWort, wortgrenzen, typOf, schreibfeld,
-    zeichneKontext, zeichneFeldKontext, SINNBILDER, KNOPFBILDER,
-    pruefeVokabular, uebernimmVokabular, vokabularDatei, VOK_PH_RE,
-    vorlageNehmen, zeichneVorlagen, zeichneDienstmenu, zeichneDienstliste,
-    vorlagenAuf,
-    kopfEinpassen,
-    zeichneBurger, burgerAuf, imEigenenFenster, finalText, neuesteZeigen,
-    SEITEN, seiteZeigen, seiteSchliessen,
-    willkommenZeigen, willkommenSchliessen, willkommenBlaettern,
-    markeGesetzt,
-    pruefePlatzhalter, zeichneMaskiert, meldeVok, ablagefachMoeglich,
-    fehlerText, serverFehler, frage, eingabe, frageZeigen, frageErsetzen,
-    markdownZurueck, entwerteteReste, antwortUebernehmen,
-    zerschlageneErgaenzen,
-    ausgehend, uebernommenerText, phVergleich,
-    laufAnzeigen, laufAus, dauerWort, restWort, restTeil, fortschrittHolen,
-    springeZu, gestapelt, einspaltig, reiterZeigen, reiterWaehlen, anlSeiten, fussEinpassen, feldSchieneMass, schieneKacheln,
-    zeichneSchritte, schrittJetzt, SCHRITT_ZIEL,
-    zeichneBeschriftung,
-    zeichne, zeichneFinal,
-    messeRollbalken, knopfTitelSetzen,
-    allesLeeren, neuOk,
-    ARBEITSWEG, wegSchritt, tabWeg, pfeilWeg, pfeilGruppe,
-    hinweisText, hinweisSchluessel, I18N,
-  };
-}
-
-start();
+export { anleitungAusrichten, anleitungBlaettern, anleitungSchliessen, anleitungZeigen,
+  anlSeiten, fensterBereit, fussEinpassenBald, ladeTags, markeGesetzt, markeSetzen, start,
+  suchfeldMitKreuz, suchStand, tagsMerken, willkommenBlaettern, willkommenNummern,
+  willkommenSchliessen, willkommenZeigen, zeichneAnleitung, zeichneWillkommen };

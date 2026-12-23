@@ -99,7 +99,7 @@ modules:
     buildsystem: simple
     build-commands:
       # Nur `app`, `core` und `packs`: aus `tools/` liest der Dienst seit 2.7.0
-      # nichts mehr. `tests/test_fenster.py` Punkt 12 haelt das fest.
+      # nichts mehr. `tests/test_verpackung.py` Punkt 12 haelt das fest.
       - install -d /app/lib/maschera
       - cp -r app core packs /app/lib/maschera/
 

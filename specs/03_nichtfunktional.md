@@ -4,12 +4,12 @@ Status: `verbindlich` ist durch Prüfung oder Grundsatz festgelegt, `gemessen` i
 aus der Messung aufgerundeter Sollwert, `offen` wartet auf einen Entscheid.
 
 **Referenzprofil der Messung:** Intel Core Ultra 9, 16 logische Kerne, 12 Rechenfäden,
-62 GB Speicher, nur CPU, torch 2.14, Modell `ch-v63b`, 30.10.2026 (`ch-v71f` hat dieselbe Bauart und Grösse). Text: das
+62 GB Speicher, nur CPU, torch 2.14, Modell `ch-v63b`, 30.10.2026 (`ch-v74b` hat dieselbe Bauart und Grösse). Text: das
 synthetische Beispiel der App, mehrfach aneinandergehängt, Median aus drei Läufen.
 ⚠️ Die Laufzeiten hängen stark vom Zustand des Rechners ab: Unter fremder Last und im
 Energieprofil «balanced» wurde derselbe Lauf mit 12 Rechenfäden rund zehnmal langsamer,
 mit 6 Fäden blieb er bei den Werten unten (31.10.2026). Paketgrössen stammen vom
-aktuellen Release. `python3 tools/mess_nfa.py --model runs/ch-v71f
+aktuellen Release. `python3 tools/mess_nfa.py --model runs/ch-v74b
 --release <Tag>` misst erneut und vergleicht mit den Sollwerten hier.
 
 ## Leistung
@@ -33,7 +33,7 @@ Sollwert unter 10 s. Gemessen 5.5 s. Status `gemessen`, `ohne Prüfung`.
 
 ### NFA-005 Keine Grafikkarte
 
-Die Anwendung läuft auf der CPU. Status `verbindlich`. Prüfung: T-FENSTER-8.
+Die Anwendung läuft auf der CPU. Status `verbindlich`. Prüfung: T-VERPACKUNG-8.
 
 ### NFA-006 Keine Sperre bei langen Läufen
 
@@ -49,14 +49,14 @@ Spitze unter 2 GB im Lauf über 25 000 Zeichen. Gemessen 1.65 GB. Status `gemess
 
 ### NFA-011 Paket mit Modell
 
-AppImage, Windows und macOS unter 2 GB. Gemessen 1.69, 1.45 und 1.47 GB, das Intel-Paket
-für macOS 1.24 GB. Status
+AppImage, Windows und macOS unter 2 GB. Gemessen rund 1.4, 1.3 und 1.2 GB, das Intel-Paket
+für macOS 1.2 GB (seit 3.0.0 mit ONNX). Status
 `gemessen`, `ohne Prüfung`. Die Aufteilung steht in
 [12 Pakete](12_pakete_release.md).
 
 ### NFA-012 Paket ohne Modell
 
-Flatpak unter 0.5 GB. Gemessen 0.33 GB. Status `gemessen`, `ohne Prüfung`.
+Flatpak unter 0.5 GB. Gemessen rund 0.2 GB. Status `gemessen`, `ohne Prüfung`.
 
 ### NFA-013 Modell
 
@@ -69,13 +69,13 @@ Teile der Python-Umgebung, die MASCHERA nie lädt, stehen einmal in
 `tools/paket/ballast.txt`; Docker-Abbild und AppImage entfernen sie (seit 2.7.0). Seit
 3.0.0 sind das sympy, mpmath, huggingface_hub und hf_xet (rund 95 MB, mitgebracht von
 onnxruntime und tokenizers); der eigene Code darf keines davon importieren
-(T-FENSTER-41). Die eingefrorenen Pakete für Windows und macOS lassen zudem `kernels` weg
+(T-VERPACKUNG-41). Die eingefrorenen Pakete für Windows und macOS lassen zudem `kernels` weg
 (`AUSSCHLIESSEN` in `tools/paket/windows_bauen.py`): transformers bringt es mit, es lädt
 Rechenkerne aus dem Netz nach, und ohne seine Datendateien startete das Paket nicht. Seit
 2.8.0 entfernen auch Docker-Abbild und AppImage `kernels` nach der Installation; das Flatpak
 ist auf eine transformers-Fassung ohne `kernels` festgelegt. Das Modell lädt überall mit
 `use_kernels=False`, und `core/umgebung.py` setzt `USE_HUB_KERNELS=NO`.
-Status `verbindlich`. Prüfung: T-FENSTER-41, T-FENSTER-42.
+Status `verbindlich`. Prüfung: T-VERPACKUNG-41, T-VERPACKUNG-42.
 
 ## Erkennungsgüte
 
@@ -100,10 +100,11 @@ Prüfung: T-INFERENCE-1, T-EVALUATE-7, T-EVALUATE-8.
 
 ### NFA-022 Leckrate synthetisch
 
-Unter 0.1 % der Spannen im Befehl aus dem README. Gemessen am 10.12.2026
-(Kette mit Propagation): 0.04 % gewichtet, 27 Lecks bei 31 168 Spannen, davon 10 in
-`JOBTITLE` und keines in `FAMILYROLE`; ohne die zwei Tags 17 Lecks bei 27 322 Spannen
-(0.06 % ungewichtet), über alle Spannen ungewichtet 0.09 %. Am 3.12.2026 mit 2.7.0 waren es
+Unter 0.1 % der Spannen im Befehl aus dem README. Gemessen am 23.12.2026 mit `ch-v74b`
+(Kette mit Propagation): 0.01 % gewichtet, 16 Lecks bei 31 168 Spannen (0.05 % ungewichtet),
+davon 6 in `JOBTITLE` und keines in `FAMILYROLE`; ohne die zwei Tags 10 Lecks bei 27 322
+Spannen (0.04 % ungewichtet). Am 10.12.2026 mit dem Modell von 3.0.0 waren es 0.04 % und
+27 Lecks. Am 3.12.2026 mit 2.7.0 waren es
 35 Lecks, davon 17 in den zwei seit 2.5 angehängten Tags `JOBTITLE` (10) und `FAMILYROLE`
 (7); ohne sie 18 Lecks bei 27 322 Spannen (0.07 % ungewichtet). Mit 2.5.1 waren es 0.15 % gewichtet und 398 Lecks, davon 351 in den zwei
 neuen Tags (seit 2.7.0 zählen Satzzeichen nicht mehr, und ein Beruf verliert gegen eine
@@ -135,13 +136,13 @@ Kein Dokumentinhalt, kein Wörterbuch, kein Protokoll im Dienst, auch kein
 Zugriffsprotokoll im Abbild. Antworten der Schnittstelle tragen `Cache-Control: no-store`
 (seit 2.5.1). Auf die Konsole gehen bei einem Fehler nur Schlüssel und Art der Ausnahme,
 nie ihr Text (seit 3.0.0). Status `verbindlich`.
-Prüfung: T-APP-11, T-VORLIEBEN-1, T-MODELL-9, T-API-37, T-API-47, T-FENSTER-35.
+Prüfung: T-APP-11, T-VORLIEBEN-1, T-MODELL-9, T-API-37, T-API-47, T-VERPACKUNG-35.
 
 ### NFA-032 Keine Telemetrie
 
 Keine Verbindung ohne Klick oder Zustimmung, auch nicht aus Bibliotheken. Jeder Starter
 setzt die vier Schalter gegen Telemetrie und Nachladen schon vor dem ersten Import. Status
-`verbindlich`. Prüfung: T-FENSTER-31, T-FENSTER-35.
+`verbindlich`. Prüfung: T-FENSTER-31, T-VERPACKUNG-35.
 
 ### NFA-033 Kein Nachladen
 
@@ -166,13 +167,14 @@ werden Vertrag, Tokenizer und Konfiguration des Manifest-Modells gegen ihre Prü
 gehalten; die Gewichte nur bei der Prüfung (seit 2.6.0). Geholt wird nur über https;
 `http:`, `file:` und `ftp:` werden abgewiesen, bevor etwas geschrieben wird (seit 2.9.0).
 Seit 3.0.0 trägt ein exportiertes ONNX-Modell `pruefsummen.json` (Grösse und sha256 jeder
-Datei); der Dienst prüft beim Start alle Dateien neben dem Laden und startet bei einer
+Datei); der Dienst prüft beim Start die kleinen Dateien vor dem Laden (seit 3.1.0 auch beim torch-Modell),
+die Gewichte daneben, und startet bei einer
 Abweichung oder ohne die Datei nicht ([EN-039](15_entscheide.md)).
-Prüfung: T-MODELL-12, T-FENSTER-25, T-MODELL-15, T-MODELL-16, T-MODELL-17.
+Prüfung: T-MODELL-12, T-VERPACKUNG-25, T-MODELL-15, T-MODELL-16, T-MODELL-17.
 
 ### NFA-043 Eine Paketquelle
 
-Status `verbindlich`. Prüfung: T-FENSTER-32.
+Status `verbindlich`. Prüfung: T-VERPACKUNG-32.
 
 ### NFA-083 Feste Pakete mit Prüfsummen
 
@@ -183,7 +185,7 @@ sie mit `tools/paket/sperren.fish` aus den Listen `requirements-*.txt`, deren
 Grenzen sie einhalten müssen; ohne `--hoch` behält das Skript die Fassungen, mit
 `--hoch` stuft es auf die neuesten. Die ausgelieferten Listen werden gegen die Liste
 der Prüfungen (`linux-onnx.txt`) gesperrt: ein Paket in beiden hat dieselbe Fassung,
-ausgeliefert wird also, was geprüft ist (seit 17.12.2026, `T-FENSTER-49`; tokenizers
+ausgeliefert wird also, was geprüft ist (seit 17.12.2026, `T-VERPACKUNG-49`; tokenizers
 1.0 wäre sonst ungeprüft in alle Pakete gekommen und hätte die Erkennung beim Start
 abbrechen lassen). Die SBOM der Pakete für Windows und macOS kommt aus
 dem, was PyInstaller eingepackt hat (`tools/paket/sbom_liste.py`), nicht aus der
@@ -196,7 +198,7 @@ die Werkzeuge der Workflows (uv, ruff, Playwright, mypy, fonttools, brotli) aus
 Sperrlisten (`sperre/werkzeuge.txt`, `sperre/pruefen.txt`, diese gegen die Paketliste
 aufgelöst), und vorab geladene Räder (torch, numpy) werden über `--find-links` gegen
 ihre Sperrliste installiert; jedes `pip install` ausser im Job `neueste` trägt
-`--require-hashes` (T-FENSTER-45). Das Flatpak löst im
+`--require-hashes` (T-RELEASE-45). Das Flatpak löst im
 KDE-SDK selbst auf, mit den Sperrlisten als Vorgabe; jedes Rad trägt deren Fassung,
 `kernels` bleibt draussen (seit 2.9.0, O8-G4). `publiccode.yml` (Standard 0.4, mit
 Kontakt und Zielland Schweiz) prüft bei jeder Änderung der Prüfer des Standards in einem
@@ -206,7 +208,7 @@ Abzeichen steht in beiden README; der Job darf nur Befunde hochladen und das Erg
 mit OIDC veröffentlichen (seit 2.9.0, S6).
 Das AUR-Paket bekommt Fassung und Prüfsumme des Release-Tarballs eingesetzt, nie
 `SKIP`; fehlt die Zeile in der Vorlage, bricht `aur_vorbereiten.py` ab (seit 3.0.0, S9).
-Status `verbindlich`. Prüfung: T-FENSTER-44, T-FENSTER-26, T-FENSTER-45, T-FENSTER-46, T-FENSTER-47.
+Status `verbindlich`. Prüfung: T-VERPACKUNG-44, T-VERPACKUNG-26, T-RELEASE-45, T-VERPACKUNG-46, T-VERPACKUNG-47.
 
 ### NFA-044 Kein Text wird Code
 
@@ -215,12 +217,12 @@ Auch die Fehlerseite des Desktop-Fensters, die am Server vorbeigeht, maskiert de
 Fehlertext und trägt eine eigene CSP (seit 2.6.0). Die Brücke von pywebview im eigenen
 Fenster kommt ohne `new Function` aus, damit die CSP kein `'unsafe-eval'` braucht; die
 Textauswahl wird ausdrücklich erlaubt statt per Inline-Stil gesperrt (seit 2.7.0).
-Prüfung: T-OBERFLAECHE-39, T-APP-21, T-OBERFLAECHE-62, T-FENSTER-36, T-FENSTER-39.
+Prüfung: T-OBERFLAECHE-39, T-APP-21, T-OBERFLAECHE-62, T-FENSTER-36, T-BRUECKE-39.
 
 ### NFA-045 Aktuelle Abhängigkeiten
 
 Bekannte Lücken gelten vor dem Release als Fehler, die Bauten holen das neueste
-Python 3.13. Status `verbindlich`. Prüfung: T-FENSTER-29.
+Python 3.13. Status `verbindlich`. Prüfung: T-VERPACKUNG-29.
 
 ### NFA-046 Kein bekannt verwundbarer Decoder
 
@@ -308,7 +310,7 @@ mit Firefox). Status `verbindlich`. Prüfung: T-OBERFLAECHE-93.
 ### NFA-060 Plattformen
 
 Linux x86_64 (AppImage, Flatpak, Arch), Windows x64, macOS arm64 und Intel (x86_64),
-Docker. Status `verbindlich`. Prüfung: T-FENSTER-12, T-FENSTER-22, T-FENSTER-26.
+Docker. Status `verbindlich`. Prüfung: T-VERPACKUNG-12, T-VERPACKUNG-22, T-VERPACKUNG-26.
 
 ### NFA-061 Zeichensatz
 
@@ -335,7 +337,7 @@ Rauchtest prüft, dass das Paket mit ONNX rechnet. Ob `MASCHERA --mcp` als Fenst
 (`tools/paket/mcp_pruefen.py`, eine Warnung, kein Halt). Seit 2.9.2
 vergleicht auch die Testsuite die vier Referenzbriefe mit dem Modell der Referenz, damit eine
 veraltete Referenz vor dem Tag auffällt und nicht erst im Release-Lauf. Prüfung:
-T-FENSTER-33, T-FENSTER-34, T-MODELL-13, T-API-46.
+T-VERPACKUNG-33, T-VERPACKUNG-34, T-MODELL-13, T-API-46.
 
 ### NFA-062 Browser
 
@@ -346,17 +348,17 @@ Ein aktueller Browser mit OKLCH und `color-mix`. Eine Untergrenze fehlt. Status 
 
 ### NFA-070 Prüfbar ohne Modell
 
-In einem frischen Klon ohne Modell, GPU und Downloads laufen 30 von 38 Prüfungen durch; zwei
-brauchen das Modell, drei die gebaute Nomenklatur, eine pywebview, eine (seit 2.7.0) Playwright
-mit Chromium, eine (seit 2.8.0) ESLint über `npx`, und alle acht melden sich als übersprungen.
-Seit 2.8.0 nachgezählt im öffentlichen Stand, ohne Netz.
+In einem frischen Klon ohne Modell, GPU und Downloads laufen 35 von 44 Prüfungen durch; zwei
+brauchen das Modell, drei die gebaute Nomenklatur, eine pywebview, zwei Playwright mit Chromium,
+eine ESLint über `npx`, und alle neun melden sich als übersprungen. Nachgezählt im öffentlichen Stand
+am 23.12.2026.
 Ein Quellexport ohne `.git` genügt.
 Status `verbindlich`, `ohne Prüfung`.
 
 ### NFA-071 Eine Quelle
 
 Fassung, Port, Goldpfad und Wahllisten haben je einen Verwalter. Status `verbindlich`.
-Prüfung: T-FENSTER-6, T-FENSTER-7, T-GOLDPFAD-6, T-API-21.
+Prüfung: T-VERPACKUNG-6, T-VERPACKUNG-7, T-GOLDPFAD-6, T-API-21.
 
 ### NFA-072 Länderspezifisches ist Daten
 
@@ -395,24 +397,25 @@ ausgelieferten Code ist jeder Treffer am Ort entschieden und begründet, für Pr
 Werkzeuge gelten benannte Ausnahmen. Ebenfalls seit 2.9.0 prüft mypy `core/` mit
 `--disallow-any-generics`: kein blosses `dict`, `list` oder `set`, und ein Hinweis hat
 seine Form an einem Ort (`core.hinweise.Hinweis`), die auch die Antworten der
-Schnittstelle verwenden. Status `verbindlich`. Prüfung: T-FENSTER-37.
+Schnittstelle verwenden. Status `verbindlich`. Prüfung: T-RELEASE-37.
 
 ### NFA-084 Linter für die Oberfläche
 
 ESLint prüft `seiten.js` und die Teile unter `app/static/js/` mit den Fehlerklassen aus
-`eslint:recommended` (`tools/eslint.config.mjs`, Fassung fest). Die Teile sind gewöhnliche
-Skripte im selben globalen Raum; die Konfiguration liest die Namen jedes Teils und gibt sie den
-anderen als bekannt mit. Erklären zwei Teile denselben Namen, bricht sie ab. Die benutzten
-Browser-Schnittstellen stehen ausdrücklich in einer Liste. Ein Modulsystem gibt es nicht.
-Seit 2.8.0. Status `verbindlich`. Prüfung: T-JSLINT-1, T-JSLINT-2.
+`eslint:recommended` (`tools/eslint.config.mjs`, Fassung fest). Die Teile sind
+Module: ein vergessener oder überflüssiger Import und eine Funktion, die niemand benutzt, sind
+Fehler. Nennt ein Import einen Namen, den der andere Teil nicht hergibt, bricht die
+Konfiguration ab. Die benutzten Browser-Schnittstellen stehen ausdrücklich in einer Liste.
+Seit 2.8.0, Module seit 3.1.0. Status `verbindlich`. Prüfung: T-JSLINT-1, T-JSLINT-2.
 
 ### NFA-077 Oberfläche in Teilen
 
-Die Oberfläche liegt in Teilen unter `app/static/js/`, gewöhnliche Skripte im selben
-globalen Raum. Die Reihenfolge steht nur in `index.html`; Prüfungen und Werkzeuge lesen
-sie dort (`tools/oberflaeche_quelle.py`, `tests/oberflaeche_quelle.js`). Jeder Teil wird
-geladen, keiner hat mehr als 1600 Zeilen, `start()` steht am Ende des letzten
-(seit 2.7.0). Status `verbindlich`. Prüfung: T-OBERFLAECHE-100.
+Die Oberfläche liegt in Teilen unter `app/static/js/`: native ES-Module ohne Bündler, jeder
+nennt seine Importe und Exporte. Die Liste steht nur in `index.html`; Prüfungen und Werkzeuge
+lesen sie dort (`tools/oberflaeche_quelle.py`, `tests/oberflaeche_quelle.js`). Jeder Teil wird
+geladen, keiner hat mehr als 1600 Zeilen (`texte.js` 2000). `start()` ruft allein der Einstieg
+`haupt.js`, den kein anderer Teil importiert (seit 2.7.0, Module seit 3.1.0). Der Dienst liefert
+`.js` immer als `text/javascript`, auch wenn Windows es anders eingetragen hat (T-APP-10). Status `verbindlich`. Prüfung: T-OBERFLAECHE-100.
 
 ### NFA-085 Dienst als Paket
 
@@ -421,6 +424,7 @@ geladen, keiner hat mehr als 1600 Zeilen, `start()` steht am Ende des letzten
 (`serve`, `oberflaeche`, `fenster`, `wsgi`), nur beim Start als Datei und nur für den
 Projektstamm; mit `python -m app.<name>` und unter gunicorn entfällt er (seit 2.9.0,
 Gegenprüfung O8-G8). Status `verbindlich`. Prüfung: T-APP-25.
+In `core/` gibt es keinen Ladekreis zwischen Modulen, auch nicht über Importe in Funktionen (T-APP-27).
 
 ### NFA-078 Country Pack über den Lader
 
@@ -445,7 +449,7 @@ aus, `--abdeckung` misst die Abdeckung von `app`, `core` und `packs` mit `covera
 auch in Unterprozessen (Einstellungen in `pyproject.toml`), `--streng` macht eine
 übersprungene Prüfung zum Fehler. Ohne `--streng` bleibt Überspringen erlaubt, weil
 der CI Modell und Namenslisten fehlen; `ausliefern.fish` ruft ihn mit `--streng`
-(seit 2.7.0). Status `verbindlich`. Prüfung: T-FENSTER-40.
+(seit 2.7.0). Status `verbindlich`. Prüfung: T-RELEASE-40.
 
 ## Betrieb
 

@@ -33,7 +33,8 @@ except ImportError:
     print("UEBERSPRUNGEN: Playwright nicht installiert (requirements-dev.txt).")
     raise SystemExit(0)
 
-from browser_dienst import dienst_starten
+import pymupdf
+from browser_dienst import dienst_starten, mit_namen
 
 # Name, Breite, Hoehe, Handy (Touch und mobile Darstellung)
 GROESSEN = [
@@ -117,6 +118,20 @@ LINIEN = """() => {
           && getComputedStyle(document.querySelector('.reiter02')).display !== 'none'};
 }"""
 
+# Der Abstand von der Karte zu ihrem Hauptknopf: ueberall `--spalt`.
+ABSTAND = """() => {
+  const sicht = e => e && e.offsetParent !== null;
+  const spalt = document.createElement('i');
+  spalt.style.cssText = 'position:absolute;height:var(--spalt)';
+  document.querySelector('main.raster').append(spalt);
+  const soll = spalt.getBoundingClientRect().height; spalt.remove();
+  return [['b01', 'unter01'], ['b03', 'unter03'], ['b04', 'unter04'], ['b05', 'unter05']]
+    .map(([k, l]) => [document.getElementById(k), document.querySelector(`#${l} button.tat`)])
+    .filter(([k, b]) => sicht(k) && sicht(b))
+    .map(([k, b]) => [k.id, b.getBoundingClientRect().top - k.getBoundingClientRect().bottom - soll])
+    .filter(([, d]) => Math.abs(d) > 1).map(([i, d]) => `${i}: ${d.toFixed(1)}px daneben`);
+}"""
+
 failures: list[str] = []
 
 
@@ -139,8 +154,8 @@ with tempfile.TemporaryDirectory() as konf:
             for titel, w, h, handy in GROESSEN:
                 print(f"   {titel} ({w} x {h})")
                 vor = len(failures)
-                ktx = browser.new_context(viewport={"width": w, "height": h},
-                                          is_mobile=handy, has_touch=handy)
+                ktx = mit_namen(browser.new_context(viewport={"width": w, "height": h},
+                                          is_mobile=handy, has_touch=handy))
                 # Willkommen und Anleitung sind eigene Dialoge; gemessen wird
                 # das Fenster dahinter.
                 ktx.add_init_script(
@@ -170,6 +185,9 @@ with tempfile.TemporaryDirectory() as konf:
                         seite.evaluate(f"() => spracheWaehlen('{sprache}')")
                         seite.wait_for_function(f"() => z.sprache === '{sprache}'")
                         seite.wait_for_timeout(120)
+                        for befund in seite.evaluate(ABSTAND):
+                            check(False, f"{titel}, {ansicht}, {sprache}: Abstand Karte "
+                                         f"zu Hauptknopf, {befund}")
                         for befund in seite.evaluate(
                                 MESSEN, {"w": w, "h": h, "felder": FELDER[ansicht]}):
                             check(False, f"{titel}, {ansicht}, {sprache}: {befund}")
@@ -200,7 +218,7 @@ with tempfile.TemporaryDirectory() as konf:
             # Nase von 1px unter dem Ring. Gerechnet, nicht geschaetzt: ohne
             # Ring deckt die Lasche den Rand (1px), mit Ring genau den Ring.
             vor = len(failures)
-            ktx = browser.new_context(viewport={"width": 492, "height": 1100})
+            ktx = mit_namen(browser.new_context(viewport={"width": 492, "height": 1100}))
             ktx.add_init_script(
                 "try { localStorage.setItem('maschera.willkommenAus', '1');"
                 " localStorage.setItem('maschera.anleitungAus', '1'); } catch (e) {}")
@@ -232,8 +250,38 @@ with tempfile.TemporaryDirectory() as konf:
             check(m["ringEnde"] is not None and abs(m["tief"] - m["ringEnde"]) < 0.5,
                   f"Lasche mit Ring: {m}")
             ktx.close()
+            # Meldung 22.12.2026: unter der offenen Lasche stand eine feine
+            # Linie. Rand und Ring runden je fuer sich auf Geraetepixel; im
+            # Bild gemessen, bei gebrochener Vergroesserung.
+            for faktor in (1, 1.25, 1.5382):
+                ktx = mit_namen(browser.new_context(viewport={"width": 1054, "height": 759},
+                                          device_scale_factor=faktor))
+                ktx.add_init_script(
+                    "try { localStorage.setItem('maschera.willkommenAus', '1');"
+                    " localStorage.setItem('maschera.anleitungAus', '1'); } catch (e) {}")
+                seite = ktx.new_page()
+                seite.goto(adresse)
+                seite.wait_for_function(
+                    "() => typeof z !== 'undefined' && Object.keys(z.tags).length > 0",
+                    timeout=30000)
+                seite.evaluate("() => { try { willkommenSchliessen(false); } catch (e) {} }")
+                seite.click("#knopf-beispiel")
+                seite.click("#knopf-maskieren")
+                seite.wait_for_function("() => z.antwort && z.antwort.spans", timeout=60000)
+                for lasche in ("reiter-text", "reiter-vok"):
+                    seite.click(f"#{lasche}")
+                    seite.wait_for_timeout(500)
+                    x, unten = seite.evaluate(
+                        "i => { const r = document.getElementById(i).getBoundingClientRect();"
+                        " return [r.left + 12, r.bottom]; }", lasche)
+                    bild = pymupdf.Pixmap(seite.screenshot())
+                    farben = {bild.pixel(int(x * faktor), y)[:3]
+                              for y in range(int((unten - 5) * faktor), int((unten + 5) * faktor))}
+                    check(len(farben) == 1,
+                          f"Linie unter {lasche} bei Faktor {faktor}: {sorted(farben)}")
+                ktx.close()
             if len(failures) == vor:
-                print("   OK   ohne Ring bis zum Rand, mit Ring bis zum Ende des Rings")
+                print("   OK   ohne Ring bis zum Rand, mit Ring bis zum Ende, keine Linie darunter")
 
             print("3. Waehrend des Wartens ist der Rest der Seite gesperrt")
             # Meldung 21.12.2026 (M2): waehrend «PDF wird erstellt» liess sich
@@ -250,7 +298,7 @@ with tempfile.TemporaryDirectory() as konf:
               return r;
             }"""
             for breite, hoehe in ((1440, 900), (412, 915)):
-                ktx = browser.new_context(viewport={"width": breite, "height": hoehe})
+                ktx = mit_namen(browser.new_context(viewport={"width": breite, "height": hoehe}))
                 ktx.add_init_script(
                     "try { localStorage.setItem('maschera.willkommenAus', '1');"
                     " localStorage.setItem('maschera.anleitungAus', '1'); } catch (e) {}")

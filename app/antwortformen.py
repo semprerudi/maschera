@@ -56,6 +56,7 @@ class MaskierAntwort(TypedDict):
     woerterbuch: dict[str, str]
     verworfen: list[Verworfen]
     hinweise: list[Hinweis]
+    ohne: list[str]             # Typen, die dieser Lauf lesbar liess
     kennzahlen: Kennzahlen
 
 

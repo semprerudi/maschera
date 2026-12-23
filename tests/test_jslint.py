@@ -31,7 +31,7 @@ def check(ok: object, was: str) -> None:
 
 print("1. Jeder Teil der Oberflaeche ist im Linter, und die Fassung ist fest")
 _html = (WURZEL / "app/static/index.html").read_text(encoding="utf-8")
-_teile = re.findall(r'<script src="(js/[^"]+\.js)"></script>', _html)
+_teile = re.findall(r'<script type="module" src="(js/[^"]+\.js)"></script>', _html)
 check(len(_teile) >= 5, f"index.html laedt zu wenige Teile: {_teile}")
 _konf = (WURZEL / "tools/eslint.config.mjs").read_text(encoding="utf-8")
 check(f"eslint@{FASSUNG}" in _konf, f"tools/eslint.config.mjs nennt nicht eslint@{FASSUNG}")

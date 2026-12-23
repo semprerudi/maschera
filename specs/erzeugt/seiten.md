@@ -22,6 +22,9 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
   "MASCHERA ersetzt Personendaten durch Platzhalter, damit Sie einen Text oder ein Dokument einem KI-Werkzeug geben können, ohne die Daten preiszugeben. Aus «Andrea Brülhart» wird «[FULLNAME_1]». Die Antwort der KI setzt MASCHERA anschliessend wieder zurück. Alles läuft auf Ihrem Gerät."
  ],
  [
+  "skizze"
+ ],
+ [
   "h",
   "Der Weg durch das Fenster"
  ],
@@ -103,12 +106,12 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
    [
     "Promptzusammenführung",
     [
-     "Ihre Frage an das KI-Werkzeug. Darunter zeigt der Kasten «Prompt & maskierter Text», was wirklich hinausgeht. Der rote Punkt mit «Verlässt Ihr Gerät» steht dort, wo es das Gerät verlässt. ",
+     "Ihre Frage an das KI-Werkzeug. Darunter zeigt der Kasten «Prompt & maskierter Text», was wirklich hinausgeht. ",
      [
       "b",
       "Alles kopieren und … öffnen"
      ],
-     " legt beides in die Zwischenablage und öffnet den gewählten Dienst."
+     " legt beides in die Zwischenablage und öffnet den gewählten Dienst. Mit dem Einfügen dort verlässt der Text Ihr Gerät."
     ]
    ]
   ]
@@ -411,6 +414,9 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
   "MASCHERA remplace les données personnelles par des marqueurs, pour que vous puissiez confier un texte ou un document à un outil IA sans livrer ces données. « Andrea Brülhart » devient « [FULLNAME_1] ». MASCHERA rétablit ensuite la réponse de l’IA. Tout se passe sur votre appareil."
  ],
  [
+  "skizze"
+ ],
+ [
   "h",
   "Le parcours dans la fenêtre"
  ],
@@ -492,12 +498,12 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
    [
     "Assemblage du prompt",
     [
-     "Votre question à l’outil IA. En dessous, le cadre « Prompt & texte masqué » montre ce qui sort réellement. Le point rouge avec « Quitte votre appareil » marque l’endroit où cela quitte l’appareil. ",
+     "Votre question à l’outil IA. En dessous, le cadre « Prompt & texte masqué » montre ce qui sort réellement. ",
      [
       "b",
       "Tout copier et ouvrir …"
      ],
-     " met le tout dans le presse-papiers et ouvre le service choisi."
+     " met le tout dans le presse-papiers et ouvre le service choisi. Une fois collé là-bas, le texte quitte votre appareil."
     ]
    ]
   ]
@@ -800,6 +806,9 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
   "MASCHERA sostituisce i dati personali con segnaposto, così si può dare un testo o un documento a uno strumento IA senza rivelarli. Da «Andrea Brülhart» diventa «[FULLNAME_1]». La risposta dell’IA viene poi ripristinata da MASCHERA. Tutto avviene su questo dispositivo."
  ],
  [
+  "skizze"
+ ],
+ [
   "h",
   "Il percorso nella finestra"
  ],
@@ -881,12 +890,12 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
    [
     "Composizione del prompt",
     [
-     "La domanda allo strumento IA. Sotto, il riquadro «Prompt & testo mascherato» mostra ciò che esce davvero. Il punto rosso con «Lascia il dispositivo» indica dove lascia il dispositivo. ",
+     "La domanda allo strumento IA. Sotto, il riquadro «Prompt & testo mascherato» mostra ciò che esce davvero. ",
      [
       "b",
       "Copiare tutto e aprire …"
      ],
-     " mette tutto negli appunti e apre il servizio scelto."
+     " mette tutto negli appunti e apre il servizio scelto. Incollato lì, il testo lascia il dispositivo."
     ]
    ]
   ]
@@ -1189,6 +1198,9 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
   "MASCHERA replaces personal data with placeholders so you can hand a text or a document to an AI tool without giving the data away. «Andrea Brülhart» becomes «[FULLNAME_1]». MASCHERA then puts the real data back into the AI’s answer. Everything runs on your device."
  ],
  [
+  "skizze"
+ ],
+ [
   "h",
   "The way through the window"
  ],
@@ -1270,12 +1282,12 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
    [
     "Prompt assembly",
     [
-     "Your question to the AI tool. Below it, the box «Prompt & masked text» shows what actually goes out. The red dot with «Leaves your device» marks where it leaves the device. ",
+     "Your question to the AI tool. Below it, the box «Prompt & masked text» shows what actually goes out. ",
      [
       "b",
       "Copy all and open …"
      ],
-     " puts both on the clipboard and opens the chosen service."
+     " puts both on the clipboard and opens the chosen service. Once pasted there, the text leaves your device."
     ]
    ]
   ]
@@ -1595,6 +1607,35 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
   "Prompts, die Sie oft brauchen, speichern Sie als Vorlage. Ihre Chatbots tragen Sie selbst ein: «Alles kopieren und öffnen» kopiert den Text und öffnet gleich den Dienst, den Sie gewählt haben."
  ],
  [
+  "Im Vergleich",
+  "So viele Personenangaben blieben lesbar, als alle vier Werkzeuge dieselben Schweizer Texte bearbeiteten (Dezember 2026). MASCHERA ist für Schweizer Dokumente gebaut und verdeckt dafür mehr als nötig. Kein Werkzeug findet alles: Sehen Sie das Ergebnis immer an.",
+  null,
+  null,
+  [
+   [
+    "Lesbar geblieben",
+    "MASCHERA",
+    "GLiNER",
+    "Presidio",
+    "OpenAI"
+   ],
+   [
+    "Wikipedia, 533 Angaben",
+    "0,8 %",
+    "11,8 %",
+    "17,1 %",
+    "82,6 %"
+   ],
+   [
+    "Alltag, 201 Angaben",
+    "0,5 %",
+    "21,4 %",
+    "30,8 %",
+    "12,9 %"
+   ]
+  ]
+ ],
+ [
   "Bereit?",
   "Probieren Sie es mit dem Beispiel aus, oder lesen Sie mehr auf www.maschera.ch."
  ]
@@ -1630,6 +1671,35 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
  [
   "Votre déroulement, vos outils",
   "Les prompts dont vous avez souvent besoin, vous les enregistrez comme modèles. Vos chatbots, vous les ajoutez vous-même : « Tout copier et ouvrir » copie le texte et ouvre aussitôt le service choisi."
+ ],
+ [
+  "En comparaison",
+  "Voici combien de données personnelles sont restées lisibles quand les quatre outils ont traité les mêmes textes suisses (décembre 2026). MASCHERA est conçu pour les documents suisses et masque en contrepartie plus que nécessaire. Aucun outil ne trouve tout : relisez toujours le résultat.",
+  null,
+  null,
+  [
+   [
+    "Restées lisibles",
+    "MASCHERA",
+    "GLiNER",
+    "Presidio",
+    "OpenAI"
+   ],
+   [
+    "Wikipédia, 533 données",
+    "0,8 %",
+    "11,8 %",
+    "17,1 %",
+    "82,6 %"
+   ],
+   [
+    "Documents courants, 201 données",
+    "0,5 %",
+    "21,4 %",
+    "30,8 %",
+    "12,9 %"
+   ]
+  ]
  ],
  [
   "Prêt ?",
@@ -1669,6 +1739,35 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
   "I prompt usati spesso si salvano come modelli, i chatbot preferiti si aggiungono a piacere: «Copiare tutto e aprire» copia il testo e apre subito il servizio scelto."
  ],
  [
+  "A confronto",
+  "Ecco quanti dati personali sono rimasti leggibili quando i quattro strumenti hanno elaborato gli stessi testi svizzeri (dicembre 2026). MASCHERA è fatto per i documenti svizzeri e in cambio maschera più del necessario. Nessuno strumento trova tutto: il risultato va sempre riletto.",
+  null,
+  null,
+  [
+   [
+    "Rimasti leggibili",
+    "MASCHERA",
+    "GLiNER",
+    "Presidio",
+    "OpenAI"
+   ],
+   [
+    "Wikipedia, 533 dati",
+    "0,8 %",
+    "11,8 %",
+    "17,1 %",
+    "82,6 %"
+   ],
+   [
+    "Documenti quotidiani, 201 dati",
+    "0,5 %",
+    "21,4 %",
+    "30,8 %",
+    "12,9 %"
+   ]
+  ]
+ ],
+ [
   "Pronto?",
   "Provare l’esempio, o leggere di più su www.maschera.ch."
  ]
@@ -1704,6 +1803,35 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
  [
   "Your workflow, your tools",
   "Save prompts you need often as templates. Add your own chatbots: «Copy all and open» copies the text and opens the service you chose right away."
+ ],
+ [
+  "How it compares",
+  "This is how many personal details stayed readable when all four tools processed the same Swiss texts (December 2026). MASCHERA is built for Swiss documents and in return masks more than necessary. No tool finds everything: always look at the result.",
+  null,
+  null,
+  [
+   [
+    "Left readable",
+    "MASCHERA",
+    "GLiNER",
+    "Presidio",
+    "OpenAI"
+   ],
+   [
+    "Wikipedia, 533 details",
+    "0.8 %",
+    "11.8 %",
+    "17.1 %",
+    "82.6 %"
+   ],
+   [
+    "Everyday documents, 201 details",
+    "0.5 %",
+    "21.4 %",
+    "30.8 %",
+    "12.9 %"
+   ]
+  ]
  ],
  [
   "Ready?",

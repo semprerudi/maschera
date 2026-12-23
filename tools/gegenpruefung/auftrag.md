@@ -36,7 +36,7 @@ Erkennung in `core/`. Die Spezifikation steht in `specs/` (Kapitel 01 bis 16).
 2. Alle Tests: `cd maschera; ../venv/bin/python tools/run_tests.py`.
    Ergebnis in den Bericht (bestanden, gescheitert, übersprungen, mit
    Grund). Ein Test, der hier scheitert, ist ein Befund.
-3. Den Server starten (`../venv/bin/python app/serve.py --model runs/ch-v71f`,
+3. Den Server starten (`../venv/bin/python app/serve.py --model runs/ch-v74b`,
    Adresse steht in
    der Ausgabe) und gezielt prüfen. Danach wieder beenden.
 4. Code lesen, mit diesen Schwerpunkten:
@@ -56,7 +56,8 @@ Erkennung in `core/`. Die Spezifikation steht in `specs/` (Kapitel 01 bis 16).
    - Kein Nachladen von aussen (ausser den in `specs/` benannten Fällen).
    - In der Oberfläche kein `innerHTML` mit Daten vom Server.
    - Unbekannte Sprache gibt einen Fehler, keinen stillen Rückfall.
-   - Ein Scan ohne Textebene gibt einen Fehler statt eines leeren Befunds.
+   - Ein Scan wird über die Texterkennung gelesen. Findet auch sie nichts, gibt es einen Fehler
+     statt eines leeren Befunds; was unlesbar blieb, wird gemeldet.
 
    **C. Sicherheit des Servers.** Eingaben an jedem Endpunkt: Pfade,
    Grössen, Dateitypen, Zeichensätze, CSRF, Header, CSP. Was erreicht ein

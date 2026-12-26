@@ -3,4 +3,4 @@
 # `--require-hashes --no-deps`. ruff in derselben Fassung wie `uvx ruff==`
 # in CONTRIBUTING.md.
 uv
-ruff==0.17.1
+ruff==0.17.8

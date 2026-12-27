@@ -1,7 +1,7 @@
 # MASCHERA : fiche technique sécurité informatique
 
 Pour la sécurité informatique et la protection des données d'une organisation qui
-souhaite exploiter MASCHERA comme serveur. État : version 3.1.0. Allemand :
+souhaite exploiter MASCHERA comme serveur. État : version 3.5.0. Allemand :
 [DATENBLATT.md](DATENBLATT.md), anglais : [DATASHEET.md](DATASHEET.md), italien :
 [SCHEDA_TECNICA.md](SCHEDA_TECNICA.md). L'installation est décrite dans
 [GUIDE_SERVEUR.md](GUIDE_SERVEUR.md).
@@ -118,7 +118,7 @@ s’installe seulement pour la personne connectée, sans droits d’administrate
 | Modèle `compose.yaml` | système de fichiers en lecture seule, `/tmp` en tmpfs avec `noexec`, `nosuid`, `nodev` ; toutes les capabilities retirées ; `no-new-privileges` ; mémoire limitée à 6 Go (`T-VERPACKUNG-43`) |
 | Port | 4141 dans le conteneur ; le modèle ne le publie que sur `127.0.0.1` |
 | Contrôle de santé | `GET /api/zustand` toutes les 30 secondes |
-| Taille | environ 3,1 Go, modèle compris |
+| Taille | environ 2,3 Go, modèle compris |
 | Simultanéité | un document à la fois ; les autres requêtes attendent |
 
 ## Chaîne d'approvisionnement
@@ -146,7 +146,7 @@ s’installe seulement pour la personne connectée, sans droits d’administrate
 Mesurée avec le modèle fourni ; chiffres et méthode dans le
 [README](../README.md). Sur 2000 textes générés, 0,01 % des caractères de données
 personnelles sont restés lisibles ; sur neuf documents réels, aucune des 280 données
-n'a été manquée, sur 40 biographies de Wikipédia 0,8 % des données sont restées en partie
+n'a été manquée, sur 40 biographies de Wikipédia 0,4 % des données sont restées en partie
 lisibles. Les documents
 réels de l'organisation peuvent donner d'autres résultats. C'est pourquoi la
 relecture avant transmission reste obligatoire.

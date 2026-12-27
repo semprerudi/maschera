@@ -181,7 +181,8 @@ Dienst und zu Loopback), `X-Content-Type-Options: nosniff` und
 ### `POST /api/lesen`
 
 Macht eine hochgeladene Datei zu Text, und sonst nichts. Nur
-`multipart/form-data`, Feld `datei`.
+`multipart/form-data`, Feld `datei`. Mit `ganz=1` (seit 3.5.0) kommt ein Word-Dokument samt Kopfzeilen,
+Kommentaren und allem, was `/api/dokument` darin maskiert; so liest die Oberfläche mehrere Dateien (FA-084).
 
 ```jsonc
 // Antwort
@@ -215,6 +216,14 @@ in einem temporären Verzeichnis.
 
 Der Dateizweig von `/api/anonymisieren` bleibt, die Kommandozeile braucht
 ihn. Die Oberfläche geht ihn nicht.
+
+### `POST /api/entsperren`
+
+Ein PDF mit Passwort öffnen (seit 3.5.0). Multipart mit genau einer Datei und dem Feld `passwort`
+(das Passwort zum Öffnen oder das des Besitzers). Antwort: dasselbe PDF ohne Passwort, das dann an
+`/api/lesen` und `/api/dokument` geht. Falsches oder leeres Passwort: 400 `pdf_passwort_falsch`;
+andere Endung: 400 `passwort_nur_pdf`. Gelesen wird im eigenen Prozess, das Passwort geht über
+stdin und steht nie in einer Befehlszeile, einem Protokoll oder einer Antwort (T-API-69).
 
 ### `POST /api/anonymisieren`
 
@@ -406,7 +415,7 @@ Texterkennung danach noch einen Wert findet). Antwort:
 wird zu einer PDF-Seite und geht den Weg einer Scanseite, samt Nachlese; zurück kommt
 die Seite in der Grösse des Originals, neu geschrieben ohne EXIF. Antwort:
 `maschera-maskiert.jpg` (`image/jpeg`) für JPEG, sonst `maschera-maskiert.png`
-(`image/png`). Fehler 400 `bild_nicht_geschrieben`, mit `bild_mehrseitig`,
+(`image/png`), für ein TIFF mit mehreren Seiten `.pdf` (seit 3.5.0). Fehler 400 `bild_nicht_geschrieben`, mit `bild_mehrseitig`,
 `bild_zu_gross`, `bild_kaputt` oder `bild_ohne_ocr` aus dem Leser.
 
 **Dateiname** (seit 3.0.0, T-API-58): genau wie die abgelegte Datei, dazu
@@ -422,18 +431,33 @@ die Seite in der Grösse des Originals, neu geschrieben ohne EXIF. Antwort:
 wenn die Datei sich nicht schreiben lässt; ein Wert, der nach dem Ersetzen noch darin
 steht, hält sie nicht zurück (`buero_nachlese` im Kopf).
 
+**Textdateien** (FA-085, seit 3.5.0): HTML, XML, JSON, CSV und die übrigen Textformate im eigenen Format;
+RTF, Kalender, Kontakte und Mails als `.txt`. Ein stehen gebliebener Wert steht als `text_nachlese` im Kopf.
+Prüfung: T-API-71.
+
 **Kopf `X-Maschera-Rest`** (seit 3.0.0-test.26, T-API-60): fehlt er, hat die Nachlese
 nichts gefunden. Sonst JSON in ASCII, höchstens 50 Einträge
-`{"schluessel": "docx_nachlese" | "buero_nachlese" | "pdf_nachlese", "werte": {…}}` mit
-`platzhalter` und `teil` (Word und Büroformate) oder `ort` (`text` oder `angaben`, PDF).
+`{"schluessel": "docx_nachlese" | "buero_nachlese" | "pdf_nachlese" | "text_nachlese", "werte": {…}}` mit
+`platzhalter` und `teil` (Word und Büroformate) oder `ort` (`text` oder `angaben`, PDF und Textdateien).
 Nie der Wert selbst. Die Oberfläche zeigt daraus nach dem Herunterladen eine Warnung mit
 dem Satz zur Haftung (T-OBERFLAECHE-110).
 
-Fehler: 400 `feld_woerterbuch`, `dokument_format` (kein Word, PowerPoint, Excel, OpenDocument, PDF oder Bild),
+Fehler: 400 `feld_woerterbuch`, `dokument_format` (Endung, die MASCHERA nicht liest),
 `mehrere_dateien`; 400 `docx_nicht_geschrieben` bzw. `pdf_nicht_geschrieben`,
 `pdf_karte`, `pdf_scan_nicht`, wenn die Datei sich nicht so schreiben lässt.
 `pdf_nachlese`, `docx_nachlese` und `buero_nachlese` sind seit 3.0.0-test.26 keine
 Fehler von `/api/dokument` mehr, sondern Einträge im Kopf `X-Maschera-Rest`.
+
+### `POST /api/dokument-zurueck`
+
+Eine bearbeitete Datei mit den echten Werten (seit 3.5.0, FA-083). Multipart mit genau einer Datei
+(Word, PowerPoint, Excel, OpenDocument und die Textdateien aus FA-083) und dem Feld `woerterbuch` wie bei
+`/api/dokument`. Antwort: die Datei, benannt nach dem Original mit `_unmasked`, ohne `_masc_and_tags`.
+Der Kopf `X-Maschera-Rueckweg` trägt `{"ersetzt": 12, "fehlend": ["[CITY_9]"]}`, nie einen Wert.
+
+Fehler: 400 `rueckweg_format` (PDF, Bild oder andere Endung), `feld_woerterbuch` (fehlt oder leer),
+`mehrere_dateien`, `rueckweg_nichts` (kein Platzhalter des Wörterbuchs in der Datei), `buero_kaputt`,
+`rueckweg_nicht_geschrieben`. Prüfung: T-API-70.
 
 ### `GET /api/fortschritt?lauf=<Kennung>`
 
@@ -717,7 +741,8 @@ Läuft der Server, mit welchem Modell, unter welchem Labelvertrag.
 ```jsonc
 { "dienst": "maschera", "version": "x.y.z", "pack": "ch",
   "label_hash": "6abcddcc…", "tags": 47,
-  "modell": "runs/ch-v74b", "ohne_modell": false, "max_mb": 25,
+  "modell": "runs/ch-v83", "ohne_modell": false, "max_mb": 25,
+  "formate": [".bmp", "…"], "formate_alt": [".doc", "…"],
   "hinweise": [], "lokal": true,
   "paket": "AppImage", "system": "Linux x86_64", "python": "3.13.9",
   "ereignisse": [{ "zeit": "14:02:11", "schluessel": "datei_unlesbar",
@@ -725,8 +750,17 @@ Läuft der Server, mit welchem Modell, unter welchem Labelvertrag.
   "vorgaben": { "aktiv": false, "update_suche": true, "pflicht_tags": [],
                 "hinweis": {}, "hinweis_link": null, "dienste_fest": false,
                 "regeln": 0 },
-  "schnittstelle_schalter": true, "meldungen": false }
+  "schnittstelle_schalter": true, "meldungen": false,
+  "teststufe": false }
 ```
+
+`formate` (seit 3.5.0) sind die Endungen, die `/api/lesen` liest, `formate_alt` jene, deren Absage
+einen Ausweg nennt («als .docx speichern»). Alles andere und Dateien über `max_mb` weist die
+Oberfläche ab, ohne sie hochzuladen; der Server prüft weiter selbst (T-BROWSER-13).
+
+`teststufe` (seit 3.5.0) ist `true` bei einer Fassung `X.Y.Z-test.N` und auf der
+Testumgebung (`MASCHERA_TESTSTUFE=1`), die nach einem Release dessen Stand behält. Dann
+sind die Kopfzeile gelb und «TEST» sichtbar.
 
 `meldungen` (seit 3.0.0-test.24) ist `true` nur auf einer Teststufe mit Meldefach, siehe
 `POST /api/meldung`. Dann öffnet «Fehler melden» das eigene Formular statt des Wegs über GitHub.
@@ -795,9 +829,9 @@ eigenen Server.
 
 **Nur auf einer Teststufe** (seit 3.0.0-test.24, T-API-59, Rückmeldung 14.12.2026): eine
 Fehlermeldung mit Text, beliebig vielen Bildschirmfotos und dem Protokoll der
-Oberfläche. Der Endpunkt antwortet nur, wenn die Fassung `-test` trägt **und** der
-Betrieb ein Meldefach nennt (`MASCHERA_MELDUNGEN`, ein vorhandener Ordner). Sonst
-ein 404 wie bei `/api/senden`: jede Fassung, die hinausgeht, hat ihn nicht.
+Oberfläche. Der Endpunkt antwortet nur auf einer Teststufe (`-test` in der Fassung oder
+`MASCHERA_TESTSTUFE=1`, seit 3.5.0) **und** wenn der Betrieb ein Meldefach nennt (`MASCHERA_MELDUNGEN`, ein vorhandener Ordner). Sonst
+ein 404 wie bei `/api/senden`: jeder gewöhnliche Betrieb hat ihn nicht.
 
 Multipart: `text` (höchstens 20 000 Zeichen), `protokoll` (JSON, höchstens 512 KB),
 `bild` beliebig oft, höchstens 40 (PNG, JPEG, GIF, WebP, am Dateianfang erkannt,
@@ -916,7 +950,8 @@ den Text bestimmt das Modell, und eine eingeschleuste Anweisung in einem maskier
 Dokument könnte sonst eine Startdatei anlegen (T-SCHNITTSTELLE-4). `mask_file` liest ebenso
 nichts aus versteckten Ordnern oder Dateien, auch nicht über einen Verweis. `MASCHERA_MCP_ORDNER`
 (Ordner, getrennt wie `PATH`) grenzt Lesen und Schreiben auf diese Ordner ein; gesetzt, aber ohne Ordner, gibt sie keinen
-frei. Eine Datei über 80 MB wird gar nicht erst gelesen. Der Dateiname einer maskierten Datei geht nicht an MASCHERA, nur die Endung. Den
+frei. Fehlt sie, sagt die Anbindung beim Start und dem KI-Programm, dass jeder nicht versteckte Ordner offen steht
+(seit 3.5.0, T-SCHNITTSTELLE-4). Eine Datei über 80 MB wird gar nicht erst gelesen. Der Dateiname einer maskierten Datei geht nicht an MASCHERA, nur die Endung. Den
 Grundsatz «Nichts wird geschrieben» hält der Dienst weiter; die Datei schreibt das
 Werkzeug auf den Befehl im KI-Programm (T-SCHNITTSTELLE-4).
 
@@ -961,9 +996,16 @@ herein; der Server sieht das Wörterbuch dabei nie. Die Datei trägt
 `fassung`, `erstellt`, `label_hash`, `eintraege`, das Wörterbuch und den
 maskierten Text.
 
-⚠️ **Sie trägt alle Originalwerte im Klartext**, die Umkehrung dessen, was
+⚠️ **Ohne Passwort trägt sie alle Originalwerte im Klartext**, die Umkehrung dessen, was
 das Werkzeug tut. Deshalb eine Rückfrage bei jedem Sichern und ein Dateiname,
 der es sagt: `maschera-vokabular-klartext-JJJJMMTT-HHMM.json`.
+
+**Mit Passwort** (seit 3.5.0) heisst sie `maschera-vokabular-verschluesselt-…json` und trägt nur
+`maschera: "vokabular-verschluesselt"`, `fassung: 1`, `verfahren`, `salz` (16 Byte), `nonce` (12 Byte) und
+`daten`, alle drei in Base64. `daten` ist die Datei von oben als UTF-8, verschlüsselt mit AES-256-GCM (Prüfwert
+am Ende); der Schlüssel kommt aus dem Passwort (UTF-8, NFKC) mit PBKDF2-SHA256 und 600 000 Runden. Die Runden
+hängen an `fassung`, eine Angabe in der Datei zählt nicht. Gerechnet wird im Browser; das braucht `https` oder das
+eigene Gerät. Ein Server ohne `https` sichert ohne Passwort.
 
 ⚠️ **Nur eigene Vokabulare laden.** Ein fremdes Vokabular bestimmt, was bei
 der Rückwandlung eingesetzt wird; wer eines unterschiebt, kann einen Namen

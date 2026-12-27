@@ -71,6 +71,8 @@ die Wachen prüfen die Form, nicht den Sinn.
 {BERUF_KOEDER}  dasselbe Wort als JOBTITLE
 {ROLLE}         Rollenkürzel aus Sitzungsprotokollen (PL, Stv. BL), JOBTITLE
 {EINHEIT}       Kürzel einer Organisationseinheit, ORG
+{AKTE}          Fallnummer in freier Form (nackte Zahl, Jahr mit Laufnummer), CASE_ID, seit 3.5.0
+{ANLASSTAG}     Datum wie auf einem Plakat («5. – 8. MÄRZ 26»), DATE, seit 3.5.0
 ```
 
 **Makros erzwingen Kohärenz.** `@address` zieht Strasse, Hausnummer, PLZ und
@@ -173,7 +175,7 @@ Seit 2.5 wird nicht neu trainiert, sondern ein bewährtes Modell erweitert:
 | `--lehrer MODELL` | das alte Modell schaut mit: weicht das neue bei den alten Labels ab, kostet das (KL-Divergenz) |
 | `--lehrer-gewicht` | wie stark; 4 hält das alte Verhalten fest, 1 lässt es umlernen und brachte im Testset neue Lecks |
 | `--lehrer-frei MUSTER` | in Beispielen aus Vorlagen mit diesem Kennungsteil schweigt der Lehrer |
-| `--lehrer-frei-tags TAGS` | und dort nur an Token dieser Tags (z. B. Namen im Protokollkopf) |
+| `--lehrer-frei-tags TAGS` | und dort nur an Token dieser Tags (z. B. Namen im Protokollkopf); `O` (seit 3.5.0) meint Text ohne Tag |
 
 ⚠️ `TrainingArguments(remove_unused_columns=False)`: sonst wirft der Trainer
 das Feld `lehrer_frei` ohne Meldung weg, und der Lehrer wirkt überall. Ist
@@ -181,12 +183,34 @@ das Feld `lehrer_frei` ohne Meldung weg, und der Lehrer wirkt überall. Ist
 
 ## Der ausgelieferte Lauf
 
-Das ausgelieferte Modell heisst `ch-v74b` (seit 3.1.0). Die Gewichte selbst sind
+Das ausgelieferte Modell heisst `ch-v83` (seit 3.5.0). Die Gewichte selbst sind
 nicht Teil dieses Katalogs; `packs/ch/modell.json` nennt Quelle, festen Commit,
 Grössen und Prüfsummen. Die Werte unten stammen aus den Trainingsargumenten und dem
 Protokoll dieses Laufs.
 
-`ch-v74b` setzt `ch-v71f` fort, mit `ch-v71f` als Lehrer (Gewicht 4). 6000 der 46 000
+`ch-v83` setzt `ch-v74b` fort ([EN-041](15_entscheide.md)). Jeder Schritt: eine Epoche,
+Keim 4711, das Startmodell als Lehrer mit Gewicht 4, der in den neuen Beispielen schweigt.
+
+| Stand | Start | neu dazu | Lernrate |
+|---|---|---|---|
+| `ch-v77c` | `ch-v74b` | Wikinews-Texte, Zeitungs-, Plakat- und Aktenvorlagen, Tabellen | 1.5e-5 |
+| `ch-v77d` | `ch-v74b` | dasselbe und 3000 Listen, Unterschriften, Namen über den Zeilenumbruch | 1.5e-5 |
+| Mittel 1 | 70 % `ch-v77c`, 30 % `ch-v77d` | | |
+| `ch-v79` | Mittel 1 | 6000 knappe Aktennotizen mit allein stehenden Namen | 1.0e-5 |
+| Mittel 2 | 40 % Mittel 1, 60 % `ch-v79` | | |
+| `ch-v81` | Mittel 2 | 6000 Notizen mit Nachnamen, die auch Wörter sind, und denselben Wörtern als Wort | 1.0e-5 |
+| `ch-v82` | `ch-v81` | 5000 Zeilen mit kurzen Aktennummern und Firmenkürzeln | 1.0e-5 |
+| `ch-v83` | `ch-v82` | Wortschatz-Tabelle auf fp16-Werte gerundet (`tools/tabelle_runden.py`) | |
+
+Der letzte Lauf hatte 105 666 Beispiele. Die Erzeuger der Zusatzbeispiele ab `ch-v77c` liegen
+dem Repositorium nicht bei.
+
+**Wikinews:** Absätze aus den Archiven vom 1.12.2026, Autoren: Wikinews und seine
+Mitwirkenden. Namen, Firmen, Orte und Daten wurden vor dem Training durch erfundene ersetzt,
+unklare Absätze weggelassen. Lizenz: deutsch CC BY 2.5, italienisch und englisch CC BY 4.0,
+französisch nur Artikel, deren letzte Fassung vor dem 2.1.2025 liegt (CC BY 2.5).
+
+Der Vorgänger `ch-v74b` (3.1.0) setzt `ch-v71f` fort, mit `ch-v71f` als Lehrer (Gewicht 4). 6000 der 46 000
 Beispiele kommen aus den Zusatzvorlagen (`packs/ch/templates/zusatz/`, nur mit
 `generate_dataset.py --zusatz`; die gewöhnlichen Vorlagen und die Messung bleiben gleich). In
 ihnen schweigt der Lehrer bei `GIVENNAME`, `FULLNAME`, `CITY` und `ORG`
@@ -278,7 +302,7 @@ wird nicht laufend nachgemessen. Die Anwendung braucht keine GPU.
 ⚠️ Ein Neulauf ergibt **nicht** dieselben Gewichte. Der ursprüngliche Datensatz
 ist nicht veröffentlicht, Vorlagen und Erzeuger haben sich seither weiterbewegt,
 und die Streuung zwischen zwei Keimen kann grösser sein als der Unterschied
-zwischen zwei Bedingungen. `ch-v63b`, der Ausgangspunkt von `ch-v71f` und damit von `ch-v74b`, war eine
+zwischen zwei Bedingungen. `ch-v63b`, der Ausgangspunkt der ganzen Kette bis `ch-v83`, war eine
 günstige Ziehung aus seiner Bedingung, nicht ein typischer Lauf.
 
 Daraus folgen die Anforderungen an ein neues Modell:

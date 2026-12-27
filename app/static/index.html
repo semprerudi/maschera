@@ -13,6 +13,9 @@
 <link rel="stylesheet" href="maschera.css">
 </head>
 <body>
+<!-- First stop of the Tab key, visible only then. -->
+<a class="sprung" id="sprung" href="#orig">Direkt zum Originaltext</a>
+<h1 class="nur-vorlesen">MASCHERA</h1>
 
 <!-- Drag overlay. pointer-events must stay none, or it swallows the drop. -->
 <div class="ziehschleier" id="ziehschleier" hidden></div>
@@ -127,7 +130,7 @@
     <div id="b01" class="bereich">
       <div class="bereich-kopf">
         <div class="titelgruppe">
-          <span class="bereich-titel" id="titel-01">Originaltext</span>
+          <h2 class="bereich-titel" id="titel-01">Originaltext</h2>
         </div>
         <span class="bereich-zahl" id="zahl-01">0 Zeichen</span>
         <button class="gross-knopf" type="button" data-kachel="b01"
@@ -142,9 +145,9 @@
             stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
             aria-hidden="true"><path d="M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>
             <g class="ablage-pfeil"><path d="M12 3v11"/><path d="m7 9 5 5 5-5"/></g></svg>
-          <span id="ablage-text">Datei hierher ziehen oder klicken</span>
-          <input type="file" id="datei"
-                 accept=".pdf,.docx,.dotx,.xlsx,.xlsm,.xltx,.xltm,.pptx,.potx,.odt,.ods,.odp,.ott,.ots,.otp,.txt,.md,.log,.csv,.json,.eml,.msg,.mbox,.png,.jpg,.jpeg,.bmp,.tif,.tiff,.gif">
+          <span id="ablage-text">Dateien hierher ziehen oder klicken</span>
+          <input type="file" id="datei" multiple
+                 accept=".pdf,.docx,.dotx,.xlsx,.xlsm,.xltx,.xltm,.pptx,.potx,.odt,.ods,.odp,.ott,.ots,.otp,.txt,.md,.log,.csv,.tsv,.json,.xml,.yaml,.yml,.html,.htm,.rtf,.ini,.sql,.tex,.rst,.adoc,.ics,.vcf,.srt,.vtt,.eml,.msg,.mbox,.png,.jpg,.jpeg,.bmp,.tif,.tiff,.gif,.webp,.avif,.heic,.heif">
         </label>
         <button class="tat neben" id="knopf-beispiel" data-rang="3">
           <svg class="rand-r-schmal" width="15" height="15" viewBox="0 0 24 24"
@@ -214,7 +217,7 @@
     <div id="b05" class="bereich fertig">
       <div class="bereich-kopf">
         <div class="titelgruppe">
-          <span class="bereich-titel" id="titel-05">Finaler Text</span>
+          <h2 class="bereich-titel" id="titel-05">Finaler Text</h2>
           <span class="gutzeile" id="gut05"></span>
         </div>
         <span class="bereich-zahl" id="zahl-05">0 Zeichen</span>
@@ -299,7 +302,7 @@
     <div id="b02" class="bereich">
       <div class="bereich-kopf">
         <div class="titelgruppe">
-          <span class="bereich-titel" id="titel-02">Maskiert</span>
+          <h2 class="bereich-titel" id="titel-02">Maskiert</h2>
           <span class="bereich-titel titel-gestapelt"
                 id="titel-02-gestapelt">Maskierter Text</span>
         </div>
@@ -362,7 +365,7 @@
         <div class="titelgruppe">
           <!-- «02» also here when stacked: both tabs belong to step 2, and the
                title no longer jumps when switching (feedback 16.12.2026). -->
-          <span class="bereich-titel" id="titel-vokabular">Vokabular</span>
+          <h2 class="bereich-titel" id="titel-vokabular">Vokabular</h2>
           <span class="bereich-titel titel-gestapelt"
                 id="titel-vok-gestapelt">Maskierter Text</span>
           <span class="kopfmeldung" id="meldung-vok" aria-live="polite"></span>
@@ -460,7 +463,7 @@
     <div id="b03" class="bereich hinaus">
       <div class="bereich-kopf">
         <div class="titelgruppe">
-          <span class="bereich-titel" id="titel-03">Promptzusammenführung</span>
+          <h2 class="bereich-titel" id="titel-03">Promptzusammenführung</h2>
           <span class="kopfmeldung" id="meldung-03" aria-live="polite"></span>
         </div>
         <button class="gross-knopf" type="button" data-kachel="b03"
@@ -573,7 +576,7 @@
     <div id="b04" class="bereich hinaus">
       <div class="bereich-kopf">
         <div class="titelgruppe">
-          <span class="bereich-titel" id="titel-04">Antwort</span>
+          <h2 class="bereich-titel" id="titel-04">Antwort</h2>
           <span class="kopfmeldung" id="meldung-04" aria-live="polite"></span>
         </div>
         <button class="gross-knopf" type="button" data-kachel="b04"
@@ -604,6 +607,16 @@
             0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
           <span id="einfuegen-antwort-text">Einfügen</span>
         </button>
+        <button class="imfeld" id="knopf-datei-antwort" data-rang="2" type="button" disabled>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" stroke-width="2" stroke-linecap="round"
+            stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2
+            2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 15H9"/><path
+            d="m12 12-3 3 3 3"/></svg>
+          <span id="datei-antwort-text">Datei</span>
+        </button>
+        <input type="file" id="datei-antwort" multiple hidden tabindex="-1" aria-hidden="true"
+          accept=".docx,.dotx,.pptx,.potx,.xlsx,.xlsm,.xltx,.xltm,.odt,.ods,.odp,.ott,.ots,.otp,.txt,.md,.log,.csv,.tsv,.json,.xml,.html,.htm,.yaml,.yml,.ini,.sql,.tex,.rst,.adoc,.srt,.vtt">
         </div>
       </div>
     </div>
@@ -669,7 +682,7 @@
 </div>
 
 <div class="einst-hintergrund" id="seite" hidden>
-  <div class="einst" role="dialog" aria-modal="true"
+  <div class="einst" role="dialog" aria-modal="true" tabindex="-1"
        aria-labelledby="seite-titel">
     <div class="einst-kopf">
       <h2 id="seite-titel"></h2>
@@ -684,7 +697,7 @@
 <!-- Welcome screen (since 2.2): five strengths and a closing page. Pages
      come from seiten.js, built by app/static/js/ without innerHTML. -->
 <div class="einst-hintergrund" id="willkommen" hidden>
-  <div class="einst willkommen" role="dialog" aria-modal="true"
+  <div class="einst willkommen" role="dialog" aria-modal="true" tabindex="-1"
        aria-labelledby="willkommen-titel">
     <!-- Top right, next to the cross: the same language choice as in the
          header. spracheMarkieren() keeps every [data-sprache] in step. -->
@@ -719,7 +732,7 @@
      the masked text and in the vocabulary. Same frame as the welcome
      screen; the small scenes are built by app/static/js/ without innerHTML. -->
 <div class="einst-hintergrund" id="anleitung" hidden>
-  <div class="einst willkommen anleitung" role="dialog" aria-modal="true"
+  <div class="einst willkommen anleitung" role="dialog" aria-modal="true" tabindex="-1"
        aria-labelledby="anleitung-titel">
     <div class="willkommen-oben">
       <button type="button" class="kreuz willkommen-zu"
@@ -750,6 +763,7 @@
     <p class="frage-text" id="frage-text"></p>
     <label class="feld frage-feld" id="frage-feld" hidden>
       <input type="text" id="frage-eingabe" autocomplete="off"
+             aria-labelledby="frage-text"
              spellcheck="false">
     </label>
     <div class="frage-knoepfe">
@@ -770,7 +784,7 @@
 </div>
 
 <div class="einst-hintergrund" id="einst" hidden>
-  <div class="einst" role="dialog" aria-modal="true"
+  <div class="einst" role="dialog" aria-modal="true" tabindex="-1"
        aria-labelledby="einst-titel">
     <div class="einst-kopf">
       <h2 id="einst-titel">Einstellungen</h2>
@@ -966,7 +980,7 @@
             vorgegeben, gelten immer:</p>
           <ul class="einst-zentral-liste" id="einst-regeln-zentral-liste"></ul>
         </div>
-        <textarea id="einst-regeln" class="einst-yaml" spellcheck="false"
+        <textarea id="einst-regeln" aria-labelledby="einst-regeln-titel" class="einst-yaml" spellcheck="false"
                   autocomplete="off"></textarea>
         <div class="regeln-leiste">
           <label class="einst-schalterzeile" id="zeile-regeln">
@@ -1031,6 +1045,7 @@
 <script type="module" src="js/ansicht.js"></script>
 <script type="module" src="js/verbinde.js"></script>
 <script type="module" src="js/vokabular.js"></script>
+<script type="module" src="js/dateien.js"></script>
 <script type="module" src="js/feldschiene.js"></script>
 <script type="module" src="js/start.js"></script>
 <script type="module" src="js/haupt.js"></script>

@@ -2,7 +2,7 @@
 """Die Oberflaeche von MASCHERA.
 
     python3 app/oberflaeche.py --ohne-modell
-    python3 app/oberflaeche.py --model runs/ch-v74b
+    python3 app/oberflaeche.py --model runs/ch-v83
 
 **Kein zweiter Server.** `oberflaeche.py` baut dieselbe Anwendung wie `serve.py`
 und haengt die Auslieferung der Oberflaeche daran. Ein Codepfad, eine

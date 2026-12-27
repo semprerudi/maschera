@@ -1,0 +1,108 @@
+# Zusatzvorlagen FR, seit 3.5.0: Zeitungs- und Magazintexte, in denen gewoehnliche
+# Woerter (Koerper, Sport, Essen, Richtungen) gewoehnlich bleiben. Nur mit `--zusatz`.
+# Meldung 23.12.2026; der gemeldete Artikel steht absichtlich NICHT hier.
+templates:
+  - id: fr_zusatz_presse_01
+    text: |
+      « Le silence, c’est aussi de la musique »
+
+      {GIVENNAME} {FULLNAME} nous reçoit dans son atelier de {CITY}. Des archets pendent au mur, une odeur de colle flotte dans l’air. Le bois, dit-elle, garde la mémoire des saisons.
+  - id: fr_zusatz_presse_02
+    text: |
+      Le genou est une articulation fragile. Ligaments, ménisques et cartilage encaissent chaque pas. Après une chute, le repos et la glace suffisent souvent. La jambe gauche compense, la droite se fatigue, puis le dos proteste.
+  - id: fr_zusatz_presse_02_spalte
+    text: |
+      Le genou est une articulation fragile.
+      Ligaments, ménisques et cartilage encaissent
+      chaque pas. Après une chute, le repos et la
+      glace suffisent souvent. La jambe gauche
+      compense, la droite se fatigue, puis le dos
+      proteste.
+  - id: fr_zusatz_presse_03
+    text: |
+      Slalom : {GIVENNAME} {FULLNAME} a perdu le rythme dans le mur et raté l’avant-dernière porte. La victoire revient à {GIVENNAME} {FULLNAME}, devant {FULLNAME}. Au pied de la piste, cloches, drapeaux et vin chaud.
+  - id: fr_zusatz_presse_04
+    text: |
+      Recette : tarte aux pruneaux. Étaler la pâte, saupoudrer de noisettes, ranger les fruits en rosace. Cuire trente minutes à four chaud. Servir tiède avec une cuillère de crème et un peu de cannelle.
+  - id: fr_zusatz_presse_04_spalte
+    text: |
+      Recette : tarte aux pruneaux. Étaler la pâte,
+      saupoudrer de noisettes, ranger les fruits en
+      rosace. Cuire trente minutes à four chaud.
+      Servir tiède avec une cuillère de crème et un
+      peu de cannelle.
+  - id: fr_zusatz_presse_05
+    text: |
+      Satire. La photocopieuse a déposé un préavis de grève. Elle réclame du papier, du respect et des vacances. L’imprimante hésite, la machine à café négocie, le fauteuil se tait.
+  - id: fr_zusatz_presse_06
+    text: |
+      Courrier des lecteurs
+
+      Votre article du {DATE} m’a fait sourire. Encore un rond-point, encore du béton. Et si l’on plantait simplement trois arbres et un banc ?
+
+      {GIVENNAME} {FULLNAME}, {CITY}
+  - id: fr_zusatz_presse_06_spalte
+    text: |
+      Courrier des lecteurs
+
+      Votre article du {DATE} m’a fait sourire.
+      Encore un rond-point, encore du béton. Et si
+      l’on plantait simplement trois arbres et un
+      banc ?
+
+      {GIVENNAME} {FULLNAME}, {CITY}
+  - id: fr_zusatz_presse_07
+    text: |
+      Un bon plan tient sur une page. Des objectifs, des étapes, une marge. La méthode agile avance par petits pas, la méthode classique par grandes phases. Les deux échouent quand personne n’écoute.
+  - id: fr_zusatz_presse_08
+    text: |
+      À gauche le lac, à droite la forêt, tout droit le village. Le sentier monte en lacets, traverse un ruisseau puis une clairière. En haut, un banc, du vent et une vue immense.
+  - id: fr_zusatz_presse_08_spalte
+    text: |
+      À gauche le lac, à droite la forêt, tout droit
+      le village. Le sentier monte en lacets,
+      traverse un ruisseau puis une clairière. En
+      haut, un banc, du vent et une vue immense.
+  - id: fr_zusatz_presse_09
+    text: |
+      Le roman de {GIVENNAME} {FULLNAME} raconte un été, une faute et un long silence. La langue est sèche, les images fortes. On referme le livre avec du sable entre les doigts.
+  - id: fr_zusatz_presse_10
+    text: |
+      Trois questions à {GIVENNAME} {FULLNAME}
+
+      Votre outil préféré ?
+      Le rabot. Il ne pardonne rien.
+      Votre pire erreur ?
+      Une armoire trop large pour la porte.
+      Un conseil ?
+      Commencer lentement.
+  - id: fr_zusatz_presse_11
+    text: |
+      Météo : brouillard en plaine le matin, soleil en montagne. Dans la soirée, la neige descend jusqu’en basse altitude. La bise faiblit, le danger d’avalanches augmente.
+  - id: fr_zusatz_presse_12
+    text: |
+      Programme
+
+      Ve — {TIME} : cortège aux lanternes
+      Sa — {TIME} à {TIME} : marché, fanfare, cantine
+      Di — {TIME} à {TIME} : brunch, jeux, feu final
+  - id: fr_zusatz_presse_12_spalte
+    text: |
+      Programme
+
+      Ve — {TIME} : cortège aux lanternes
+      Sa — {TIME} à {TIME} : marché, fanfare,
+      cantine
+      Di — {TIME} à {TIME} : brunch, jeux, feu final
+  - id: fr_zusatz_presse_13
+    text: |
+      La nuit du {DATE}, le loup a tué trois brebis au-dessus de {CITY}. Chiens, clôtures et parcs nocturnes doivent protéger les troupeaux. À l’alpage, l’été sera long.
+  - id: fr_zusatz_presse_14
+    text: |
+      Tête haute, ventre serré, épaules basses : l’exercice commence toujours ainsi. Dix répétitions, une pause, puis l’autre côté. En cas de douleur, on s’arrête.
+  - id: fr_zusatz_presse_14_spalte
+    text: |
+      Tête haute, ventre serré, épaules basses :
+      l’exercice commence toujours ainsi. Dix
+      répétitions, une pause, puis l’autre côté. En
+      cas de douleur, on s’arrête.

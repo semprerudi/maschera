@@ -6,11 +6,15 @@ Meldung liegt danach im Meldefach des Testcontainers; Claude Code holt sie
 (`tools/meldungen.fish holen`), setzt sie um und loescht sie wieder.
 
 ⚠️ DIE AUSNAHME VON «NICHTS WIRD GESCHRIEBEN» IST ENG, UND ZWAR DOPPELT:
-der Endpunkt antwortet nur, wenn die Fassung eine Teststufe ist (`-test` in
-`VERSION`) UND der Betrieb ein Meldefach nennt (`MASCHERA_MELDUNGEN`, nur
-in `compose.meldungen.yaml`, das nur `auf_server.fish --test` mitnimmt).
-Jede Fassung, die hinausgeht, traegt kein `-test`; dort ist der Endpunkt
-404 wie `/api/senden` (T-API-59).
+der Endpunkt antwortet nur auf einer Teststufe (`teststufe()`) UND wenn der
+Betrieb ein Meldefach nennt (`MASCHERA_MELDUNGEN`). Beides setzt nur
+`compose.meldungen.yaml`, das nur `auf_server.fish --test` mitnimmt.
+Ueberall sonst ist der Endpunkt 404 wie `/api/senden` (T-API-59).
+
+Bis 3.1.0 entschied allein `-test` in `VERSION`. Mit dem Release 3.1.0 auf
+der Testumgebung verschwanden dort die gelbe Kopfzeile und «Fehler melden»
+(Rueckmeldung 23.12.2026). Die Testumgebung behaelt nach einem Release aber
+eben diesen Stand als Test; deshalb sagt es seither der Betrieb.
 
 Geschrieben wird, was der Anwender abschickt: sein Text, seine Bilder, seine
 Testdateien und
@@ -67,9 +71,15 @@ def _dateiname(name: str, i: int) -> str:
     return f"datei-{i:02d}-{sicher[:80] or 'ohne-name'}"
 
 
+def teststufe(version: str) -> bool:
+    """Ist das die Testumgebung? Sie sagt es selbst (`MASCHERA_TESTSTUFE=1`);
+    eine Fassung `X.Y.Z-test.N` ist es ueberall."""
+    return "-test" in version or os.environ.get("MASCHERA_TESTSTUFE", "").strip() == "1"
+
+
 def fach(version: str) -> Path | None:
     """Das Meldefach, wenn Melden hier erlaubt ist; sonst None."""
-    if "-test" not in version:
+    if not teststufe(version):
         return None
     ort = os.environ.get("MASCHERA_MELDUNGEN", "").strip()
     if not ort:

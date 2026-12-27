@@ -22,16 +22,19 @@ und genau hier liegen die Fehler, die man sonst erst im Betrieb sieht.
 
 from __future__ import annotations
 
+from bisect import bisect_right, insort
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
+from core.felder import beschriftete_felder
 from core.laeufer import Scored, Scorer
 from core.masking import MaskResult, Span, mask
-from core.nachbearbeitung import (alter_nach_namen, auf_kennungen, auf_wortgrenzen,
-                                  firma_hinter_person, formen_pruefen, namen_angleichen, namen_im_klartext,
-                                  orte_im_klartext,
-                                  orte_und_vornamen, webname_ganz)
+from core.nachbearbeitung import (alter_nach_namen, auf_kennungen, auf_wortgrenzen, beschriftung_frei, feldnamen_frei,
+                                  firma_hinter_person, firma_statt_ort, formen_pruefen, namen_angleichen,
+                                  namen_im_klartext, orte_im_klartext, orte_und_vornamen,
+                                  sachwoerter, strassen_ganz, webname_ganz, zeitmarken_frei)
 from core.recognizers import recognize
+from core.textform import sperrung_fuegen
 from core.woerter import Woerter, woerter
 
 if TYPE_CHECKING:
@@ -157,10 +160,12 @@ def _zusammenlegen(text: str, everything: list[Span],
     from core.masking import Belegung
 
     final: list[Span] = []
+    lage: list[tuple[int, int, str]] = []       # `final`, nach Anfang geordnet
     belegt = Belegung()
     for s in sorted(everything, key=lambda x: _vorrang(x, stages, listen)):
         if belegt.frei(s.start, s.end):
             belegt.belegen(s.start, s.end)
+            insort(lage, (s.start, s.end, s.tag))
             final.append(s)
             continue
         # Verloren, aber nur zum Teil ueberdeckt: der Rest bleibt maskiert.
@@ -184,7 +189,14 @@ def _zusammenlegen(text: str, everything: list[Span],
         # Gemessen (2000 synthetische Texte): JOBTITLE war mit 292 von 343
         # Lecks die groesste Quelle, meist genau dieses Kopfwort.
         if s.tag in listen.tags_nachrang:
-            gegner = {f.tag for f in final if f.start < s.end and s.start < f.end}
+            # Die behaltenen Spannen liegen nie uebereinander: nur der Nachbar
+            # davor und alle bis zum Ende koennen sich ueberschneiden.
+            i = max(0, bisect_right(lage, (s.start, len(text) + 1, "")) - 1)
+            gegner = set()
+            while i < len(lage) and lage[i][0] < s.end:
+                if s.start < lage[i][1]:
+                    gegner.add(lage[i][2])
+                i += 1
             if not gegner or not gegner <= listen.rest_gegen:
                 continue
         for a, b in belegt.luecken(s.start, s.end):
@@ -197,6 +209,7 @@ def _zusammenlegen(text: str, everything: list[Span],
             if a < b:
                 rest = Span(s.tag, a, b, source=s.source)
                 belegt.belegen(a, b)
+                insort(lage, (a, b, s.tag))
                 final.append(rest)
 
     # ⚠️ Am 25.11.2026 versucht und verworfen: JOBTITLE durfte eine ORG-Spanne,
@@ -231,7 +244,7 @@ def merge(
     kept = _modell_filtern(text, model_spans, pack, thresholds, dropped, stats, listen)
 
     # --- Stufe 1 und 2: Muster ---------------------------------------------
-    regex_spans = recognize(text, pack.NAME)
+    regex_spans = firma_statt_ort(text, recognize(text, pack.NAME), listen)
     if "ORG" in (ohne or set()):
         regex_spans = firma_hinter_person(text, regex_spans, kept, listen)
 
@@ -251,6 +264,17 @@ def merge(
     everything = valid + [s for s in regex_spans if s.tag not in checksum_tags] + kept
     final = _zusammenlegen(text, everything, stages, listen)
     return sorted(final, key=lambda s: s.start), dropped
+
+
+def _bewerten(text: str, scorer: Scorer) -> list[Scored]:
+    """Das Modell liest gesperrt geschriebene Woerter am Stueck; die Spannen
+    zeigen auf den Text, wie er ist."""
+    gefuegt = sperrung_fuegen(text)
+    if gefuegt is None:
+        return scorer.score(text)
+    kurz, karte = gefuegt
+    return [replace(s, start=karte[s.start], end=karte[s.end - 1] + 1)
+            for s in scorer.score(kurz) if s.end > s.start]
 
 
 def filter_text(
@@ -280,7 +304,7 @@ def filter_text(
             "placeholders": user_rules.platzhalter(rules),
             "stages": user_rules.stufen(rules),
         }
-    model_spans = scorer.score(text) if scorer else []
+    model_spans = _bewerten(text, scorer) if scorer else []
     if excluded:
         model_spans = namen_im_klartext(text, model_spans, excluded, listen)
         model_spans = orte_im_klartext(text, model_spans, excluded, listen)
@@ -292,11 +316,15 @@ def filter_text(
     if not {"FULLNAME", "GIVENNAME"} & (excluded or set()):
         spans = namen_angleichen(text, spans, listen)
     spans = alter_nach_namen(text, spans, listen)
+    spans = strassen_ganz(text, spans, listen)
+    spans = beschriftete_felder(text, spans, listen, (excluded or set()).__contains__)
+    spans = beschriftung_frei(text, feldnamen_frei(text, zeitmarken_frei(text, spans)), listen)
     if "URL" not in (excluded or set()):
         spans = webname_ganz(text, spans, listen)
     result: MaskResult = mask(text, spans, pack, do_propagate=propagate,
                               excluded=excluded,
-                              mapping_enabled=mapping_enabled, extra=extra)
+                              mapping_enabled=mapping_enabled, extra=extra,
+                              sachen=sachwoerter(text, spans, listen))
     return FilterResult(
         masked=result.text,
         dictionary=result.dictionary,

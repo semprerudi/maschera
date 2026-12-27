@@ -21,6 +21,11 @@ def _oder(woerter: frozenset[str]) -> str:
     return "|".join(re.escape(w) for w in sorted(woerter, key=lambda w: (-len(w), w)))
 
 
+# «12», «3A», «4 a», «8 bis», «2/3», «12-14»
+HAUSNUMMER = (r"(\d{1,3}(?:[ \u00a0]?[a-zA-Z](?!\w))?(?:[ \u00a0]?(?:bis|ter|quater)(?!\w))?"
+              r"(?:[/–-]\d{1,3}(?!\w)[a-z]?)?)(?!\w)")
+
+
 @dataclass(frozen=True)
 class Woerter:
     """Ein Feld je Eintrag der Datei. Klein geschrieben verglichen, ausser
@@ -36,6 +41,12 @@ class Woerter:
     tags_namen: frozenset[str]
     # Dazu behaelt eine angehaengte Spanne ihren Rest auch gegen diese Tags.
     tags_rest_gegen: frozenset[str]
+    # Nummern, die das Modell in einer blossen Menge sieht (`mengenwoerter`)
+    tags_nummern: frozenset[str]
+    # die Art fuer eine Firma aus `gesundheitswoerter`
+    tags_gesundheit: frozenset[str]
+    # Ort mit Kanton: «AG» kann dort auch die Rechtsform sein.
+    tags_herkunft: frozenset[str]
 
     # Kuerzel aus Projekten und Verwaltung: immer eine Funktion, nie eine Firma.
     rollenkuerzel: frozenset[str]
@@ -50,6 +61,15 @@ class Woerter:
     monate: frozenset[str]
     zeitwoerter: frozenset[str]
     zimmerwoerter: frozenset[str]
+    # «Umsatz 23922», «7069 Stück»: eine Menge, keine Nummer.
+    mengenwoerter: frozenset[str]
+    mengeneinheiten: frozenset[str]
+    # «zwei Knie», «rechtes Knie»: eine Sache, kein Name (`sachwoerter`).
+    sachzeiger: frozenset[str]
+    # Strassenart vor und hinter dem Namen, Wort vor der Hausnummer (`strassen_ganz`).
+    strassenart_vorn: frozenset[str]
+    strassenart_hinten: frozenset[str]
+    nummernwoerter: frozenset[str]
     bindewoerter: frozenset[str]
     # Titel und Anreden vor einem Personennamen, ohne Schlusspunkt. Das Modell
     # nennt «Dr. Marco Berset» oder «l'Avv. Matteo Fontana» oft eine Firma oder
@@ -78,6 +98,8 @@ class Woerter:
     firmenwoerter: frozenset[str]
     # In einer ORG-Kette nie ein Personenname.
     orgwoerter: frozenset[str]
+    # Eine Firma mit einem dieser Woerter ist eine des Gesundheitswesens.
+    gesundheitswoerter: frozenset[str]
     orte: frozenset[str]
     # Woerter direkt vor einem Ort («lebt in Aarau», `orte_im_klartext`).
     vor_ort: frozenset[str]
@@ -88,6 +110,10 @@ class Woerter:
     # Verbindung von Person und Firma in einem Treffer.
     verbinder: frozenset[str]
     vor_firma: frozenset[str]
+    # Vor einem Heimatort, aber ebenso vor einer Firma: «von Baden AG».
+    vor_herkunft: frozenset[str]
+    # Woerter der Orte, deren Kanton wie eine Rechtsform heisst.
+    orte_mit_firmenform: frozenset[str]
     # Ein Partikel macht keinen Namen; er verlaengert nur einen, der direkt
     # nach einem Vornamen steht.
     partikel: frozenset[str]
@@ -97,6 +123,16 @@ class Woerter:
     berufsendungen: frozenset[str]
     alterswoerter: frozenset[str]
     webendungen: frozenset[str]
+    # Beschriftung (klein geschrieben) und ihre Art (`core/felder.py`).
+    felder: frozenset[tuple[str, str]]
+    # Kurzangabe in einer Notiz («verh.») und ihre Art, wie `felder`.
+    kurzangaben: frozenset[tuple[str, str]]
+    # Weitere Beschriftungen, klein und ohne Bindestrich.
+    beschriftungen: frozenset[str]
+    # Woran ein Hinweis statt eines Werts beginnt («Zivilstand: bitte ankreuzen»).
+    feldhinweise: frozenset[str]
+    # Art und die Form, die ihr Wert haben muss (regulaerer Ausdruck, Gruppe 1).
+    feldformen: frozenset[tuple[str, str]]
 
     @cached_property
     def rest_gegen(self) -> frozenset[str]:
@@ -139,9 +175,43 @@ class Woerter:
                           r"([A-ZÀ-Ý][\w’'-]*)")
 
     @cached_property
+    def gesundheit(self) -> re.Pattern[str] | None:
+        """Spital, Klinik: ein Wort der Liste, mit «-» davor auch als Ende."""
+        ganz = frozenset(w for w in self.gesundheitswoerter if not w.startswith("-"))
+        ende = frozenset(w[1:] for w in self.gesundheitswoerter if w.startswith("-"))
+        if not self.gesundheitswoerter:
+            return None
+        return re.compile(rf"(?<!\w)(?:{_oder(ganz)}|[\w-]*(?:{_oder(ende)}))(?!\w)", re.I)
+
+    @cached_property
+    def alter_kurz(self) -> re.Pattern[str]:
+        """«48 J.» fuer sich zwischen zwei Trennern."""
+        return re.compile(rf"(\d{{1,3}})[ \u00a0-]?(?:{_oder(self.alterswoerter)})", re.I)
+
+    @cached_property
     def alter_klammer(self) -> re.Pattern[str]:
         """«Deniz (7)», «Ela Kaya (4 ans)»: nur die Zahl ist das Alter."""
         return re.compile(rf"[ \u00a0]\((\d{{1,3}})(?:[ \u00a0-]?(?:{_oder(self.alterswoerter)}))?\)")
+
+    @cached_property
+    def nummer_vor_strasse(self) -> re.Pattern[str] | None:
+        """«12, rue du Lac», «8 bis, av. de Cour», «3a High Street». Gruppe 1 ist
+        die Hausnummer, 2 oder 3 die Strasse."""
+        if not (self.strassenart_vorn and self.strassenart_hinten):
+            return None
+        glied = r"(?:(?:de|du|des|la|le|les|aux?|en|del|della|dei|degli|delle)[ \u00a0]|(?:de[ \u00a0])?[dl]['’])"
+        wort = r"(?:\d{1,2}(?:er)?[ -])?(?:[A-ZÀ-Ý][\w'’-]{0,2}\.(?=[ \u00a0]?[A-ZÀ-Ý])|[A-ZÀ-Ý][\w'’-]*)"
+        return re.compile(
+            rf"(?<![\w.,:/°-])(?<!\d h )(?<!\d Uhr ){HAUSNUMMER},?[ \u00a0](?:"
+            rf"((?i:{_oder(self.strassenart_vorn)})[ \u00a0]{glied}{{0,3}}{wort}"
+            rf"(?:[ \u00a0]{glied}{{0,3}}{wort}){{0,2}}|(?i:grand-rue)\b)"
+            rf"|((?:[A-Z][\w'’-]*\.?[ \u00a0]){{1,3}}(?=[A-Z])(?i:{_oder(self.strassenart_hinten)}))(?!\w))")
+
+    @cached_property
+    def nummer_nach_strasse(self) -> re.Pattern[str]:
+        """Direkt hinter einer erkannten Strasse: « Nr. 8», « 2/3», «, 14»."""
+        return re.compile(rf"(?:(?<=[Ss]tr)\.)?,?[ \u00a0](?:(?i:{_oder(self.nummernwoerter)})[ \u00a0]?)?{HAUSNUMMER}"
+                          r"(?![.,:]?\d|[ \u00a0]?(?:%|°|Uhr\b|h\b|km\b|m\b|[Cc]m\b))")
 
     @cached_property
     def webname(self) -> re.Pattern[str]:

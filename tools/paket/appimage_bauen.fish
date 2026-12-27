@@ -44,8 +44,8 @@ for w in appimagetool uv
     end
 end
 
-if not test -f runs/ch-v74b/model.safetensors
-    echo "ABBRUCH: runs/ch-v74b/model.safetensors fehlt."
+if not test -f runs/ch-v83/model.safetensors
+    echo "ABBRUCH: runs/ch-v83/model.safetensors fehlt."
     echo "  Ohne Modell leckt jeder Name — eine AppImage ohne Modell"
     echo "  ist kein Betriebszustand, sondern eine Leckquelle."
     exit 1
@@ -140,13 +140,13 @@ find $BAU/usr/lib/maschera -name __pycache__ -type d -exec rm -rf {} + 2>/dev/nu
 # Das Modell als ONNX FP32 unter `onnx/<name>`, wo `fenster.py` es sucht
 # (`core/modell.suche_onnx`). Export samt Pruefsummen und strengem Vergleich
 # mit torch in `onnx_bauen.fish`; ohne die Pruefsummen startet es nicht.
-fish tools/paket/onnx_bauen.fish $BAU/usr/lib/maschera/onnx/ch-v74b
+fish tools/paket/onnx_bauen.fish $BAU/usr/lib/maschera/onnx/ch-v83
 or exit 1
 # Und alles, was Pickle sein kann — im Modellordner hat nichts davon etwas
 # verloren, und eine Pickle-Datei im Paket kann beim Oeffnen Code ausfuehren.
 # Dieselbe Liste: `.dockerignore`, `windows_bauen.py`; `tests/test_verpackung.py`
 # Punkt 25 haelt sie zusammen.
-find $BAU/usr/lib/maschera/onnx/ch-v74b -type f '(' -name '*.bin' -o -name '*.pt' \
+find $BAU/usr/lib/maschera/onnx/ch-v83 -type f '(' -name '*.bin' -o -name '*.pt' \
     -o -name '*.pth' -o -name '*.pkl' -o -name '*.ckpt' -o -name '*.pickle' ')' -delete
 
 # Die Lizenztexte fahren mit — das gebaute Paket steht unter AGPL-3.0, und

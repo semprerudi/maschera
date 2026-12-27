@@ -4,6 +4,6 @@
 # verschieben, sonst prueft der Lauf nicht, was ausgeliefert wird.
 fonttools
 brotli
-playwright==1.63.0
+playwright==1.66.1
 mypy==2.4.1
 types-PyYAML

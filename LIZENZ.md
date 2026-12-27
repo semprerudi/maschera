@@ -87,3 +87,9 @@ Bundes (BFS, swisstopo, BJ/EJPD, Zefix über LINDAS), die Berufe aus
 CH-ISCO-19 des BFS und für Englisch aus der ESCO-Klassifikation der
 Europäischen Kommission. Alle verlangen eine Quellenangabe; sie steht im
 README, auf der Modellkarte und im Impressum der Anwendung.
+
+Ein Teil der Übungstexte stammt aus Wikinews, von den Autorinnen und
+Autoren von Wikinews: Deutsch und Französisch unter CC BY 2.5,
+Italienisch und Englisch unter CC BY 4.0. Die Texte sind verändert:
+Namen, Firmen, Orte und Daten wurden ersetzt. Ausgeliefert werden die
+Texte nicht, nur das damit trainierte Modell.

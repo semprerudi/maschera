@@ -185,8 +185,10 @@ roh = mappe([("Offen", "visible", sichtbar), ("Geheim", "veryHidden", versteckt)
                     ("rD", "drawing", "../drawings/drawing1.xml"),
                     extern="mailto:hans@example.ch"),
                 "xl/drawings/drawing1.xml": zeichnung,
-                "xl/comments1.xml": "<comments/>",
-                "xl/pivotCache/pivotCacheRecords1.xml": "<x/>",
+                "xl/comments1.xml": '<comments><authors><author>Weg</author></authors><commentList><comment ref="A1"><text>'
+                                    "<r><t>Frag Eva</t></r><r><t> Zumsteg</t></r></text></comment></commentList></comments>",
+                "xl/pivotCache/pivotCacheRecords1.xml": '<x><r><s v="Ida Kern"/><n v="5"/></r></x>',
+                "xl/embeddings/oleObject1.bin": "x",
                 "docProps/core.xml": "<x/>"})
 text, h = xlsx_zu_text(roh)
 k = schluessel(h)
@@ -197,12 +199,14 @@ check("Notiz: Peter Probe" in text, f"Textfeld auf dem Blatt fehlt: {text!r}")
 check(k.get("versteckt_gelesen", {}).get("anzahl") == 3,
       f"Blatt, Zeile und Spaltenbereich nicht je einmal gezaehlt: {h}")
 teile = k.get("nicht_gelesen_buero", {}).get("teile", [])
-for t in ("t_kommentare", "t_links", "t_pivot"):
-    check(t in teile, f"{t} nicht gemeldet: {teile}")
+# Seit 3.5.0 gelesen statt gemeldet (Gegenpruefung 26.12.2026, G1).
+check("t_einbettungen" in teile and not {"t_kommentare", "t_links", "t_pivot"} & set(teile), f"gemeldet: {teile}")
+check(k.get("nebentext_gelesen", {}).get("teile") == ["t_kommentare", "t_pivot", "t_links"], f"nicht als gelesen genannt: {h}")
 check("t_metadaten" not in teile, f"Eigenschaften gemeldet, werden aber geleert: {teile}")
 # Seit 3.0.0-test.33 gelesen statt gemeldet, ohne Steuercodes; eine
 # Kopfzeile nur aus Codes bringt keine Zeile.
-check(text.endswith("\n\n## headerFooter\nVertraulich")
+check(text.endswith("\n\n## headerFooter\nVertraulich\n\n## comments\nFrag Eva Zumsteg\n\n## pivot\nIda Kern"
+                    "\n\n## links\nhans@example.ch")
       and "kopf_fuss_gelesen" in k
       and "t_kopfzeilen" not in teile and "t_fusszeilen" not in teile,
       f"Kopf- und Fusszeile nicht gelesen: {text!r} {teile}")
@@ -287,14 +291,13 @@ erwartet = ("## 1\nProjekt Muster\nLeitung: Hans Muster\nNeu\n\n"
             "## 2\nZweite Folie\nName\tAnna Beispiel\n\n"
             "## slideMaster1.xml\nAmt Muster\nAbteilung Beispiel\n"
             "Fachbereich Muster, intern\n\n"
-            "## slideLayout1.xml\nMuster AG, vertraulich")
+            "## slideLayout1.xml\nMuster AG, vertraulich\n\n## links\nhttps://example.ch")
 check(text == erwartet, f"Folientext weicht ab:\n{text!r}\nstatt\n{erwartet!r}")
 check(k.get("folien", {}).get("anzahl") == 2, f"Folien nicht gezaehlt: {h}")
 check(k.get("versteckt_gelesen", {}).get("anzahl") == 1,
       f"ausgeblendete Folie nicht gezaehlt: {h}")
 teile = k.get("nicht_gelesen_buero", {}).get("teile", [])
-for t in ("t_kommentare", "t_links"):
-    check(t in teile, f"{t} nicht gemeldet: {teile}")
+check(not {"t_kommentare", "t_links"} & set(teile), f"gelesen und trotzdem gemeldet: {teile}")
 # Seit 3.0.0-test.33 gelesen statt gemeldet: ein Amtsname nur im Master kam
 # sonst nie ins Woerterbuch und blieb in der maskierten Datei stehen.
 check("t_vorlagen" not in teile, f"Master gelesen und trotzdem gemeldet: {teile}")
@@ -358,15 +361,14 @@ stile_kopf = (f'<office:document-styles {ODF_NS}><office:master-styles>'
               '</style:master-page></office:master-styles></office:document-styles>')
 text, h = odf_zu_text(odf("text", koerper, extra={"styles.xml": stile_kopf}))
 check(text == ("Verfuegung\nHerr   Hans\tMuster\nBern, Mail.\nVor\nIm Feld\nnach\n"
-               "Name\tAnna Beispiel\n\n## styles.xml\nMuster AG"),
+               "Name\tAnna Beispiel\n\n## styles.xml\nMuster AG\n\n## comments\nKommentar Eva\n\n"
+               "## footnotes\nFussnote Anna\n\n## deleted\nGeloescht: Peter Probe\n\n## links\nh@example.ch"),
       f"Text weicht ab: {text!r}")
 check("kopf_fuss_gelesen" in schluessel(h), f"Kopfzeile nicht als gelesen gemeldet: {h}")
-for weg in ("Geloescht", "Fussnote", "Kommentar"):
-    check(weg not in text, f"{weg} steht im Text")
 teile = schluessel(h).get("nicht_gelesen_buero", {}).get("teile", [])
 check("t_kopfzeilen" not in str(h), f"gelesene Kopfzeile noch gemeldet: {h}")
-for t in ("t_fussnoten", "t_kommentare", "t_geloescht", "t_links"):
-    check(t in teile, f"{t} nicht gemeldet: {teile}")
+check(schluessel(h).get("nebentext_gelesen", {}).get("teile") == ["t_kommentare", "t_fussnoten", "t_geloescht", "t_links"]
+      and not teile, f"Nebenstellen: {h}")
 check("t_metadaten" not in teile, f"Eigenschaften gemeldet, werden aber geleert: {teile}")
 check(schluessel(h).get("tabellen", {}).get("anzahl") == 1, f"Tabelle nicht gezaehlt: {h}")
 if len(failures) == _v:
@@ -399,14 +401,13 @@ except SystemExit as e:
     text, h = "", []
     check(False, f"leere Wiederholungen ausgerollt, Absage {e!r}")
 dauer = time.monotonic() - start
-check(text == "## Liste\nName\tx\tx\tHans Muster\nZeile weg\n\n## Geheim\nPeter Probe",
+check(text == "## Liste\nName\tx\tx\tHans Muster\nZeile weg\n\n## Geheim\nPeter Probe\n\n## comments\nNotiz Eva",
       f"Tabelle weicht ab: {text!r}")
 check(dauer < 2, f"eine Million leerer Zeilen ausgerollt: {dauer:.1f} s")
 k = schluessel(h)
 check(k.get("versteckt_gelesen", {}).get("anzahl") == 2,
       f"ausgeblendetes Blatt und Zeile nicht gezaehlt: {h}")
-check("t_kommentare" in k.get("nicht_gelesen_buero", {}).get("teile", []),
-      "Kommentar an der Zelle nicht gemeldet")
+check(k.get("nebentext_gelesen", {}).get("teile") == ["t_kommentare"], "Kommentar an der Zelle nicht genannt")
 odp = ('<office:presentation><draw:page draw:name="a"><draw:frame><draw:text-box>'
        '<text:p>Projekt Muster</text:p></draw:text-box></draw:frame>'
        '<presentation:notes><draw:frame><draw:text-box><text:p>Anna anrufen</text:p>'
@@ -1708,6 +1709,232 @@ for _e32, _roh32 in _dateien32.items():
     check(_maskiert32(_mit32(_roh32, "extra/leer.bin", b"\0Hans\0")) == [], f"{_e32}: Fehlalarm")
 if len(failures) == _n32:
     print("   OK   vier Formate: gemeldet beim Lesen und nach dem Maskieren")
+
+print("33. Grosse Excel-Tabellen: gleichzeitig ersetzt, und Zellnummern sind keine Werte (seit 3.5.0)")
+# Gemessen 23.12.2026 mit 10 000 Zeilen: 33 s, davon das meiste Kopieren und
+# Suchen je Zelle, und die Kontrolle hielt `<v>117</v>` (Nummer eines
+# geteilten Texts) fuer den Wert «117».
+import time as _zeit33
+
+from core.dokumente import buero_maske as _bm33, nachlese as _nl33
+_n33 = len(failures)
+_z33 = 4000
+_ns33 = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+_puffer33 = io.BytesIO()
+with zipfile.ZipFile(_puffer33, "w", zipfile.ZIP_DEFLATED) as _zip33:
+    _zip33.writestr("[Content_Types].xml", '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+        '<Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" '
+        'ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/></Types>')
+    _rel33 = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    _pre33 = '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    _zip33.writestr("_rels/.rels", f'{_pre33}<Relationship Id="r1" Type="{_rel33}/officeDocument" Target="xl/workbook.xml"/></Relationships>')
+    _zip33.writestr("xl/workbook.xml", f'<workbook {_ns33} xmlns:r="{_rel33}"><sheets><sheet name="Liste" sheetId="1" r:id="r1"/></sheets></workbook>')
+    _zip33.writestr("xl/_rels/workbook.xml.rels", f'{_pre33}<Relationship Id="r1" Type="{_rel33}/worksheet" Target="worksheets/sheet1.xml"/>'
+        f'<Relationship Id="r2" Type="{_rel33}/sharedStrings" Target="sharedStrings.xml"/></Relationships>')
+    _zip33.writestr("xl/sharedStrings.xml", f'<sst {_ns33}>' + "".join(
+        f"<si><t>Name{i} Muster</t></si><si><t>079 555 {i // 100:02} {i % 100:02}</t></si>" for i in range(_z33)) + "</sst>")
+    _zip33.writestr("xl/worksheets/sheet1.xml", f'<worksheet {_ns33}><sheetData>' + "".join(
+        f'<row r="{i + 1}"><c r="A{i + 1}" t="s"><v>{2 * i}</v></c><c r="B{i + 1}" t="s"><v>{2 * i + 1}</v></c>'
+        f'<c r="C{i + 1}"><v>{100000 + i}</v></c></row>' for i in range(_z33)) + "</sheetData></worksheet>")
+_wb33 = {f"[FULLNAME_{i}]": f"Name{i} Muster" for i in range(_z33)}
+_wb33 |= {f"[PHONE_{i}]": f"079 555 {i // 100:02} {i % 100:02}" for i in range(_z33)}
+_wb33 |= {f"[CASE_ID_{i}]": str(100000 + i) for i in range(_z33)} | {"[BUILDINGNUM_1]": "117"}
+_uhr33 = _zeit33.process_time()
+with _nl33.melden() as _rest33:
+    _neu33 = _bm33.maskieren(_puffer33.getvalue(), ".xlsx", _wb33)
+_uhr33 = _zeit33.process_time() - _uhr33
+check(not _rest33, f"Fehlalarm der Kontrolle: {_rest33[:2]}")
+check(_uhr33 < 25, f"12 000 Zellen brauchten {_uhr33:.0f} s")
+with zipfile.ZipFile(io.BytesIO(_neu33)) as _zip33:
+    _alles33 = b"".join(_zip33.read(n) for n in _zip33.namelist()).decode()
+check("Muster" not in _alles33 and "079 555" not in _alles33 and ">103999<" not in _alles33,
+      "ein Wert blieb in der Tabelle")
+check("[CASE_ID_3999]" in _alles33 and "[PHONE_3999]" in _alles33, "die letzte Zeile fehlt")
+# Dasselbe als `.ods`: je Zelle ging die Liste aller Aenderungen durch.
+_p33 = io.BytesIO()
+_o33 = "urn:oasis:names:tc:opendocument:xmlns:"
+with zipfile.ZipFile(_p33, "w", zipfile.ZIP_DEFLATED) as _zip33:
+    _zip33.writestr("mimetype", "application/vnd.oasis.opendocument.spreadsheet", zipfile.ZIP_STORED)
+    _zip33.writestr("META-INF/manifest.xml", f'<m:manifest xmlns:m="{_o33}manifest:1.0"><m:file-entry m:full-path="/" '
+        'm:media-type="application/vnd.oasis.opendocument.spreadsheet"/><m:file-entry m:full-path="content.xml" m:media-type="text/xml"/></m:manifest>')
+    _zip33.writestr("content.xml", f'<office:document-content xmlns:office="{_o33}office:1.0" xmlns:table="{_o33}table:1.0" '
+        f'xmlns:text="{_o33}text:1.0"><office:body><office:spreadsheet><table:table table:name="Liste">' + "".join(
+        f'<table:table-row><table:table-cell office:value-type="string"><text:p>Name{i} Muster</text:p></table:table-cell>'
+        f'<table:table-cell office:value-type="float" office:value="{100000 + i}"><text:p>{100000 + i}</text:p></table:table-cell>'
+        '</table:table-row>' for i in range(2 * _z33)) + "</table:table></office:spreadsheet></office:body></office:document-content>")
+_wbo33 = {f"[FULLNAME_{i}]": f"Name{i} Muster" for i in range(2 * _z33)}
+_wbo33 |= {f"[CASE_ID_{i}]": str(100000 + i) for i in range(2 * _z33)}
+_uhr33 = _zeit33.process_time()
+with _nl33.melden() as _rest33:
+    _neu33 = _bm33.maskieren(_p33.getvalue(), ".ods", _wbo33)
+_uhr33 = _zeit33.process_time() - _uhr33
+check(not _rest33 and _uhr33 < 20, f".ods: {_uhr33:.0f} s, {_rest33[:1]}")
+
+
+class _Gezaehlt33(list):
+    """Wie oft jemand die ganze Liste durchgeht: gezaehlt, nicht gestoppt."""
+
+    mal = 0
+
+    def __iter__(self):
+        _Gezaehlt33.mal += 1
+        return super().__iter__()
+
+
+from types import SimpleNamespace as _Knoten33
+
+_stellen33 = _Gezaehlt33(range(0, 1000, 10))
+for _a33, _soll33 in ((5, True), (11, False), (990, True), (991, False)):
+    _k33 = _Knoten33(a1=_a33, e0=_a33 + 6, attrib={}, tag="{t}table-cell", kinder=[], text="")
+    check(_bm33._beruehrt(_k33, _stellen33) is _soll33, f"Stelle {_a33}: falsch beurteilt")
+    _k33.attrib = {"value-type": "float"}
+    check((_bm33._odf_zelle(_k33, _stellen33, {}) is not None) is _soll33, f"Zelle {_a33}: falsch beurteilt")
+check(_Gezaehlt33.mal == 0, f"je Zelle die ganze Liste durchgegangen ({_Gezaehlt33.mal}-mal)")
+with zipfile.ZipFile(io.BytesIO(_neu33)) as _zip33:
+    _alles33 = _zip33.read("content.xml").decode()
+check("Muster" not in _alles33 and 'office:value="1' not in _alles33 and "[CASE_ID_7999]" in _alles33,
+      ".ods: ein Wert blieb im Text oder im Attribut")
+_ph33 = {"[BUILDINGNUM_1]": "5", "[FULLNAME_5]": "Zumsteg"}
+check([s[:2] for s in _tf28.wert_spannen("[FULLNAME_5] FULLNAME_5 5 [REF_5] Haus_5", _ph33, leerraum=True)]
+      == [(24, 25), (31, 32), (39, 40)], "die Nummer eines eigenen Platzhalters gilt als Wert")
+if len(failures) == _n33:
+    print("   OK   12 000 Zellen, 12 001 Werte, kein Rest und kein Fehlalarm")
+
+print("34. OpenDocument: Tabellenvorschau, doppelter Alternativtext, Jahr im Zeitstempel (seit 3.5.0)")
+# Drei Funde aus Massentests mit Zufallsdateien vom 24.12.2026.
+_n34 = len(failures)
+_wb34 = {"[FULLNAME_1]": "Zumsteg", "[STREET_1]": "Lindenweg", "[ZIPCODE_1]": "2026"}
+_vorschau34 = "Pictures/TablePreview1.svm"
+_folie34 = odf("presentation", '<office:presentation><draw:page draw:name="F"><draw:frame>'
+               '<table:table table:name="T"><table:table-row><table:table-cell><text:p>Zumsteg</text:p></table:table-cell>'
+               f'</table:table-row></table:table><draw:image xlink:href="{_vorschau34}"/></draw:frame></draw:page></office:presentation>',
+               extra={_vorschau34: "VCLMTF Zumsteg", "META-INF/manifest.xml":
+                      '<m:manifest xmlns:m="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0">'
+                      f'<m:file-entry m:full-path="{_vorschau34}" m:media-type=""/></m:manifest>'})
+_text34 = odf("text", '<office:text><text:p>Vor <office:annotation><dc:creator>Zumsteg</dc:creator>'
+              '<dc:date>2026-01-02T03:04:05</dc:date><text:p>Notiz</text:p></office:annotation>'
+              '<draw:frame draw:name="R"><draw:text-box><text:p>Im Feld</text:p></draw:text-box>'
+              '<svg:title>Lindenweg.</svg:title><svg:desc>Lindenweg im Bild</svg:desc></draw:frame> 2026 nach</text:p>'
+              '<text:p>Bild <draw:frame draw:name="S"><svg:desc>Haus</svg:desc></draw:frame>Zumsteg danach</text:p></office:text>')
+for _art34, _roh34 in ((".odp", _folie34), (".odt", _text34)):
+    try:
+        with _nl33.melden() as _rest34:
+            _neu34 = _bm33.maskieren(_roh34, _art34, _wb34)
+    except BaseException as _f34:  # noqa: BLE001
+        check(False, f"{_art34}: brach ab: {_f34}")
+        continue
+    check(not _rest34, f"{_art34}: Rest gemeldet: {_rest34}")
+    with zipfile.ZipFile(io.BytesIO(_neu34)) as _zip34:
+        _alles34 = "".join(_zip34.read(n).decode() for n in _zip34.namelist())
+        check("Zumsteg" not in _alles34 and "Lindenweg" not in _alles34, f"{_art34}: ein Wert blieb")
+        if _art34 == ".odp":
+            check("TablePreview" not in _alles34 + " ".join(_zip34.namelist()), "Vorschau oder Verweis blieb")
+        else:
+            check("[STREET_1] im Bild" in _alles34 and "<dc:date>2026-01-02T" in _alles34
+                  and " 2026 nach" not in _alles34, "Alternativtext, Zeitstempel oder Postleitzahl falsch")
+# Felder im Satz: gelesen und genau einmal ersetzt.
+for _feld34 in ("title", "creator", "author-name", "subject", "user-defined"):
+    _roh34 = odf("text", f"<office:text><text:p>Betreff <text:{_feld34}>Zumsteg</text:{_feld34}>, danach</text:p></office:text>")
+    check(odf_zu_text(_roh34)[0].strip() == "Betreff Zumsteg, danach", f"Feld {_feld34} nicht gelesen")
+    try:
+        _x34 = zipfile.ZipFile(io.BytesIO(_bm33.maskieren(_roh34, ".odt", _wb34))).read("content.xml").decode()
+        check("Zumsteg" not in _x34 and "[FULLNAME_1]" in _x34, f"Feld {_feld34} falsch ersetzt")
+    except BaseException as _f34:  # noqa: BLE001
+        check(False, f"Feld {_feld34}: brach ab: {_f34}")
+if len(failures) == _n34:
+    print("   OK   nichts bleibt, nichts bricht ab, kein Fehlalarm")
+
+print("35. Word und PowerPoint: geklebte Woerter und die QuickInfo eines Links (seit 3.5.0)")
+# Namen in 62 Bausteinen durchprobiert, 24.12.2026.
+_n35 = len(failures)
+_l35 = "<w:r><w:t>Zumsteg</w:t></w:r>"
+for _was35, _x35, _soll35 in (
+        ("Ausrichtungstabulator", '<w:r><w:t>Zumsteg</w:t><w:ptab w:alignment="right"/><w:t>Zumsteg</w:t></w:r>', "Zumsteg\tZumsteg"),
+        ("verschobener Text", f'<w:moveFrom w:id="1" w:author="A">{_l35}</w:moveFrom><w:moveTo w:id="2" w:author="A">{_l35}</w:moveTo>', "Zumsteg Zumsteg"),
+        ("Lautschrift", f"<w:r><w:ruby><w:rt>{_l35}</w:rt><w:rubyBase>{_l35}</w:rubyBase></w:ruby></w:r>", "Zumsteg Zumsteg"),
+        ("Satzzeichen", f'<w:moveFrom w:id="1" w:author="A">{_l35}</w:moveFrom><w:r><w:t>, danach</w:t></w:r>', "Zumsteg, danach")):
+    _roh35 = zipbau({"word/document.xml": '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                     f"<w:body><w:p>{_x35}</w:p></w:body></w:document>"})
+    check(_dm16.lesetext(_roh35)[0].strip() == _soll35, f"{_was35}: gelesen {_dm16.lesetext(_roh35)[0]!r}")
+    with _nl33.melden() as _rest35:
+        _y35 = zipfile.ZipFile(io.BytesIO(_dm16.maskieren(_roh35, _wb34)[0])).read("word/document.xml").decode()
+    check(not _rest35 and "Zumsteg" not in _y35, f"{_was35}: der Name blieb")
+_folie35 = folie('<p:sp><p:txBody><a:p><a:r><a:rPr><a:hlinkClick tooltip="Zu Zumsteg" action="x"/></a:rPr>'
+                 "<a:t>Bei Zumsteg</a:t></a:r></a:p></p:txBody></p:sp>")
+_roh35 = praesentation({"rId7": "s1.xml"}, ["rId7"], {"ppt/slides/s1.xml": _folie35})
+for _tags35 in (True, False):
+    with _nl33.melden() as _rest35, _sw15.ohne_tags(not _tags35):
+        _neu35 = zipfile.ZipFile(io.BytesIO(_bm33.maskieren(_roh35, ".pptx", _wb34)))
+    _y35 = "".join(_neu35.read(n).decode() for n in _neu35.namelist())
+    check(not _rest35 and "Zumsteg" not in _y35 and _y35.count("hlinkClick") >= 2, f"QuickInfo blieb: {_rest35}")
+if len(failures) == _n35:
+    print("   OK   gelesen mit Wortgrenze, ersetzt, QuickInfo ohne Wert")
+
+print("36. Ein Name, der nur in einer Nebenstelle steht, kommt in den Text und ist danach weg (seit 3.5.0)")
+# Bis 26.12.2026 kam er nie ins Woerterbuch und blieb in der Datei (Gegenpruefung, G1).
+_n36 = len(failures)
+_c36 = '<c:chartSpace xmlns:c="c" xmlns:a="a"><c:tx><c:rich><a:p><a:r><a:t>{}</a:t></a:r></a:p></c:rich></c:tx><c:v>{}</c:v><c:numCache><c:v>777</c:v></c:numCache></c:chartSpace>'
+_mappe36 = mappe([("T", "visible",
+    '<sheetData><row r="1"><c r="A1" t="s"><v>0</v></c></row></sheetData><dataValidations><dataValidation prompt="Von Name01">'
+    '<formula1>"Name02,Offen"</formula1></dataValidation></dataValidations><hyperlinks><hyperlink ref="A1" r:id="rX" tooltip="Zu Name03"/></hyperlinks>'
+    '<drawing r:id="rD"/>')], ["Betreff"], extra={
+        "xl/worksheets/_rels/sheet1.xml.rels": rels(("rD", "drawing", "../drawings/drawing1.xml"), extern="mailto:name04@example.ch?subject=Name05%20x"),
+        "xl/drawings/drawing1.xml": '<x><cNvPr id="1" name="Bild 1" descr="Bild von Name06" title="Name07"/></x>',
+        "xl/threadedComments/threadedComment1.xml": "<x><threadedComment><text>Name08</text></threadedComment></x>",
+        "xl/charts/chart1.xml": _c36.format("Name09", "Name10")})
+_folien36 = praesentation({"rId7": "s1.xml"}, ["rId7"], {
+    "ppt/slides/s1.xml": folie('<p:sp><p:nvSpPr><p:cNvPr id="1" name="x" descr="Name01"/></p:nvSpPr><p:txBody><a:p><a:r><a:t>Betreff</a:t></a:r></a:p></p:txBody></p:sp>'),
+    "ppt/slides/_rels/s1.xml.rels": rels(("rc", "comments", "../comments/comment1.xml"), extern="https://example.ch/Name02"),
+    "ppt/comments/comment1.xml": '<p:cmLst xmlns:p="p"><p:cm><p:text>Name03</p:text></p:cm></p:cmLst>',
+    "ppt/diagrams/data1.xml": '<d xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:p><a:r><a:t>Name04</a:t></a:r></a:p></d>',
+    "ppt/charts/chart1.xml": _c36.format("Name05", "Name06")})
+_text36 = odf("text", '<office:text><text:p>Betreff<text:note><text:note-body><text:p>Name01</text:p></text:note-body></text:note>'
+              '<office:annotation><dc:creator>Weg</dc:creator><text:p>Name02</text:p></office:annotation>'
+              '<draw:frame><svg:title>Name03</svg:title><svg:desc>Name04</svg:desc></draw:frame>'
+              '<text:a xlink:href="mailto:name05@example.ch">Mail</text:a></text:p></office:text>',
+              extra={"Object 1/content.xml": f"<x {ODF_NS}><text:p>Name06</text:p></x>"})
+for _end36, _roh36, _lies36, _zahl36 in ((".xlsx", _mappe36, xlsx_zu_text, 10), (".pptx", _folien36, pptx_zu_text, 6), (".odt", _text36, odf_zu_text, 6)):
+    _t36, _h36 = _lies36(_roh36)
+    _soll36 = {f"name{i:02}" for i in range(1, _zahl36 + 1)}
+    _ist36 = set(re.findall(r"name\d\d", _t36.lower()))
+    check(_ist36 == _soll36, f"{_end36}: nicht gelesen {sorted(_soll36 - _ist36)}")
+    check("777" not in _t36 and "Weg" not in _t36, f"{_end36}: Zahlenreihe oder Autor im Text")
+    # Das Woerterbuch kennt nur, was im Text steht, wie in der App.
+    _wb36 = {f"[X_{i}]": w for i, w in enumerate(dict.fromkeys(re.findall(r"(?:name\d\d@example\.ch|Name\d\d)", _t36)), 1)}
+    _z36 = zipfile.ZipFile(io.BytesIO(_bm33.maskieren(_roh36, _end36, _wb36)))
+    for _teil36 in _z36.namelist():
+        _r36 = re.findall(r"(?i)name\d\d", _z36.read(_teil36).decode("utf-8", "replace"))
+        check(not _r36, f"{_end36}: {_r36} blieb in {_teil36}")
+if len(failures) == _n36:
+    print("   OK   Kommentare, Fussnoten, Bildtexte, Auswahllisten, Diagramme und Links gelesen und maskiert")
+
+print("37. Namen in Formeln, Bedingungen, Auswahllisten und Pivot-Tabellen (seit 3.5.0)")
+_n37 = len(failures)
+_mappe37 = mappe([("T", "visible", '<sheetData><row r="1"><c r="A1" t="str"><f>IF(B1="Name01","x","TT.MM.JJJJ")</f><v>x</v></c></row></sheetData>'
+    '<conditionalFormatting><cfRule type="containsText" text="Name02"><formula>SEARCH("Name03",A1)</formula></cfRule></conditionalFormatting>')], [], extra={
+        "xl/pivotCache/pivotCacheDefinition1.xml": '<pivotCacheDefinition><cacheFields><cacheField name="Name04"><sharedItems><s v="Name05"/><s v="12"/>'
+                                                   '</sharedItems></cacheField></cacheFields></pivotCacheDefinition>',
+        "xl/pivotTables/pivotTable1.xml": '<pivotTableDefinition><pivotFields><pivotField name="Name06"><items><item n="Name07"/></items></pivotField>'
+                                          '</pivotFields></pivotTableDefinition>'})
+_ods37 = odf("spreadsheet", '<office:spreadsheet><table:content-validations><table:content-validation table:name="v1" '
+    'table:condition="of:cell-content-is-in-list(&quot;Name01&quot;;&quot;Name02&quot;)"><table:help-message table:title="Name03"><text:p>Zu Name04</text:p>'
+    '</table:help-message></table:content-validation></table:content-validations><table:table table:name="T"><table:table-row>'
+    '<table:table-cell table:formula="of:=IF([.B1]=&quot;Name05&quot;;1;0)"><text:p>1</text:p></table:table-cell></table:table-row></table:table>'
+    '<table:data-pilot-tables><table:data-pilot-table table:name="p"><table:data-pilot-field table:source-field-name="Name06"><table:data-pilot-level>'
+    '<table:data-pilot-members><table:data-pilot-member table:name="Name07"/></table:data-pilot-members></table:data-pilot-level></table:data-pilot-field>'
+    '</table:data-pilot-table></table:data-pilot-tables></office:spreadsheet>')
+for _end37, _roh37, _lies37 in ((".xlsx", _mappe37, xlsx_zu_text), (".ods", _ods37, odf_zu_text)):
+    _t37, _h37 = _lies37(_roh37)
+    _soll37 = {f"Name{i:02}" for i in range(1, 8)}
+    check(set(re.findall(r"Name\d\d", _t37)) == _soll37, f"{_end37}: nicht gelesen {sorted(_soll37 - set(re.findall(r'Name..', _t37)))}")
+    check("TT.MM" not in _t37, f"{_end37}: ein Zahlenformat steht im Text")
+    _z37 = zipfile.ZipFile(io.BytesIO(_bm33.maskieren(_roh37, _end37, {f"[X_{i}]": w for i, w in enumerate(sorted(_soll37), 1)})))
+    for _teil37 in _z37.namelist():
+        _r37 = re.findall(r"Name\d\d", _z37.read(_teil37).decode("utf-8", "replace"))
+        check(not _r37, f"{_end37}: {_r37} blieb in {_teil37}")
+if len(failures) == _n37:
+    print("   OK   gelesen, im Vokabular und in der maskierten Datei ersetzt")
 
 print()
 if failures:

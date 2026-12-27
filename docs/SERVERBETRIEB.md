@@ -2,7 +2,7 @@
 
 Diese Anleitung richtet MASCHERA als Docker-Dienst für mehrere Personen ein: hinter
 der Anmeldung der Organisation, mit eigenen Einstellungen je Person und mit Vorgaben
-der IT. Stand: Fassung 3.1.0. Englisch: [SERVER_SETUP.md](SERVER_SETUP.md),
+der IT. Stand: Fassung 3.5.0. Englisch: [SERVER_SETUP.md](SERVER_SETUP.md),
 französisch: [GUIDE_SERVEUR.md](GUIDE_SERVEUR.md), italienisch: [GUIDA_SERVER.md](GUIDA_SERVER.md).
 Was der Dienst speichert und wohin er sich verbindet, steht im
 [Datenblatt IT-Sicherheit](DATENBLATT.md).
@@ -21,14 +21,14 @@ Der Server braucht keine Verbindung ins Internet, ausser um das Abbild zu holen.
 ## 2. Das Abbild holen und prüfen
 
 ```sh
-docker pull ghcr.io/semprerudi/maschera:3.1.0
+docker pull ghcr.io/semprerudi/maschera:3.5.0
 ```
 
 Die Signatur zeigt, dass das Abbild aus dem Release-Ablauf des Repositorys stammt:
 
 ```sh
-cosign verify ghcr.io/semprerudi/maschera:3.1.0 \
-    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v3.1.0 \
+cosign verify ghcr.io/semprerudi/maschera:3.5.0 \
+    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v3.5.0 \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
@@ -56,7 +56,7 @@ Davor steht der TLS-Proxy, den Sie schon betreiben (nginx, Traefik, Caddy), und 
 ```yaml
 services:
   maschera:
-    image: ghcr.io/semprerudi/maschera:3.1.0
+    image: ghcr.io/semprerudi/maschera:3.5.0
     restart: unless-stopped
     environment:
       MASCHERA_WIRT: maschera.firma.ch
@@ -86,7 +86,7 @@ services:
       OAUTH2_PROXY_REDIRECT_URL: https://maschera.firma.ch/oauth2/callback
       OAUTH2_PROXY_EMAIL_DOMAINS: firma.ch
       OAUTH2_PROXY_REVERSE_PROXY: "true"
-      OAUTH2_PROXY_UPSTREAM_TIMEOUT: 300s
+      OAUTH2_PROXY_UPSTREAM_TIMEOUT: 900s
 
 volumes:
   maschera-config:
@@ -237,7 +237,8 @@ docker compose up -d
 «Custom», «Releases» wählen oder den Feed
 `https://github.com/semprerudi/maschera/releases.atom` abonnieren.
 
-Einstellungen und Vorgaben bleiben. Die Neuerungen stehen im Menü unter
+**Zurück auf die vorige Fassung:** in `compose.yaml` wieder die alte Fassung eintragen und
+dieselben zwei Befehle ausführen. Einstellungen und Vorgaben bleiben in beiden Richtungen. Die Neuerungen stehen im Menü unter
 «Versionshinweise» und auf der Release-Seite.
 
 **Sichern:** das Volumen `maschera-config` (Vorlagen, Regeln, Einstellungen jeder
@@ -269,7 +270,7 @@ Vorgaben:
 
 ```sh
 docker run -d --name maschera -p 127.0.0.1:4141:4141 \
-    ghcr.io/semprerudi/maschera:3.1.0
+    ghcr.io/semprerudi/maschera:3.5.0
 ```
 
 Danach `http://127.0.0.1:4141` im Browser. So ist der Dienst nur von diesem Rechner aus

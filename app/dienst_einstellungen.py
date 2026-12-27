@@ -131,7 +131,11 @@ def registriere(app: Flask, z: Zustand) -> None:
                               schluessel="regeln_unlesbar")
 
         pfad = Path(z.regeln_pfad) if z.regeln_pfad else user_rules.vorgabe()
-        pfade.schreibe_privat(pfad, roh)
+        try:
+            pfade.schreibe_privat(pfad, roh)
+        except OSError as e:
+            return begruendet(e, "Nicht gespeichert",
+                              schluessel="nicht_gespeichert")
         aus = an is False or (an is None and not user_rules.ist_aktiv(pfad))
         if aus:
             return jsonify({

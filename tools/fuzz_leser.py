@@ -8,7 +8,7 @@
 
 Ein **eigener Lauf**, nicht Teil der Pruefsuite: atheris braucht Minuten
 bis Stunden, und ein Fund ist eine Eingabe, keine Behauptung. Die Suite
-prueft nur, dass dieses Werkzeug laeuft (`tests/test_fuzz.py`): jeder
+prueft nur, dass dieses Werkzeug laeuft (`tests/test_varianten.py` Punkt 6): jeder
 Saatfall geht ohne atheris einmal durch jedes Ziel.
 
 **Was ein Fund ist.** Jede Ausnahme ausser `Abbruch`. `Abbruch` ist die
@@ -46,6 +46,8 @@ from core.dokumente.pptx import pptx_zu_text  # noqa: E402
 from core.dokumente.xlsx import xlsx_zu_text  # noqa: E402
 from core.dokumente.gemeinsam import entschluessle, html_zu_text  # noqa: E402
 from core.dokumente.mail import msg_zu_text  # noqa: E402
+from core.dokumente.text_maske import text_maskieren  # noqa: E402
+from core.dokumente.textarten import lesbar  # noqa: E402
 from core.dokumente.pdf import (  # noqa: E402
     pdf_entschaerfen, pdf_verdeckter_filter)
 from core.hinweise import Abbruch  # noqa: E402
@@ -150,11 +152,27 @@ def _text(roh: bytes) -> None:
     lies_daten(roh, "fuzz.txt")
 
 
+def _textarten(roh: bytes) -> None:
+    # Seit 3.5.0: RTF, JSON, XML, HTML, Kalender und Kontakte.
+    text = entschluessle(roh)
+    for endung in (".rtf", ".json", ".xml", ".html", ".ics", ".vcf"):
+        lesbar(roh, text if isinstance(text, str) else text[0], endung)
+
+
+def _text_maske(roh: bytes) -> None:
+    # Seit 3.5.0: maskieren im eigenen Format; der Wert steht oft in den Saatfaellen.
+    for endung in (".html", ".xml", ".json", ".csv"):
+        try:
+            text_maskieren(roh, endung, {"[CITY_1]": "Ida", "[AGE_1]": "2", "[ORG_1]": "Z\u00fcst"})
+        except Abbruch:
+            pass
+
+
 ZIELE: dict[str, Callable[[bytes], None]] = {
     "pdf": _pdf, "mail": _mail, "mbox": _mbox, "msg": _msg,
     "docx": _docx, "docx-xml": _docx_xml, "html": _html, "text": _text,
     "buero": _buero, "xlsx-xml": _xlsx_xml, "pptx-xml": _pptx_xml,
-    "odf-xml": _odf_xml,
+    "odf-xml": _odf_xml, "textarten": _textarten, "text-maske": _text_maske,
 }
 
 # Saatfaelle: kurz, je Ziel die Form, die der Leser erwartet. Die Suite
@@ -180,6 +198,10 @@ SAAT: list[bytes] = [
     b"\xef\xbb\xbfZ\xc3\xbcrich",
     b"Z\xfcrich caf\xe9",
     b"PK\x03\x04" + b"\x00" * 26,
+    b"{\\rtf1\\ansi\\uc1 Z\\u252?st {\\*\\foo x}\\par{\\field{\\*\\fldinst x}{\\fldrslt Ida}}\\bin5 abcde}",
+    b'{"a":"Z\\u00fcst","b":[1,{"c":"\\ud83d\\ude00"}],"d":"\\ud800"}',
+    b"BEGIN:VCARD\r\nFN;ENCODING=QUOTED-PRINTABLE:Z=C3=BCst=\r\n x\r\nPHOTO;ENCODING=b:QUJD\r\n QUJD"
+    b"\r\nADR;TYPE=HOME:;;Gasse 5;Olten;SO;4600;CH\r\nEND:VCARD",
 ]
 
 # Funde von atheris, behoben in 2.9.0. Jeder hat in `tests/test_varianten.py`

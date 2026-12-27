@@ -1,7 +1,7 @@
 # MASCHERA: scheda tecnica sicurezza informatica
 
 Per la sicurezza informatica e la protezione dei dati di un'organizzazione che
-intende gestire MASCHERA come server. Stato: versione 3.1.0. Tedesco:
+intende gestire MASCHERA come server. Stato: versione 3.5.0. Tedesco:
 [DATENBLATT.md](DATENBLATT.md), inglese: [DATASHEET.md](DATASHEET.md), francese:
 [FICHE_TECHNIQUE.md](FICHE_TECHNIQUE.md). L'installazione è descritta in
 [GUIDA_SERVER.md](GUIDA_SERVER.md).
@@ -117,7 +117,7 @@ si installa solo per la persona collegata, senza diritti di amministratore.
 | Modello `compose.yaml` | file system in sola lettura, `/tmp` come tmpfs con `noexec`, `nosuid`, `nodev`; tutte le capabilities rimosse; `no-new-privileges`; memoria limitata a 6 GB (`T-VERPACKUNG-43`) |
 | Porta | 4141 nel container; il modello la pubblica solo su `127.0.0.1` |
 | Controllo di salute | `GET /api/zustand` ogni 30 secondi |
-| Dimensione | circa 3,1 GB, modello compreso |
+| Dimensione | circa 2,3 GB, modello compreso |
 | Simultaneità | un documento alla volta; le altre richieste attendono |
 
 ## Catena di fornitura
@@ -143,7 +143,7 @@ si installa solo per la persona collegata, senza diritti di amministratore.
 
 Misurato con il modello fornito; cifre e metodo nel [README](../README.md). Su 2000
 testi generati è rimasto leggibile lo 0,01 % dei caratteri di dati personali; su nove
-documenti reali nessuno dei 280 dati è sfuggito, su 40 biografie di Wikipedia lo 0,8 % dei
+documenti reali nessuno dei 280 dati è sfuggito, su 40 biografie di Wikipedia lo 0,4 % dei
 dati è rimasto in parte leggibile. I documenti reali dell'organizzazione possono dare risultati
 diversi. Per questo il controllo prima della trasmissione resta obbligatorio.
 
@@ -153,8 +153,8 @@ diversi. Per questo il controllo prima della trasmissione resta obbligatorio.
   vulnerability**), prima risposta entro 7 giorni. Dettagli:
   [SECURITY.md](../SECURITY.md).
 - È supportata solo la serie più recente; le serie precedenti non ricevono più correzioni.
-- Nessun contratto di manutenzione, nessuna disponibilità garantita. Se Le serve,
-  si rivolga prima allo sviluppatore.
+- Nessun contratto di manutenzione, nessuna disponibilità garantita. Se servono,
+  contattare prima lo sviluppatore.
 
 ## Che cosa non è garantito
 

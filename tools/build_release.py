@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Vom trainierten Checkpoint zum auslieferbaren CPU-Modell (SPEC §12).
 
-    python3 tools/build_release.py --checkpoint runs/ch-v74b --out release/ch-v74b --no-trim --verify
+    python3 tools/build_release.py --checkpoint runs/ch-v83 --out release/ch-v83 --no-trim --verify
 
 Drei Schritte:
 
@@ -64,6 +64,51 @@ def collect_used_tokens(tokenizer, texts, extra_words, keep_top=8000):
     return sorted(used)
 
 
+def tabelle_halbieren(datei: Path) -> tuple[int, int]:
+    """Die Wortschatz-Tabelle als fp16 ablegen, gerechnet wird weiter mit fp32.
+
+    Die Tabelle ist zwei Drittel des Modells (256 000 x 768) und wird nur
+    nachgeschlagen: `Gather`, dahinter steht jetzt ein `Cast` auf fp32. Kein
+    anderes Gewicht aendert sich, das Modell wird rund 390 MB kleiner. Nur
+    verlustfrei: die Werte muessen schon auf fp16 gerundet sein
+    (`tools/tabelle_runden.py`), sonst wiche das Paket vom Gemessenen ab. Gibt die Groesse in Byte vorher und nachher zurueck.
+    """
+    import numpy as np
+    import onnx
+    from onnx import TensorProto, helper, numpy_helper
+
+    vorher = _groesse(datei)
+    graph_modell = onnx.load(str(datei))            # samt externer Gewichte
+    g = graph_modell.graph
+    tabelle = max(g.initializer, key=lambda w: int(np.prod(w.dims)))
+    nutzer = [k for k in g.node if tabelle.name in k.input]
+    if (len(nutzer) != 1 or nutzer[0].op_type != "Gather" or nutzer[0].input[0] != tabelle.name
+            or tabelle.data_type != TensorProto.FLOAT):
+        raise SystemExit("ABBRUCH: groesstes Gewicht ist keine reine Wortschatz-Tabelle: "
+                         f"{tabelle.name}, {[k.op_type for k in nutzer]}")
+    werte = numpy_helper.to_array(tabelle)
+    halb = werte.astype(np.float16)
+    if not np.array_equal(halb.astype(np.float32), werte):
+        raise SystemExit("ABBRUCH: die Wortschatz-Tabelle passt nicht verlustfrei in fp16.\n"
+                         "  Zuerst `tools/tabelle_runden.py`, dann messen, dann umwandeln.")
+    tabelle.CopyFrom(numpy_helper.from_array(halb, tabelle.name))
+    holen = nutzer[0]
+    ergebnis = holen.output[0]
+    holen.output[0] = ergebnis + "_fp16"
+    # Was der Graph ueber Typen notiert hat, gilt fuer diese zwei nicht mehr.
+    for liste in (g.value_info, g.input):
+        for v in [v for v in liste if v.name in (tabelle.name, holen.output[0])]:
+            liste.remove(v)
+    g.node.insert(list(g.node).index(holen) + 1, helper.make_node(
+        "Cast", [holen.output[0]], [ergebnis], to=TensorProto.FLOAT))
+    for teil in datei.parent.glob(datei.name + "*"):
+        teil.unlink()
+    onnx.save(graph_modell, str(datei), save_as_external_data=True, all_tensors_to_one_file=True,
+              location=datei.name + ".data")
+    onnx.checker.check_model(str(datei))
+    return vorher, _groesse(datei)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--checkpoint", required=True)
@@ -74,6 +119,8 @@ def main() -> int:
     ap.add_argument("--pack", default=aktiv())
     ap.add_argument("--no-trim", action="store_true")
     ap.add_argument("--no-quantize", action="store_true")
+    ap.add_argument("--tabelle-halb", action="store_true",
+                    help="Wortschatz-Tabelle als fp16, rund 390 MB kleiner")
     ap.add_argument("--verify", action="store_true",
                     help="Genauigkeit vor/nach Quantisierung vergleichen")
     ap.add_argument("--verify-n", type=int, default=200,
@@ -184,6 +231,10 @@ def main() -> int:
         opset_version=18,
     )
     print(f"  fp32: {_groesse(ziel)/1e6:.0f} MB")
+
+    if a.tabelle_halb:
+        gross, klein = tabelle_halbieren(ziel)
+        print(f"  Wortschatz-Tabelle fp16: {klein/1e6:.0f} MB (vorher {gross/1e6:.0f} MB)")
 
     if not a.no_quantize:
         from onnxruntime.quantization import QuantType, quantize_dynamic

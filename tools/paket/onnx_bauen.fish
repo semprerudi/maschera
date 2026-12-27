@@ -25,7 +25,7 @@ if test (count $argv) -ne 1
     exit 2
 end
 set -l ZIEL $argv[1]
-set -l MODELL runs/ch-v74b
+set -l MODELL runs/ch-v83
 
 if not test -f $MODELL/model.safetensors
     echo "ABBRUCH: $MODELL/model.safetensors fehlt."
@@ -71,7 +71,7 @@ or exit 1
 
 echo "── ONNX 3. Export FP32"
 rm -rf $ZIEL
-$PY tools/build_release.py --checkpoint $MODELL --out $ZIEL --no-trim --no-quantize
+$PY tools/build_release.py --checkpoint $MODELL --out $ZIEL --no-trim --no-quantize --tabelle-halb
 or exit 1
 
 echo "── ONNX 4. Streng gegen torch"

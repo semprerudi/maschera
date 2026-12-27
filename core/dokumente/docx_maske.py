@@ -56,6 +56,7 @@ from core.dokumente.paketmaske import (_ATTR_TEXT, _CUSTOMXML, _EIGENSCHAFT_BLEI
 from core.dokumente.paket import Paket
 from core.dokumente.paket import lokal as _lokal
 from core.hinweise import Abbruch, Hinweis, hinweis
+from core.wortsuche import fest
 from core.textform import (absaetze_straffen, ohne_unsichtbare, straffen_mit_karte,
                            wert_spannen)
 
@@ -489,7 +490,7 @@ def _schreiben(roh: bytes, karte: Karte, paket: Paket,
     wb = {ph: gestrafft[s:e] for s, e, ph in spannen}
     wb.update(woerterbuch or {})
     # Ein Vokabular von vor 3.1.0 kann Sprungmarken als Werte tragen.
-    wb = {ph: w for ph, w in wb.items() if not re.fullmatch(_WORDMARKE, w.strip())}
+    wb = fest({ph: w for ph, w in wb.items() if not re.fullmatch(_WORDMARKE, w.strip())})
     _attribute_ueberall(karte, paket, wb, arbeit(roh, "ersetzen"))
     svg_zum_ersatzbild(karte, paket)
     bilder_ohne_angaben(karte, paket)

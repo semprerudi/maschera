@@ -21,8 +21,6 @@ darin. PDF braucht `pymupdf`.
 from __future__ import annotations
 
 import contextlib
-import email
-import email.policy
 from collections.abc import Iterator
 from email.message import EmailMessage
 from pathlib import Path
@@ -39,17 +37,18 @@ from core.dokumente.gemeinsam import (  # noqa: F401
     SAMMELENDUNGEN, TEIL_NAMEN, TEXTENDUNGEN, XLSXENDUNGEN, Dokument,
     entschluessle, html_zu_text, text_bis_binaer)
 from core.dokumente.mail import (  # noqa: F401
-    KOPFFELDER, MAIL_TIEFE, _kopfzeile, mail_zu_text, msg_zu_text)
+    KOPFFELDER, MAIL_TIEFE, _kopfzeile, mail_zu_text, msg_zu_text, nachricht_lesen)
 from core.dokumente.pdf import (  # noqa: F401
     PDF_AUSGEPACKT_HOECHSTENS, inhalt_brotli_verdacht, pdf_entschaerfen, pdf_oeffnen, pdf_pruefen,
     pdf_verdeckter_filter)
 from core.dokumente.leser import (  # noqa: F401
     LESER_ARTEN, LESER_MARKE, LESER_SCHALTER, MASKE_ARTEN, PDF_SPEICHER,
-    PDF_ZEITLIMIT, _im_prozess, bild_maskieren, bild_zu_text, buero_maskieren,
+    PDF_ZEITLIMIT, _im_prozess, bild_maskieren, bild_zu_text, buero_maskieren, datei_zurueck,
     lese_kind,
-    pdf_maskieren, pdf_zu_text,
+    pdf_entsperren, pdf_maskieren, pdf_zu_text,
     word_lesetext,
     word_maskieren, word_schreiben)
+from core.dokumente.textarten import RTF_KOPF, lesbar
 from core.dokumente.docx import DOCX_HOECHSTENS, docx_zu_text  # noqa: F401
 from core.dokumente.odf import odf_zu_text  # noqa: F401
 from core.dokumente.pptx import pptx_zu_text  # noqa: F401
@@ -125,7 +124,7 @@ def lies_daten(roh: bytes, name: str) -> list[Dokument]:
         if roh.startswith(b"\xef\xbb\xbf"):
             roh = roh[3:]
         with _mail_absage(name):
-            mail = email.message_from_bytes(roh, policy=email.policy.default)
+            mail = nachricht_lesen(roh)
             text, hinweise = mail_zu_text(mail)
         return [Dokument(text, name, "eml", hinweise)]
 
@@ -165,7 +164,7 @@ def lies_daten(roh: bytes, name: str) -> list[Dokument]:
     # ⚠️ Vor dem Textzweig abfangen, nicht danach. `entschluessle` scheitert
     # bei einer `.doc` nicht — cp1252 nimmt jedes Byte an —, und der Filter
     # liefe auf Binaermuell mit einem beruhigend leeren Befund.
-    if endung in ALTE_WORDENDUNGEN:
+    if endung in ALTE_WORDENDUNGEN and not roh.startswith(RTF_KOPF):
         raise Abbruch(
             f"Altes Word-Format wird nicht gelesen: {name}\n"
             "  `.doc` ist binaer, nicht ZIP+XML wie `.docx`.\n"
@@ -201,7 +200,7 @@ def lies_daten(roh: bytes, name: str) -> list[Dokument]:
     elif roh.startswith(b"\xef\xbb\xbf"):
         hinweise.append(hinweis("bom",
                                 "Byte-Order-Mark am Textanfang, entfernt"))
-    return [Dokument(text, name, "text", hinweise)]
+    return [Dokument(lesbar(roh, text, endung), name, "text", hinweise)]
 
 
 
@@ -239,8 +238,7 @@ def mbox_nachrichten(roh: bytes) -> list[EmailMessage]:
         stuecke[-1].pop()
     out = []
     for teile in stuecke:
-        out.append(email.message_from_bytes(b"".join(teile),
-                                            policy=email.policy.default))
+        out.append(nachricht_lesen(b"".join(teile)))
     return out
 
 

@@ -59,8 +59,12 @@ more; if a value is still in it, you still get the file, with a warning
 saying where. MASCHERA accepts no liability: check the file yourself and
 finish the redaction if needed.
 
+If the AI service edits such a file, MASCHERA also takes the edited Word,
+PowerPoint, Excel, OpenDocument or text file back and puts the real values
+in again (since 3.5.0).
+
 <p align="center">
-  <img src="docs/bilder/demo-en.gif" width="960" alt="An invented letter is masked, pasted into an AI service, and the answer comes back with the real values restored">
+  <img src="docs/bilder/demo-en.gif" width="840" alt="An invented letter in Word is masked, opened as Word with placeholders and pasted into an AI service, and the answer comes back with the real values restored">
   <br><sub>Sharper, in four languages and in dark mode: <a href="https://www.maschera.ch/en/#ablauf">www.maschera.ch</a></sub>
 </p>
 
@@ -76,7 +80,7 @@ downloaded and nothing is sent: no fonts, no icons, no analytics. There
 is no endpoint that sends text anywhere, and there never will be; the way
 out always goes through your clipboard.
 
-⚠️ **The model is 1.2 GB, and there are two ways to ship it.** The
+⚠️ **The model is 0.9 GB, and there are two ways to ship it.** The
 AppImage, the Windows installer, both Mac packages and the Docker image
 carry it: download, start, done. The Flatpak fetches it **once, on first start**: from a
 named source, with a checksum, and only after you agree. If you are not
@@ -86,7 +90,7 @@ equally offline.**
 *maschera* is Italian for **mask** and carries the Swiss country code
 **CH** in the middle.
 
-- Model: [semprerudi/maschera-ch-v74b](https://huggingface.co/semprerudi/maschera-ch-v74b)
+- Model: [semprerudi/maschera-ch-v83](https://huggingface.co/semprerudi/maschera-ch-v83)
 - Report a bug: [new issue](https://github.com/semprerudi/maschera/issues/new?template=fehler.yml) (in the app: menu, «Report an issue», copies the system info first); security issues [privately](https://github.com/semprerudi/maschera/security/advisories/new)
 
 > ⚠️ **Pseudonymisation, not anonymisation.** As long as the dictionary
@@ -103,17 +107,60 @@ to the "Rizzo AI Academy" name are claimed.
   <br><sub><a href="https://www.maschera.ch/en/how-maschera-works/">See every step in detail</a></sub>
 </p>
 
+### What MASCHERA can do
+
+- **Secure:** Runs entirely on your device · No account, no subscription, no network · Never sends text · Stores no document and no log · Save the vocabulary encrypted with a password · Free software, open measurements
+- **Powerful:** 47 types of personal data · German, French, Italian, English · AHV, IBAN and UID with check digit · Numbers even with a typing error · Even spaced lettering such as “S m i t h”
+- **All common files:** Word, Excel, PowerPoint, OpenDocument · PDF, even with a password · E-mails from Outlook and Thunderbird · HTML, CSV, JSON, RTF and more · Office and text back in the same format
+- **Several files:** Up to 30 files at once · Word, Excel, PDF and images mixed · The same person, the same placeholder everywhere · All masked, back in one ZIP · Turn edited files back together
+- **Scans and photos:** Skewed, sideways or upside down · Faint print or photographed in shadow · Tables with ruled lines · Forms with one box per letter · Images in Word, Excel, PowerPoint and PDF
+- **Practical:** Drag a file in, get it back masked · With placeholders or redacted · Correct with a right-click · Comments, footers and links too · Waits next to the clock, ready at once
+- **Continue with AI:** ChatGPT, Claude, Copilot, Gemini, Mistral · Your own prompt templates · Turn the AI answer back · Whole files edited by the AI as well · Changed placeholders are reported
+- **For organisations:** Windows, macOS, Linux and Docker · As a service in your own network · IT defaults for everyone · Your own rules for your numbers · API and MCP
+
+### Which files work, there and back
+
+| Files | Back masked | Back with the real details |
+|---|---|---|
+| Word, Excel, PowerPoint, OpenDocument, templates too | in the same format | yes |
+| Text, HTML, CSV, JSON, XML, Markdown, YAML, subtitles and other text files | in the same format | yes |
+| Mail (EML, MSG, MBOX), RTF, calendars (ICS), contacts (VCF) | as text (.txt) | yes, as text |
+| PDF, scanned ones too | as a redacted PDF | no |
+| Images: JPG, PNG, TIFF, GIF, BMP, WebP, AVIF, HEIC | as a redacted image, multi-page TIFF as a PDF | no |
+
+**Several files at once (since 3.5.0)**
+
+- Drop up to 30 files together, different types too, and mask once. The same
+  person gets the same placeholder in every file.
+- The button “5 files with tags” (on a phone “ZIP with tags”) then downloads
+  all of them masked in one ZIP, each in its own format.
+- If the AI edited them, unpack the ZIP and choose them all together with
+  “File” below the answer. You get a ZIP with the real details.
+- If a file cannot be masked, MASCHERA names it and says why. The others still
+  arrive.
+- In the prompt all files become one text. If you change the original text by
+  hand, only the text remains and there is no ZIP.
+
+**What does not work**
+
+- The old formats .doc, .xls and .ppt: save them as .docx, .xlsx or .pptx
+  first.
+- Office files with a password. For a PDF with a password, MASCHERA asks for
+  it.
+- ZIP files: unpack them first.
+- HEIC photos in browsers that do not know the format: save them as JPG.
+
 ## How good is it?
 
-The shipped model (`runs/ch-v74b`) was tested in two ways. **Both results
+The shipped model (`runs/ch-v83`) was tested in two ways. **Both results
 are here, including the less flattering one.**
 
 | | practice texts (synthetic) | real documents (gold documents) |
 |---|---|---|
 | Size | 2000 generated texts, 31,168 personal details (gold spans) | 9 real documents, 280 personal details (gold spans) |
-| **Left visible** (leak rate) | **0.01 %**: 16 details missed in whole or in part | **0 %**: none of the 280 missed |
-| Overall score (micro-F1, 1 = perfect) | 0.909 | 0.718 |
-| Masked too much | 2531 places | 154 places |
+| **Left visible** (leak rate) | **0.01 %** (rounded up): 13 details missed in whole or in part | **0 %**: none of the 280 missed |
+| Overall score (micro-F1, 1 = perfect) | 0.936 | 0.769 |
+| Masked too much | 1936 places | 113 places |
 | Anyone can recheck it | **yes** | **no** |
 
 The **leak rate** is the share of letters and digits belonging to personal
@@ -128,7 +175,7 @@ with the source code gets exactly the same numbers:
 
 ```sh
 python3 packs/ch/nomenclatures/build.py --fetch --build
-python3 tools/mess_synthetisch.py --model runs/ch-v74b --n 2000
+python3 tools/mess_synthetisch.py --model runs/ch-v83 --n 2000
 ```
 
 The public sources are updated from time to time. A fresh download can
@@ -136,7 +183,7 @@ therefore shift the numbers slightly. Each measurement prints a short
 fingerprint of the lists it used; compare numbers only between runs with
 the same fingerprint.
 
-The numbers in the table were measured this way with MASCHERA 3.1.0. The
+The numbers in the table were measured this way with MASCHERA 3.5.0. The
 texts depend on the templates and the generator: if those change, the
 numbers change with them, and the table has to be measured again.
 
@@ -148,10 +195,9 @@ organisation. Since 2.7.0 the whole title stays masked, and together with
 adjusted thresholds for ages and places the leaks in the practice texts
 fell from 343 to 35. Since 3.0.0 a name found once is masked wherever
 it appears in the document, and a few rules after the model mask places
-and second first names that the model only half finds; with 3.1.0, 16 are left.
-Of these, 6 are job titles and none a family role; all other personal
-details together leak 10 times in 27,322, most often an organisation
-(6). Since 2.7.0, punctuation next to a
+and second first names that the model only half finds; with 3.5.0, 13 are left.
+Of these, 8 are job titles and one is a family role; all other personal
+details together leak 4 times in 27,322, each time an organisation. Since 2.7.0, punctuation next to a
 placeholder no longer counts as a leak, only letters and digits. The
 figures are not comparable to those of the model before 2.5.0 (0.02 %),
 which knew neither kind of detail.
@@ -170,13 +216,13 @@ though. How to build your own test documents: `specs/09_evaluation.md`
 
 ⚠️ **Nine documents are not many.** If two models differ by less than
 about 0.06 in the overall score, that is chance with so few documents, not
-an improvement. With MASCHERA 2.7.0 the same model left 6 of the 280
-visible (1.27 %); 3.0.0 masks more, which also shows in the lower overall
-score and in 156 instead of 121 places masked too much.
+an improvement. That includes the step from 3.1.0 (0.718) to 3.5.0
+(0.769). MASCHERA 2.7.0 left 6 of the 280 visible (1.27 %), since 3.0.0
+it is none.
 
 **What this means for you:** none missed in nine documents does not mean
 none missed in yours. On the Wikipedia texts in the comparison below,
-0.8 % stayed visible. MASCHERA takes the work off
+0.4 % stayed visible. MASCHERA takes the work off
 your hands, not the responsibility: **look at the masked text before you
 pass it on.** That is why area 02 shows every finding in colour, with
 where it came from.
@@ -195,9 +241,9 @@ and the [OpenAI Privacy Filter](https://huggingface.co/openai/privacy-filter)
 
 | Personal details left readable in whole or in part | MASCHERA | GLiNER | Presidio | OpenAI |
 |---|---|---|---|---|
-| 40 Wikipedia biographies of Swiss people, 533 details | **0.8 %** | 11.8 % | 17.1 % | 82.6 % |
-| 16 everyday Swiss documents, 201 details | **0.5 %** | 21.4 % | 30.8 % | 12.9 % |
-| Masked too much, Wikipedia (share of masked letters) | 32.1 % | 6.2 % | 4.8 % | 1.2 % |
+| 40 Wikipedia biographies of Swiss people, 533 details | **0.4 %** | 11.8 % | 17.1 % | 82.6 % |
+| 16 everyday Swiss documents, 201 details | **0 %** | 21.4 % | 30.8 % | 12.9 % |
+| Masked too much, Wikipedia (share of masked letters) | 30.7 % | 6.2 % | 4.8 % | 1.2 % |
 
 Counted are names, addresses, places, dates, e-mail, phone, AHV number
 and IBAN, in German, French, Italian and English. A detail counts as
@@ -216,7 +262,9 @@ fixed before marking. The Wikipedia texts themselves come from other
 authors. Some rules in MASCHERA 3.0.0 were written after errors found
 on the Wikipedia texts (a month after "since" taken for a first name, a
 second first name left visible); before them, MASCHERA left 1.5 % readable
-there. For MASCHERA, that set is therefore no longer an independent test.
+there. For the model of 3.5.0, both sets also helped to choose between
+several candidates. For MASCHERA, they are therefore no longer independent
+tests.
 
 Anyone can recheck the table. Texts, markings and scripts are in
 [`tools/vergleich/`](tools/vergleich/), the Wikipedia texts with source
@@ -232,16 +280,18 @@ in [`tools/vergleich/README.md`](tools/vergleich/README.md).
 
 ## The model
 
-`ch-v74b`, a fine-tuned **ModernBERT** (`jhu-clsp/mmBERT-base`), 22
+`ch-v83`, a fine-tuned **ModernBERT** (`jhu-clsp/mmBERT-base`), 22
 layers, 308 M parameters. Trained on **synthetic** data generated from the
-templates and nomenclatures in this repository. It has never seen a real
-document.
+templates and nomenclatures in this repository and, since 3.5.0, on
+published news from [Wikinews](https://www.wikinews.org/) in which names,
+companies, places and dates were replaced by invented ones. It has never
+seen a confidential document.
 
 The weights are on Hugging Face under **MIT**:
-[semprerudi/maschera-ch-v74b](https://huggingface.co/semprerudi/maschera-ch-v74b).
+[semprerudi/maschera-ch-v83](https://huggingface.co/semprerudi/maschera-ch-v83).
 They are not part of this repository, because 1.2 GB does not belong in Git.
 
-**The training path is open.** The training data is not shipped as a
+**The base path is open.** This training data is not shipped as a
 file, it is GENERATED. Templates, nomenclatures and generators are in
 this repository:
 
@@ -254,37 +304,30 @@ python3 train.py --data dataset.jsonl --eval-data eval.jsonl \
         --out runs/eigenes --max-length 512 --seed 4711
 ```
 
-### What `ch-v74b` was trained with
+### What `ch-v83` was trained with
 
-`ch-v74b` was not trained from scratch. It continues `ch-v71f` (the model
-of 2.5.0 to 3.0.0), which in turn continues `ch-v63b`, trained with the
-commands above and seed 4711. All three are on Hugging Face. It learned
-from 6000 additional examples for its weak spots: names next to companies,
-names in capitals, surname first, small places. So that nothing gets lost,
-`ch-v71f` watched over it as a teacher (distillation); only in the
-additional examples did the teacher stay silent on names, places and
-organisations:
+`ch-v83` was not trained from scratch. It continues `ch-v74b` (the model
+of 3.1.0), which continues `ch-v71f` (2.5.0 to 3.0.0), which continues
+`ch-v63b`, trained with the commands above and seed 4711. In several short
+runs it also learned from invented tables, lists, case notes and short
+case numbers, from surnames that are ordinary words as well ("Winter",
+"Koch"), and from Wikinews texts with replaced names. So that nothing gets
+lost, the previous model watched over each run as a teacher
+(distillation). Two intermediate stages are weighted means of two models.
 
-```sh
-python3 tools/generate_dataset.py --n 6000 --zusatz --rauschen 0.08 \
-        --zone training --seed 1291 --out zusatz.jsonl
-(cat dataset.jsonl; tail -n +2 zusatz.jsonl) > alles.jsonl
-python3 train.py --data alles.jsonl \
-        --out runs/eigenes --start-von runs/ch-v71f \
-        --lehrer runs/ch-v71f --lehrer-gewicht 4 --lehrer-frei _zusatz_ \
-        --lehrer-frei-tags GIVENNAME,FULLNAME,CITY,ORG \
-        --epochs 1 --lr 1.5e-5 --seed 4711
-```
+⚠️ The generators of these additional examples are not part of the
+repository, so `ch-v83` cannot be rebuilt from it; the steps are described
+in `specs/08_synthese_training.md` (German). Licence of the Wikinews
+texts: CC BY 2.5 (German, French) and CC BY 4.0 (Italian, English).
 
-Read from `training_args.bin` and the log of the shipped run, not copied
-from the defaults:
+The last run, read from `training_args.bin` and its log:
 
 | | |
 |---|---|
-| Start and teacher | `ch-v71f`, weight 4 |
-| Data | 46,000 examples, 6000 of them for the weak spots |
+| Start and teacher | `ch-v81` (intermediate stage), weight 4 |
+| Data | 105,666 examples, 17,000 of them terse notes |
 | Epochs | 1 |
-| Learning rate | 1.5e-5, linear, warmup 0.1 |
+| Learning rate | 1.0e-5, linear, warmup 0.1 |
 | Batch | 8 × 2 (gradient accumulation) |
 | Weight decay | 0.01 |
 | Precision | bf16 |
@@ -320,12 +363,12 @@ first start?**
 
 | | Package | Model | For whom |
 |---|---|---|---|
-| **AppImage** | about 1.4 GB | included | one executable file; no installation, no dependencies |
-| **Flatpak** | about 0.2 GB, plus the KDE runtime from Flathub | fetched, 1.2 GB | Debian, Ubuntu, Fedora, openSUSE, Arch, wherever Flatpak runs |
-| **Windows installer** | about 1.3 GB | included | Windows 11, 64-bit; installs without administrator rights |
-| **macOS disk image, Apple silicon** | about 1.2 GB | included | Macs with Apple silicon, macOS 14 Sonoma or newer; not signed |
-| **macOS disk image, Intel** | about 1.2 GB | included | Intel Macs, macOS 13.4 Ventura or newer; not signed |
-| **Docker** | about 3.1 GB | included | running as a service; interface in the browser |
+| **AppImage** | about 1.1 GB | included | one executable file; no installation, no dependencies |
+| **Flatpak** | about 0.2 GB, plus the KDE runtime from Flathub | fetched, 0.9 GB | Debian, Ubuntu, Fedora, openSUSE, Arch, wherever Flatpak runs |
+| **Windows installer** | about 0.9 GB | included | Windows 11, 64-bit; installs without administrator rights |
+| **macOS disk image, Apple silicon** | about 0.9 GB | included | Macs with Apple silicon, macOS 14 Sonoma or newer; not signed |
+| **macOS disk image, Intel** | about 0.8 GB | included | Intel Macs, macOS 13.4 Ventura or newer; not signed |
+| **Docker** | about 2.3 GB | included | running as a service; interface in the browser |
 
 If the model is fetched, **the first start asks first**: it names source,
 size and destination, and "Later" closes the application without
@@ -397,11 +440,11 @@ the window (Mail hands over no file); drag them to the desktop first, then in.
 
 ### Docker
 
-A ready-made image, about 3.1 GB, the model included:
+A ready-made image, about 2.3 GB, the model included:
 
 ```sh
 docker run -d --name maschera -p 127.0.0.1:4141:4141 \
-    ghcr.io/semprerudi/maschera:3.1.0
+    ghcr.io/semprerudi/maschera:3.5.0
 ```
 
 Then open `http://127.0.0.1:4141` in the browser. The server keeps
@@ -475,8 +518,8 @@ signs the image when a version is tagged, `:latest` included. Verify those with
 the tag in the identity:
 
 ```sh
-cosign verify ghcr.io/semprerudi/maschera:3.1.0 \
-    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v3.1.0 \
+cosign verify ghcr.io/semprerudi/maschera:3.5.0 \
+    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v3.5.0 \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
@@ -484,8 +527,8 @@ From 2.8.0 on, the image also carries a signed provenance statement (SLSA):
 which workflow built it from which commit. Check it with:
 
 ```sh
-cosign verify-attestation --type slsaprovenance1 ghcr.io/semprerudi/maschera:3.1.0 \
-    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v3.1.0 \
+cosign verify-attestation --type slsaprovenance1 ghcr.io/semprerudi/maschera:3.5.0 \
+    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v3.5.0 \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
@@ -543,7 +586,9 @@ to the running MASCHERA. Entry for Claude Desktop (`claude_desktop_config.json`)
 
 The AI model gets **only masked text**. The mapping stays on your device;
 `unmask_to_file` writes the restored answer to a new file and only tells the model that
-it was written. Tested on Linux (AppImage and source: `python -m app.mcp_bruecke`);
+it was written. Recommended: also set
+`"MASCHERA_MCP_ORDNER": "/path/to/documents"` in `env`, so the connector reads and writes only
+there; without it, every folder that is not hidden is allowed. Tested on Linux (AppImage and source: `python -m app.mcp_bruecke`);
 Windows and Mac will follow. Details in [`specs/07_api.md`](specs/07_api.md) (German).
 
 ## Get started
@@ -552,14 +597,14 @@ Windows and Mac will follow. Details in [`specs/07_api.md`](specs/07_api.md) (Ge
 python3 tools/run_tests.py
 ```
 
-44 checks. They need the packages from `requirements.txt` and
+54 checks. They need the packages from `requirements.txt` and
 `requirements-dev.txt`, but no model, no GPU and no other downloads:
-**35 pass straight away in a fresh clone.**
+**37 pass straight away in a fresh clone.**
 
 Two need the model and say so; three more skip points as long as the
 nomenclature has not been built
 (`python3 packs/ch/nomenclatures/build.py`); the window check needs
-pywebview, the two browser checks Chromium (`python -m playwright install
+pywebview, the three browser checks Chromium (`python -m playwright install
 chromium`), and the JavaScript check fetches ESLint through `npx` on its
 first run. All of them show up in the output:
 **a skipped check has checked nothing**, and the runner does not count it
@@ -617,7 +662,7 @@ tools/             tools
 
 
 train.py           training (needs torch + GPU)
-tests/             43 test files
+tests/             53 test files
 specs/             full requirements catalog (German)
 ```
 

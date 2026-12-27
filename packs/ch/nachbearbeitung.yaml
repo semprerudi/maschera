@@ -19,6 +19,12 @@ tags:
   namen: [GIVENNAME, FULLNAME]
   # dazu behaelt eine angehaengte Spanne ihren Rest auch gegen diese
   rest_gegen: [ORG]
+  # eine nackte Zahl hinter einem Mengenwort ist keines davon
+  nummern: [CASE_ID, ZIPCODE]
+  # diese Art bekommt eine Firma, die ein Spital oder eine Klinik ist
+  gesundheit: [HEALTHCARE_ORG]
+  # Ort mit Kanton; «AG» ist dort Aargau, bei einer Firma die Rechtsform
+  herkunft: [PLACE_OF_ORIGIN]
 
 # Rollenkuerzel aus Projekten und Verwaltung: immer eine Funktion
 rollenkuerzel: |
@@ -63,6 +69,47 @@ zimmerwoerter: |
   pièces pièce
   locali locale
   room rooms bedroom
+# Woerter vor einer Sache, kaum je vor einer Person (seit 3.5.0). Stehen zwei
+# verschiedene davon vor «Knie», ist «Odermatt-Knie» kein Doppelname, und das
+# blosse «Knie» bleibt lesbar (`sachwoerter`). Nicht «das», «ein», «im»: «das
+# Dokument, das Meier unterschrieb», «ein Meier», «Im Zumsteg 4».
+sachzeiger: |
+  zwei drei vier fünf beide beiden beider mehrere einige
+  rechtes linkes rechte linke rechten linken rechter linker
+  neues altes eigenes ganzes erstes zweites letztes nächstes dieses jenes jedes
+  welches künstliches
+# Mengen und Betraege (seit 3.5.0): die nackte Zahl direkt dahinter ist keine
+# Aktennummer und keine Postleitzahl («Kilometerstand 49889», «Bénéfice 5289»).
+# Nur eindeutige Woerter: «Zaehler», «Konto», «Rechnung», «Police» fehlen mit
+# Absicht, dort steht oft eine Nummer, die jemanden bestimmt.
+mengenwoerter: |
+  kilometerstand umsatz reingewinn gewinn verlust rückstellung abschreibung
+  provision ertrag aufwand restwert
+  kilométrage bénéfice perte amortissement provision commission
+  chilometraggio utile perdita ammortamento accantonamento fatturato provvigione
+  mileage revenue turnover profit loss depreciation commission
+
+# Dasselbe hinter der Zahl: «7069 Stück».
+mengeneinheiten: |
+  stück stk km kg tonnen liter
+  pièces pezzi pieces litres litri
+  kilometer kilomètres chilometri miles
+
+# Strassenart vor dem Namen (seit 3.5.0): «12, rue du Lac», «8 bis, av. de Cour».
+# In der Romandie steht die Hausnummer oft vorn; das Modell kennt fast nur
+# «rue du Lac 12». `strassen_ganz` in core/nachbearbeitung.py.
+strassenart_vorn: |
+  rue chemin avenue place route quai boulevard ruelle impasse allée sentier
+  passage promenade esplanade square cours faubourg montée venelle
+  av. av ch. ch rte bd bld pl. imp. all.
+  via viale piazza piazzetta corso vicolo salita contrada v.le p.za
+# Dieselbe hinter dem Namen, gross geschrieben: «12 High Street».
+strassenart_hinten: |
+  street road lane avenue drive crescent terrace square gardens grove rd rd. ave ave.
+# Zwischen Strasse und Hausnummer: «Bahnhofstrasse Nr. 8», «rue du Lac n° 8».
+nummernwoerter: |
+  nr. nr no no. n° n. num. nummer numéro numero number
+
 # Bindewoerter, die nie eine Firma, Funktion oder Familienrolle sind, auch
 # nicht zwischen zwei Namen («Kelleners and Siegfried Müller» gab
 # `[ORG]` fuer «and»). Als Name bleiben sie, wie das Leerwort in «Tom Le».
@@ -136,6 +183,15 @@ orgwoerter: |
   division unit agency council court police hospital hôpital ospedale
   université università universität university hochschule fondation fondazione
 
+# Woerter, an denen eine Einrichtung des Gesundheitswesens zu erkennen ist. Das
+# Modell nennt «Kantonsspital Aarau» oft eine Firma; wer Firmen im Klartext
+# laesst, zeigte sonst, wo jemand in Behandlung ist (EN-005). Mit «-» davor
+# gilt das Ende eines Worts («Universitätsspital», «Tagesklinik»).
+gesundheitswoerter: |
+  -spital -spitals -spitäler -klinik -kliniken -klinikum -arztpraxis spitex psychiatrie
+  hôpital hôpitaux hopital clinique cliniques chuv hug psychiatrique
+  ospedale ospedali ospedaliero clinica cliniche psichiatrica hospital hospitals clinic clinics
+
 # Kantone und grosse Orte in den vier Sprachen: in einer ORG-Kette Ort, nicht
 # Nachname («Kantonspolizei Bern»)
 orte: |
@@ -167,6 +223,43 @@ verbinder: |
 vor_firma: |
   bei chez presso at mit avec con with
 
+# «Rechnung von Muster Bau AG» ist eine Firma, «von Baden AG» ein Heimatort:
+# nach diesem Wort zaehlt «… AG» nur als Ort, wenn es die Gemeinde gibt oder gab
+vor_herkunft: |
+  von
+
+# Woerter aus den Namen der Aargauer Gemeinden, auch der frueheren
+# (`nomenclatures/dist/heimatorte.json`)
+orte_mit_firmenform: |
+  aarau aarburg abtwil ammerswil aristau arni arni-islisberg attelwil auenstein auw bad baden
+  baldingen beinwil bellikon benzenschwil bergdietikon berikon besenbüren bettwil biberstein
+  birmenstorf birr birrenlauf birrhard birrwil boniswil boswil bottenwil bremgarten brittnau
+  brugg brunegg buchs burg buttwil böbikon böttstein bözberg bözen böztal bünzen büttikon
+  densbüren dietwil dintikon dottikon dättwil döttingen dürrenäsch effingen eggenwil egliswil
+  ehrendingen eiken elfingen endingen ennetbaden erlinsbach etzgen fahrwangen fischbach-göslikon
+  fisibach fislisbach freiamt freienwil frick full-reuenthal gallenkirch gansingen gebenstorf
+  geltwil gipf-oberfrick gontenschwil gränichen habsburg hallwil hausen hellikon hendschiken
+  hermetschwil hermetschwil-staffeln herznach herznach-ueken hilfikon hirschthal holderbank
+  holziken hornussen hottwil hunzenschwil hägglingen islisberg ittenthal jonen kaiseraugst
+  kaiserstuhl kaisten kallern killwangen kirchleerau klingnau koblenz kölliken künten küttigen
+  laufenburg lauffohr leibstadt leimbach lengnau lenzburg leuggern leutwil linn lupfig magden
+  mandach meienberg meisterschwanden mellikon mellingen menziken merenschwand mettau mettauertal
+  moosleerau muhen mumpf murgenthal muri mägenwil möhlin mönthal möriken möriken-wildegg mühlau
+  mühlethal mülligen münchwilen neuenhof niederhallwil niederlenz niederrohrdorf niederwil
+  oberbözberg oberehrendingen oberendingen oberentfelden oberflachs oberhof oberhofen oberkulm
+  oberlunkhofen obermumpf oberrohrdorf oberrüti obersiggenthal oberwil oberwil-lieli oeschgen
+  oftringen olsberg othmarsingen reinach reitnau rekingen remetschwil remigen rheinfelden
+  rietheim riniken rohr rothrist rottenschwil rudolfstetten rudolfstetten-friedlisberg
+  rupperswil rüfenach rümikon safenwil sarmenstorf schafisheim scherz schinznach schinznach-bad
+  schinznach-dorf schlossrued schmiedrued schneisingen schupfart schwaderloch schöftland see
+  seengen seon siglistorf sins sisseln spreitenbach staffelbach staufen stein stetten stilli
+  strengelbach suhr sulz tegerfelden teufenthal thalheim turgi tägerig ueken uerkheim uezwil
+  umiken unterbözberg unterehrendingen unterendingen unterentfelden unterkulm unterlunkhofen
+  untersiggenthal veltheim villigen villmergen villnachern vordemwald waldhäusern wallbach
+  waltenschwil wegenstetten wettingen widen wil wiliberg windisch wislikofen wittnau wohlen
+  wohlenschwil wölflinswil würenlingen würenlos zeihen zeiningen zetzwil zofingen zufikon
+  zurzach zuzgen
+
 # «Zuhanden» vor einer Person
 zuhanden: |
   z.h. z. h. hd. z.hd. zhd. zuhanden z.hdn. attn. attn attn: att. à a l’att.
@@ -196,3 +289,96 @@ alterswoerter: |
 # Endungen, an denen eine Webadresse ohne «www.» zu erkennen ist
 webendungen: |
   ch li com org net swiss de at fr it eu io info uk
+
+# Weitere Beschriftungen von Formularen, die das Modell als Firma liest. Dazu
+# zaehlen alle aus `felder`. Sie bleiben lesbar.
+beschriftungen: [caisse maladie, assurance maladie, assicurazione malattia, cassa malattia, medico curante,
+                 medico di famiglia, médecin traitant, médecin de famille, hausarzt, hausärztin, zuständige stelle,
+                 kontaktperson, personne de contact, persona di contatto, contact person, assurance, assicurazione,
+                 versicherung, unfallversicherung, assurance accidents, assicurazione infortuni, pensionskasse,
+                 caisse de pension, cassa pensione, pension fund]
+
+# Erstes Wort eines Hinweises, der neben der Beschriftung steht statt eines
+# Werts: «Zivilstand: bitte ankreuzen». Nur Woerter, die kaum je ein Name sind.
+feldhinweise: |
+  bitte gemäss laut freiwillig freiwillige optional pflicht pflichtfeld erforderlich nötig wird folgt text zahl m/w/d m/w
+  willkommen herzlich ermässigt kostenlos ausgefallen fehlgeschlagen erfolgreich gesperrt
+  zutreffendes ankreuzen unzutreffendes streichen nachgereicht veuillez cocher biffer barrare crocettare
+  selon obligatoire facultatif facultative requis requise bienvenus bienvenue bienvenues réduit m/f f/m h/f
+  secondo obbligatorio facoltativo facoltativa richiesto benvenuti benvenute ridotto chiusa
+  please required mandatory welcome reduced failed successful competitive string
+
+# Welche Form der Wert neben der Beschriftung haben muss. Eine Kennung hat
+# mindestens drei Ziffern, ein Auslaenderausweis ist ein Buchstabe.
+feldformen:
+  CASE_ID: &kennung '((?:[A-Z]{1,4}[-./ ]?)?(?=(?:\D{0,2}\d){3})\d[\dA-Za-z./-]{0,24}(?:[ \u00a0]\d[\d.-]{0,9}){0,5})$'
+  PATIENT_ID: *kennung
+  INSURANCE_POLICY: *kennung
+  PERMIT_TYPE: '(?:[^\W\d]{5,9}[ \u00a0])?([BCFGLNS]|Ci)$'
+
+# Kurzangaben in knappen Notizen: «14.3. Tel. Studer / verh. / ref. / 48 J.».
+# Sie gelten nur zu zweit in einer Zeile: «Ref.» allein ist ein Betreff.
+kurzangaben:
+  MARITALSTATUS: [ledig, led., verh., verheiratet, gesch., geschieden, verw., verwitwet,
+                  célibataire, célib., marié, mariée, divorcé, divorcée, div., veuf, veuve, pacsé, pacsée,
+                  celibe, nubile, coniugato, coniugata, sposato, sposata, divorziato, divorziata, vedovo, vedova,
+                  single, married, divorced, widowed]
+  RELIGION: [ref., reformiert, ev.-ref., evang.-ref., kath., katholisch, röm.-kath., konfessionslos,
+             protestant, protestante, catholique, cath., cattolico, cattolica, riformato, riformata, catholic]
+
+# Beschriftung eines Felds oder einer Spalte, je Art (`core/felder.py`). Klein
+# geschrieben verglichen, ohne Zusatz in Klammern. Nur was in Formularen fast
+# immer zu einer Person gehoert.
+felder:
+  AGE: [Alter, Alter in Jahren, Âge, Età, Age]
+  DATE: [Jahrgang, Jg., Geburtsjahr, Geburtsdatum, Geb.-Datum, Geburtstag, Geboren am, Geboren,
+         Année de naissance, Date de naissance, Né le, Née le,
+         Anno di nascita, Data di nascita, Nato il, Nata il,
+         Year of birth, Birth year, Date of birth, Birth date, Birthdate, DOB]
+  SEX: [Geschlecht, Sexe, Sesso, Sex, Gender]
+  MARITALSTATUS: [Zivilstand, Familienstand, État civil, Etat civil, Stato civile, Marital status, Civil status]
+  RELIGION: [Konfession, Religion, Religionszugehörigkeit, Konfessionszugehörigkeit,
+             Confession, Confession religieuse, Religione, Confessione, Religious affiliation, Denomination]
+  NATIONALITY: [Nationalität, Staatsangehörigkeit, Staatsbürgerschaft, Nationalité, Nationalités,
+                Nazionalità, Cittadinanza, Nationality, Citizenship]
+  PLACE_OF_ORIGIN: [Heimatort, Bürgerort, Lieu d’origine, Commune d’origine, Attinenza, Luogo di attinenza,
+                    Luogo d’origine, Place of origin]
+  JOBTITLE: [Beruf, Berufsbezeichnung, Erlernter Beruf, Ausgeübter Beruf, Profession, Métier,
+             Professione, Occupation]
+  GIVENNAME: [Vorname, Vornamen, Rufname, Prénom, Prénoms, First name, Given name, Forename,
+              Kind, Kinder, Enfant, Enfants, Figlio, Figlia, Figli, Child, Children]
+  FULLNAME: [Nachname, Familienname, Ledigname, Geburtsname, Name und Vorname, Vor- und Nachname, Vorname und Name,
+             Vorname Name, Name Vorname, "Name, Vorname",
+             Nom de famille, Nom de jeune fille, Nom de naissance, Nom et prénom, Prénom et nom, Nom prénom,
+             Cognome, Cognome da nubile, Nome e cognome, Cognome e nome,
+             Surname, Last name, Family name, Maiden name, Full name]
+  USERNAME: [Benutzername, Benutzer-ID, Login, Loginname, Nom d’utilisateur, Identifiant, Nome utente, Username, User name, User ID]
+  # Kennungen einer Person oder eines Vorgangs
+  CASE_ID: [Personalnummer, Personal-Nr., Personalnr., Mitarbeiternummer, Mitarbeiter-Nr., Kundennummer, Kunden-Nr., Kundennr.,
+            Mitgliednummer, Mitgliedernummer, Mitglied-Nr., Schülernummer, Matrikelnummer, Dossiernummer, Dossier-Nr., Fallnummer, Fall-Nr.,
+            Aktennummer, Geschäftsnummer, Vertragsnummer,
+            Numéro de client, N° client, N° de client, Matricule, Numéro de matricule, Numéro d’employé, Numéro de membre,
+            Numéro de dossier, N° de dossier, Numéro de contrat,
+            Numero cliente, Numero di cliente, N. cliente, Numero personale, Numero di matricola, Matricola, Numero di membro,
+            Numero di incarto, N. incarto, Numero di contratto,
+            Customer number, Customer ID, Customer no., Client number, Employee ID, Employee number, Personnel number,
+            Member number, Membership number, Student number, Student ID, Case number, File number, Contract number]
+  PATIENT_ID: [Patientennummer, Patienten-Nr., Patienten-ID, Numéro de patient, N° patient, Numero paziente, Numero di paziente,
+               Patient number, Patient ID]
+  INSURANCE_POLICY: [Policennummer, Policen-Nr., Police-Nr., Versicherungsnummer, Versicherten-Nr., Versichertennummer,
+                     Numéro de police, N° de police, Numéro d’assuré, Numero di polizza, N. polizza, Numero d’assicurato,
+                     Policy number, Policy no., Insurance number]
+  STREET: [Strasse, Straße, Adresse, Anschrift, Wohnadresse, Rue, Via, Indirizzo, Street, Address]
+  CITY: [Ort, Localité, Località, City, Town, Wohnort, Geburtsort, Domicile, Lieu de domicile, Lieu de naissance, Domicilio, Luogo di domicilio, Luogo di nascita,
+         Place of birth, Place of residence]
+  ORG: [Arbeitgeber, Arbeitgeberin, Employeur, Datore di lavoro, Employer]
+  # Besonders schuetzenswert (EN-005): bleibt verdeckt, auch wenn Firmen im Klartext stehen
+  HEALTHCARE_ORG: [Krankenkasse, Krankenversicherer, Krankenversicherung, Caisse-maladie, Assurance-maladie, Cassa malati,
+                   Health insurer, Health insurance]
+  AMOUNT: [Lohn, Monatslohn, Bruttolohn, Nettolohn, Jahreslohn, Salär, Gehalt, Einkommen, Vermögen, Steuerbares Einkommen,
+           Salaire, Salaire brut, Salaire net, Salaire mensuel, Revenu, Fortune,
+           Stipendio, Salario, Salario lordo, Salario netto, Reddito, Salary, Gross salary, Net salary, Income]
+  PERMIT_TYPE: [Aufenthaltsstatus, Aufenthaltsbewilligung, Ausländerausweis, Ausweis, Bewilligung, Permis, Permis de séjour,
+                Titre de séjour, Permesso, Permesso di soggiorno, Permit, Residence permit]
+  ZIPCODE: [PLZ, Postleitzahl, NPA, Code postal, CAP, Codice postale, ZIP, ZIP code, Postcode, Postal code]
+  BUILDINGNUM: [Hausnummer, Haus-Nr., Hausnr., Numéro de rue, Numero civico, N. civico, House number]

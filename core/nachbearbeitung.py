@@ -165,6 +165,28 @@ def _zimmerzahl(text: str, a: int, b: int, listen: Woerter) -> bool:
     return m is not None and m.group(1).lower() in listen.zimmerwoerter
 
 
+_NACKTE_ZAHL = re.compile(r"\d[\d.,'’]*")
+_VOR_ZAHL = re.compile(r"(?<![\w-])([^\W\d_]+)(?:[ \u00a0]?:)?[ \u00a0]{1,3}$")
+_NACH_ZAHL = re.compile(r"[ \u00a0]([^\W\d_]+)")
+
+
+def _menge(text: str, s: Span, listen: Woerter) -> bool:
+    """«Kilometerstand 49889», «7069 Stück»: eine Menge (seit 3.5.0).
+
+    Nur fuer Treffer des Modells auf eine nackte Zahl; Muster und eigene Regeln
+    kommen hier nicht vorbei. Folgt ein gross geschriebenes Wort, das keine
+    Einheit ist, bleibt eine Postleitzahl: «Umsatz 3600 Thun»."""
+    if s.tag not in listen.tags_nummern or not _NACKTE_ZAHL.fullmatch(text, s.start, s.end):
+        return False
+    danach = _NACH_ZAHL.match(text, s.end)
+    if danach and danach.group(1).lower() in listen.mengeneinheiten:
+        return True
+    if danach and danach.group(1)[0].isupper():
+        return False
+    davor = _VOR_ZAHL.search(text, max(0, s.start - 40), s.start)
+    return davor is not None and davor.group(1).lower() in listen.mengenwoerter
+
+
 def _gliederwort(wort: str, listen: Woerter) -> bool:
     return wort.lower().rstrip(".:") in listen.gliederwoerter
 
@@ -609,7 +631,7 @@ def _anrede_als_vorname(text: str, s: Span, listen: Woerter) -> bool:
 
 
 def _leeres_weg(text: str, gesaeubert: list[Span], listen: Woerter) -> list[Span]:
-    """Schritt 5: Leerwoerter, Gliederungswoerter, Monate und Zimmerzahlen weg."""
+    """Schritt 5: Leerwoerter, Gliederungswoerter, Monate, Zimmerzahlen und Mengen weg."""
     # 5. Ein Leerwort allein faellt weg, aber nur, wenn direkt daneben kein
     #    anderer Namensteil steht: in «Tom Le» ist «Le» ein Nachname.
     namensteile = [(s.start, s.end) for s in gesaeubert if s.tag in listen.tags_namen]
@@ -629,7 +651,8 @@ def _leeres_weg(text: str, gesaeubert: list[Span], listen: Woerter) -> list[Span
                         and _monat_nach_zeitwort(text, s.start, s.end, listen))
                     or (s.tag not in listen.tags_namen
                         and _bindewort(text[s.start:s.end], listen))
-                    or _zimmerzahl(text, s.start, s.end, listen))]
+                    or _zimmerzahl(text, s.start, s.end, listen)
+                    or _menge(text, s, listen))]
 
 
 def _personen_aus_firmen(text: str, gesaeubert: list[Span], listen: Woerter) -> list[Span]:
@@ -670,6 +693,18 @@ def _personen_aus_firmen(text: str, gesaeubert: list[Span], listen: Woerter) -> 
             links = text[s.start:verb.start()].split() if verb else []
             namen_v = (_namen_nach_titel(text, s.start, verb.start(), listen)
                        if verb and links and not _firma(links, listen) else [])
+            # «[Jean][-Luc Rochat de Banque Cantonale SA]», «[Jean-Luc] [Rochat de …]»:
+            # der Treffer beginnt mitten im Namen, der davor anfing.
+            vor = getrennt[-1] if getrennt and getrennt[-1].tag in listen.tags_namen else None
+            klebt = vor is not None and vor.start < s.start <= vor.end and text[s.start] == "-"
+            if (verb and not namen_v and 1 <= len(links) <= 2 and (klebt or s.start - 1 in vornamen_ende | namen_ende)
+                    and all(_namenswort(w.lstrip("-")) and not _orgwort(w.lstrip("-"), listen) for w in links)
+                    and not _firma(links, listen)):
+                ab = s.start
+                if klebt:
+                    ab = getrennt.pop().start
+                namen_v = [(ab, s.start + len(text[s.start:verb.start()].rstrip()))]
+                s = replace(s, start=ab)
             if not namen_v or not verb:
                 getrennt.append(s)
                 continue
@@ -767,7 +802,17 @@ def formen_pruefen(text: str, spans: list[Span], listen: Woerter) -> list[Span]:
     # die Anrede-Regel aus Schritt 5 hier noch einmal (O8-G12).
     gesaeubert = [s for s in gesaeubert
                   if not (_nur_anrede(text, s, listen) or _anrede_als_vorname(text, s, listen))]
-    return _kuerzel_pruefen(text, gesaeubert, listen)
+    return _gesundheit(text, _kuerzel_pruefen(text, gesaeubert, listen), listen)
+
+
+def _gesundheit(text: str, spans: list[Span], listen: Woerter) -> list[Span]:
+    """Ein Spital ist keine beliebige Firma: es bleibt verdeckt, auch wenn der
+    Anwender Firmen im Klartext laesst (EN-005)."""
+    art = next(iter(listen.tags_gesundheit), None)
+    if listen.gesundheit is None or art is None:
+        return spans
+    return [replace(s, tag=art) if s.tag == "ORG" and listen.gesundheit.search(text, s.start, s.end) else s
+            for s in spans]
 
 _GROSSWORT = re.compile(r"[A-ZÄÖÜÀÂÉÈÊÎÔÛÇ][\w'’.-]*")
 
@@ -877,7 +922,7 @@ def namen_angleichen(text: str, spans: list[Span], listen: Woerter) -> list[Span
                     and s.source == "model"), key=lambda s: s.start)
     if len(namen) < 2:
         return spans
-    andere = [s for s in spans if s not in namen]
+    andere = [s for s in spans if s.tag not in ("FULLNAME", "GIVENNAME") or s.source != "model"]
 
     def folgt(i: int) -> bool:
         return (i + 1 < len(namen)
@@ -928,6 +973,28 @@ def namen_angleichen(text: str, spans: list[Span], listen: Woerter) -> list[Span
     return sorted(andere + aus, key=lambda s: s.start)
 
 
+def sachwoerter(text: str, spans: list[Span], listen: Woerter) -> frozenset[str]:
+    """Der hintere Teil eines Doppelworts, der im Text eine Sache ist (seit 3.5.0).
+
+    «Odermatt-Knie» galt als Doppelname, und `propagate` verdeckte danach jedes
+    «Knie» eines Artikels, dreissigmal (25.12.2026). Eine Sache ist er, wenn vor
+    dem blossen Wort zwei verschiedene Woerter stehen, die vor Personen nicht
+    vorkommen («zwei Knie», «linkes Knie»). Das Doppelwort selbst bleibt verdeckt,
+    und «Meier-Zumsteg» wird weiter zerlegt. Traegt auch nur ein anderer Treffer
+    das Wort als eigenen Namen («Fredy Knie»), sucht `propagate` es wie immer.
+    """
+    teile = {w.rsplit("-", 1)[1] for s in spans if s.tag == "FULLNAME"
+             for w in s.value(text).split()[-1:] if "-" in w.strip("-")}
+    aus = set()
+    for teil in teile:
+        if len(teil) < 3 or not teil[0].isupper():
+            continue
+        davor = {m[1].lower() for m in re.finditer(rf"(?<!\w)(\w+)\s{{1,3}}{re.escape(teil)}(?![\w-])", text)}
+        if len(davor & listen.sachzeiger) >= 2:
+            aus.add(teil)
+    return frozenset(aus)
+
+
 def alter_nach_namen(text: str, spans: list[Span], listen: Woerter) -> list[Span]:
     """Eine Zahl von 1 bis 110 in Klammern direkt hinter einem Namen ist das
     Alter (seit 3.1.0). Das Modell liess es bei seltenen Vornamen stehen."""
@@ -940,6 +1007,102 @@ def alter_nach_namen(text: str, spans: list[Span], listen: Woerter) -> list[Span
                 and not any(a.start < m.end(1) and m.start(1) < a.end for a in spans)):
             neu.append(replace(s, tag="AGE", start=m.start(1), end=m.end(1)))
     return sorted(spans + neu, key=lambda s: s.start) if neu else spans
+
+
+def strassen_ganz(text: str, spans: list[Span], listen: Woerter) -> list[Span]:
+    """Strasse und Hausnummer vollstaendig (seit 3.5.0).
+
+    «12, rue du Lac»: das Modell liess die Nummer in fast jeder zweiten Adresse
+    stehen, manchmal alles. Dahinter ergaenzt die Regel, was fehlt: «Nr. 8»,
+    «2/3», «12-14». Muster und eigene Regeln bleiben, wie sie sind."""
+    def einsetzen(alle: list[Span], teile: list[tuple[str, int, int]]) -> list[Span]:
+        a, b = teile[0][1], teile[-1][2]
+        drin = [s for s in alle if s.source == "model" and a <= s.start and s.end <= b]
+        rest = [s for s in alle if s not in drin]
+        neu = []
+        for tag, x, y in teile:
+            for s in rest:                       # ein Nachbar ragt herein: er bleibt
+                if s.start < y and x < s.end:
+                    x, y = (max(x, s.end), y) if s.start <= x else (x, s.start)
+            if x < y:
+                neu.append(Span(tag, x, y, source="model"))
+        return sorted(rest + neu, key=lambda s: s.start)
+
+    if listen.nummer_vor_strasse is None:
+        return spans
+    for m in listen.nummer_vor_strasse.finditer(text):
+        a, b = m.span(2 if m[2] else 3)
+        # Hinter dem ersten Wort beginnt schon etwas anderes: «12 rue du Lac Vevey»
+        if m[2]:
+            for s in spans:
+                if a + 4 < s.start < b < s.end or (a + 4 < s.start and s.end == b and s.tag in ("CITY", "FULLNAME")
+                                                   and text[a:s.start].split()[-1][:1].isupper()):
+                    b = s.start
+            b = a + len(text[a:b].rstrip())
+        spans = einsetzen(spans, [("BUILDINGNUM", *m.span(1)), ("STREET", a, b)])
+    for s in [s for s in spans if s.tag == "STREET"]:
+        n = listen.nummer_nach_strasse.match(text, s.end)
+        if n and not all(any(x.start <= i < x.end for x in spans) for i in range(*n.span(1))):
+            spans = einsetzen(spans, [("BUILDINGNUM", *n.span(1))])
+    return spans
+
+
+_ZEITMARKE = re.compile(r"^[ \t]*(?:\d{1,3}:)?\d{2}:\d{2}[.,]\d{3}[ \t]*-->[ \t]*(?:\d{1,3}:)?\d{2}:\d{2}[.,]\d{3}(?=\s|$)",
+                        re.M)
+
+
+def zeitmarken_frei(text: str, spans: list[Span]) -> list[Span]:
+    """Die Zeitmarken eines Untertitels («00:01:02,500 --> 00:01:04,000») sind
+    keine Angabe zu einer Person (seit 3.5.0). Verdeckt waere die Datei
+    unbrauchbar. Eigene Regeln des Anwenders bleiben."""
+    if "-->" not in text:
+        return spans
+    marken = [m.span() for m in _ZEITMARKE.finditer(text)]
+    return [s for s in spans if s.source == "benutzer"
+            or not any(a <= s.start and s.end <= b for a, b in marken)]
+
+
+# Feldnamen: `"kundin":` in JSON, `<arbeitgeber>` in XML, `berater:` und
+# `berater=` klein am Zeilenanfang in YAML und INI. Immer ein einziges Wort.
+_FELDNAME = re.compile(r"""(?P<json>"[^\W\d][\w.-]*"(?=\s*:))|(?P<xml></?[^\W\d][\w.:-]*(?=[\s/>]))"""
+                       r"""|^[ \t]*(?:-[ \t]+)?(?P<zeile>[a-zäöü_][\w.-]*)(?=[ \t]*=|:(?:\s|$))""", re.M)
+
+
+_BIS_WERT = re.compile(r"[^:\t\r\n]{1,60}")
+
+
+def beschriftung_frei(text: str, spans: list[Span], listen: Woerter) -> list[Span]:
+    """«Caisse maladie: …», «Stato civile» allein auf der Zeile: die Beschriftung
+    eines Felds ist keine Firma (seit 3.5.0). Kurze Grossbuchstaben bleiben, «CAP»
+    ist auch ein Versicherer; ebenso, was hinter einer Beschriftung steht."""
+    namen = {n.replace("-", " ") for n, _ in listen.felder} | listen.beschriftungen
+    aus = []
+    for s in spans:
+        if s.tag == "ORG" and s.source == "model":
+            # Die Zelle oder Zeile bis zum Doppelpunkt: oft ist nur ein Teil getroffen.
+            a = max(text.rfind("\n", 0, s.start), text.rfind("\t", 0, s.start)) + 1
+            m = _BIS_WERT.match(text, a)
+            feld = m[0].strip() if m else ""
+            if (m and s.end <= m.end() + 1 and len(feld) > 4 and not feld.isupper()
+                    and feld.lower().replace("'", "’").replace("-", " ") in namen
+                    and (text[m.end():m.end() + 1] in (":", "\t") or text[a - 1:a] != "\t")):
+                continue
+        aus.append(s)
+    return aus
+
+
+def feldnamen_frei(text: str, spans: list[Span]) -> list[Span]:
+    """Ein Beruf oder eine Verwandtschaft als Name eines Feldes ist keine
+    Angabe (seit 3.5.0): verdeckt waere die Datei unbrauchbar. Der Wert
+    daneben bleibt verdeckt, ebenso ein Personenname als Feldname."""
+    verdacht = [s for s in spans if s.source == "model" and s.tag in ("JOBTITLE", "FAMILYROLE", "ORG")]
+    if not verdacht:
+        return spans
+    felder = [(*m.span(m.lastgroup or 0), m.lastgroup == "xml" and m[0].strip("</")[:1].islower())
+              for m in _FELDNAME.finditer(text)]
+    weg = {id(s) for s in verdacht for a, b, firma in felder
+           if a <= s.start and s.end <= b and (s.tag != "ORG" or firma)}
+    return [s for s in spans if id(s) not in weg]
 
 
 def webname_ganz(text: str, spans: list[Span], listen: Woerter) -> list[Span]:
@@ -1037,6 +1200,31 @@ def _personen_in_kette(text: str, s: Scored, listen: Woerter) -> list[tuple[int,
                 ende -= 1
             namen.append((woerter[0].start(), ende))
     return namen
+
+
+def firma_statt_ort(text: str, muster: list[Span], listen: Woerter) -> list[Span]:
+    """«Rechnung von Muster Bau AG»: eine Firma, kein Heimatort im Aargau (seit
+    3.5.0). Nach «Heimatort:» und Verwandten bleibt jeder Ort ein Ort."""
+    aus = []
+    for s in muster:
+        if s.tag in listen.tags_herkunft and s.source == "regex":
+            davor = text[max(0, s.start - 40):s.start].split()
+            *ort, ende = text[s.start:s.end].lower().split()
+            # «geb. 1946, von Zurazch AG»: hinter einem Komma oder einer Zahl steht
+            # der Heimatort, auch mit Tippfehler; eine Firma steht hinter einem Wort.
+            if (len(davor) > 1 and davor[-1].lower() in listen.vor_herkunft and davor[-2][-1].isalpha()
+                    and _firma([ende], listen)
+                    # Nur das letzte Wort: «von Aarau und Baden AG» sind zwei Orte.
+                    and ort and ort[-1].strip("()") not in listen.orte_mit_firmenform):
+                s = replace(s, tag="ORG")
+        elif s.tag == "ORG" and s.source == "regex" and listen.tags_herkunft:
+            # Umgekehrt: «Aarau und Baden AG» sind zwei Gemeinden.
+            *ort, ende = text[s.start:s.end].lower().split()
+            if (_firma([ende], listen) and len(ort) > 1
+                    and all(w.strip("(),") in listen.orte_mit_firmenform | listen.orte | listen.und for w in ort)):
+                s = replace(s, tag=min(listen.tags_herkunft))
+        aus.append(s)
+    return aus
 
 
 def firma_hinter_person(text: str, muster: list[Span], modell: list[Span], listen: Woerter) -> list[Span]:

@@ -8,7 +8,7 @@
 
 import { I18N } from "./texte.js";
 import { $, el, farbe, fehlerText, gruppenSetzen, holeEinstellungen, holeTags, holeZustand,
-  meldungsZeile, oberflaecheSetzen, setzeEinstellungen, t, typOf, z } from "./grund.js";
+  meldungsZeile, oberflaecheSetzen, setzeEinstellungen, t, typOf, z, fokusZurueck } from "./grund.js";
 import { KNOPFBILDER, MENUEBILDER, zeichenSinnbild } from "./sinnbilder.js";
 import { knopftippEinrichten, platzhalter, zeichneBeschriftung } from "./kontext.js";
 import { dialogVonOben, ladeEinstellungen, ladeVorlagen, ladeVorlieben } from "./einstellungen.js";
@@ -225,12 +225,12 @@ function fussBeobachten() {
 }
 
 /* Die Teststufe sieht man sofort (seit 2.1, Feedback 21.10.2026): gelbe
- * Kopfzeile und ein Favicon mit «T». Die Bedingung ist die FASSUNG des
- * Servers (`2.1.0-test.N`), kein Schalter: ein echter Bau traegt nie
- * `-test` (auf_server.fish haelt das fest), also zeigt er beides nie.
+ * Kopfzeile und ein Favicon mit «T». Es sagt der Server (`teststufe` in
+ * `/api/zustand`): eine Fassung `X.Y.Z-test.N` oder die Testumgebung selbst,
+ * die nach einem Release dessen Stand behaelt (Rueckmeldung 23.12.2026).
  */
-function teststufeZeigen(fassung) {
-  if (!/-test\b/.test(String(fassung || ""))) return;
+function teststufeZeigen(ist) {
+  if (ist !== true) return;
   document.documentElement.classList.add("teststufe");
   const icon = document.querySelector('link[rel="icon"]');
   if (icon) icon.setAttribute("href", "maske-test.svg");
@@ -659,6 +659,7 @@ function anleitungZeigen(nr) {
 function anleitungSchliessen() {
   if ($("anleitung").hidden) return;
   $("anleitung").hidden = true;
+  fokusZurueck($("anleitung"));
 }
 
 function anleitungBlaettern(schritt) {
@@ -710,6 +711,27 @@ function zeichneAnleitung(richtung) {
   // einmal, falls Schrift oder Einblenden die Masse noch verschieben.
   anleitungAusrichten();
   requestAnimationFrame(anleitungAusrichten);
+}
+
+/* Mit dem Finger blaettern: nach links weiter, nach rechts zurueck. Nur ein
+ * deutlich waagrechter Zug mit einem Finger; senkrecht scrollt wie immer. */
+const WISCH_MINDESTENS = 48;
+function wischen(buehne, blaettern) {
+  let von = null;
+  buehne.addEventListener("touchstart", (e) => {
+    const f = e.touches.length === 1 ? e.touches[0] : null;
+    von = f && { x: f.clientX, y: f.clientY };
+  }, { passive: true });
+  buehne.addEventListener("touchcancel", () => { von = null; }, { passive: true });
+  buehne.addEventListener("touchend", (e) => {
+    const f = e.changedTouches[0];
+    if (!von || !f) return;
+    const dx = f.clientX - von.x;
+    const dy = f.clientY - von.y;
+    von = null;
+    if (Math.abs(dx) < WISCH_MINDESTENS || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
+    blaettern(dx < 0 ? 1 : -1);
+  }, { passive: true });
 }
 
 function willkommenSeiten() {
@@ -893,6 +915,7 @@ function willkommenBlaettern(schritt) {
 function willkommenSchliessen(mitBeispiel) {
   if ($("willkommen").hidden) return;
   $("willkommen").hidden = true;
+  fokusZurueck($("willkommen"));
   if (mitBeispiel) {
     z.beispielGeprueft = true;
     markeSetzen("beispiel", true);
@@ -903,6 +926,8 @@ function willkommenSchliessen(mitBeispiel) {
 
 async function start() {
   verbinde();
+  wischen($("willkommen-buehne"), willkommenBlaettern);
+  wischen($("anleitung-buehne"), anleitungBlaettern);
   for (const id of ["einst-suche", "vok-suche", "vorlagen-filter"]) {
     suchfeldMitKreuz($(id));
   }
@@ -963,7 +988,7 @@ async function start() {
   }
   $("version").textContent = z.zustand.version
     ? "v" + z.zustand.version : "";
-  teststufeZeigen(z.zustand.version);
+  teststufeZeigen(z.zustand.teststufe);
   // ⚠️ Ein Server, der still ohne Modell laeuft, waere eine Leckquelle mit
   // gruener Anzeige. Der Balken ist nicht wegklickbar, solange es gilt.
   if (z.zustand.ohne_modell) {

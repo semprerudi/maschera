@@ -422,8 +422,8 @@ def main() -> int:
         extra = {"lehrer": lehrer, "n_alt": n_alt,
                  "gewicht": args.lehrer_gewicht,
                  "frei_erwartet": bool(args.lehrer_frei),
-                 "frei_labels": ([i for i, l in enumerate(labels) if l != "O"
-                                  and l.split("-", 1)[1] in args.lehrer_frei_tags.split(",")]
+                 "frei_labels": ([i for i, l in enumerate(labels)
+                                  if l.split("-", 1)[-1] in args.lehrer_frei_tags.split(",")]
                                  if args.lehrer_frei_tags else None)}
         if extra["frei_labels"] is not None:
             print(f"Lehrer frei nur fuer: {args.lehrer_frei_tags} "

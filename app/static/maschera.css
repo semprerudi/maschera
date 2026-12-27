@@ -175,7 +175,7 @@
   --color-neutral-300: oklch(0.91 0.005 85);
   --color-neutral-400: oklch(0.86 0.006 85);
   --color-neutral-500: oklch(0.74 0.008 85);
-  --color-neutral-600: oklch(0.56 0.01 85);
+  --color-neutral-600: oklch(0.55 0.01 85);
   --color-neutral-700: oklch(0.45 0.01 85);
   --color-neutral-800: oklch(0.34 0.01 85);
   --color-neutral-900: oklch(0.26 0.01 85);
@@ -792,8 +792,19 @@ footer {
 .bereich-kopf .titelgruppe { display: flex; align-items: baseline; gap: var(--abstand-3); }
 /* Die Nummern vor den Titeln sind weg. */
 .bereich-titel {
-  font-family: var(--font-heading); font-size: 0.9375rem; font-weight: 600;
+  margin: 0; font-family: var(--font-heading); font-size: 0.9375rem; font-weight: 600;
+  line-height: inherit; letter-spacing: normal;
 }
+.nur-vorlesen {
+  position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+.sprung {
+  position: fixed; left: var(--abstand-3); top: -6rem; z-index: 1000;
+  padding: var(--abstand-3); background: var(--papier); color: var(--color-text, inherit);
+  border: 2px solid var(--haupt-flaeche); border-radius: var(--radius-md);
+}
+.sprung:focus { top: var(--abstand-3); }
 .bereich-zahl { font-size: 0.6875rem; color: var(--color-neutral-600); }
 
 /* Die Plaketten «Lokal» an den Kacheln sind seit 2.1 weg: oben steht «100 % lokal», und an jeder Kachel wiederholt
@@ -1260,9 +1271,9 @@ button.tat.haupt {
   border: 1px solid var(--haupt-flaeche);
 }
 button.tat.haupt:hover:not(:disabled) { background: var(--haupt-tief); border-color: var(--haupt-tief); }
-button.tat.haupt:disabled { background: var(--color-neutral-200); border-color: var(--color-neutral-200); color: var(--color-neutral-500); }
+button.tat.haupt:disabled { opacity: 1; background: var(--color-neutral-200); border-color: var(--color-neutral-200); color: var(--color-neutral-700); }
 body.ohne-modell button.tat.haupt:not(:disabled) {
-  background: var(--bx-flaeche); border-color: var(--bx-dunkel);
+  background: var(--bx-flaeche); border-color: var(--bx-dunkel); color: var(--auf-hinaus);
 }
 button.tat svg { flex: none; }
 /* Die nachgeruesteten Knoepfe (Regeln speichern, Pruefen, Hinzufuegen,
@@ -1488,6 +1499,8 @@ body {
   position: absolute; top: 2px; left: 1.0625rem; width: 0.8125rem; height: 0.8125rem;
   border-radius: 999px; background: var(--papier); transition: left .12s;
 }
+/* Der Schalter ist 19 px hoch, die Tippflaeche rundum 35 (seit 3.5.0). */
+.schalter::after { content: ""; position: absolute; inset: -0.5rem; }
 .schalter[aria-checked="false"] {
   background: var(--color-neutral-300); border-color: var(--color-neutral-400);
 }
@@ -1544,7 +1557,7 @@ table.vokabular input {
   background: var(--papier); padding: var(--abstand-1) var(--abstand-2); font-size: 0.7812rem;
   font-family: var(--ui-schrift); color: var(--color-text); border-radius: var(--radius-md);
 }
-table.vokabular input:focus { outline: none; border-color: var(--gr-matt); }
+table.vokabular input:focus { outline: none; border-color: var(--gr-hell); box-shadow: inset 0 0 0 1px var(--gr-hell); }
 .vokabular-leer {
   border: 1px dashed var(--color-neutral-400); border-radius: var(--radius-md);
   padding: var(--abstand-4); color: var(--color-neutral-700); font-size: 0.7812rem;
@@ -1885,6 +1898,8 @@ button.tat.einpflegen:hover:not(:disabled) { background: var(--haupt-tief); bord
   background: color-mix(in srgb, var(--schatten-grund) 45%, transparent); overflow: auto;
 }
 .einst-hintergrund[hidden] { display: none; }
+/* Der Kasten nimmt beim Oeffnen den Fokus; ein Rahmen um alles sagte nichts. */
+[role="dialog"]:focus { outline: none; }
 /* Glas hinter jedem Dialog: die
  * App dahinter wird unscharf und tritt zurueck, der Dialog steht davor.
  * Auch hinter dem Warten und der vergroesserten Karte. */
@@ -2021,8 +2036,11 @@ html[data-schiene] .bereich:hover *::-webkit-scrollbar-thumb {
 .frage-text {
   margin: 0; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-line;
 }
-.frage-text::first-line { font-weight: 600; }
-.frage-feld[hidden] { display: none; }
+.frage-text strong { font-weight: 600; }
+/* `.feld` hat eine Grundbreite von 9rem fuer Zeilen; in dieser Spalte waere das
+ * eine Hoehe und liess unter dem Feld ein Loch. */
+.frage .frage-feld { flex: none; }
+.frage .frage-feld[hidden] { display: none; }
 .frage-knoepfe .tat { gap: var(--abstand-2); }
 .frage-knoepfe {
   display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--abstand-2);
@@ -2420,7 +2438,7 @@ html[data-schiene] .bereich:hover *::-webkit-scrollbar-thumb {
   padding: var(--abstand-2) var(--abstand-2); font-family: ui-monospace, monospace; font-size: 0.7812rem;
   color: var(--color-text); background: var(--papier); outline: none;
 }
-.feld input:focus, .einst-yaml:focus { border-color: var(--gr-matt); }
+.feld input:focus, .einst-yaml:focus { border-color: var(--gr-hell); box-shadow: inset 0 0 0 1px var(--gr-hell); }
 .einst-yaml {
   width: 100%; box-sizing: border-box; min-height: 28rem; resize: vertical;
   margin-bottom: var(--abstand-3); line-height: 1.55;
@@ -2509,7 +2527,7 @@ html[data-schiene] .bereich:hover *::-webkit-scrollbar-thumb {
   padding: var(--abstand-15) var(--abstand-2); font-size: 0.7812rem; font-family: var(--ui-schrift);
   outline: none; min-width: 0;
 }
-.dienstzeile input:focus { border-color: var(--gr-matt); }
+.dienstzeile input:focus { border-color: var(--gr-hell); box-shadow: inset 0 0 0 1px var(--gr-hell); }
 /* Die Meldung unter den Diensten gehoert zum Feld darueber, nicht zum
    Knopf darunter: nah an die letzte Zeile, Luft nach unten (seit 2.10.0). */
 #einst-dienste-befund { margin: -0.375rem 0 var(--abstand-4); }
@@ -3840,8 +3858,8 @@ button.tat.neben.leuchtet {
 /* «Vokabular einpflegen» deaktiviert: grau wie die anderen gruenen
  * Hauptknoepfe (seit 3.0.0; vorher hellrot wie der Sendeknopf). */
 button.tat.einpflegen:disabled {
-  background: var(--color-neutral-200); border-color: var(--color-neutral-200);
-  color: var(--color-neutral-500);
+  opacity: 1; background: var(--color-neutral-200); border-color: var(--color-neutral-200);
+  color: var(--color-neutral-700);
 }
 
 /* Untereinander leuchtet beim Einpflegen eine Zeile zwischen 04 und 05 auf,
@@ -3962,6 +3980,8 @@ button.tat.einpflegen:disabled {
 /* Teststufe: gelbe Kopfzeile, nur wenn die Fassung `-test` traegt
  * (`teststufeZeigen()`). */
 :root.teststufe .kopfzeile { background: var(--test-gelb); }
+/* Auf dem Gelb reicht das Grau des Spruchs nicht (Kontrast 3.9, dunkel 2.5). */
+:root.teststufe .kopfzeile .spruch, :root.teststufe .kopfzeile .lokalzeiger { color: var(--color-text); }
 
 /* Meldung im Kopf einer Kachel: blendet ein, steht fuenf Sekunden, blendet
  * aus (`meldeKopf()`). In der roten Spalte rot, sonst gruen. Gekuerzt mit
@@ -4351,7 +4371,9 @@ main.raster > .spalte > .bereich.gross, .bereich.gross {
 .willkommen-bild.marke-gross .marke b { font-weight: 700; }
 /* `visible`: nur so waechst die Flaeche auf dem Handy mit der Tabelle ueber 16:10 hinaus. */
 .willkommen-bild.mit-tabelle { display: flex; align-items: center; padding: var(--abstand-1) var(--abstand-2); overflow: visible; max-height: none; }
-.willkommen-tabelle { width: 100%; border-collapse: collapse; font-size: 0.875rem; color: var(--color-text); hyphens: auto; }
+.willkommen-tabelle { width: 100%; border-collapse: collapse; font-size: 0.875rem; color: var(--color-text); }
+/* Umbruch dort, wo der Text ihn setzt (nach dem Komma), nie im Wort. */
+.willkommen-tabelle th { white-space: pre-line; hyphens: manual; overflow-wrap: normal; }
 .willkommen-tabelle th, .willkommen-tabelle td {
   padding: var(--abstand-2) var(--abstand-1); text-align: right; font-weight: 400; border-bottom: 1px solid var(--color-neutral-300);
 }
@@ -4580,7 +4602,7 @@ pre.systeminfo {
    einer Reihe kleiner Kacheln, je mit einem Kreuz, das Protokoll zum
    Aufklappen. */
 .meldung-text {
-  width: 100%; box-sizing: border-box; min-height: 7rem; resize: vertical;
+  width: 100%; box-sizing: border-box; min-height: 5rem; resize: vertical;
   font: inherit; color: var(--color-text); background: var(--papier);
   border: 1px solid var(--color-neutral-400); border-radius: var(--radius-feld);
   padding: var(--abstand-3) var(--abstand-3); margin: var(--abstand-2) 0 var(--abstand-3);
@@ -4936,7 +4958,7 @@ button.tat.hinaus-weg {
   background: var(--bx-flaeche); border-color: var(--bx-flaeche); color: var(--auf-hinaus);
 }
 button.tat.hinaus-weg:hover:not(:disabled) { background: var(--bx-tief); border-color: var(--bx-tief); }
-button.tat.hinaus-weg:disabled { background: var(--bx-aus-flaeche); border-color: var(--bx-aus-kante); }
+button.tat.hinaus-weg:disabled { opacity: 1; background: var(--bx-aus-flaeche); border-color: var(--bx-aus-kante); color: var(--bx-schrift); }
 button.tat.hinaus-weg svg { color: currentColor; }
 /* ZEICHEN UND WORT: EIN ABSTAND, NICHT ZWEI. Diese Knoepfe tragen einen Zwischenraum (`gap`); die
  * Raender, die `button.tat` sonst an Zeichen oder Wort setzt, kamen dazu
@@ -5041,6 +5063,9 @@ html[data-ansicht="ki"] main.raster > .spalte-03 > #unter04 { grid-area: 2 / 2; 
                 calc((100vw - 3 * var(--rand)) * 5 / 3));
     min-height: 16rem;
   }
+  /* Ein Handy zeigt unter seiner Adressleiste nur etwa 360 x 560: 4/5 davon
+     liessen dem Textfeld zwei Zeilen (Durchsicht 25.12.2026). Lieber rollen. */
+  main.raster > .spalte > :is(#b01, #b03) { min-height: 27rem; }
   /* Schmal (unter 30em, etwa 480px) und mit Dokument daneben «In Prompt»
      kurz, der lange Text steht im Tooltip; allein passt der lange. */
   @media (max-width: 30em) {
@@ -5049,7 +5074,9 @@ html[data-ansicht="ki"] main.raster > .spalte-03 > #unter04 { grid-area: 2 / 2; 
     .weiterleiste:has(#dokgruppe:not([hidden])) #knopf-uebernahme { flex: none; }
   }
   @media (max-width: 24em) {
-    .weiterleiste .dokgruppe > .dokument:not(.pfeil) { min-width: 0; }
+    /* Weniger Rand, damit «ZIP avec tags» neben «Vers le prompt» ganz dasteht. */
+    .weiterleiste .dokgruppe > .dokument:not(.pfeil) { min-width: 0; padding: 0 var(--abstand-15); gap: var(--abstand-1); }
+    .weiterleiste:has(#dokgruppe:not([hidden])) > #knopf-uebernahme { padding: 0 var(--abstand-2); }
     .weiterleiste .dokgruppe > .dokument:not(.pfeil) > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     /* Der Umschalter bleibt mit «Neu» in einer Zeile. */
     .schritte { gap: var(--abstand-1); padding-right: var(--abstand-2); }
@@ -5060,6 +5087,16 @@ html[data-ansicht="ki"] main.raster > .spalte-03 > #unter04 { grid-area: 2 / 2; 
     .schritte > .schritt-pfeil { display: none; }
     .schritte > .schritt { font-size: 0.75rem; gap: var(--abstand-15); padding-right: var(--abstand-2); }
     .schritte > button.tat.neu-oben { padding: 0 var(--abstand-2); gap: var(--abstand-1); }
+  }
+  /* Unter 22em (etwa 350 px) ragte «Mit KI weiterarbeiten» bis 13 px hinaus. */
+  @media (max-width: 22em) {
+    .schritte { padding-left: var(--abstand-1); padding-right: var(--abstand-1); }
+    .schritte > .schritt { gap: var(--abstand-1); padding-left: var(--abstand-1); padding-right: var(--abstand-1); }
+    .schritte > button.tat.neu-oben { padding: 0 var(--abstand-1); }
+    /* 320 Punkte: der Text zaehlt, das Zeichen davor weicht. */
+    .weiterleiste .dokgruppe > .dokument:not(.pfeil) > svg,
+    #knopf-senden > svg { display: none; }
+    .weiterleiste button.tat { font-size: 0.75rem; }
   }
   .schritte > .schritt { white-space: nowrap; }
   /* Der Pfeil zeigt zur anderen Ansicht, nicht nach unten. */

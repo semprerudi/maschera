@@ -9,7 +9,7 @@ synthetische Beispiel der App, mehrfach aneinandergehängt, Median aus drei Läu
 ⚠️ Die Laufzeiten hängen stark vom Zustand des Rechners ab: Unter fremder Last und im
 Energieprofil «balanced» wurde derselbe Lauf mit 12 Rechenfäden rund zehnmal langsamer,
 mit 6 Fäden blieb er bei den Werten unten (31.10.2026). Paketgrössen stammen vom
-aktuellen Release. `python3 tools/mess_nfa.py --model runs/ch-v74b
+aktuellen Release. `python3 tools/mess_nfa.py --model runs/ch-v83
 --release <Tag>` misst erneut und vergleicht mit den Sollwerten hier.
 
 ## Leistung
@@ -40,6 +40,23 @@ Die Anwendung läuft auf der CPU. Status `verbindlich`. Prüfung: T-VERPACKUNG-8
 Fortschritt und Oberfläche bleiben während eines Laufs abfragbar. Status
 `verbindlich`. Prüfung: T-API-15.
 
+### NFA-007 Grosse gemischte Dateien
+
+Vor jeder Teststufe und jedem Release laufen erfundene Dateien mit Text, Bildern und Tabellen ganz durch den
+Dienst (seit 3.5.0): ein PDF mit 40 Seiten, davon einige gescannt, Word mit 100 Seiten, PowerPoint mit 60 Folien,
+Excel mit 10 000 Zeilen und fünf gemischte Dateien zusammen. `tools/mischdateien.py` baut sie jedes Mal gleich,
+`tools/mess_dateien.py` misst und prüft. Rot ist:
+
+- ein erfundener Name oder eine Nummer steht noch in der Datei oder ist in einem Bild nicht gedeckt,
+- mehr als 5 % der Fotos ohne Schrift haben einen schwarzen Fleck; einzelne werden gemeldet,
+- ein Bild, eine Tabelle, eine Folie oder ein gewöhnlicher Satz fehlt, oder die Datei geht nicht auf,
+- nach dem Zurückwandeln steht nicht derselbe Text da,
+- ein Schritt oder der Arbeitsspeicher liegt mehr als 30 % über der letzten grünen Fassung auf demselben Rechner,
+  auch bei der besten von drei Messungen.
+
+Klein und ohne Modell läuft dasselbe bei jeder Änderung. Status `verbindlich`. Prüfung: T-MISCHDATEIEN-1,
+T-MISCHDATEIEN-2, T-MISCHDATEIEN-3, T-MISCHDATEIEN-4.
+
 ## Speicher und Grösse
 
 ### NFA-010 Arbeitsspeicher
@@ -49,8 +66,8 @@ Spitze unter 2 GB im Lauf über 25 000 Zeichen. Gemessen 1.65 GB. Status `gemess
 
 ### NFA-011 Paket mit Modell
 
-AppImage, Windows und macOS unter 2 GB. Gemessen rund 1.4, 1.3 und 1.2 GB, das Intel-Paket
-für macOS 1.2 GB (seit 3.0.0 mit ONNX). Status
+AppImage, Windows und macOS unter 2 GB. Die AppImage hat gemessen rund 1.1 GB. Windows rund 0.9 GB,
+macOS rund 0.9 GB und das Intel-Paket rund 0.8 GB sind aus der Vorgängerin und dem kleineren Modell gerechnet. Status
 `gemessen`, `ohne Prüfung`. Die Aufteilung steht in
 [12 Pakete](12_pakete_release.md).
 
@@ -60,7 +77,7 @@ Flatpak unter 0.5 GB. Gemessen rund 0.2 GB. Status `gemessen`, `ohne Prüfung`.
 
 ### NFA-013 Modell
 
-Rund 1.2 GB, Grösse und Prüfsummen stehen in `packs/ch/modell.json`. Status
+In den Paketen rund 0.9 GB (ONNX), als Gewichte für PyTorch 1.2 GB. Grösse und Prüfsummen stehen in `packs/ch/modell.json`. Status
 `verbindlich`. Prüfung: T-MODELL-8.
 
 ### NFA-014 Kein Ballast in der Python-Umgebung
@@ -100,10 +117,10 @@ Prüfung: T-INFERENCE-1, T-EVALUATE-7, T-EVALUATE-8.
 
 ### NFA-022 Leckrate synthetisch
 
-Unter 0.1 % der Spannen im Befehl aus dem README. Gemessen am 23.12.2026 mit `ch-v74b`
-(Kette mit Propagation): 0.01 % gewichtet, 16 Lecks bei 31 168 Spannen (0.05 % ungewichtet),
-davon 6 in `JOBTITLE` und keines in `FAMILYROLE`; ohne die zwei Tags 10 Lecks bei 27 322
-Spannen (0.04 % ungewichtet). Am 10.12.2026 mit dem Modell von 3.0.0 waren es 0.04 % und
+Unter 0.1 % der Spannen im Befehl aus dem README. Gemessen am 27.12.2026 mit `ch-v83`
+(Kette mit Propagation): unter 0.01 % gewichtet, 13 Lecks bei 31 168 Spannen (0.04 % ungewichtet),
+davon 8 in `JOBTITLE` und eines in `FAMILYROLE`; ohne die zwei Tags 4 Lecks bei 27 322
+Spannen (0.01 % ungewichtet). Am 23.12.2026 mit `ch-v74b` (3.1.0) waren es 16 Lecks. Am 10.12.2026 mit dem Modell von 3.0.0 waren es 0.04 % und
 27 Lecks. Am 3.12.2026 mit 2.7.0 waren es
 35 Lecks, davon 17 in den zwei seit 2.5 angehängten Tags `JOBTITLE` (10) und `FAMILYROLE`
 (7); ohne sie 18 Lecks bei 27 322 Spannen (0.07 % ungewichtet). Mit 2.5.1 waren es 0.15 % gewichtet und 398 Lecks, davon 351 in den zwei
@@ -171,6 +188,9 @@ Datei); der Dienst prüft beim Start die kleinen Dateien vor dem Laden (seit 3.1
 die Gewichte daneben, und startet bei einer
 Abweichung oder ohne die Datei nicht ([EN-039](15_entscheide.md)).
 Prüfung: T-MODELL-12, T-VERPACKUNG-25, T-MODELL-15, T-MODELL-16, T-MODELL-17.
+Ab 3.5.0 kann die Wortschatz-Tabelle als fp16 im Paket liegen (rund 390 MB weniger). Die Werte
+werden vor dem Messen gerundet (`tools/tabelle_runden.py`), der Export bricht ab, wenn das
+Halbieren etwas veränderte. Prüfung: T-MODELL-19.
 
 ### NFA-043 Eine Paketquelle
 
@@ -245,14 +265,17 @@ eigenen Prozess; er ist nicht Teil davon. Status `verbindlich`. Prüfung: T-VARI
 
 Der ganze Arbeitsweg lässt sich ohne Maus gehen; im offenen Dialog bleibt die
 Tabulatortaste im Dialog, und der fokussierte Knopf trägt einen Rahmen (seit 2.7.0 im
-Browser geprüft). Status `verbindlich`. Prüfung: T-OBERFLAECHE-94, T-BROWSER-3, T-BROWSER-4.
+Browser geprüft). Status `verbindlich`. Seit 3.5.0 bekommt jeder Dialog beim Öffnen
+den Fokus, Escape schliesst ihn, und der Fokus kehrt zum Knopf zurück, von dem er kam.
+Prüfung: T-OBERFLAECHE-94, T-BROWSER-3, T-BROWSER-4, T-BROWSER-15.
 
 ### NFA-051 Barrierefreiheit
 
 Ziel ist WCAG 2.2 Stufe AA (Entscheid vom 30.10.2026). Das ist ein Ziel und keine
-Zusage: Eine Prüfung gegen die Norm hat noch nicht stattgefunden. Vorhanden sind
-Tastaturweg, `aria`-Angaben, `prefers-reduced-motion`, Skalierung 70 bis 140 %. Status
-`verbindlich`, `ohne Prüfung`.
+Zusage: Eine vollständige Prüfung gegen die Norm hat noch nicht stattgefunden. Vorhanden sind
+Tastaturweg, `aria`-Angaben, `prefers-reduced-motion`, Skalierung 70 bis 140 %. Automatisch geprüft
+sind drei Teile der Norm: Namen aller Bedienelemente (4.1.2), Alternativtexte (1.1.1) und Kontrast
+(1.4.3), hell und dunkel. Mit einem Vorleseprogramm ist noch nicht getestet. Jede Kachel hat eine Überschrift, der Zeiger steht beim Öffnen im Textfeld, und der erste Link der Seite führt dorthin zurück (seit 3.5.0). Prüfung: T-BEDIENUNG-2, T-BEDIENUNG-4.
 
 ### NFA-057 Im Browser geprüft
 
@@ -264,11 +287,12 @@ T-BROWSER-5, T-BROWSER-6.
 
 ### NFA-087 Bildschirmgrössen
 
-Die Oberfläche ist in zwölf Grössen bedienbar: Handy hoch (360 × 740, 390 × 844,
-412 × 915), Handy quer (740 × 360, 844 × 390, 915 × 412), Tablet hoch und quer
+Die Oberfläche ist in fünfzehn Grössen bedienbar: Handy hoch (360 × 740, 390 × 844,
+412 × 915), dasselbe unter der Adressleiste des Browsers (360 × 560, 375 × 553) und sehr schmal (320 × 568), Handy quer (740 × 360, 844 × 390, 915 × 412), Tablet hoch und quer
 (768 × 1024, 1024 × 768) und PC (1280 × 800, 1304 × 1040, 1440 × 900, 1920 × 1080). In jeder
 Grösse, in beiden Ansichten und allen vier Sprachen ragt nichts seitlich hinaus,
-das Originaltextfeld und das Antwortfeld zeigen mindestens acht Zeilen, die
+das Originaltextfeld und das Antwortfeld zeigen mindestens acht Zeilen (unter 600 Punkten Höhe
+vier), die
 Kopfzeile belegt höchstens ein Viertel der Höhe, kein Knopf ragt aus dem Fenster
 oder überlappt einen anderen und keine Beschriftung ist abgeschnitten. Unter
 30em Höhe (Handy quer) rollen Kopfzeile und Schrittleiste mit, und jede Karte ist
@@ -341,8 +365,11 @@ T-VERPACKUNG-33, T-VERPACKUNG-34, T-MODELL-13, T-API-46.
 
 ### NFA-062 Browser
 
-Ein aktueller Browser mit OKLCH und `color-mix`. Eine Untergrenze fehlt. Status `offen`,
-`ohne Prüfung`.
+Ein aktueller Browser mit OKLCH und `color-mix`. Eine Untergrenze fehlt. Die Prüfreihe benutzt Chromium;
+auf GitHub laufen Bildschirmgrössen und Bedienung zusätzlich in Firefox, ohne ein Release aufzuhalten.
+`MASCHERA_PRUEFBROWSER=firefox` oder `webkit` misst die Bildschirmgrössen mit den Engines von Firefox und Safari.
+Von Hand gemessen am 25.12.2026 mit Firefox 162 und WebKitGTK 2.54: alle Grössen, beide Ansichten und vier Sprachen
+ohne Befund. Status `offen`, `ohne Prüfung`.
 
 ## Wartbarkeit
 

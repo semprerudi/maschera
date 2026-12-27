@@ -4,12 +4,12 @@
 
 | Paket | Grösse | Modell | Für wen |
 |---|---|---|---|
-| AppImage x86_64 | rund 1,4 GB | fährt mit | Linux, eine Datei ohne Installation, mit zsync-Aktualisierung; die Update-Angabe steht seit 2.6.0 als `gh-releases-zsync`, damit Gear Lever und der CachyOS-Paketinstaller die GitHub-Quelle kennen (T-VERPACKUNG-38) |
-| Flatpak x86_64 | rund 0,2 GB, dazu die KDE-Laufzeit | wird nach Zustimmung geholt, 1,2 GB | Debian, Ubuntu, Fedora, openSUSE und andere |
-| Windows-Installer x64 | rund 1,3 GB | fährt mit | Windows 11, ohne Administratorrechte, seit 3.1.0 signiert (Certum) |
-| macOS arm64 | rund 1,2 GB | fährt mit | Macs mit Apple-Chip ab macOS 14, nicht signiert |
-| macOS Intel | rund 1,2 GB | fährt mit, als ONNX FP32 | Intel-Macs ab macOS 13.4, nicht signiert, onnxruntime statt torch ([EN-037](15_entscheide.md)), PyMuPDF 1.28.2 statt 2.3 ([EN-033](15_entscheide.md)) |
-| Docker | rund 3,1 GB | fährt mit | Betrieb als Dienst, Port nur auf `127.0.0.1` |
+| AppImage x86_64 | rund 1,1 GB | fährt mit | Linux, eine Datei ohne Installation, mit zsync-Aktualisierung; die Update-Angabe steht seit 2.6.0 als `gh-releases-zsync`, damit Gear Lever und der CachyOS-Paketinstaller die GitHub-Quelle kennen (T-VERPACKUNG-38) |
+| Flatpak x86_64 | rund 0,2 GB, dazu die KDE-Laufzeit | wird nach Zustimmung geholt, 0,9 GB | Debian, Ubuntu, Fedora, openSUSE und andere |
+| Windows-Installer x64 | rund 0,9 GB | fährt mit | Windows 11, ohne Administratorrechte, seit 3.1.0 signiert (Certum) |
+| macOS arm64 | rund 0,9 GB | fährt mit | Macs mit Apple-Chip ab macOS 14, nicht signiert |
+| macOS Intel | rund 0,8 GB | fährt mit, als ONNX FP32 | Intel-Macs ab macOS 13.4, nicht signiert, onnxruntime statt torch ([EN-037](15_entscheide.md)), PyMuPDF 1.28.2 statt 2.3 ([EN-033](15_entscheide.md)) |
+| Docker | rund 2,3 GB | fährt mit | Betrieb als Dienst, Port nur auf `127.0.0.1` |
 | Arch | Bauanleitung, vorerst nur im Entwicklungsbaum und nicht im veröffentlichten Quellcode; `aur_vorbereiten.py` setzt Fassung und Prüfsumme eines Releases ein und erzeugt `.SRCINFO` für das AUR | wird nach Zustimmung geholt | `tools/paket/PKGBUILD`, System-Python |
 
 Python 3.13 in allen Bauten ausser Arch. Seit 3.0.0 rechnen AppImage, Docker, Windows und
@@ -35,7 +35,8 @@ Release-Lauf prüft die Grenze nach dem Bau. Die Paketlisten stehen in
 | macOS | `tools/paket/MACOS.md`, `macos_bauen.py` |
 
 Alle Verpackungen teilen dieselben Listen (`DATEN`, `WERKZEUGE`,
-`tools/paket/draussen.txt`). `T-VERPACKUNG-12` und `T-VERPACKUNG-26` halten das fest.
+`tools/paket/draussen.txt`). `T-VERPACKUNG-12` und `T-VERPACKUNG-26` halten das fest. gunicorn und der Proxy der Serveranleitung warten länger als der Leser
+für einen grossen Scan (900 s gegen 840 s), und `cosign` hat eine feste Fassung (T-VERPACKUNG-50).
 Trainingsartefakte und Pickle-Dateien fahren nicht mit (`T-VERPACKUNG-25`).
 
 ## Release
@@ -80,7 +81,8 @@ und SCCM verteilen die signierte EXE. Prüfung: T-RELEASE-51.
    Testinstanz, Paketprüfung, eingebaute Bibliotheken, Abbild, Alarme, Proben gegen den
    laufenden Dienst. Ohne diesen Nachweis für den aktuellen Commit hält das Release an.
    Eine frische Sitzung liest vor dem Release den Diff gegen die betroffenen Kapitel und
-   sucht Widersprüche. `tools/mess_nfa.py` misst die Sollwerte erneut.
+   sucht Widersprüche. `tools/mess_nfa.py` misst die Sollwerte erneut, `tools/mess_dateien.py`
+   schickt grosse gemischte Dateien durch den Testdienst ([NFA-007](03_nichtfunktional.md)).
 3. Prüfen: Fassung ist keine Testfassung, Baum sauber, Tag frei, alle Prüfungen grün.
 4. Öffentlichen Stand als normalen Commit nach GitHub schieben, dann den Tag. Seit 2.9.0
    listet der Commit jede Baunummer seit dem letzten Release mit ihrem Titel
@@ -137,7 +139,10 @@ Posten PyTorch, sympy und networkx fehlen in den Paketen. Sie steht hier als Her
 dieses Entscheids («Der grosse Hebel»). Die aktuellen Grössen stehen oben
 (Gegenprüfung Gemini 20.12.2026, G22).
 
-Gemessen an der AppImage für x86-64.
+**Heute** (gemessen am 26.12.2026): 1,1 GB als Datei, 1,9 GB entpackt. Das Modell `ch-v83` als ONNX 834 MB,
+PyQt6 mit Qt 539 MB, PyMuPDF 116 MB, Python 90 MB, numpy 65 MB, ONNX Runtime 53 MB, tokenizers 12 MB.
+
+Die Messung von damals, an der AppImage für x86-64:
 
 ### Und die anderen Verpackungen
 
@@ -146,9 +151,9 @@ der alles in einer Datei steckt. Zum Vergleich:
 
 | | Paket | Modell | Bibliotheken |
 |---|---|---|---|
-| **AppImage** | rund 1,4 GB | fährt mit | eigene |
+| **AppImage** | rund 1,1 GB | fährt mit | eigene |
 | **Flatpak** | rund 0,2 GB | wird geholt | eigene, plus Laufzeit von Flathub |
-| **Docker** | rund 3,1 GB | fährt mit | eigene |
+| **Docker** | rund 2,3 GB | fährt mit | eigene |
 
 ⚠️ **Hier steht bewusst keine Fassungsnummer.** Sie hat genau eine Quelle
 (`app/serve.py`), und `tests/test_verpackung.py` Punkt 7 hält das fest, eine
@@ -171,7 +176,7 @@ kommt; die 2,86 GB sind die Summe der Dateien darin.
 
 | Posten | entpackt | Anteil | wofür |
 |---|---:|---:|---|
-| **Das Modell** `ch-v74b` | 1206 MB | 41 % | die Erkennung selbst |
+| **Das Modell** `ch-v83` | 1206 MB | 41 % | die Erkennung selbst |
 | **PyTorch** (CPU) | 712 MB | 24 % | rechnet das Modell |
 | **PyQt6 / Qt 6** | 515 MB | 18 % | das Fenster |
 | **Python-Unterbau** | 104 MB | 4 % | eigener Python 3.13 |
@@ -197,7 +202,7 @@ verhindert werden soll.
 
 #### Das Modell: 1206 MB
 
-`runs/ch-v74b`, ein **ModernBERT** zur Token-Klassifikation. Es liest den
+`runs/ch-v83`, ein **ModernBERT** zur Token-Klassifikation. Es liest den
 Text und sagt für jedes Token, ob es Teil eines Personendatums ist und
 welcher Art.
 

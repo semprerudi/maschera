@@ -2,8 +2,8 @@
 """Der Flask-Kern. Die bestehende Kette hinter den Endpunkten aus
 `specs/07_api.md`.
 
-    python3 app/serve.py --model runs/ch-v74b
-    python3 app/serve.py --onnx release/ch-v74b --port 4141
+    python3 app/serve.py --model runs/ch-v83
+    python3 app/serve.py --onnx release/ch-v83 --port 4141
     python3 app/serve.py --ohne-modell            # nur Stufe 1 und 2
 
 Dies ist derselbe Kern, den das eigene Fenster (`app/fenster.py`) benutzt —
@@ -113,7 +113,7 @@ if TYPE_CHECKING:
 # hier heraus. `tests/test_verpackung.py` Punkt 7 prueft, dass es bei dieser
 # einen Stelle bleibt. In einem Fehlerbericht sagt sie, welcher Stand
 # gemeint ist.
-VERSION = "3.1.0"
+VERSION = "3.5.0"
 
 
 class Zustand:
@@ -485,6 +485,10 @@ def baue(z: Zustand) -> Flask:
     app = Flask(__name__)
     app.request_class = _SpeicherRequest
     app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD
+    # Das Woerterbuch kommt als Formularfeld zur Datei. Flask nimmt dort nur
+    # 500 KB an; eine Tabelle mit 10 000 Zeilen hat mehr, und die Datei liess
+    # sich nicht erzeugen (gemessen 23.12.2026). Der Upload bleibt begrenzt.
+    app.config["MAX_FORM_MEMORY_SIZE"] = MAX_UPLOAD
     # `app.json` ist der DefaultJSONProvider; der Typ nennt die Basisklasse.
     app.json.ensure_ascii = False  # type: ignore[attr-defined]
     app.json.sort_keys = False  # type: ignore[attr-defined]

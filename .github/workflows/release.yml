@@ -129,7 +129,7 @@ jobs:
           python -c "
           from pathlib import Path
           from core import modell
-          modell.hole(modell.manifest('ch'), Path('runs/ch-v74b'))
+          modell.hole(modell.manifest('ch'), Path('runs/ch-v83'))
           "
       - name: Bauen
         env:
@@ -216,7 +216,7 @@ jobs:
           python -c "
           from pathlib import Path
           from core import modell
-          modell.hole(modell.manifest('ch'), Path('runs/ch-v74b'))
+          modell.hole(modell.manifest('ch'), Path('runs/ch-v83'))
           "
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550  # v4.8.0
@@ -252,8 +252,8 @@ jobs:
       # Pruefsumme, keine Action: dieselbe Fassung wie im Routine-Check.
       - name: trivy (Luecken mit Korrektur halten an)
         env:
-          TRIVY_FASSUNG: "0.76.2"
-          TRIVY_SHA256: bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf
+          TRIVY_FASSUNG: "0.77.0"
+          TRIVY_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
           TRIVY_USERNAME: ${{ github.actor }}
           TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
           ZIEL: ${{ github.event_name == 'push' && format('{0}@{1}', env.ABBILD, steps.bau.outputs.digest) || format('{0}:{1}', env.ABBILD, env.FASSUNG) }}
@@ -354,6 +354,8 @@ jobs:
       # SHA256SUMS signiert, ohne Schluessel (Sigstore, wie das Abbild): wer
       # die Datei prueft, prueft damit alle Pakete (seit 2.6.0, G15).
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab  # v4.1.4
+        with:
+          cosign-release: v3.1.7  # die Vorgabe v3.1.5 hat bekannte Luecken
       - name: SHA256SUMS signieren
         run: |
           cosign sign-blob --yes --bundle aus/SHA256SUMS.sigstore.json aus/SHA256SUMS
@@ -418,6 +420,8 @@ jobs:
           docker buildx imagetools create \
             --tag "$ABBILD:$FASSUNG" --tag "$ABBILD:latest" "$ABBILD@$DIGEST"
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab  # v4.1.4
+        with:
+          cosign-release: v3.1.7  # die Vorgabe v3.1.5 hat bekannte Luecken
       - name: Signieren und pruefen
         run: |
           ziel=$(docker buildx imagetools inspect "$ABBILD:$FASSUNG" --format '{{json .Manifest}}' \

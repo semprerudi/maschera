@@ -41,6 +41,7 @@ from __future__ import annotations
 
 import posixpath
 import re
+from bisect import bisect_left
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -53,6 +54,7 @@ from core.dokumente.paket import KOPF_ELEMENTE, Paket, kopf_getarnt, vml_lesbar
 from core.dokumente.paket import lokal as _lokal
 from core.hinweise import Abbruch
 from core.textform import wert_spannen
+from core.wortsuche import fest
 
 # Je Endung: Art fuer den Paketleser, Familie, Ordner der Bilder (klein),
 # Ordner eingebetteter Dateien.
@@ -120,8 +122,10 @@ _AUTOR_TEXT = {"author", "creator"}
 _META_BLEIBT = {"creation-date", "date", "editing-duration", "editing-cycles",
                 "generator", "document-statistic"}
 _BILDARTEN = ocr.BILDARTEN
-# OpenDocument: Vorschaubild und Ersatzbilder eingebetteter Objekte.
-_ODF_WEG = re.compile(r"^(thumbnails|objectreplacements)/")
+# OpenDocument: Vorschaubild, Ersatzbilder eingebetteter Objekte und die
+# Vorschau einer Tabelle auf einer Folie. Sie traegt den ganzen Text der
+# Tabelle in einem Format, das niemand hier liest (24.12.2026).
+_ODF_WEG = re.compile(r"^(?:(?:thumbnails|objectreplacements)/|pictures/tablepreview[^/]*$)")
 # OpenDocument: Werte einer Zelle, die neben dem angezeigten Text stehen.
 _ODF_WERTE = {"value", "date-value", "time-value", "boolean-value", "formula",
               "value-type", "currency"}
@@ -258,7 +262,11 @@ def _odf_folge(p: Any, folge: list[Stueck], tiefe: int = 0,
             folge.append(("|", k.a0, k.e1, " " * anzahl))
         elif n in ("p", "h"):
             folge.append(("", 0, 0, "\n"))
-        elif n not in ("note", "annotation", "tracked-changes"):
+        elif n not in ("note", "annotation", "tracked-changes") and not (
+                n in ("title", "desc") and "svg" in k.tag):
+            # Titel und Beschreibung eines Rahmens (`svg:title`) sind eigene
+            # Gruppen (`_gruppen`). Hier klebten sie am Text dahinter:
+            # «LindenwegZumsteg» hat keine Wortgrenze (24.12.2026).
             _odf_folge(k, folge, tiefe + 1, spanbar)
         ende = kinder[j + 1].a0 if j + 1 < len(kinder) else p.e0
         folge.append(("t", k.e1, ende, k.tail or ""))
@@ -279,6 +287,13 @@ def _vml_folge(k: Any, folge: list[Stueck], tiefe: int = 0) -> None:
             _vml_folge(c, folge, tiefe + 1)
         ende = kinder[j + 1].a0 if j + 1 < len(kinder) else k.e0
         folge.append(("t", c.e1, ende, c.tail or ""))
+
+
+def _ist_feld(k: Any) -> bool:
+    """Ein Feld im Absatz (`text:title`, `text:creator`) ist Text wie jeder
+    andere und schon mit ihm ersetzt; gleich heissen `svg:title` und
+    `dc:creator`. Doppelt ersetzt brach die Datei ab (24.12.2026)."""
+    return str(k.tag).startswith("{" + _ODF_TEXT + "}")
 
 
 def _gruppen(wurzel: Any, familie: str,
@@ -335,6 +350,8 @@ def _gruppen(wurzel: Any, familie: str,
         gruppen.append(folge)
     for k in wurzel.iter():
         if id(k) in im_absatz or _lokal(k.tag) not in _TEXT or k.kinder or not k.text:
+            continue
+        if _ist_feld(k):
             continue
         # Der Wert einer Zelle in Excel ist eine Zahl oder ein Verweis auf
         # einen geteilten Text; er wird ueber die Zelle maskiert.
@@ -500,12 +517,12 @@ def _spalte(ab: str, weiter: int) -> str:
 
 def _verweise(text: str, lauf: _Lauf) -> str:
     """Blattnamen in einer Formel oder einem Bereich umbenennen."""
-    trenner = "!" if lauf.familie == "ooxml" else "."
+    trenner, davor = ("!", formel.VOR_BLATT) if lauf.familie == "ooxml" else (".", formel.VOR_BLATT_ODF)
     for alt, neu in lauf.blaetter.items():
         zitiert = "'" + neu.replace("'", "''") + "'" + trenner
         text = text.replace("'" + alt.replace("'", "''") + "'" + trenner, zitiert)
         # Ein neuer Blattname traegt keinen Rueckstrich (`_BLATT_VERBOTEN`).
-        text = re.sub(r"(?<![\w.'])" + re.escape(alt + trenner), zitiert, text)
+        text = re.sub(davor + re.escape(alt + trenner), zitiert, text)
     return text
 
 
@@ -562,12 +579,20 @@ def _excel_zellen(karte: kt.Karte, teil: str, roh: bytes, wurzel: Any,
     return neu_geschrieben
 
 
+def _beruehrt(k: Any, geaendert: list[int]) -> bool:
+    """Liegt eine ersetzte Stelle in diesem Element? `geaendert` ist geordnet:
+    gesucht statt je Zelle alles durchgegangen (10 000 Zeilen `.ods` wurden in
+    zwei Minuten nicht fertig, 23.12.2026)."""
+    i = bisect_left(geaendert, k.a1)
+    return i < len(geaendert) and geaendert[i] < k.e0
+
+
 def _odf_zelle(k: Any, geaendert: list[int],
                wb: dict[str, str]) -> dict[str, str | None] | None:
     """Eine Zelle, deren Text ersetzt wurde, wird zu Text: Zahl, Datum und
     Formel fallen weg, sonst stuende der Wert im Attribut."""
     art = _a(k, "value-type")
-    if not art or art == "string" or not any(k.a1 <= g < k.e0 for g in geaendert):
+    if not art or art == "string" or not _beruehrt(k, geaendert):
         return None
     neu: dict[str, str | None] = {n: None for n in _ODF_WERTE}
     neu["value-type"] = "string"
@@ -600,7 +625,8 @@ def _element(karte: kt.Karte, teil: str, roh: bytes, k: Any, lauf: _Lauf,
             karte.aendern(teil, k.a0, k.e1, b"")
             return
     elif (n == "Override" and _a(k, "PartName").lstrip("/") in lauf.weg) or (
-            n == "file-entry" and _a(k, "full-path") in lauf.weg):
+            n == "file-entry" and _a(k, "full-path") in lauf.weg) or (
+            n == "image" and _a(k, "href").startswith("Pictures/") and _a(k, "href") in lauf.weg):
         karte.aendern(teil, k.a0, k.e1, b"")
         return
     if n == "table-cell" and lauf.familie == "odf":
@@ -643,7 +669,7 @@ def _element(karte: kt.Karte, teil: str, roh: bytes, k: Any, lauf: _Lauf,
                 neu[name] = um if formel.ersetzt(um, lauf.wb) == um else None
             elif bedingung:
                 # Grenzwerte (`>12`) bleiben, wie jede kurze Zahl in Attributen.
-                ohne = formel.ersetzt(um, kt._ohne_zahlen(lauf.wb))
+                ohne = formel.ersetzt(um, kt._attr_werte(lauf.wb)[0])
                 neu[name] = ohne if ohne is not None else (
                     None if n == "content-validation" else "formula-is(0)")
             else:
@@ -651,7 +677,7 @@ def _element(karte: kt.Karte, teil: str, roh: bytes, k: Any, lauf: _Lauf,
             if neu[name] == wert:
                 del neu[name]
                 geprueft.add(name)
-        if any(k.a1 <= g < k.e0 for g in geaendert) and _lokal(k.tag) not in _ODF_ABSATZIG:
+        if _beruehrt(k, geaendert) and _lokal(k.tag) not in _ODF_ABSATZIG:
             # Ein Feld (Datum, Variable), dessen Text ersetzt wurde: der Wert
             # stuende sonst im Attribut (`text:date-value="2026-06-22"`).
             for a in k.attrib:
@@ -714,6 +740,7 @@ def _teil_maskieren(karte: kt.Karte, teil: str, roh: bytes, wurzel: Any,
     for folge in _gruppen(wurzel, familie, spanbar):
         gespannt |= _gruppe_ersetzen(karte, teil, folge, lauf.wb, geaendert,
                                      laeufe, spanbar, odf_text)
+    geaendert.sort()
     if gespannt:
         _odf_stil(karte, teil, wurzel)
     ganz: set[int] = set()
@@ -737,7 +764,7 @@ def _teil_maskieren(karte: kt.Karte, teil: str, roh: bytes, wurzel: Any,
             lautschrift.add(id(k))
             karte.aendern(teil, k.a0, k.e1, b"")
             continue
-        if n in _AUTOR_TEXT and not k.kinder and k.text and k.text != "MASCHERA":
+        if n in _AUTOR_TEXT and not k.kinder and k.text and k.text != "MASCHERA" and not _ist_feld(k):
             karte.aendern(teil, k.a1, k.e0, b"MASCHERA")
         elif n in _SPALTENFORMELN and k.text:
             um = _verweise(k.text, lauf)
@@ -900,6 +927,7 @@ def maskieren(roh: bytes, endung: str, wb: dict[str, str]) -> bytes:
     if endung not in _ARTEN:
         raise Abbruch("Dieses Format laesst sich nicht als Datei maskieren",
                       schluessel="dokument_format")
+    wb = fest(wb)
     karte, paket = _karte(roh, endung, wb)
     pk.svg_zum_ersatzbild(karte, paket)
     pk.bilder_ohne_angaben(karte, paket)

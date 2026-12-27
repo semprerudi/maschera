@@ -39,6 +39,48 @@ anchor:
   - OASI
 ```
 
+## AHVN13_FORM
+
+```yaml
+tag: AHVN13
+stage: 2
+pattern: (?<![\d.])756(?:\.\d{4}\.\d{4}\.\d{2}|\s\d{4}\s\d{4}\s\d{2}|-\d{4}-\d{4}-\d{2})(?!\d)
+```
+
+## UID_FORM
+
+```yaml
+tag: UID
+stage: 2
+pattern: (?<![A-Za-z0-9])CHE[‐-―-]\d{3}\.\d{3}\.\d{3}(?!\d)
+```
+
+## QR_REFERENCE_FORM
+
+```yaml
+tag: QR_REFERENCE
+stage: 2
+pattern: (?<!\d)\d{2}(?:[ \xA0]\d{5}){5}(?!\d)
+```
+
+## IBAN_FORM
+
+```yaml
+tag: IBAN
+stage: 2
+pattern: (?<![A-Za-z0-9])(?:(?:CH|LI)\d{2}(?:[ \xA0][0-9A-Z]{4}){4}[ \xA0][0-9A-Z]|(?:CH|LI)\d{7}[0-9A-Z]{12}|DE\d{2}(?:[
+  \xA0]\d{4}){4}[ \xA0]\d{2}|AT\d{2}(?:[ \xA0]\d{4}){4}|(?:FR|IT)\d{2}(?:[
+  \xA0][0-9A-Z]{4}){5}[ \xA0][0-9A-Z]{3})(?![A-Za-z0-9])
+```
+
+## CREDITCARD_FORM
+
+```yaml
+tag: CREDITCARD
+stage: 2
+pattern: (?<![\d-])(?:4\d{3}|5[1-5]\d{2})(?:(?:[ \xA0]\d{4}){3}|(?:-\d{4}){3})(?![\d-])
+```
+
 ## UID
 
 ```yaml
@@ -155,29 +197,30 @@ pattern: (?<!\d)80756\d{15}(?!\d)
 
 ```yaml
 stage: 2
-pattern: (?:\+41|0041|0)[\s./‐-―-]?(?:\(0\)[\s./‐-―-]?)?\(?\d{2}\)?[\s./‐-―-]?\d{3}[\s./‐-―-]?\d{2}[\s./‐-―-]?\d{2}(?!\d)
+pattern: (?<!\d)(?<!\d[.,'’])(?:\+41|0041|0)(?:[^\S\t]|[./‐-―-])?(?:\(0\)(?:[^\S\t]|[./‐-―-])?)?\(?\d{2}\)?(?:[^\S\t]|[./‐-―-])?\d{3}(?:[^\S\t]|[./‐-―-])?\d{2}(?:[^\S\t]|[./‐-―-])?\d{2}(?!\d)
 ```
 
 ## PLATE
 
 ```yaml
 stage: 2
-pattern: (?<![A-Z])(?:AG|AI|AR|BE|BL|BS|FR|GE|GL|GR|JU|LU|NE|NW|OW|SG|SH|SO|SZ|TG|TI|UR|VD|VS|ZG|ZH)(?:[^\S\r\n]|[·-])?(?:\d{1,3}[
-  '’]\d{3}|\d{1,6})(?!\d)
+pattern: (?<![A-Z])(?:AG|AI|AR|BE|BL|BS|FR|GE|GL|GR|JU|LU|NE|NW|OW|SG|SH|SO|SZ|TG|TI|UR|VD|VS|ZG|ZH)(?:[^\S\r\n\t]|[·-])?(?:\d{1,3}[
+  '’]\d{3}|\d{1,6})(?!\d|[.,]\d{1,2}(?!\d))
 ```
 
 ## ZIPCODE
 
 ```yaml
 stage: 2
-pattern: (?<!\d)(?:[1-8]\d{3}|9[0-5]\d{2}|96[0-8]\d|969[0-9])(?=[ \t]+(?!Franken|Fr\.|CHF|francs?|franchi)[A-ZÄÖÜÉÈÀÂÊÎÔÛÇ][a-zäöüàéèêîôûç])
+pattern: (?<!\d)(?<!\d[.,'’])(?:[1-8]\d{3}|9[0-5]\d{2}|96[0-8]\d|969[0-9])(?=[
+  \t]+(?!Franken|Fr\.|CHF|francs?|franchi)(?!(?:Stück|Stk|Exemplare[n]?|Tonnen|Litern?|Kilometern?|Metern?|Kilogramm|Kilowatt|Kilowattstunden|Stunden|Minuten|Tagen?|Jahren?|Punkten?|Personen|Besuchern?|Besucherinnen|Besuchenden?|Einwohnern?|Einwohnerinnen|Mitarbeitenden?|Mitarbeitern?|Mitgliedern?|Teilnehmern?|Teilnehmenden?|Zuschauern?|Quadratmetern?|Kubikmetern?|Aktien)(?![\w-]))[A-ZÄÖÜÉÈÀÂÊÎÔÛÇ][a-zäöüàéèêîôûç])
 ```
 
 ## AMOUNT
 
 ```yaml
 stage: 2
-pattern: (?:CHF|SFr\.|Frs\.?|Fr\.|EUR|€)\s?(?:\d{1,3}(?:['’\s,.]\d{3})+|\d+)(?:[.,]\d{1,2}(?!\d)|[.,]--|\.[-–](?!\d))?|(?:\d{1,3}(?:['’\s,.]\d{3})+|\d+)(?:[.,]\d{1,2}(?!\d))?\s?(?:Franken|franchi|francs|franc)(?![A-Za-zÀ-ÿ])|(?:\d{1,3}(?:['’\s,.]\d{3})+|\d+)(?:[.,]\d{1,2}(?!\d)|[.,]--|\.[-–])?\s?(?:CHF|SFr\.|Frs\.?|Fr\.|EUR|€)(?![A-Za-zÀ-ÿ])(?!\s?\d)
+pattern: (?:CHF|SFr\.|Frs\.?|Fr\.|EUR|€)\s?(?:\d{1,3}(?:['’\s,.]\d{3})+|\d+)(?:[.,]\d{1,2}(?!\d)|[.,]--|\.[-–](?!\d))?|(?:\d{1,3}(?:['’\s,.]\d{3}){1,6}|\d{1,30})(?:[.,]\d{1,2}(?!\d))?\s?(?:Franken|franchi|francs|franc)(?![A-Za-zÀ-ÿ])|(?:\d{1,3}(?:['’\s,.]\d{3}){1,6}|\d{1,30})(?:[.,]\d{1,2}(?!\d)|[.,]--|\.[-–])?\s?(?:CHF|SFr\.|Frs\.?|Fr\.|EUR|€)(?![A-Za-zÀ-ÿ])(?!\s?\d)
 anchor_window: 45
 anchor_not:
 - Freibetrag
@@ -437,8 +480,8 @@ anchor:
 
 ```yaml
 stage: 2
-pattern: '[A-ZÄÖÜÀÉÈ][\wäöüàéèêîôûç.''’/-]+(?:[ -](?:[A-ZÄÖÜÀÉÈ][\wäöüàéèêîôûç.''’/-]*|(?:de|di|du|da|dal|des|dei|degli|della|dello|la|le|les|el|am|im|an|der|dem|den|auf|bei|ob|vor|unter|ausser|sur|sous|sopra|sotto|en|aux|au|à|in|et|ed|e)(?=[
-  -]))){0,4}(?:\s\([^()]*(?:\([^()]*\)[^()]*)*\))?\s(?:AG|AI|AR|BE|BL|BS|FR|GE|GL|GR|JU|LU|NE|NW|OW|SG|SH|SO|SZ|TG|TI|UR|VD|VS|ZG|ZH)(?![A-Za-z])'
+pattern: '[A-ZÄÖÜÀÉÈ][\wäöüàéèêîôûç.''’/-]{1,40}(?:[ ](?:[A-ZÄÖÜÀÉÈ][\wäöüàéèêîôûç.''’/-]{0,40}|(?:de|di|du|da|dal|des|dei|degli|della|dello|la|le|les|el|am|im|an|der|dem|den|auf|bei|ob|vor|unter|ausser|sur|sous|sopra|sotto|en|aux|au|à|in|et|ed|e)(?=[
+  -]))){0,4}(?:\s\([^()]{0,60}(?:\([^()]{0,60}\)[^()]{0,60}){0,3}\))?\s(?:AG|AI|AR|BE|BL|BS|FR|GE|GL|GR|JU|LU|NE|NW|OW|SG|SH|SO|SZ|TG|TI|UR|VD|VS|ZG|ZH)(?![A-Za-z])'
 anchor_window: 60
 anchor_after: true
 anchor_max_distance: 4
@@ -486,6 +529,44 @@ tag: DATE
 stage: 2
 flags: i
 pattern: (?<![\w.])(?:Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag|Mo|Di|Mi|Do|Fr|Sa|So|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|lun|mar|mer|jeu|ven|sam|dim|lunedì|martedì|mercoledì|giovedì|venerdì|sabato|domenica|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Mon|Tue|Wed|Thu|Fri|Sat|Sun)(?=\.?,?\s+(?:[0-3]?\d[./-][0-1]?\d[./-](?:\d{4}|\d{2})|[0-3]?\d\.?\s(?:Januar|Februar|März|Maerz|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember|janvier|février|fevrier|mars|avril|mai|juin|juillet|août|aout|septembre|octobre|novembre|décembre|decembre|gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|dicembre|January|February|March|May|June|July|September|October|December|Jan|Feb|Mär|Mar|Apr|Jun|Jul|Aug|Sept|Sep|Okt|Oct|Nov|Dez|Dec|janv|févr|avr|juil|sept|oct|déc|genn|febb|magg|giu|lug|ago|sett|ott|dic)\.?\s\d{4})(?!\d)(?!\.\d))
+```
+
+## DATE_ANLASS
+
+```yaml
+tag: DATE
+stage: 2
+flags: i
+pattern: (?<!gesetz vom )(?<!gesetzes vom )(?<!verordnung vom )(?<!verordnungen
+  vom )(?<!beschluss vom )(?<!abkommen vom )(?<!reglement vom )(?<!richtlinie
+  vom )(?<!weisung vom )(?<!kreisschreiben vom )(?<!loi du )(?<!loi fédérale
+  du )(?<!ordonnance du )(?<!arrêté du )(?<!règlement du )(?<!directive
+  du )(?<!convention du )(?<!legge del )(?<!legge federale del )(?<!ordinanza
+  del )(?<!decreto del )(?<!regolamento del )(?<!direttiva del )(?<!convenzione
+  del )(?<!act of )(?<!regulation of )(?<!directive of )(?:(?<![\d.,/-])[0-3]?\d\.?\s?(?:-|–|—|bis|au|al|to)\s?[0-3]?\d\.?\s?(?:Januar|Februar|März|Maerz|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember|janvier|février|fevrier|mars|avril|juin|juillet|août|aout|septembre|octobre|novembre|décembre|decembre|gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|dicembre|January|February|March|(?-i:May|MAY)|June|July|October|December)|(?<![\d.,/-])[0-3]?\d\.(?:Januar|Februar|März|Maerz|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember|janvier|février|fevrier|mars|avril|juin|juillet|août|aout|septembre|octobre|novembre|décembre|decembre|gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|dicembre|January|February|March|(?-i:May|MAY)|June|July|October|December)|(?:(?<=Mo
+  — )|(?<=Di — )|(?<=Mi — )|(?<=Do — )|(?<=Fr — )|(?<=Sa — )|(?<=So —
+  )|(?<=Mo – )|(?<=Di – )|(?<=Mi – )|(?<=Do – )|(?<=Fr – )|(?<=Sa – )|(?<=So
+  – )|(?<=Mo - )|(?<=Di - )|(?<=Mi - )|(?<=Do - )|(?<=Fr - )|(?<=Sa -
+  )|(?<=So - )|(?<=Mo, )|(?<=Di, )|(?<=Mi, )|(?<=Do, )|(?<=Fr, )|(?<=Sa,
+  )|(?<=So, ))[0-3]?\d\.?\s?(?:Januar|Februar|März|Maerz|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember|janvier|février|fevrier|mars|avril|juin|juillet|août|aout|septembre|octobre|novembre|décembre|decembre|gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|dicembre|January|February|March|(?-i:May|MAY)|June|July|October|December))(?!\w)(?:\s\d{4}|\s\d{2}(?!\d|[.:]\d|\s?(?:Uhr|h)\b))?
+```
+
+## DATE_ANLASS_WOCHENTAG
+
+```yaml
+tag: DATE
+stage: 2
+flags: i
+pattern: (?<![\w.])(?:Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag|Mo|Di|Mi|Do|Fr|Sa|So)(?=\.?,?\s?[—–-]?\s?[0-3]?\d\.?\s?(?:Januar|Februar|März|Maerz|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember|janvier|février|fevrier|mars|avril|juin|juillet|août|aout|septembre|octobre|novembre|décembre|decembre|gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|dicembre|January|February|March|(?-i:May|MAY)|June|July|October|December)(?!\w))
+```
+
+## TIME_SPANNE
+
+```yaml
+tag: TIME
+stage: 2
+flags: i
+pattern: (?<![\d.,:/-])(?:[01]?\d|2[0-4])(?:[:.][0-5]\d)?(?=\s?(?:-|–|bis)\s?(?:[01]?\d|2[0-4])(?:[:.][0-5]\d)?\s?Uhr\b)
 ```
 
 ## DATE_MONAT_JAHR
@@ -576,11 +657,37 @@ anchor:
   - nome utente
 ```
 
+## USERNAME_NETZ
+
+```yaml
+tag: USERNAME
+stage: 2
+pattern: (?<![^\s:=@])(?=[A-Za-z]*[._0-9][A-Za-z0-9])[A-Za-z][A-Za-z0-9._-]{2,29}[A-Za-z0-9]
+anchor_window: 20
+anchor_same_line: true
+anchor_max_distance: 3
+anchor:
+  required: true
+  words:
+  - Skype
+  - Instagram
+  - Insta
+  - Telegram
+  - Threema
+  - TikTok
+  - Snapchat
+  - Discord
+  - Twitter
+  - Facebook
+  - LinkedIn
+  - Xing
+```
+
 ## EMAIL
 
 ```yaml
 stage: 2
-pattern: '[\w.%+''’-]+@[\w-]+(?:\.[\w-]+)*\.[^\W\d_]{2,}'
+pattern: '[\w.%+''’-]{1,100}@[\w-]+(?:\.[\w-]+)*\.[^\W\d_]{2,}'
 ```
 
 ## URL
@@ -602,8 +709,9 @@ pattern: (?<![\d.])(?:(?:25[0-5]|2[0-4]\d|1\d{2}|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4
 ```yaml
 tag: ORG
 stage: 2
-pattern: \b[A-ZÄÖÜÀ-Þ][\w.'’-]*(?:[ \t]*[&+][ \t]*|[ \t]+(?:und|and|et|e)[
-  \t]+)[A-ZÄÖÜÀ-Þ][\w.'’-]*(?:[ \t]+[A-ZÄÖÜÀ-Þ][\w.'’-]*){0,2}[ \t]+(?:AG|SA|SpA|GmbH|Sàrl|Sarl|Sagl|Ltd|LLC|Inc|KlG|KmG|Genossenschaft|Stiftung|Verein|Anstalt|Holding|Treuhand)\b
+pattern: \b[A-ZÄÖÜÀ-Þ][\w.'’-]{0,40}(?:[ \t]*[&+][ \t]*|[ \t]+(?:und|and|et|e)[
+  \t]+)[A-ZÄÖÜÀ-Þ][\w.'’-]{0,40}(?:[ \t]+[A-ZÄÖÜÀ-Þ][\w.'’-]{0,40}){0,2}[
+  \t]+(?:AG|SA|SpA|GmbH|Sàrl|Sarl|Sagl|Ltd|LLC|Inc|KlG|KmG|Genossenschaft|Stiftung|Verein|Anstalt|Holding|Treuhand)\b
 ```
 
 ## ORG_BEHOERDE_BUND
@@ -654,8 +762,8 @@ pattern: (?:Repubblica[ \t]+e[ \t]+Cantone|République[ \t]+et[ \t]+Canton(?:[
 ```yaml
 tag: ORG
 stage: 2
-pattern: (?:Eidgenössisches[ \t]+)?[A-ZÄÖÜ][A-Za-zäöüß]{2,}(?:-\s*und[
-  \t]+[A-ZÄÖÜ]?[A-Za-zäöüß]{2,})?departement\b(?:[ \t]+[A-ZÄÖÜ]{2,6}\b)?
+pattern: (?:Eidgenössisches[ \t]+)?[A-ZÄÖÜ][A-Za-zäöüß]{2,40}(?:-\s*und[
+  \t]+[A-ZÄÖÜ]?[A-Za-zäöüß]{2,40})?departement\b(?:[ \t]+[A-ZÄÖÜ]{2,6}\b)?
 ```
 
 ## MARITALSTATUS_KATALOG

@@ -31,7 +31,7 @@ RUN python -m venv /opt/export \
  && /opt/export/bin/python -c "import torch, sys; v = torch.__version__; \
 print('torch', v); sys.exit(0 if '+cpu' in v else 1)"
 WORKDIR /export
-COPY runs/ch-v74b/ runs/ch-v74b/
+COPY runs/ch-v83/ runs/ch-v83/
 COPY packs/ packs/
 COPY core/ core/
 COPY tools/build_release.py tools/onnx_vergleich.py tools/evaluate_model.py tools/
@@ -41,12 +41,12 @@ COPY tools/build_release.py tools/onnx_vergleich.py tools/evaluate_model.py tool
 ENV HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1 \
     ORT_DISABLE_TELEMETRY=1 PYTHONDONTWRITEBYTECODE=1
 RUN /opt/export/bin/python -c "import sys; from pathlib import Path; \
-from core import modell; s = modell.pruefe(Path('runs/ch-v74b'), modell.manifest('ch')); \
+from core import modell; s = modell.pruefe(Path('runs/ch-v83'), modell.manifest('ch')); \
 print(s or 'Gewichte wie im Manifest'); sys.exit(1 if s else 0)" \
- && /opt/export/bin/python tools/build_release.py --checkpoint runs/ch-v74b \
-      --out /onnx/ch-v74b --no-trim --no-quantize \
- && /opt/export/bin/python tools/onnx_vergleich.py --torch runs/ch-v74b \
-      --onnx /onnx/ch-v74b --streng
+ && /opt/export/bin/python tools/build_release.py --checkpoint runs/ch-v83 \
+      --out /onnx/ch-v83 --no-trim --no-quantize --tabelle-halb \
+ && /opt/export/bin/python tools/onnx_vergleich.py --torch runs/ch-v83 \
+      --onnx /onnx/ch-v83 --streng
 
 # Fest auf den Digest (seit 2.6.0, Gesamtanalyse G15): derselbe Tag kann
 # morgen ein anderes Abbild sein. Dependabot (`docker` in dependabot.yml)
@@ -139,7 +139,7 @@ WORKDIR /maschera
 
 # Reihenfolge nach Aenderungshaeufigkeit: das Modell zuerst, damit eine
 # Codeaenderung es nicht neu schichtet. Als ONNX aus der Stufe `onnx`.
-COPY --from=onnx --chown=maschera:maschera /onnx/ch-v74b/ onnx/ch-v74b/
+COPY --from=onnx --chown=maschera:maschera /onnx/ch-v83/ onnx/ch-v83/
 COPY --chown=maschera:maschera packs/ packs/
 COPY --chown=maschera:maschera core/ core/
 # Aus `tools/` nichts: seit 2.7.0 liegen Dokumentleser, Mitschreiber und
@@ -205,9 +205,10 @@ headers={k: 'healthcheck'} if k else {}), timeout=4)" || exit 1
 # verhindert, dass zwei Dokumente ihre Vertrauenswerte vermischen. Siehe
 # `app/wsgi.py`.
 #
-# `--timeout 300`: ein grosses PDF braucht auf wenigen CPU-Kernen Minuten.
-# Die Vorgabe von 30 s wuerde den Arbeiter mitten im Dokument abschiessen.
-ENV MASCHERA_ONNX=onnx/ch-v74b
+# `--timeout 900`: ein grosses PDF braucht auf wenigen CPU-Kernen Minuten.
+# Laenger als `PDF_ZEITLIMIT_GROSS` in `core/dokumente/leser.py` (840 s), sonst
+# endet ein grosser Scan ohne Meldung. Die Vorgabe von 30 s wuerde den Arbeiter mitten im Dokument abschiessen.
+ENV MASCHERA_ONNX=onnx/ch-v83
 # Keine Telemetrie von onnxruntime (Befund 26.10.2026, siehe app/serve.py).
 ENV ORT_DISABLE_TELEMETRY=1
 # «Systeminfo» im Menue nennt die Paketart (seit 2.6.0).
@@ -217,7 +218,10 @@ ENTRYPOINT ["gunicorn"]
 # sonst ins Docker-Protokoll auf der Platte, entgegen NFA-031 («kein
 # Protokoll im Dienst») und dem abgeschalteten Werkzeug-Protokoll in
 # app/serve.py (Gegenpruefung 28.11.2026). gunicorn schreibt ohne die Flagge
-# nur Start, Stopp und Fehler.
-CMD ["--workers", "1", "--threads", "8", "--timeout", "300", \
+# nur Start, Stopp und Fehler. `--no-control-socket`: die Steuerschnittstelle
+# braucht hier niemand, und im schreibgeschuetzten Abbild scheiterte sie bei
+# jedem Start mit einer Fehlerzeile.
+CMD ["--workers", "1", "--threads", "8", "--timeout", "900", \
+     "--no-control-socket", \
      "--bind", "0.0.0.0:4141", \
      "app.wsgi:anwendung"]

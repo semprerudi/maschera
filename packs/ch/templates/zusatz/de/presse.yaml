@@ -1,0 +1,357 @@
+# Zusatzvorlagen DE, seit 3.5.0: Zeitungs- und Magazintexte, in denen gewoehnliche
+# Woerter (Koerper, Sport, Essen, Richtungen) gewoehnlich bleiben. Nur mit `--zusatz`.
+# Meldung 23.12.2026; der gemeldete Artikel steht absichtlich NICHT hier.
+templates:
+  - id: de_zusatz_presse_01
+    text: |
+      «Der Winter war hart, aber die Bienen haben ihn überlebt»
+
+      {GIVENNAME} {FULLNAME} öffnet den ersten Kasten. Warme Luft steigt auf, dazu der Geruch von Wachs und Harz. «Hören Sie das Summen?», fragt sie. «So klingt ein gesundes Volk.» Seit {DATE} stehen ihre Kästen am Waldrand oberhalb von {CITY}.
+  - id: de_zusatz_presse_02
+    text: |
+      Warum tut der Rücken weh?
+
+      Rund acht von zehn Menschen haben irgendwann Schmerzen im Kreuz. Meist sind weder Bandscheibe noch Wirbel schuld, sondern die Muskeln. Wer viel sitzt, verkürzt die Hüftbeuger und schwächt den Bauch. Schultern, Nacken und Arme reagieren mit Verspannungen.
+  - id: de_zusatz_presse_02_spalte
+    text: |
+      Warum tut der Rücken weh?
+
+      Rund acht von zehn Menschen haben irgendwann
+      Schmerzen im Kreuz. Meist sind weder
+      Bandscheibe noch Wirbel schuld, sondern die
+      Muskeln. Wer viel sitzt, verkürzt die
+      Hüftbeuger und schwächt den Bauch. Schultern,
+      Nacken und Arme reagieren mit Verspannungen.
+  - id: de_zusatz_presse_03
+    text: |
+      Die Schulter besteht aus drei Knochen: Oberarm, Schulterblatt und Schlüsselbein. Muskeln und Sehnen halten das Gelenk zusammen. Bei einem Sturz auf den Ellbogen reisst oft eine Sehne. Eine Prothese kommt erst infrage, wenn der Knorpel aufgebraucht ist.
+  - id: de_zusatz_presse_04
+    text: |
+      Herr {FULLNAME}, die Hüfte links ist neu, die rechte folgt im Herbst. Wie geht es Ihnen?
+      Sehr gut. Treppen steige ich wieder ohne Schmerzen, und nachts schlafe ich durch. Nur der Garten muss noch warten.
+      Was haben Sie am meisten vermisst?
+      Das Wandern. Der Berg ruft, und ich kann endlich antworten.
+  - id: de_zusatz_presse_04_spalte
+    text: |
+      Herr {FULLNAME}, die Hüfte links ist neu, die
+      rechte folgt im Herbst. Wie geht es Ihnen?
+      Sehr gut. Treppen steige ich wieder ohne
+      Schmerzen, und nachts schlafe ich durch. Nur
+      der Garten muss noch warten.
+      Was haben Sie am meisten vermisst?
+      Das Wandern. Der Berg ruft, und ich kann
+      endlich antworten.
+  - id: de_zusatz_presse_05
+    text: |
+      Wir treffen {GIVENNAME} {FULLNAME} in einem Café beim Bahnhof {CITY}. Draussen regnet es in Strömen, drinnen dampft der Tee. «Eigentlich wollte ich Ruhe», sagt {GIVENNAME} und lacht. «Bekommen habe ich eine Bühne, ein Mikrofon und schlaflose Nächte.»
+  - id: de_zusatz_presse_06
+    text: |
+      Der Titelverteidiger patzt schon im ersten Lauf
+
+      {GIVENNAME} {FULLNAME} verlor im Steilhang den Rhythmus, rutschte über den Innenski und verpasste das drittletzte Tor. Auf Platz eins liegt nach dem ersten Durchgang {GIVENNAME} {FULLNAME}, dahinter folgt {GIVENNAME} {FULLNAME} mit vier Hundertsteln Rückstand.
+  - id: de_zusatz_presse_06_spalte
+    text: |
+      Der Titelverteidiger patzt schon im ersten
+      Lauf
+
+      {GIVENNAME} {FULLNAME} verlor im Steilhang den
+      Rhythmus, rutschte über den Innenski und
+      verpasste das drittletzte Tor. Auf Platz eins
+      liegt nach dem ersten Durchgang {GIVENNAME}
+      {FULLNAME}, dahinter folgt {GIVENNAME}
+      {FULLNAME} mit vier Hundertsteln Rückstand.
+  - id: de_zusatz_presse_07
+    text: |
+      Heimsieg in letzter Minute. Ein Freistoss von der Strafraumgrenze, ein abgefälschter Ball, und das Stadion tobte. {FULLNAME} traf in der Nachspielzeit zum 2:1. Die Mannschaft sprach danach von Glück, Herz und Beinarbeit.
+  - id: de_zusatz_presse_08
+    text: |
+      Skifahren ist zuerst Gleichgewicht, dann Kraft. Wer die Kurve sauber ansetzt, spart Energie. Der Druck liegt auf dem Aussenski, das Becken bleibt über den Füssen, der Blick geht zum nächsten Schwung. Gerade auf Eis entscheidet die Kante über Tempo und Sturz.
+  - id: de_zusatz_presse_08_spalte
+    text: |
+      Skifahren ist zuerst Gleichgewicht, dann
+      Kraft. Wer die Kurve sauber ansetzt, spart
+      Energie. Der Druck liegt auf dem Aussenski,
+      das Becken bleibt über den Füssen, der Blick
+      geht zum nächsten Schwung. Gerade auf Eis
+      entscheidet die Kante über Tempo und Sturz.
+  - id: de_zusatz_presse_09
+    text: |
+      Rezept der Woche: Kürbissuppe mit Ingwer
+
+      Den Kürbis schälen, entkernen und in Würfel schneiden. Zwiebel und Knoblauch in Butter andünsten, Ingwer dazugeben, mit Bouillon ablöschen. Zwanzig Minuten köcheln, pürieren, mit Rahm, Salz und Pfeffer abschmecken. Eingeschickt von {GIVENNAME} {FULLNAME}, {CITY}.
+  - id: de_zusatz_presse_10
+    text: |
+      Brot gelingt mit Geduld. Mehl, Wasser, Salz und Hefe genügen, den Rest macht die Zeit. Wer den Teig über Nacht in den Kühlschrank stellt, bekommt eine kräftige Kruste und einen feinen Geschmack. Der Ofen soll heiss sein, der Stein heisser.
+  - id: de_zusatz_presse_10_spalte
+    text: |
+      Brot gelingt mit Geduld. Mehl, Wasser, Salz
+      und Hefe genügen, den Rest macht die Zeit. Wer
+      den Teig über Nacht in den Kühlschrank stellt,
+      bekommt eine kräftige Kruste und einen feinen
+      Geschmack. Der Ofen soll heiss sein, der Stein
+      heisser.
+  - id: de_zusatz_presse_11
+    text: |
+      Zwischen Käse, Honig und Wolle
+
+      Der Herbstmarkt in {CITY} lockte am {DATE} Hunderte an. An den Ständen gab es Alpkäse, Trockenwurst, Kerzen und Spielzeug aus Holz. Kinder ritten auf Ponys, eine Blaskapelle spielte Polka, und am Nachmittag kam sogar die Sonne.
+  - id: de_zusatz_presse_12
+    text: |
+      Alte Uhren haben eine Seele, sagt man. In Wahrheit haben sie Räder, Federn und eine Hemmung. Das Ticken entsteht, wenn der Anker ins Hemmungsrad fällt. Ein sauber geöltes Werk läuft Jahrzehnte, ein trockenes frisst sich fest.
+  - id: de_zusatz_presse_12_spalte
+    text: |
+      Alte Uhren haben eine Seele, sagt man. In
+      Wahrheit haben sie Räder, Federn und eine
+      Hemmung. Das Ticken entsteht, wenn der Anker
+      ins Hemmungsrad fällt. Ein sauber geöltes Werk
+      läuft Jahrzehnte, ein trockenes frisst sich
+      fest.
+  - id: de_zusatz_presse_13
+    text: |
+      Theaterkritik: Viel Nebel, wenig Licht
+
+      Die Bühne ist leer bis auf einen Stuhl. {GIVENNAME} {FULLNAME} spielt die Hauptrolle mit Wucht und leisen Zwischentönen. Schade, dass die Regie dem Text misstraut und jede Pause mit Trommeln füllt. Das Publikum dankte trotzdem mit langem Applaus.
+  - id: de_zusatz_presse_14
+    text: |
+      Der Roman erzählt von einem Sommer am Meer, von Schuld, Schweigen und einer verlorenen Kette. Die Sprache ist karg, die Bilder sind stark. Erst im letzten Kapitel fügen sich die Bruchstücke zu einer Geschichte, die lange nachhallt.
+  - id: de_zusatz_presse_14_spalte
+    text: |
+      Der Roman erzählt von einem Sommer am Meer,
+      von Schuld, Schweigen und einer verlorenen
+      Kette. Die Sprache ist karg, die Bilder sind
+      stark. Erst im letzten Kapitel fügen sich die
+      Bruchstücke zu einer Geschichte, die lange
+      nachhallt.
+  - id: de_zusatz_presse_15
+    text: |
+      Neues Album: {GIVENNAME} {FULLNAME} kehrt mit elf Liedern zurück. Gitarre, Klavier und Geige tragen die Melodien, das Schlagzeug hält sich zurück. Der Titelsong handelt vom Abschied, die übrigen Stücke von Fernweh, Regen und spätem Glück.
+  - id: de_zusatz_presse_16
+    text: |
+      Planen heisst entscheiden, was man weglässt. Ein guter Plan hat Ziele, Termine und Puffer. Risiken gehören auf eine Liste, nicht in die Schublade. Die agile Methode arbeitet in kurzen Etappen, die klassische mit festen Phasen. Beide scheitern, wenn niemand zuhört.
+  - id: de_zusatz_presse_16_spalte
+    text: |
+      Planen heisst entscheiden, was man weglässt.
+      Ein guter Plan hat Ziele, Termine und Puffer.
+      Risiken gehören auf eine Liste, nicht in die
+      Schublade. Die agile Methode arbeitet in
+      kurzen Etappen, die klassische mit festen
+      Phasen. Beide scheitern, wenn niemand zuhört.
+  - id: de_zusatz_presse_17
+    text: |
+      {GIVENNAME} {FULLNAME} erklärt es mit einem Bild: «Ein Projekt ist wie eine Bergtour. Man braucht eine Karte, gutes Wetter und den Mut umzukehren.» Das Buch dazu erscheint am {DATE}. Es enthält Checklisten, Vorlagen und erstaunlich viele Witze.
+  - id: de_zusatz_presse_18
+    text: |
+      Glosse
+
+      Mein Kühlschrank redet mit mir. Er meldet, die Milch sei alle, und bestellt gleich nach. Die Waschmaschine schickt Nachrichten, der Staubsauger verirrt sich unter dem Sofa. Nur der Toaster schweigt. Wir verstehen uns.
+  - id: de_zusatz_presse_18_spalte
+    text: |
+      Glosse
+
+      Mein Kühlschrank redet mit mir. Er meldet, die
+      Milch sei alle, und bestellt gleich nach. Die
+      Waschmaschine schickt Nachrichten, der
+      Staubsauger verirrt sich unter dem Sofa. Nur
+      der Toaster schweigt. Wir verstehen uns.
+  - id: de_zusatz_presse_19
+    text: |
+      Satire: Die Kaffeemaschine im Büro hat gekündigt. Sie wolle sich neu orientieren, heisst es, mehr Zeit für sich, weniger Druck. Der Wasserkocher übernimmt interimistisch. Aus dem Drucker war nur ein Papierstau zu vernehmen.
+  - id: de_zusatz_presse_20
+    text: |
+      Der Wolf ist zurück im Tal. In der Nacht auf den {DATE} riss er oberhalb von {CITY} drei Schafe. Herdenschutzhunde, Zäune und Nachtpferche sollen helfen. Auf der Alp bleibt die Stimmung gedrückt, denn der Sommer ist lang.
+  - id: de_zusatz_presse_20_spalte
+    text: |
+      Der Wolf ist zurück im Tal. In der Nacht auf
+      den {DATE} riss er oberhalb von {CITY} drei
+      Schafe. Herdenschutzhunde, Zäune und
+      Nachtpferche sollen helfen. Auf der Alp bleibt
+      die Stimmung gedrückt, denn der Sommer ist
+      lang.
+  - id: de_zusatz_presse_21
+    text: |
+      Wie Vögel ihren Weg finden, ist erst teilweise geklärt. Sie nutzen Sterne, Sonne, Magnetfeld und Landmarken. Schwalben fliegen bis südlich der Sahara, Rotkehlchen oft nur ans Mittelmeer. Künstliches Licht bringt viele vom Kurs ab.
+  - id: de_zusatz_presse_22
+    text: |
+      Pünktlichkeit gilt als Tugend, doch sie hat ihren Preis. Der Takt ist dicht, die Reserven sind klein. Fällt eine Weiche aus, stehen zehn Züge still. Reisende sehen nur die Anzeige, dahinter arbeiten Leitstelle, Werkstatt und Gleisbau.
+  - id: de_zusatz_presse_22_spalte
+    text: |
+      Pünktlichkeit gilt als Tugend, doch sie hat
+      ihren Preis. Der Takt ist dicht, die Reserven
+      sind klein. Fällt eine Weiche aus, stehen zehn
+      Züge still. Reisende sehen nur die Anzeige,
+      dahinter arbeiten Leitstelle, Werkstatt und
+      Gleisbau.
+  - id: de_zusatz_presse_23
+    text: |
+      Leserbrief
+
+      Zum Artikel vom {DATE}: Schon wieder wird der Dorfplatz umgebaut, schon wieder verschwinden die Bäume. Braucht es wirklich noch mehr Beton? Ein Brunnen, zwei Bänke und etwas Schatten wären genug.
+
+      {GIVENNAME} {FULLNAME}, {CITY}
+  - id: de_zusatz_presse_24
+    text: |
+      Drei Fragen an {GIVENNAME} {FULLNAME}
+
+      Ihr liebstes Werkzeug?
+      Der Hobel. Er verzeiht nichts, aber er lehrt einen das Holz lesen.
+      Ihr grösster Fehler?
+      Ein Schrank, der nicht durch die Tür passte.
+      Ihr Rat an die Jugend?
+      Langsam anfangen, sauber aufhören.
+  - id: de_zusatz_presse_24_spalte
+    text: |
+      Drei Fragen an {GIVENNAME} {FULLNAME}
+
+      Ihr liebstes Werkzeug?
+      Der Hobel. Er verzeiht nichts, aber er lehrt
+      einen das Holz lesen.
+      Ihr grösster Fehler?
+      Ein Schrank, der nicht durch die Tür passte.
+      Ihr Rat an die Jugend?
+      Langsam anfangen, sauber aufhören.
+  - id: de_zusatz_presse_25
+    text: |
+      Links geht es zum See, rechts zur Burg, geradeaus in den Wald. Wer die linke Hand frei hat, hält sich am Seil. Der rechte Fuss kommt auf den flachen Stein, der linke auf die Wurzel. Oben wartet eine Bank mit Aussicht.
+  - id: de_zusatz_presse_26
+    text: |
+      Kopf hoch, Brust raus, Knie leicht gebeugt: So beginnt jede Übung. Der Bauch bleibt fest, die Arme hängen locker, die Fersen berühren den Boden. Zehn Wiederholungen, kurze Pause, dann die andere Seite. Wer Schmerzen spürt, hört auf.
+  - id: de_zusatz_presse_26_spalte
+    text: |
+      Kopf hoch, Brust raus, Knie leicht gebeugt: So
+      beginnt jede Übung. Der Bauch bleibt fest, die
+      Arme hängen locker, die Fersen berühren den
+      Boden. Zehn Wiederholungen, kurze Pause, dann
+      die andere Seite. Wer Schmerzen spürt, hört
+      auf.
+  - id: de_zusatz_presse_27
+    text: |
+      Die Heimat klingt nach Glocken, Bach und Wind
+
+      Im Dokumentarfilm begleitet {GIVENNAME} {FULLNAME} eine Alp durch das Jahr. Milch wird zu Käse, Heu zu Futter, Mist zu Dünger. Kitsch gibt es keinen, dafür Schweiss, Nebel und eine Geburt im Stall.
+  - id: de_zusatz_presse_28
+    text: |
+      Swissness verkauft sich gut. Kreuz, Kuh und Berg zieren Schokolade, Messer und Taschen. Doch was ist daran echt? Ein Gesetz regelt, wie viel Rohstoff und wie viel Arbeit aus dem Inland stammen müssen. Der Rest ist Gefühl, Folklore und Reklame.
+  - id: de_zusatz_presse_28_spalte
+    text: |
+      Swissness verkauft sich gut. Kreuz, Kuh und
+      Berg zieren Schokolade, Messer und Taschen.
+      Doch was ist daran echt? Ein Gesetz regelt,
+      wie viel Rohstoff und wie viel Arbeit aus dem
+      Inland stammen müssen. Der Rest ist Gefühl,
+      Folklore und Reklame.
+  - id: de_zusatz_presse_29
+    text: |
+      Gewinner und Verlierer
+
+      Plus: Elektrovelos, Wärmepumpen, Hafermilch. Minus: Heizöl, Faxgeräte, Krawatten. Die Umfrage der {ORG} zeigt, wie rasch Gewohnheiten kippen. Befragt wurden tausend Personen.
+  - id: de_zusatz_presse_30
+    text: |
+      Das Wetter: Am Morgen Nebel im Flachland, darüber sonnig. Nachmittags ziehen Wolken auf, abends fällt Schnee bis in tiefe Lagen. Die Bise lässt nach, die Lawinengefahr steigt. Morgen trüb und kalt, übermorgen Tauwetter.
+  - id: de_zusatz_presse_30_spalte
+    text: |
+      Das Wetter: Am Morgen Nebel im Flachland,
+      darüber sonnig. Nachmittags ziehen Wolken auf,
+      abends fällt Schnee bis in tiefe Lagen. Die
+      Bise lässt nach, die Lawinengefahr steigt.
+      Morgen trüb und kalt, übermorgen Tauwetter.
+  - id: de_zusatz_presse_31
+    text: |
+      Horoskop
+
+      Widder: Eine Tür geht auf, treten Sie ein. Stier: Ruhe ist jetzt die beste Medizin. Zwillinge: Ein altes Versprechen meldet sich. Krebs: Der Bauch hat recht. Löwe: Weniger Brüllen, mehr Zuhören. Fische: Endlich Land in Sicht.
+  - id: de_zusatz_presse_32
+    text: |
+      Programm
+
+      Fr — {TIME} Uhr: Laternenumzug, Treffpunkt Brunnen
+      Sa — {TIME} bis {TIME} Uhr: Markt, Musik, Festzelt
+      So — {TIME} bis {TIME} Uhr: Brunch, Spiele, Schlussfeuer
+
+      Eintritt frei. Bei Regen in der Turnhalle {CITY}.
+  - id: de_zusatz_presse_32_spalte
+    text: |
+      Programm
+
+      Fr — {TIME} Uhr: Laternenumzug, Treffpunkt
+      Brunnen
+      Sa — {TIME} bis {TIME} Uhr: Markt, Musik,
+      Festzelt
+      So — {TIME} bis {TIME} Uhr: Brunch, Spiele,
+      Schlussfeuer
+
+      Eintritt frei. Bei Regen in der Turnhalle
+      {CITY}.
+  - id: de_zusatz_presse_33
+    text: |
+      Nachtlauf, Fackelzug und Punsch: Das Winterfest bietet für alle etwas. Der Zieleinlauf befindet sich auf der Wiese hinter dem Schulhaus, die Garderobe im Keller. Startnummern gibt es am Vorabend, Nachmeldungen kosten zehn Franken mehr.
+  - id: de_zusatz_presse_34
+    text: |
+      Meilenstein erreicht: Der Tunnel ist durchstochen. Kurz darauf fiel die letzte Wand aus Gneis, dann lagen sich alle in den Armen. {GIVENNAME} {FULLNAME} sprach von einem Tag für die Geschichtsbücher. Noch fehlen Gleise, Lüftung und Signale.
+  - id: de_zusatz_presse_34_spalte
+    text: |
+      Meilenstein erreicht: Der Tunnel ist
+      durchstochen. Kurz darauf fiel die letzte Wand
+      aus Gneis, dann lagen sich alle in den Armen.
+      {GIVENNAME} {FULLNAME} sprach von einem Tag
+      für die Geschichtsbücher. Noch fehlen Gleise,
+      Lüftung und Signale.
+  - id: de_zusatz_presse_35
+    text: |
+      Der Garten im Dezember: Rosen anhäufeln, Kübel einpacken, Werkzeug ölen. Laub darf unter Hecken liegen bleiben, dort überwintern Igel. Wer jetzt Zwiebeln steckt, freut sich im März über Krokusse. Der Kompost braucht Ruhe, die Schere einen Schliff.
+  - id: de_zusatz_presse_36
+    text: |
+      Ein Patient mit Humor
+
+      Vor der Operation malte {GIVENNAME} {FULLNAME} einen Pfeil auf das richtige Bein. «Sicher ist sicher», schrieb er daneben. Das Team im Saal lachte, die Naht hielt, und nach drei Tagen ging er an Stöcken durch den Flur.
+  - id: de_zusatz_presse_36_spalte
+    text: |
+      Ein Patient mit Humor
+
+      Vor der Operation malte {GIVENNAME} {FULLNAME}
+      einen Pfeil auf das richtige Bein. «Sicher ist
+      sicher», schrieb er daneben. Das Team im Saal
+      lachte, die Naht hielt, und nach drei Tagen
+      ging er an Stöcken durch den Flur.
+  - id: de_zusatz_presse_37
+    text: |
+      Zur Person
+
+      {GIVENNAME} {FULLNAME} wuchs in {CITY} auf. Freizeit: Lesen, Segeln, Schach. Lieblingsessen: Rösti mit Spiegelei. Motto: Erst denken, dann reden. Zuletzt erschien der Gedichtband «Kies und Klee».
+  - id: de_zusatz_presse_38
+    text: |
+      Spielbericht. Die Gäste begannen mutig, pressten hoch und kamen zu Chancen. Nach dem Seitenwechsel schwanden Kräfte und Ideen. Ein Eckball brachte die Entscheidung, ein Konter das Schlussresultat. In der Tabelle bleibt alles beim Alten.
+  - id: de_zusatz_presse_38_spalte
+    text: |
+      Spielbericht. Die Gäste begannen mutig,
+      pressten hoch und kamen zu Chancen. Nach dem
+      Seitenwechsel schwanden Kräfte und Ideen. Ein
+      Eckball brachte die Entscheidung, ein Konter
+      das Schlussresultat. In der Tabelle bleibt
+      alles beim Alten.
+  - id: de_zusatz_presse_39
+    text: |
+      Hybride Autos vereinen Benzin und Strom. Im Stadtverkehr arbeitet der Elektromotor, auf der Autobahn der Verbrenner. Beim Bremsen fliesst Energie zurück in die Batterie. Zwei Systeme heissen aber auch doppelte Technik, doppeltes Gewicht und mehr Wartung.
+  - id: de_zusatz_presse_40
+    text: |
+      Musik beginnt mit Stille. Der Taktstock hebt sich, die Geigen setzen ein, dann Hörner und Pauken. Im Allegro jagen sich die Stimmen, das Adagio atmet. Am Ende steht ein einziger Ton, dünn wie Glas.
+  - id: de_zusatz_presse_40_spalte
+    text: |
+      Musik beginnt mit Stille. Der Taktstock hebt
+      sich, die Geigen setzen ein, dann Hörner und
+      Pauken. Im Allegro jagen sich die Stimmen, das
+      Adagio atmet. Am Ende steht ein einziger Ton,
+      dünn wie Glas.
+  - id: de_zusatz_presse_41
+    text: |
+      Rückblick: Am {DATE} gründeten zwölf Leute die Bibliothek in {CITY}. Sie trafen sich im Schulzimmer, brachten Kerzen mit und lasen bis Mitternacht. Heute zählt die Bibliothek neuntausend Bände, ein Lesezimmer und eine Katze.
+  - id: de_zusatz_presse_42
+    text: |
+      Metzgerei, Bäckerei, Käserei: Im Dorf gab es einst alles. Heute stehen Schaufenster leer, eingekauft wird im Zentrum. Nun soll ein Laden mit Kaffee, Post und Gemüse den Platz beleben. Das Regal für Brot ist schon da, die Kasse fehlt noch.
+  - id: de_zusatz_presse_42_spalte
+    text: |
+      Metzgerei, Bäckerei, Käserei: Im Dorf gab es
+      einst alles. Heute stehen Schaufenster leer,
+      eingekauft wird im Zentrum. Nun soll ein Laden
+      mit Kaffee, Post und Gemüse den Platz beleben.
+      Das Regal für Brot ist schon da, die Kasse
+      fehlt noch.

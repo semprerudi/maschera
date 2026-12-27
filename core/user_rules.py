@@ -254,6 +254,12 @@ def _pruefe_regex(muster: Any, id: str) -> None:
             schluessel="regel_zu_langsam", id=id, dauer="∞")
 
 
+def _dauer(muster: Any, probe: str, zeit: dict[str, Any]) -> float:
+    beginn = time.perf_counter()
+    muster.search(probe, **zeit)
+    return time.perf_counter() - beginn
+
+
 def _pruefe_regex_zeit(muster: Any, id: str, zeit: dict[str, Any]) -> None:
     if _GESCHACHTELT.search(muster.pattern):
         raise Abbruch(
@@ -274,9 +280,14 @@ def _pruefe_regex_zeit(muster: Any, id: str, zeit: dict[str, Any]) -> None:
         for teil in dict.fromkeys((z, z.lower(), z.upper())):
             vorher = 0.0
             for n in WACHSTUM_LAENGEN:
-                t0 = time.perf_counter()
-                muster.search(teil * n + "\x00", **zeit)
-                t = time.perf_counter() - t0
+                probe = teil * n + "\x00"
+                t = _dauer(muster, probe, zeit)
+                # Ein Verdacht zaehlt erst, wenn er sich wiederholt: stockt der
+                # Rechner einmal 2 ms, fiel sonst eine harmlose Regel durch.
+                for _ in range(2):
+                    if t <= 0.002:
+                        break
+                    t = min(t, _dauer(muster, probe, zeit))
                 if t > WACHSTUM_GRENZE or (n >= 16 and t > 0.002
                                            and t > 3 * max(vorher, 1e-6)):
                     raise Abbruch(

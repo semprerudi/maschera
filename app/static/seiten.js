@@ -66,14 +66,15 @@ const HILFE_DE = [
   ]],
   ["tab", [
     ["Originaltext",
-     ["Text einfügen, tippen oder eine Datei hineinziehen (txt, md, "
-        + "csv, json, eml, msg, mbox, pdf, docx, dotx, xlsx, xlsm, xltx, "
-        + "xltm, pptx, potx, odt, ods, odp, ott, ots, otp, png, jpg, "
-        + "jpeg, bmp, tif, tiff, gif). Dann ",
+     ["Text einfügen, tippen oder eine oder mehrere Dateien "
+       + "hineinziehen: Word, Excel, PowerPoint, OpenDocument, PDF, "
+       + "Bilder, Mails, Webseiten und Textdateien. Die ganze Liste "
+       + "steht unten bei «Welche Dateien gehen, hin und zurück». Dann ",
        ["b", "Maskieren"],
        ". Höchstens {mb} MB je Datei; die Dauer hängt an der "
         + "Textlänge und nicht an der Dateigrösse. Rund 100 Seiten (300 "
-        + "000 Zeichen) brauchen etwa eine Minute."]],
+        + "000 Zeichen) brauchen etwa eine Minute. Gescannte Seiten und "
+        + "Bilder brauchen länger, weil MASCHERA sie zuerst lesen muss."]],
     ["Maskierter Text",
      ["Das Ergebnis. Jeder Platzhalter ist farbig; ein Rechtsklick "
         + "darauf ändert oder entfernt ihn, ein Rechtsklick auf "
@@ -96,9 +97,62 @@ const HILFE_DE = [
   ["tab", [
     ["Antwort",
      "Die Antwort des Dienstes hier einfügen."],
+    ["Bearbeitete Datei",
+     ["Hat die KI eine ganze Datei bearbeitet (Word, PowerPoint, Excel, OpenDocument oder Text)? ",
+       ["b", "Datei"],
+       " unter der Antwort setzt die echten Daten darin ein und lädt sie herunter."]],
     ["Finaler Text",
      [["b", "Vokabular einpflegen"],
        " setzt Ihre echten Daten wieder ein, über das Wörterbuch."]],
+  ]],
+
+  ["h", "Welche Dateien gehen, hin und zurück"],
+  ["tab", [
+    ["Word, Excel, PowerPoint, OpenDocument, auch als Vorlage",
+     "Im selben Format. Mit echten Daten zurück: ja."
+      + " Endungen: docx, dotx, xlsx, xlsm, xltx, xltm, pptx, potx, "
+      + "odt, ods, odp, ott, ots, otp."],
+    ["Text, HTML, CSV, JSON, XML, Markdown, YAML, Untertitel und andere Textdateien",
+     "Im selben Format. Mit echten Daten zurück: ja."
+      + " Endungen: txt, md, csv, json, tsv, html, htm, xml, yaml, "
+      + "yml, ini, sql, log, tex, rst, adoc, srt, vtt."],
+    ["Mails, RTF, Kalender, Kontakte",
+     "Als Text (.txt). Mit echten Daten zurück: ja, als Text."
+      + " Endungen: eml, msg, mbox, rtf, ics, vcf."],
+    ["PDF, auch gescannt",
+     "Als geschwärztes PDF. Mit echten Daten zurück: nein. Endungen: pdf."],
+    ["Bilder: JPG, PNG, TIFF, WebP, AVIF, HEIC",
+     "Als geschwärztes Bild, mehrseitige TIFF als PDF. Mit echten "
+      + "Daten zurück: nein."
+      + " Endungen: png, jpg, jpeg, bmp, tif, tiff, gif. WebP, AVIF "
+      + "und HEIC wandelt der Browser vorher um, wenn er sie kennt."],
+  ]],
+  ["p", [["b", "Mehrere Dateien auf einmal"]]],
+  ["ul", [
+    "Legen Sie bis zu 30 Dateien zusammen ab, auch verschiedene "
+      + "Arten, und maskieren Sie einmal. Dieselbe Person bekommt in "
+      + "allen Dateien denselben Platzhalter.",
+    "Danach lädt der Knopf «5 Dateien mit Tags» (auf dem Handy «ZIP"
+      + " mit Tags») alle maskiert in einem ZIP herunter, jede in ihrem"
+      + " Format.",
+    "Hat die KI sie bearbeitet, entpacken Sie das ZIP und wählen "
+      + "unter der Antwort mit «Datei» alle zusammen. Zurück kommt ein "
+      + "ZIP mit den echten Daten.",
+    "Lässt sich eine Datei nicht maskieren, nennt MASCHERA sie mit "
+      + "dem Grund. Die anderen kommen trotzdem.",
+    "In den Prompt kommen alle Dateien als ein Text. Ändern Sie den"
+      + " Originaltext von Hand, gibt es nur noch den Text und kein "
+      + "ZIP.",
+  ]],
+  ["p", [["b", "Was nicht geht"]]],
+  ["ul", [
+    "Die alten Formate DOC, XLS und PPT: bitte zuerst als .docx,"
+      + " .xlsx oder .pptx speichern.",
+    "Office-Dateien mit Passwort. Bei einem PDF mit Passwort fragt "
+      + "MASCHERA danach.",
+    "Fertige ZIP-Dateien: bitte zuerst entpacken.",
+    "HEIC-Fotos in Browsern, die das Format nicht kennen: als JPG "
+      + "speichern.",
   ]],
 
   ["h", "Was mit Ihrer Datei passiert"],
@@ -124,9 +178,15 @@ const HILFE_DE = [
       + "nicht nur verdeckt. Gescannte Seiten und Bilder im PDF liest "
       + "MASCHERA mit Texterkennung und schwärzt sie ebenso. Angaben, "
       + "Lesezeichen, Notizen, Links, Formularfelder und Anhänge "
-      + "werden entfernt."],
+      + "werden entfernt. Ein Archiv-PDF (PDF/A) bleibt eines."],
+    ["Scans und Fotos",
+     "Die Texterkennung liest sie auch schräg, quer oder auf dem "
+      + "Kopf, blass gedruckt oder im Schatten fotografiert, dazu "
+      + "Tabellen mit Linien und Formulare mit einem Kästchen je "
+      + "Buchstabe. Sie kann sich verlesen: Bitte prüfen Sie das "
+      + "Ergebnis."],
     ["Bilder",
-     "PNG, JPEG, BMP, TIFF und GIF liest MASCHERA mit Texterkennung "
+     "PNG, JPEG, WebP, BMP, TIFF und GIF liest MASCHERA mit Texterkennung "
       + "und schwärzt den Text darin. Das Bild behält seine Grösse; "
       + "Angaben der Kamera wie Ort und Zeit fallen weg. PNG und JPEG "
       + "behalten ihr Format, die anderen kommen als PNG."],
@@ -134,15 +194,16 @@ const HILFE_DE = [
      "Die Formatierung bleibt. In PowerPoint und OpenDocument ist "
       + "jeder Platzhalter schwarz hinterlegt; Excel-Zellen lassen "
       + "sich so nicht hervorheben. Mitmaskiert werden Folienmaster "
-      + "und Layouts, Kopf- und Fusszeilen, Kommentare, Notizen und "
-      + "Bildbeschreibungen, und Text in Bildern wird geschwärzt. Ein "
+      + "und Layouts, Kopf- und Fusszeilen, Kommentare, Links, Notizen, "
+      + "Bildbeschreibungen, Auswahllisten und Diagramme, und Text in "
+      + "Bildern wird geschwärzt. Was neben dem Inhalt steht, etwa ein "
+      + "Kommentar, finden Sie am Ende des Originaltexts. Ein "
       + "Blatt, das nach einer Person heisst, wird samt Verweisen "
       + "umbenannt. Eine Vorlage kommt als Vorlage zurück."],
     ["Mail und Text",
-     ["Hier gibt es keine Datei zurück, nur den maskierten Text: "
-        + "kopieren oder mit ",
-       ["b", "Text herunterladen"],
-       " speichern."]],
+     "Textdateien, HTML, CSV und JSON kommen im selben Format "
+      + "zurück, Mails, RTF, Kalender und Kontakte als Text. Den "
+      + "maskierten Text können Sie auch kopieren."],
   ]],
   ["p", "Fotos, Gesichter und Unterschriften erkennt MASCHERA nicht. "
       + "Sie bleiben in der Datei, und beim Lesen steht ein Hinweis da."],
@@ -152,8 +213,8 @@ const HILFE_DE = [
       + "und wo er steht, nie den Wert. Prüfen Sie die Datei dann "
       + "selbst und schwärzen Sie fertig."],
   ["p", "Die Datei heisst wie das Original, mit «_masc_and_tags» oder "
-      + "«_black_no_tags» hinten. Verrät der Name zu viel, benennen "
-      + "Sie die Datei vor dem Weitergeben um."],
+      + "«_black_no_tags» hinten. Steht darin ein verdeckter Name, "
+      + "sagt es ein Hinweis. Benennen Sie die Datei dann vor dem Weitergeben um."],
 
   ["h", "Mit Tags oder geschwärzt"],
   ["p", "Der Pfeil am Knopf zum Herunterladen bietet zwei Fassungen. "
@@ -212,8 +273,11 @@ const HILFE_DE = [
         + "verliert, kann den Text nie mehr zurückwandeln. Deshalb der "
         + "Knopf ",
        ["b", "Herunterladen"],
-       ". Die Datei enthält die echten Werte im Klartext: sie gehört "
-        + "an einen Ort, an den auch das Original gehört."]],
+       ". Die Datei enthält die echten Werte. Mit einem Passwort wird "
+        + "sie verschlüsselt (AES-256), beim Hochladen fragt MASCHERA "
+        + "danach. Ohne das Passwort lässt sie sich nie mehr öffnen. "
+        + "Ohne Schutz gesichert, gehört sie an einen Ort, an den auch "
+        + "das Original gehört."]],
 
   ["h", "Grenzen: bitte selbst nachsehen"],
   ["merke", ["Das Modell kann Personendaten ",
@@ -254,8 +318,9 @@ const HILFE_DE = [
   ["p", "Je nach Paket liegt das Modell schon darin, oder es wird "
       + "einmal beim ersten Start geholt: aus einer benannten Quelle, "
       + "mit Prüfsumme, und erst nachdem Sie zugestimmt haben. Sie "
-      + "können auch ablehnen und es später tun. Danach ist es hier "
-      + "und bleibt hier."],
+      + "können auch ablehnen und es später tun. Reisst die Verbindung "
+      + "ab, lädt MASCHERA an derselben Stelle weiter. Danach ist es "
+      + "hier und bleibt hier."],
   ["p", ["Es gibt in MASCHERA keinen Endpunkt, der Text verschickt, und "
         + "es wird auch keinen geben. Der Weg nach draussen führt immer "
         + "über Ihre Zwischenablage: Sie kopieren, Sie fügen ein. Damit "
@@ -317,14 +382,17 @@ const HILFE_FR = [
   ]],
   ["tab", [
     ["Texte original",
-     ["Coller du texte, l’écrire ou y glisser un fichier (txt, md, "
-        + "csv, json, eml, msg, mbox, pdf, docx, dotx, xlsx, xlsm, xltx, "
-        + "xltm, pptx, potx, odt, ods, odp, ott, ots, otp, png, jpg, "
-        + "jpeg, bmp, tif, tiff, gif). Puis ",
+     ["Coller du texte, l’écrire ou y glisser un ou plusieurs "
+       + "fichiers : Word, Excel, PowerPoint, OpenDocument, PDF, images,"
+       + " courriels, pages web et fichiers texte. La liste complète se "
+       + "trouve plus bas, sous « Quels fichiers, à l’aller et au retour"
+       + " ». Puis ",
        ["b", "Masquer"],
        ". Au plus {mb} Mo par fichier ; la durée dépend de la "
         + "longueur du texte et non de la taille du fichier. Environ 100 "
-        + "pages (300 000 caractères) prennent à peu près une minute."]],
+        + "pages (300 000 caractères) prennent à peu près une minute. Les "
+        + "pages scannées et les images demandent plus de temps, car "
+        + "MASCHERA doit d’abord les lire."]],
     ["Texte masqué",
      ["Le résultat. Chaque marqueur est coloré ; un clic droit "
         + "dessus le modifie ou le retire, un clic droit sur du texte "
@@ -348,9 +416,64 @@ const HILFE_FR = [
   ["tab", [
     ["Réponse",
      "Coller ici la réponse du service."],
+    ["Fichier modifié",
+     ["L’IA a modifié un fichier entier (Word, PowerPoint, Excel, OpenDocument ou texte) ? ",
+       ["b", "Fichier"],
+       " sous la réponse y remet les données réelles et le télécharge."]],
     ["Texte final",
      [["b", "Appliquer le vocabulaire"],
        " remet vos données réelles en place, via le vocabulaire."]],
+  ]],
+
+  ["h", "Quels fichiers, à l’aller et au retour"],
+  ["tab", [
+    ["Word, Excel, PowerPoint, OpenDocument, modèles compris",
+     "Dans le même format. Retour avec les données réelles : oui."
+      + " Extensions : docx, dotx, xlsx, xlsm, xltx, xltm, pptx, "
+      + "potx, odt, ods, odp, ott, ots, otp."],
+    ["Texte, HTML, CSV, JSON, XML, Markdown, YAML, sous-titres et autres fichiers texte",
+     "Dans le même format. Retour avec les données réelles : oui."
+      + " Extensions : txt, md, csv, json, tsv, html, htm, xml, yaml,"
+      + " yml, ini, sql, log, tex, rst, adoc, srt, vtt."],
+    ["Courriels, RTF, calendriers, contacts",
+     "Comme texte (.txt). Retour avec les données réelles : oui, "
+      + "comme texte."
+      + " Extensions : eml, msg, mbox, rtf, ics, vcf."],
+    ["PDF, même scanné",
+     "Comme PDF caviardé. Retour avec les données réelles : non. Extensions : pdf."],
+    ["Images : JPG, PNG, TIFF, WebP, AVIF, HEIC",
+     "Comme image caviardée, TIFF de plusieurs pages comme PDF. "
+      + "Retour avec les données réelles : non."
+      + " Extensions : png, jpg, jpeg, bmp, tif, tiff, gif. WebP, "
+      + "AVIF et HEIC sont convertis d’abord par le navigateur, s’il "
+      + "les connaît."],
+  ]],
+  ["p", [["b", "Plusieurs fichiers à la fois"]]],
+  ["ul", [
+    "Déposez jusqu’à 30 fichiers ensemble, même de types "
+      + "différents, et masquez une seule fois. La même personne reçoit"
+      + " le même marqueur dans tous les fichiers.",
+    "Le bouton « 5 fichiers avec tags » (sur mobile « ZIP avec tags"
+      + " ») les télécharge ensuite tous masqués dans un ZIP, chacun "
+      + "dans son format.",
+    "Si l’IA les a modifiés, décompressez le ZIP et choisissez-les "
+      + "tous ensemble avec « Fichier » sous la réponse. Vous recevez "
+      + "un ZIP avec les données réelles.",
+    "Si un fichier ne peut pas être masqué, MASCHERA le nomme avec "
+      + "la raison. Les autres arrivent quand même.",
+    "Dans le prompt, tous les fichiers forment un seul texte. Si "
+      + "vous modifiez le texte original à la main, il ne reste que le "
+      + "texte, sans ZIP.",
+  ]],
+  ["p", [["b", "Ce qui ne va pas"]]],
+  ["ul", [
+    "Les anciens formats DOC, XLS et PPT : enregistrez-les "
+      + "d’abord en .docx, .xlsx ou .pptx.",
+    "Les fichiers Office protégés par mot de passe. Pour un PDF, "
+      + "MASCHERA demande le mot de passe.",
+    "Les fichiers ZIP : décompressez-les d’abord.",
+    "Les photos HEIC dans un navigateur qui ne connaît pas ce "
+      + "format : enregistrez-les en JPG.",
   ]],
 
   ["h", "Ce qui arrive à votre fichier"],
@@ -376,9 +499,16 @@ const HILFE_FR = [
       + "cachée. Les pages scannées et les images du PDF sont lues par "
       + "reconnaissance de texte et caviardées de la même façon. "
       + "Propriétés, signets, notes, liens, champs de formulaire et "
-      + "pièces jointes sont supprimés."],
+      + "pièces jointes sont supprimés. Un PDF d’archivage (PDF/A) le "
+      + "reste."],
+    ["Scans et photos",
+     "La reconnaissance de texte les lit même de travers, couchés "
+      + "ou à l’envers, imprimés trop pâle ou photographiés dans "
+      + "l’ombre, ainsi que les tableaux avec des lignes et les "
+      + "formulaires avec une case par lettre. Elle peut se tromper : "
+      + "veuillez vérifier le résultat."],
     ["Images",
-     "MASCHERA lit les PNG, JPEG, BMP, TIFF et GIF par "
+     "MASCHERA lit les PNG, JPEG, WebP, BMP, TIFF et GIF par "
       + "reconnaissance de texte et caviarde le texte qu’ils "
       + "contiennent. L’image garde sa taille ; les données de "
       + "l’appareil photo comme le lieu et l’heure disparaissent. PNG "
@@ -388,15 +518,16 @@ const HILFE_FR = [
       + "chaque marqueur est surligné en noir ; les cellules Excel ne "
       + "le permettent pas. Sont masqués aussi : masques et "
       + "dispositions des diapositives, en-têtes et pieds de page, "
-      + "commentaires, notes et descriptions d’images, et le texte des "
-      + "images est caviardé. Une feuille qui porte le nom d’une "
+      + "commentaires, liens, notes, descriptions d’images, listes de "
+      + "choix et graphiques, et le texte des images est caviardé. Ce "
+      + "qui se trouve à côté du contenu, par exemple un commentaire, "
+      + "figure à la fin du texte original. Une feuille qui porte le nom d’une "
       + "personne est renommée, références comprises. Un modèle "
       + "revient sous forme de modèle."],
     ["E-mail et texte",
-     ["Ici, aucun fichier ne revient, seulement le texte masqué : "
-        + "copiez-le ou enregistrez-le avec ",
-       ["b", "Télécharger le texte"],
-       "."]],
+     "Les fichiers texte, HTML, CSV et JSON reviennent dans le même "
+      + "format, les courriels, RTF, calendriers et contacts comme "
+      + "texte. Vous pouvez aussi copier le texte masqué."],
   ]],
   ["p", "MASCHERA ne reconnaît ni les photos, ni les visages, ni les "
       + "signatures. Ils restent dans le fichier, et un avis s’affiche "
@@ -407,8 +538,8 @@ const HILFE_FR = [
       + "l’endroit, jamais la valeur. Vérifiez alors le fichier "
       + "vous-même et terminez le caviardage."],
   ["p", "Le fichier porte le nom de l’original, suivi de « "
-      + "_masc_and_tags » ou « _black_no_tags ». Si le nom en dit "
-      + "trop, renommez le fichier avant de le transmettre."],
+      + "_masc_and_tags » ou « _black_no_tags ». S’il contient "
+      + "un nom masqué, un avis le signale. Renommez alors le fichier avant de le transmettre."],
 
   ["h", "Avec tags ou caviardage"],
   ["p", "La flèche du bouton de téléchargement propose deux versions. "
@@ -466,8 +597,11 @@ const HILFE_FR = [
         + "valeur ou retirez un masque. Qui perd le vocabulaire ne "
         + "pourra plus jamais rétablir le texte. D’où le bouton ",
        ["b", "Télécharger"],
-       ". Le fichier contient les valeurs réelles en clair : sa place "
-        + "est là où se trouve aussi l’original."]],
+       ". Le fichier contient les valeurs réelles. Avec un mot de passe, "
+        + "il est chiffré (AES-256), et MASCHERA le demande au chargement. "
+        + "Sans ce mot de passe, il ne pourra plus jamais être ouvert. "
+        + "Enregistré sans protection, sa place est là où se trouve aussi "
+        + "l’original."]],
 
   ["h", "Limites : relisez vous-même"],
   ["merke", ["Le modèle peut ",
@@ -508,8 +642,9 @@ const HILFE_FR = [
   ["p", "Selon le paquet, le modèle y est déjà, ou il est récupéré une "
       + "seule fois au premier démarrage : d’une source nommée, avec "
       + "une somme de contrôle, et seulement après votre accord. Vous "
-      + "pouvez aussi refuser et le faire plus tard. Ensuite il reste "
-      + "ici."],
+      + "pouvez aussi refuser et le faire plus tard. Si la connexion est "
+      + "coupée, MASCHERA reprend là où il s’était arrêté. Ensuite il "
+      + "reste ici."],
   ["p", ["MASCHERA n’a aucun point d’accès qui expédie du texte, et il "
         + "n’y en aura pas. La sortie passe toujours par votre "
         + "presse-papiers : vous copiez, vous collez. Ce qui sort reste "
@@ -571,14 +706,16 @@ const HILFE_IT = [
   ]],
   ["tab", [
     ["Testo originale",
-     ["Incollare il testo, scriverlo o trascinarvi un file (txt, md, "
-        + "csv, json, eml, msg, mbox, pdf, docx, dotx, xlsx, xlsm, xltx, "
-        + "xltm, pptx, potx, odt, ods, odp, ott, ots, otp, png, jpg, "
-        + "jpeg, bmp, tif, tiff, gif). Poi ",
+     ["Incollare il testo, scriverlo o trascinarvi uno o più file: "
+       + "Word, Excel, PowerPoint, OpenDocument, PDF, immagini, e-mail, "
+       + "pagine web e file di testo. L’elenco completo si trova più "
+       + "sotto, in «Quali file, all’andata e al ritorno». Poi ",
        ["b", "Mascherare"],
        ". Al massimo {mb} MB per file; la durata dipende dalla "
         + "lunghezza del testo e non dalla dimensione del file. Circa "
-        + "100 pagine (300 000 caratteri) richiedono circa un minuto."]],
+        + "100 pagine (300 000 caratteri) richiedono circa un minuto. Le "
+        + "pagine scansionate e le immagini richiedono più tempo, perché "
+        + "MASCHERA deve prima leggerle."]],
     ["Testo mascherato",
      ["Il risultato. Ogni segnaposto è colorato; un clic destro lo "
         + "cambia o lo rimuove, un clic destro su testo normale lo "
@@ -601,9 +738,62 @@ const HILFE_IT = [
   ["tab", [
     ["Risposta",
      "Incollare qui la risposta del servizio."],
+    ["File modificato",
+     ["L’IA ha modificato un file intero (Word, PowerPoint, Excel, OpenDocument o testo)? ",
+       ["b", "File"],
+       " sotto la risposta reinserisce i dati reali e scarica il file."]],
     ["Testo finale",
      [["b", "Applicare il vocabolario"],
        " reinserisce i dati reali, tramite il vocabolario."]],
+  ]],
+
+  ["h", "Quali file, all’andata e al ritorno"],
+  ["tab", [
+    ["Word, Excel, PowerPoint, OpenDocument, anche come modello",
+     "Nello stesso formato. Ritorno con i dati reali: sì."
+      + " Estensioni: docx, dotx, xlsx, xlsm, xltx, xltm, pptx, potx,"
+      + " odt, ods, odp, ott, ots, otp."],
+    ["Testo, HTML, CSV, JSON, XML, Markdown, YAML, sottotitoli e altri file di testo",
+     "Nello stesso formato. Ritorno con i dati reali: sì."
+      + " Estensioni: txt, md, csv, json, tsv, html, htm, xml, yaml, "
+      + "yml, ini, sql, log, tex, rst, adoc, srt, vtt."],
+    ["E-mail, RTF, calendari, contatti",
+     "Come testo (.txt). Ritorno con i dati reali: sì, come testo."
+      + " Estensioni: eml, msg, mbox, rtf, ics, vcf."],
+    ["PDF, anche scansionato",
+     "Come PDF annerito. Ritorno con i dati reali: no. Estensioni: pdf."],
+    ["Immagini: JPG, PNG, TIFF, WebP, AVIF, HEIC",
+     "Come immagine annerita, TIFF di più pagine come PDF. Ritorno "
+      + "con i dati reali: no."
+      + " Estensioni: png, jpg, jpeg, bmp, tif, tiff, gif. WebP, AVIF"
+      + " e HEIC vengono convertiti prima dal browser, se li conosce."],
+  ]],
+  ["p", [["b", "Più file alla volta"]]],
+  ["ul", [
+    "Si possono trascinare insieme fino a 30 file, anche di tipi "
+      + "diversi, e mascherarli una volta sola. La stessa persona "
+      + "riceve lo stesso segnaposto in tutti i file.",
+    "Il pulsante «5 file con tag» (sul cellulare «ZIP con tag») li "
+      + "scarica poi tutti mascherati in uno ZIP, ciascuno nel proprio "
+      + "formato.",
+    "Se l’IA li ha modificati, basta decomprimere lo ZIP e "
+      + "sceglierli tutti insieme con «File» sotto la risposta. Torna "
+      + "uno ZIP con i dati reali.",
+    "Se un file non si può mascherare, MASCHERA lo indica con il "
+      + "motivo. Gli altri arrivano comunque.",
+    "Nel prompt tutti i file formano un solo testo. Se il testo "
+      + "originale viene modificato a mano, resta solo il testo, senza "
+      + "ZIP.",
+  ]],
+  ["p", [["b", "Che cosa non funziona"]]],
+  ["ul", [
+    "I vecchi formati DOC, XLS e PPT: salvarli prima come .docx,"
+      + " .xlsx o .pptx.",
+    "I file Office con password. Per un PDF con password MASCHERA "
+      + "la chiede.",
+    "I file ZIP: decomprimerli prima.",
+    "Le foto HEIC nei browser che non conoscono il formato: "
+      + "salvarle come JPG.",
   ]],
 
   ["h", "Che cosa succede al file"],
@@ -628,9 +818,16 @@ const HILFE_IT = [
       + "coperto. Le pagine scansionate e le immagini nel PDF vengono "
       + "lette con il riconoscimento del testo e oscurate allo stesso "
       + "modo. Proprietà, segnalibri, note, link, campi modulo e "
-      + "allegati vengono rimossi."],
+      + "allegati vengono rimossi. Un PDF di archivio (PDF/A) resta "
+      + "tale."],
+    ["Scansioni e foto",
+     "Il riconoscimento del testo le legge anche storte, di "
+      + "traverso o capovolte, stampate troppo chiare o fotografate "
+      + "in ombra, e legge tabelle con linee e moduli con una casella "
+      + "per lettera. Può sbagliare: controllare sempre il "
+      + "risultato."],
     ["Immagini",
-     "MASCHERA legge PNG, JPEG, BMP, TIFF e GIF con il "
+     "MASCHERA legge PNG, JPEG, WebP, BMP, TIFF e GIF con il "
       + "riconoscimento del testo e oscura il testo che contengono. "
       + "L’immagine mantiene le sue dimensioni; i dati della "
       + "fotocamera come luogo e ora spariscono. PNG e JPEG mantengono "
@@ -639,16 +836,17 @@ const HILFE_IT = [
      "La formattazione resta. In PowerPoint e OpenDocument ogni "
       + "segnaposto è evidenziato in nero; le celle di Excel non lo "
       + "permettono. Vengono mascherati anche schemi e layout delle "
-      + "diapositive, intestazioni e piè di pagina, commenti, note e "
-      + "descrizioni delle immagini, e il testo nelle immagini viene "
-      + "oscurato. Un foglio che porta il nome di una persona viene "
+      + "diapositive, intestazioni e piè di pagina, commenti, link, note, "
+      + "descrizioni delle immagini, elenchi a discesa e grafici, e il "
+      + "testo nelle immagini viene oscurato. Ciò che sta accanto al "
+      + "contenuto, per esempio un commento, si trova alla fine del "
+      + "testo originale. Un foglio che porta il nome di una persona viene "
       + "rinominato insieme ai riferimenti. Un modello torna come "
       + "modello."],
     ["E-mail e testo",
-     ["Qui non torna alcun file, solo il testo mascherato: copiarlo o "
-        + "salvarlo con ",
-       ["b", "Scaricare il testo"],
-       "."]],
+     "File di testo, HTML, CSV e JSON tornano nello stesso formato, "
+      + "e-mail, RTF, calendari e contatti come testo. Il testo "
+      + "mascherato si può anche copiare."],
   ]],
   ["p", "MASCHERA non riconosce foto, volti e firme. Restano nel file, "
       + "e alla lettura compare un avviso."],
@@ -658,8 +856,8 @@ const HILFE_IT = [
       + "trova, mai il valore. In quel caso controllare il file e "
       + "completare l’oscuramento."],
   ["p", "Il file si chiama come l’originale, con «_masc_and_tags» o "
-      + "«_black_no_tags» in fondo. Se il nome rivela troppo, rinominare "
-      + "il file prima di passarlo ad altri."],
+      + "«_black_no_tags» in fondo. Se contiene un nome mascherato, "
+      + "compare un avviso. In quel caso rinominare il file prima di passarlo ad altri."],
 
   ["h", "Con tag o oscuramento"],
   ["p", "La freccia del pulsante per scaricare offre due versioni. "
@@ -717,8 +915,10 @@ const HILFE_IT = [
         + "si rimuove una maschera. Chi perde il vocabolario non potrà mai "
         + "più ripristinare il testo. Per questo il pulsante ",
        ["b", "Scaricare"],
-       ". Il file contiene i valori reali in chiaro: va tenuto dove "
-        + "sta anche l’originale."]],
+       ". Il file contiene i valori reali. Con una password viene "
+        + "cifrato (AES-256), e MASCHERA la chiede al caricamento. Senza "
+        + "la password non si potrà mai più aprire. Salvato senza "
+        + "protezione, va tenuto dove sta anche l’originale."]],
 
   ["h", "Limiti: il controllo resta necessario"],
   ["merke", ["Il modello può ",
@@ -758,8 +958,9 @@ const HILFE_IT = [
   ["p", "A seconda del pacchetto il modello è già incluso, oppure "
       + "viene scaricato una sola volta al primo avvio: da una fonte "
       + "indicata, con somma di controllo, e solo dopo il "
-      + "consenso. Si può anche rifiutare e farlo più tardi. Dopodiché "
-      + "resta qui."],
+      + "consenso. Si può anche rifiutare e farlo più tardi. Se la "
+      + "connessione cade, MASCHERA riprende dal punto in cui si era "
+      + "fermato. Dopodiché resta qui."],
   ["p", ["In MASCHERA non esiste alcun endpoint che spedisca testo, e "
         + "non ci sarà. La via verso l’esterno passa sempre dagli "
         + "appunti: si copia e si incolla a mano. Così resta visibile ciò che "
@@ -821,14 +1022,15 @@ const HILFE_EN = [
   ]],
   ["tab", [
     ["Original text",
-     ["Paste text, type it, or drag a file in (txt, md, csv, json, "
-        + "eml, msg, mbox, pdf, docx, dotx, xlsx, xlsm, xltx, xltm, "
-        + "pptx, potx, odt, ods, odp, ott, ots, otp, png, jpg, jpeg, "
-        + "bmp, tif, tiff, gif). Then ",
+     ["Paste text, type it, or drag in one or more files: Word, "
+       + "Excel, PowerPoint, OpenDocument, PDF, images, mail, web pages "
+       + "and text files. The full list is further down under “Which "
+       + "files work, there and back”. Then ",
        ["b", "Mask"],
        ". At most {mb} MB per file; how long it takes depends on the "
         + "text length, not the file size. About 100 pages (300,000 "
-        + "characters) take roughly a minute."]],
+        + "characters) take roughly a minute. Scanned pages and images take "
+        + "longer, because MASCHERA has to read them first."]],
     ["Masked text",
      ["The result. Every placeholder is coloured; a right-click "
         + "changes or removes it, a right-click on ordinary text masks "
@@ -851,9 +1053,62 @@ const HILFE_EN = [
   ["tab", [
     ["Answer",
      "Paste the service’s answer here."],
+    ["Edited file",
+     ["Did the AI edit a whole file (Word, PowerPoint, Excel, OpenDocument or text)? ",
+       ["b", "File"],
+       " below the answer puts the real details back into it and downloads it."]],
     ["Final text",
      [["b", "Apply vocabulary"],
        " puts your real data back in, through the vocabulary."]],
+  ]],
+
+  ["h", "Which files work, there and back"],
+  ["tab", [
+    ["Word, Excel, PowerPoint, OpenDocument, templates too",
+     "In the same format. Back with the real details: yes."
+      + " Extensions: docx, dotx, xlsx, xlsm, xltx, xltm, pptx, potx,"
+      + " odt, ods, odp, ott, ots, otp."],
+    ["Text, HTML, CSV, JSON, XML, Markdown, YAML, subtitles and other text files",
+     "In the same format. Back with the real details: yes."
+      + " Extensions: txt, md, csv, json, tsv, html, htm, xml, yaml, "
+      + "yml, ini, sql, log, tex, rst, adoc, srt, vtt."],
+    ["Mail, RTF, calendars, contacts",
+     "As text (.txt). Back with the real details: yes, as text."
+      + " Extensions: eml, msg, mbox, rtf, ics, vcf."],
+    ["PDF, scanned ones too",
+     "As a redacted PDF. Back with the real details: no. Extensions: pdf."],
+    ["Images: JPG, PNG, TIFF, WebP, AVIF, HEIC",
+     "As a redacted image, multi-page TIFF as a PDF. Back with the "
+      + "real details: no."
+      + " Extensions: png, jpg, jpeg, bmp, tif, tiff, gif. WebP, AVIF"
+      + " and HEIC are converted by the browser first, if it knows "
+      + "them."],
+  ]],
+  ["p", [["b", "Several files at once"]]],
+  ["ul", [
+    "Drop up to 30 files together, different types too, and mask "
+      + "once. The same person gets the same placeholder in every file.",
+    "The button “5 files with tags” (on a phone “ZIP with tags”) "
+      + "then downloads all of them masked in one ZIP, each in its own "
+      + "format.",
+    "If the AI edited them, unpack the ZIP and choose them all "
+      + "together with “File” below the answer. You get a ZIP with the "
+      + "real details.",
+    "If a file cannot be masked, MASCHERA names it and says why. "
+      + "The others still arrive.",
+    "In the prompt all files become one text. If you change the "
+      + "original text by hand, only the text remains and there is no "
+      + "ZIP.",
+  ]],
+  ["p", [["b", "What does not work"]]],
+  ["ul", [
+    "The old formats DOC, XLS and PPT: save them as .docx, .xlsx"
+      + " or .pptx first.",
+    "Office files with a password. For a PDF with a password, "
+      + "MASCHERA asks for it.",
+    "ZIP files: unpack them first.",
+    "HEIC photos in browsers that do not know the format: save them"
+      + " as JPG.",
   ]],
 
   ["h", "What happens to your file"],
@@ -877,9 +1132,16 @@ const HILFE_EN = [
       + "it. The value is removed from the page, not just covered. "
       + "Scanned pages and images in the PDF are read with text "
       + "recognition and redacted the same way. Properties, bookmarks, "
-      + "notes, links, form fields and attachments are removed."],
+      + "notes, links, form fields and attachments are removed. An "
+      + "archive PDF (PDF/A) stays one."],
+    ["Scans and photos",
+     "Text recognition reads them even when skewed, sideways or "
+      + "upside down, faintly printed or photographed in shadow, and "
+      + "also tables with ruled lines and forms with one box per "
+      + "letter. It can misread: please check the "
+      + "result."],
     ["Images",
-     "MASCHERA reads PNG, JPEG, BMP, TIFF and GIF with text "
+     "MASCHERA reads PNG, JPEG, WebP, BMP, TIFF and GIF with text "
       + "recognition and redacts the text in them. The image keeps its "
       + "size; camera details such as place and time are dropped. PNG "
       + "and JPEG keep their format, the others come back as PNG."],
@@ -887,15 +1149,16 @@ const HILFE_EN = [
      "Formatting stays. In PowerPoint and OpenDocument every "
       + "placeholder is highlighted in black; Excel cells cannot be "
       + "highlighted that way. Also masked: slide masters and layouts, "
-      + "headers and footers, comments, notes and image descriptions, "
-      + "and text in images is redacted. A sheet named after a person "
+      + "headers and footers, comments, links, notes, image descriptions, "
+      + "drop-down lists and charts, and text in images is redacted. What "
+      + "sits beside the content, such as a comment, appears at the end "
+      + "of the original text. A sheet named after a person "
       + "is renamed, references included. A template comes back as a "
       + "template."],
     ["Mail and text",
-     ["No file comes back here, only the masked text: copy it or "
-        + "save it with ",
-       ["b", "Download text"],
-       "."]],
+     "Text files, HTML, CSV and JSON come back in the same format; "
+      + "mail, RTF, calendars and contacts come back as text. You can "
+      + "also copy the masked text."],
   ]],
   ["p", "MASCHERA does not recognise photos, faces or signatures. They "
       + "stay in the file, and a notice says so when it is read."],
@@ -905,8 +1168,8 @@ const HILFE_EN = [
       + "where it is, never the value. Then check the file yourself "
       + "and finish the redaction."],
   ["p", "The file keeps the name of the original, with "
-      + "«_masc_and_tags» or «_black_no_tags» at the end. If the name "
-      + "gives too much away, rename the file before passing it on."],
+      + "«_masc_and_tags» or «_black_no_tags» at the end. If it "
+      + "contains a masked name, a notice says so. Rename the file before passing it on."],
 
   ["h", "With tags or redacted"],
   ["p", "The arrow on the download button offers two versions. "
@@ -965,8 +1228,11 @@ const HILFE_EN = [
         + "remove a mask. Whoever loses the vocabulary can never restore "
         + "the text. Hence the ",
        ["b", "Download"],
-       " button. The file holds the real values in the clear: it "
-        + "belongs where the original belongs."]],
+       " button. The file holds the real values. With a password it is "
+        + "encrypted (AES-256), and MASCHERA asks for it when you upload "
+        + "the file. Without that password it can never be opened again. "
+        + "Saved without protection, it belongs where the original "
+        + "belongs."]],
 
   ["h", "Limits: please check yourself"],
   ["merke", ["The model can ",
@@ -1004,7 +1270,8 @@ const HILFE_EN = [
   ["p", "Depending on the package the model is already inside, or it "
       + "is fetched once on first start: from a named source, with a "
       + "checksum, and only after you agree. You can also decline and "
-      + "do it another time. After that it stays here."],
+      + "do it another time. If the connection drops, MASCHERA continues "
+      + "where it stopped. After that it stays here."],
   ["p", ["MASCHERA has no endpoint that sends text, and there will not "
         + "be one. The way out always goes through your clipboard: you "
         + "copy, you paste. What leaves stays visible that way. The box ",
@@ -1077,10 +1344,10 @@ const IMPRESSUM_DE = [
       + "Berufsverzeichnis v1.2.4. Für Englisch nutzt MASCHERA die "
       + "ESCO-Klassifikation der Europäischen Kommission. Beide "
       + "Berufslisten sind angepasst (gefiltert und ergänzt)."],
-  ["p", "Das Modell baut auf mmBERT-base von jhu-clsp auf (MIT). Teile "
+  ["p", "Das Modell baut auf mmBERT-base von jhu-clsp auf (MIT). Trainiert ist es auch mit veränderten Texten von Wikinews (Deutsch und Französisch CC BY 2.5, Italienisch und Englisch CC BY 4.0). Teile "
       + "des Codes gehen auf rizzo-pii von Simone Rizzo zurück (MIT). "
-      + "Mitgeliefert werden unter anderem PyTorch (BSD-3-Clause), Flask "
-      + "(BSD-3-Clause), transformers und tokenizers (Apache-2.0), PyMuPDF "
+      + "Mitgeliefert werden unter anderem onnxruntime (MIT), Flask "
+      + "(BSD-3-Clause), tokenizers (Apache-2.0), PyMuPDF "
       + "(AGPL-3.0), PyQt6 (GPL-3.0) und die Schriften IBM Plex und Barlow "
       + "Condensed (SIL Open Font License). Die Lizenztexte aller "
       + "Bibliotheken liegen dem Paket bei (lizenzen-dritter.txt), im Flatpak "
@@ -1136,10 +1403,10 @@ const IMPRESSUM_FR = [
       + "l’index des professions v1.2.4. Pour l’anglais, MASCHERA utilise "
       + "la classification ESCO de la Commission européenne. Les deux "
       + "listes de professions sont adaptées (filtrées et complétées)."],
-  ["p", "Le modèle repose sur mmBERT-base de jhu-clsp (MIT). Une partie "
+  ["p", "Le modèle repose sur mmBERT-base de jhu-clsp (MIT). Il est aussi entraîné sur des textes modifiés de Wikinews (allemand et français CC BY 2.5, italien et anglais CC BY 4.0). Une partie "
       + "du code provient de rizzo-pii de Simone Rizzo (MIT). Sont "
-      + "notamment fournis PyTorch (BSD-3-Clause), Flask (BSD-3-Clause), "
-      + "transformers et tokenizers (Apache-2.0), PyMuPDF (AGPL-3.0), "
+      + "notamment fournis onnxruntime (MIT), Flask (BSD-3-Clause), "
+      + "tokenizers (Apache-2.0), PyMuPDF (AGPL-3.0), "
       + "PyQt6 (GPL-3.0) et les polices IBM Plex et Barlow Condensed (SIL "
       + "Open Font License). Les textes de licence de toutes les "
       + "bibliothèques accompagnent le paquet (lizenzen-dritter.txt) ; dans le "
@@ -1194,10 +1461,10 @@ const IMPRESSUM_IT = [
       + "l’indice delle professioni v1.2.4. Per l’inglese MASCHERA usa "
       + "la classificazione ESCO della Commissione europea. Entrambi gli "
       + "elenchi di professioni sono adattati (filtrati e completati)."],
-  ["p", "Il modello si basa su mmBERT-base di jhu-clsp (MIT). Parti del "
+  ["p", "Il modello si basa su mmBERT-base di jhu-clsp (MIT). È addestrato anche con testi modificati di Wikinews (tedesco e francese CC BY 2.5, italiano e inglese CC BY 4.0). Parti del "
       + "codice risalgono a rizzo-pii di Simone Rizzo (MIT). Sono "
-      + "forniti tra l’altro PyTorch (BSD-3-Clause), Flask (BSD-3-Clause), "
-      + "transformers e tokenizers (Apache-2.0), PyMuPDF (AGPL-3.0), "
+      + "forniti tra l’altro onnxruntime (MIT), Flask (BSD-3-Clause), "
+      + "tokenizers (Apache-2.0), PyMuPDF (AGPL-3.0), "
       + "PyQt6 (GPL-3.0) e i caratteri IBM Plex e Barlow Condensed (SIL "
       + "Open Font License). I testi di licenza di tutte le librerie "
       + "accompagnano il pacchetto (lizenzen-dritter.txt); nel Flatpak si "
@@ -1249,10 +1516,10 @@ const IMPRESSUM_EN = [
       + "v1.2.4. For English, MASCHERA uses the ESCO classification of "
       + "the European Commission. Both job lists are adapted (filtered "
       + "and extended)."],
-  ["p", "The model is built on mmBERT-base by jhu-clsp (MIT). Parts of "
+  ["p", "The model is built on mmBERT-base by jhu-clsp (MIT). It is also trained on modified Wikinews texts (German and French CC BY 2.5, Italian and English CC BY 4.0). Parts of "
       + "the code go back to rizzo-pii by Simone Rizzo (MIT). Shipped "
-      + "with it are, among others, PyTorch (BSD-3-Clause), Flask "
-      + "(BSD-3-Clause), transformers and tokenizers (Apache-2.0), PyMuPDF "
+      + "with it are, among others, onnxruntime (MIT), Flask "
+      + "(BSD-3-Clause), tokenizers (Apache-2.0), PyMuPDF "
       + "(AGPL-3.0), PyQt6 (GPL-3.0) and the fonts IBM Plex and Barlow "
       + "Condensed (SIL Open Font License). The licence texts of all "
       + "libraries come with the package (lizenzen-dritter.txt); in the Flatpak "
@@ -1321,8 +1588,8 @@ const WILLKOMMEN_DE = [
    null, null,
    // Zahlen wie auf maschera.ch und im README (`#vergleich`), gleich gerundet.
    [["Lesbar geblieben", "MASCHERA", "GLiNER", "Presidio", "OpenAI"],
-    ["Wikipedia, 533 Angaben", "0,8 %", "11,8 %", "17,1 %", "82,6 %"],
-    ["Alltag, 201 Angaben", "0,5 %", "21,4 %", "30,8 %", "12,9 %"]]],
+    ["Wikipedia,\n533 Angaben", "0,4 %", "11,8 %", "17,1 %", "82,6 %"],
+    ["Alltag,\n201 Angaben", "0 %", "21,4 %", "30,8 %", "12,9 %"]]],
   ["Bereit?",
    "Probieren Sie es mit dem Beispiel aus, oder lesen Sie mehr auf www.maschera.ch."],
 ];
@@ -1372,8 +1639,8 @@ const WILLKOMMEN_FR = [
    null, null,
    // Zahlen wie auf maschera.ch und im README (`#vergleich`), gleich gerundet.
    [["Restées lisibles", "MASCHERA", "GLiNER", "Presidio", "OpenAI"],
-    ["Wikipédia, 533 données", "0,8 %", "11,8 %", "17,1 %", "82,6 %"],
-    ["Documents courants, 201 données", "0,5 %", "21,4 %", "30,8 %", "12,9 %"]]],
+    ["Wikipédia,\n533 données", "0,4 %", "11,8 %", "17,1 %", "82,6 %"],
+    ["Documents courants,\n201 données", "0 %", "21,4 %", "30,8 %", "12,9 %"]]],
   ["Prêt ?",
    "Essayez avec l’exemple, ou lisez-en plus sur www.maschera.ch."],
 ];
@@ -1423,8 +1690,8 @@ const WILLKOMMEN_IT = [
    null, null,
    // Zahlen wie auf maschera.ch und im README (`#vergleich`), gleich gerundet.
    [["Rimasti leggibili", "MASCHERA", "GLiNER", "Presidio", "OpenAI"],
-    ["Wikipedia, 533 dati", "0,8 %", "11,8 %", "17,1 %", "82,6 %"],
-    ["Documenti quotidiani, 201 dati", "0,5 %", "21,4 %", "30,8 %", "12,9 %"]]],
+    ["Wikipedia,\n533 dati", "0,4 %", "11,8 %", "17,1 %", "82,6 %"],
+    ["Documenti quotidiani,\n201 dati", "0 %", "21,4 %", "30,8 %", "12,9 %"]]],
   ["Pronto?",
    "Provare l’esempio, o leggere di più su www.maschera.ch."],
 ];
@@ -1472,8 +1739,8 @@ const WILLKOMMEN_EN = [
    null, null,
    // Zahlen wie auf maschera.ch und im README (`#vergleich`), gleich gerundet.
    [["Left readable", "MASCHERA", "GLiNER", "Presidio", "OpenAI"],
-    ["Wikipedia, 533 details", "0.8 %", "11.8 %", "17.1 %", "82.6 %"],
-    ["Everyday documents, 201 details", "0.5 %", "21.4 %", "30.8 %", "12.9 %"]]],
+    ["Wikipedia,\n533 details", "0.4 %", "11.8 %", "17.1 %", "82.6 %"],
+    ["Everyday documents,\n201 details", "0 %", "21.4 %", "30.8 %", "12.9 %"]]],
   ["Ready?",
    "Try it with the example, or read more on www.maschera.ch."],
 ];

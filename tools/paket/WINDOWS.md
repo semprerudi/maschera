@@ -20,9 +20,9 @@ Workflow tut. Die Sichtprüfung aus Abschnitt 5 kann GitHub nicht.
 
 | | |
 |---|---|
-| `dist\MASCHERA-<fassung>-x64-setup.exe` | ein Installer, rund 1,3 GB |
+| `dist\MASCHERA-<fassung>-x64-setup.exe` | ein Installer, rund 0,9 GB |
 | installiert | ohne Administratorrechte in den Benutzerordner |
-| enthält | Python, das Modell `ch-v74b` als ONNX FP32 mit onnxruntime, die Anzeigeschicht Edge (WebView2) |
+| enthält | Python, das Modell `ch-v83` als ONNX FP32 mit onnxruntime, die Anzeigeschicht Edge (WebView2) |
 | lädt im Betrieb | **nichts**, dieselbe Zusage wie bei der AppImage |
 
 **Seit 2.10.0 ohne PyTorch** (S12 Schritt 3), wie AppImage, Docker und beide
@@ -70,7 +70,7 @@ die Releases auf GitHub: im Repository «Watch», dann «Custom» und «Releases
 Feed `https://github.com/semprerudi/maschera/releases.atom`.
 
 Eine MSI-Datei gibt es bewusst nicht: Intune und SCCM verteilen die
-signierte EXE genauso, und ein zweites Paket von 1,3 GB müsste eigens
+signierte EXE genauso, und ein zweites Paket von 0,9 GB müsste eigens
 gebaut, signiert und geprüft werden.
 
 ---
@@ -158,7 +158,7 @@ Modell selbst:
 ```powershell
 py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install huggingface_hub
-.\.venv\Scripts\hf.exe download semprerudi/maschera-ch-v74b --local-dir runs\ch-v74b
+.\.venv\Scripts\hf.exe download semprerudi/maschera-ch-v83 --local-dir runs\ch-v83
 ```
 
 ---

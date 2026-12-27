@@ -6,6 +6,7 @@ Alle Elemente mit Kennung aus `app/static/index.html`, in der Reihenfolge der Da
 
 | Kennung | Element | Klassen |
 |---|---|---|
+| `sprung` | `a` | sprung |
 | `ziehschleier` | `div` | ziehschleier |
 | `ablage-fern` | `div` | ablage-fern |
 | `ablage-fern-text` | `span` |  |
@@ -34,7 +35,7 @@ Alle Elemente mit Kennung aus `app/static/index.html`, in der Reihenfolge der Da
 | `ki-sperre` | `span` | schritt-tipp |
 | `raster` | `main` | raster |
 | `b01` | `div` | bereich |
-| `titel-01` | `span` | bereich-titel |
+| `titel-01` | `h2` | bereich-titel |
 | `zahl-01` | `span` | bereich-zahl |
 | `ablagezeile` | `div` | ablagezeile |
 | `ablage` | `label` | ablage |
@@ -61,7 +62,7 @@ Alle Elemente mit Kennung aus `app/static/index.html`, in der Reihenfolge der Da
 | `knopf-neu` | `button` | tat neben |
 | `neu-text` | `span` |  |
 | `b05` | `div` | bereich fertig |
-| `titel-05` | `span` | bereich-titel |
+| `titel-05` | `h2` | bereich-titel |
 | `gut05` | `span` | gutzeile |
 | `zahl-05` | `span` | bereich-zahl |
 | `offen05` | `div` |  |
@@ -83,7 +84,7 @@ Alle Elemente mit Kennung aus `app/static/index.html`, in der Reihenfolge der Da
 | `reiter-vok-wort` | `span` |  |
 | `reiter-vok-zahl` | `b` | reiter-zahl |
 | `b02` | `div` | bereich |
-| `titel-02` | `span` | bereich-titel |
+| `titel-02` | `h2` | bereich-titel |
 | `titel-02-gestapelt` | `span` | bereich-titel titel-gestapelt |
 | `zahl-02` | `span` | bereich-zahl |
 | `hinweise-info` | `button` | info-knopf |
@@ -98,7 +99,7 @@ Alle Elemente mit Kennung aus `app/static/index.html`, in der Reihenfolge der Da
 | `knopf-kopieren` | `button` | imfeld kopieren |
 | `kopieren-text` | `span` |  |
 | `bvok` | `div` | bereich vokabular |
-| `titel-vokabular` | `span` | bereich-titel |
+| `titel-vokabular` | `h2` | bereich-titel |
 | `titel-vok-gestapelt` | `span` | bereich-titel titel-gestapelt |
 | `meldung-vok` | `span` | kopfmeldung |
 | `vok-anwenden` | `span` | anwenden |
@@ -129,7 +130,7 @@ Alle Elemente mit Kennung aus `app/static/index.html`, in der Reihenfolge der Da
 | `uebernahme-text` | `span` | langtext |
 | `uebernahme-kurz` | `span` | kurztext |
 | `b03` | `div` | bereich hinaus |
-| `titel-03` | `span` | bereich-titel |
+| `titel-03` | `h2` | bereich-titel |
 | `meldung-03` | `span` | kopfmeldung |
 | `titel-prompt` | `span` | teil-titel |
 | `knopf-vorlagen` | `button` | ghostknopf klein |
@@ -157,13 +158,16 @@ Alle Elemente mit Kennung aus `app/static/index.html`, in der Reihenfolge der Da
 | `knopf-dienstmenu` | `button` | tat senden pfeil |
 | `dienstmenu` | `div` | dienstmenu |
 | `b04` | `div` | bereich hinaus |
-| `titel-04` | `span` | bereich-titel |
+| `titel-04` | `h2` | bereich-titel |
 | `meldung-04` | `span` | kopfmeldung |
 | `antwort04` | `textarea` |  |
 | `knopf-leeren-antwort` | `button` | imfeld loeschen |
 | `leeren-antwort-text` | `span` |  |
 | `knopf-einfuegen-antwort` | `button` | imfeld |
 | `einfuegen-antwort-text` | `span` |  |
+| `knopf-datei-antwort` | `button` | imfeld |
+| `datei-antwort-text` | `span` |  |
+| `datei-antwort` | `input` |  |
 | `unter04` | `div` | unterleiste |
 | `knopf-einpflegen04` | `button` | tat einpflegen weit |
 | `einpflegen04-text` | `span` |  |

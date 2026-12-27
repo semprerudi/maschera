@@ -78,7 +78,7 @@ Taxonomie).
 
 ### EN-006 Warum es mehrere Verpackungen gibt und keine `.deb`
 
-Sie unterscheiden sich vor allem in **einer** Frage: fährt das Modell mit (1,2 GB)
+Sie unterscheiden sich vor allem in **einer** Frage: fährt das Modell mit (0,9 GB)
 oder wird es beim ersten Start geholt? Die Liste steht in
 [12 Pakete und Release](12_pakete_release.md).
 
@@ -127,7 +127,8 @@ bezeichnet, ist in einem Fehlerbericht wertlos.
 ### EN-011 Testfassungen vor dem Release
 
 Rückmelderunden laufen als `X.Y.Z-test.N` auf einer eigenen Testinstanz. Nur ein
-fertiger Stand wird Release.
+fertiger Stand wird Release. Die Testinstanz trägt immer die neueste Fassung, nach einem
+Release dessen Stand, und bleibt dabei gelb und mit «Fehler melden» (Entscheid 23.12.2026).
 
 ### EN-012 Ausgeliefert wird die torch-Kette (bis 2.9, abgelöst durch EN-039)
 
@@ -416,3 +417,26 @@ Erkennungsregeln aus der Gegenprüfung vom 22.12.2026 (T-INFERENCE-Z30) sind es 
 Versuche (`ch-v72a`, `ch-v72b`, `ch-v73a`, `ch-v73b`) leckten auf den Golddokumenten und
 wurden verworfen.
 
+### EN-041 `ch-v83` wird das Arbeitsmodell (seit 3.5.0)
+
+`ch-v74b` maskierte in Tabellen und Zeitungstexten viele gewöhnliche Zahlen und Wörter und liess
+in Tabellen 426 von 5351 Angaben offen. `ch-v83` setzt es in mehreren Schritten fort
+([08](08_synthese_training.md)), zum ersten Mal auch mit veröffentlichten Texten (Wikinews, Namen
+ersetzt) statt nur mit erzeugten. Gegen `ch-v74b`: synthetisch 12 statt 16 Lecks, Micro-F1 0.936
+statt 0.909; Golddokumente 0 wie bisher, 0.772 statt 0.718 (im Bereich des Zufalls bei neun
+Dokumenten); Protokoll-Prüfset 1 Leck wie bisher; Wikipedia 54 statt 45 von 770 lesbar, im Kern 2 statt
+4 von 533. Verworfen wurden Zwischenstände, die in den Golddokumenten eine Aktennummer offen
+liessen. Dazu gehört die Schwelle `CASE_ID: 0.30`: sie wurde an einem Golddokument gefunden, die
+Golddokumente sind für Aktennummern damit kein unabhängiger Test mehr. Eine eigene Probe mit 260
+Nummern in Sätzen ausserhalb des Trainings ergab keine offene.
+
+Die Wortschatz-Tabelle liegt in den Paketen als fp16 (`--tabelle-halb`, T-MODELL-19), verlustfrei,
+weil sie vor dem Messen gerundet wurde. Das ONNX-Modell ist damit 0.87 statt 1.27 GB gross.
+
+### EN-042 Vokabular mit Passwort, freiwillig (seit 3.5.0)
+
+Die gesicherte Vokabulardatei war der einzige Ort, an dem MASCHERA die echten Werte lesbar ablegt. Entscheid
+vom 25.12.2026: Ein Passwort schützt sie, bleibt aber freiwillig, denn ein vergessenes macht den Text für immer
+unumkehrbar. Verworfen: der Schlüsselbund des Betriebssystems (die Datei ginge nur auf demselben Gerät auf) und
+ein Endpunkt im Server (das Wörterbuch soll ihn beim Sichern nie erreichen). PBKDF2 statt Argon2, weil Browser
+nur PBKDF2 mitbringen.

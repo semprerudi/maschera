@@ -2,13 +2,13 @@
 
 Questa guida installa MASCHERA come servizio Docker per più persone: dietro
 l'autenticazione dell'organizzazione, con impostazioni proprie per ogni persona e con
-regole stabilite dall'informatica. Stato: versione 3.1.0. Tedesco:
+regole stabilite dall'informatica. Stato: versione 3.5.0. Tedesco:
 [SERVERBETRIEB.md](SERVERBETRIEB.md), inglese: [SERVER_SETUP.md](SERVER_SETUP.md),
 francese: [GUIDE_SERVEUR.md](GUIDE_SERVEUR.md). Che cosa salva il servizio e dove si
 connette è descritto nella [scheda tecnica sicurezza informatica](SCHEDA_TECNICA.md).
 In caso di divergenza tra le lingue, fa fede la versione tedesca.
 
-## 1. Che cosa Le serve
+## 1. Che cosa serve
 
 - Un server Linux con Docker e Docker Compose, x86-64.
 - Memoria: il modello limita il servizio a 6 GB (a riposo ne usa circa 2); a questi si aggiunge il proxy.
@@ -23,14 +23,14 @@ l'immagine.
 ## 2. Scaricare e verificare l'immagine
 
 ```sh
-docker pull ghcr.io/semprerudi/maschera:3.1.0
+docker pull ghcr.io/semprerudi/maschera:3.5.0
 ```
 
 La firma mostra che l'immagine proviene dal processo di rilascio del repository:
 
 ```sh
-cosign verify ghcr.io/semprerudi/maschera:3.1.0 \
-    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v3.1.0 \
+cosign verify ghcr.io/semprerudi/maschera:3.5.0 \
+    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v3.5.0 \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
@@ -55,13 +55,13 @@ con questi nomi.
 
 Un esempio con oauth2-proxy nello stesso Compose. MASCHERA non pubblica **nessuna**
 porta; è raggiungibile solo tramite il proxy, e questo solo su `127.0.0.1`. Davanti si
-trova il proxy TLS che Lei gestisce già (nginx, Traefik, Caddy), che inoltra
+trova il proxy TLS già in uso (nginx, Traefik, Caddy), che inoltra
 `https://maschera.firma.ch` a `127.0.0.1:4180`.
 
 ```yaml
 services:
   maschera:
-    image: ghcr.io/semprerudi/maschera:3.1.0
+    image: ghcr.io/semprerudi/maschera:3.5.0
     restart: unless-stopped
     environment:
       MASCHERA_WIRT: maschera.firma.ch
@@ -91,13 +91,17 @@ services:
       OAUTH2_PROXY_REDIRECT_URL: https://maschera.firma.ch/oauth2/callback
       OAUTH2_PROXY_EMAIL_DOMAINS: firma.ch
       OAUTH2_PROXY_REVERSE_PROXY: "true"
-      OAUTH2_PROXY_UPSTREAM_TIMEOUT: 300s
+      OAUTH2_PROXY_UPSTREAM_TIMEOUT: 900s
 
 volumes:
   maschera-config:
 ```
 
-E `.env`, con i valori della registrazione dell'applicazione presso il Suo servizio
+**Memoria:** `mem_limit: 6g` basta per il servizio con il modello (circa 2 GB) e per una
+grande scansione: 76 MB con 37 pagine hanno richiesto 5 GB in tutto. Senza grandi scansioni
+bastano 4 GB. Con meno, il kernel termina il contenitore invece di un arresto ordinato del lettore.
+
+E `.env`, con i valori della registrazione dell'applicazione presso il proprio servizio
 di autenticazione:
 
 ```sh
@@ -108,8 +112,8 @@ OAUTH2_PROXY_COOKIE_SECRET=<32 byte casuali, base64>
 ```
 
 ⚠️ **La parte oauth2-proxy è un esempio**, non verificato con ogni servizio di
-autenticazione. Per i nomi dei campi si attenga alla documentazione di oauth2-proxy e
-fissi la versione invece di usare `latest`. Se l'autenticazione funziona davvero lo
+autenticazione. Per i nomi dei campi seguire la documentazione di oauth2-proxy e
+fissare la versione invece di usare `latest`. Se l'autenticazione funziona davvero lo
 mostra il collaudo della sezione 5; senza di esso il servizio non va messo in
 esercizio.
 
@@ -241,7 +245,8 @@ docker compose up -d
 «Watch», «Custom», «Releases», oppure abbonarsi al feed
 `https://github.com/semprerudi/maschera/releases.atom`.
 
-Impostazioni e regole restano. Le novità si trovano nel menu sotto «Note di
+**Tornare alla versione precedente:** reinserire la vecchia versione in `compose.yaml` ed
+eseguire gli stessi due comandi. Impostazioni e regole restano in entrambe le direzioni. Le novità si trovano nel menu sotto «Note di
 rilascio» e sulla pagina del rilascio.
 
 **Backup:** il volume `maschera-config` (modelli, regole, impostazioni di ogni
@@ -259,7 +264,7 @@ docker compose exec maschera python -c \
   "from core import pfade; print(pfade.ordnername('Name wie im Kopf'))"
 ```
 
-Sostituisca `Name wie im Kopf` con il nome così come appare nell'intestazione.
+Sostituire `Name wie im Kopf` con il nome così come appare nell'intestazione.
 
 **Registro:** `docker compose logs maschera` mostra i messaggi di avvio e di errore.
 Il servizio non tiene un registro degli accessi; chi ne ha bisogno usa quello del
@@ -267,7 +272,7 @@ proxy. Contiene allora utente e ora, mai il contenuto di un documento.
 
 **Carico:** un documento alla volta. Le altre richieste attendono che il precedente
 sia terminato. Per una prova con un reparto basta; per molte persone
-contemporaneamente si rivolga prima allo sviluppatore.
+contemporaneamente contattare prima lo sviluppatore.
 
 ## 7. Per una prima prova senza autenticazione
 
@@ -276,7 +281,7 @@ regole:
 
 ```sh
 docker run -d --name maschera -p 127.0.0.1:4141:4141 \
-    ghcr.io/semprerudi/maschera:3.1.0
+    ghcr.io/semprerudi/maschera:3.5.0
 ```
 
 Poi `http://127.0.0.1:4141` nel browser. Così il servizio è raggiungibile solo da

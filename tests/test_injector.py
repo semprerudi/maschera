@@ -281,6 +281,23 @@ elif _c is not None:
 else:
     print("   OK   unvollstaendige Namenslisten halten die Messung an")
 
+print("Fallnummern und Plakatdaten in freier Form (seit 3.5.0)")
+from packs.ch.generators.injector import inject as _inj31
+_formen31: set[str] = set()
+_vor31 = len(failures)
+for _s31 in range(60):
+    _e31 = _inj31({"id": "x", "lang": "de", "text": "Zu {AKTE}: {DATE=DO} — {ANLASSTAG}"}, random.Random(_s31))
+    if _e31 is None or [s.tag for s in _e31.spans] != ["CASE_ID", "DATE", "DATE"]:
+        failures.append(f"AKTE/ANLASSTAG: {_e31!r}")
+        continue
+    if _e31.text[_e31.spans[1].start:_e31.spans[1].end] != "DO":
+        failures.append(f"fester Wert eines Datums ersetzt: {_e31.text!r}")
+    _formen31.add("Zahl" if _e31.text[_e31.spans[0].start:_e31.spans[0].end].isdigit() else "andere")
+if _formen31 != {"Zahl", "andere"}:
+    failures.append(f"Fallnummern nur in einer Form: {_formen31}")
+if len(failures) == _vor31:
+    print("   OK   nackte Zahl und Kuerzel, feste Werte bleiben")
+
 print()
 if failures:
     print(f"FEHLGESCHLAGEN — {len(failures)} Problem(e):")

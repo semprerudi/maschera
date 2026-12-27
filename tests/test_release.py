@@ -90,8 +90,8 @@ _vor45 = len(failures)
 _ty45 = re.sub(r"\\\n\s*", " ", (WURZEL / ".github/workflows/tests.yml").read_text(encoding="utf-8"))
 _jobs45 = re.split(r"(?m)^  (?=[a-z][a-z0-9_-]*:\s*$)", _ty45.split("\njobs:\n", 1)[1])
 _job45 = {j.split(":", 1)[0]: j for j in _jobs45 if j.strip()}
-check(set(_job45) == {"tests", "ruff", "neueste"},
-      f"tests.yml: Jobs {sorted(_job45)} statt tests, ruff, neueste")
+check(set(_job45) == {"tests", "ruff", "neueste", "firefox"},
+      f"tests.yml: Jobs {sorted(_job45)} statt tests, ruff, neueste, firefox")
 _t45 = _job45.get("tests", "")
 for _liste45 in ("linux-torch", "linux-onnx", "pdf"):
     check(re.search(r"--require-hashes[^\n]*sperre/" + _liste45 + r"\.txt", _t45) is not None,
@@ -109,9 +109,12 @@ check(all(f"sperre/{_l}" in _t45 for _l in ("linux-onnx.txt", "linux-torch.txt",
       and "sys.exit(1 if falsch else 0)" in _t45,
       "tests.yml: der Fassungsabgleich liest nicht alle drei Sperrlisten oder haelt nicht an")
 _n45 = _job45.get("neueste", "")
-check("continue-on-error: true" in _n45, "tests.yml, Job neueste: haelt den Lauf an (continue-on-error fehlt)")
-check("if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'" in _n45,
-      "tests.yml, Job neueste: laeuft auch im Release")
+for _name45 in ("neueste", "firefox"):  # beide warnen nur (`firefox` seit 3.5.0)
+    _j45 = _job45.get(_name45, "")
+    check("continue-on-error: true" in _j45,
+          f"tests.yml, Job {_name45}: haelt den Lauf an (continue-on-error fehlt)")
+    check("if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'" in _j45,
+          f"tests.yml, Job {_name45}: laeuft auch im Release")
 check("--require-hashes" not in _n45 and "requirements-onnx-export.txt" in _n45,
       "tests.yml, Job neueste: installiert nicht die neuesten Fassungen")
 # Seit 3.0.0 (Scorecard PinnedDependencies): jedes `pip install` in den

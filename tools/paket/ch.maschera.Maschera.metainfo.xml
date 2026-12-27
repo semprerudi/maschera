@@ -116,6 +116,18 @@
     <!-- Die erste Angabe muss zur Fassung in app/serve.py passen
          (test_verpackung 12). Testbauten tragen `X.Y.Z-test.N` mit
          type="development"; Software-Stores zeigen das nicht als Release. -->
+    <release version="3.5.0" date="2026-12-27">
+      <description>
+        <p>Words split across two lines in a PDF are read as one,
+        masked PDF files with many images are ready sooner, unsupported files
+        are refused at once, the introduction can be swiped on a phone, dates on posters are
+        masked as a whole, placeholders stay inside their bars, and large documents
+        and spreadsheets are masked several times faster. Slanted scans are read at any
+        angle, scanned tables, forms (also with one box per letter) and small logos are
+        read, numbers with a mistyped digit are masked, and link targets no longer
+        remain in PDF files saved from Word.</p>
+      </description>
+    </release>
     <release version="3.1.0" date="2026-12-23">
       <description>
         <p>Rotated, crooked and pale scans are read and redacted. Names with

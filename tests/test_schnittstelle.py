@@ -290,7 +290,12 @@ try:
                 check(False, f"MASCHERA_MCP_ORDNER={_leer!r} gibt jeden Ordner frei")
             except _mb.Fehler:
                 pass
+    _start = {"jsonrpc": "2.0", "id": 1, "method": "initialize"}
+    os.environ["MASCHERA_MCP_ORDNER"] = str(arbeit / "frei")
+    _mit = _mb.Bruecke("http://127.0.0.1:1", None).behandle(_start)["result"]["instructions"]
     del os.environ["MASCHERA_MCP_ORDNER"]
+    _ohne = _mb.Bruecke("http://127.0.0.1:1", None).behandle(_start)["result"]["instructions"]
+    check(_mb.OHNE_ORDNER in _ohne and _mb.OHNE_ORDNER not in _mit, "ohne freigegebene Ordner kein Hinweis")
     from app import dienst_hilfen as _dh
     check(_mb.DATEI_HOECHSTENS == _dh.MAX_UPLOAD, "die Bruecke kennt eine andere Uploadgrenze")
     _alt_h, _mb.DATEI_HOECHSTENS = _mb.DATEI_HOECHSTENS, 10

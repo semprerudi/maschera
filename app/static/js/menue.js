@@ -8,7 +8,7 @@
 
 import "../seiten.js";
 import { I18N } from "./texte.js";
-import { $, el, fehlerText, maskeAdresse, serverFehler, t, vorgaben, z } from "./grund.js";
+import { $, el, fehlerText, maskeAdresse, serverFehler, t, vorgaben, z, fokusZurueck } from "./grund.js";
 import { MENUEBILDER, zeichenSinnbild } from "./sinnbilder.js";
 import { meldungMoeglich, testMeldungZeigen } from "./meldung.js";
 import { dialogVonOben, dienstAlphabetisch, sichereEinstellungen } from "./einstellungen.js";
@@ -169,6 +169,8 @@ function seitenSkizze(st) {
   const rollen = el("div", "seite-skizze-bild");
   // Schmal rollt die Skizze seitwaerts, auch mit den Pfeiltasten.
   rollen.tabIndex = 0;
+  rollen.setAttribute("role", "group");
+  rollen.setAttribute("aria-label", st.skizzeAlt);
   const sprache = Object.keys(I18N).find((k) => k === z.sprache) || "de";
   const bilder = ["hell", "dunkel"].map((art) => {
     const bild = el("img", "bild-" + art);
@@ -394,7 +396,10 @@ function ablageGrossZu() {
   z.ablageGrossUhr = setTimeout(() => { ebene.hidden = true; }, 180);
 }
 
-function seiteSchliessen() { $("seite").hidden = true; }
+function seiteSchliessen() {
+  $("seite").hidden = true;
+  fokusZurueck($("seite"));
+}
 
 /* Ein Klick auf den Hintergrund schliesst einen Dialog, aber nur, wenn der
  * Druck UND das Loslassen dort liegen. Wer in einem
@@ -721,6 +726,8 @@ function zeichneBurger() {
 }
 
 function burgerAuf(offen) {
+  // Der Punkt unter dem Fokus verschwindet mit dem Menue: der Knopf nimmt ihn.
+  if (!offen && $("burgermenu").contains(document.activeElement)) $("knopf-burger").focus();
   z.burgerOffen = offen;
   zeichneBurger();
 }

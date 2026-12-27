@@ -82,6 +82,9 @@ _W_NACH_COLOR = ("spacing", "w", "kern", "position", "sz", "szCs", "highlight",
 _W_NACH_HIGHLIGHT = _W_NACH_COLOR[_W_NACH_COLOR.index("u"):]
 
 
+_QUICKINFO = re.compile(rb"""\s+tooltip\s*=\s*(?:"[^"]*"|'[^']*')""")
+
+
 @dataclass
 class Lauf:
     """Ein Textelement in einem Lauf: Art (`w` oder `a`), Praefix der
@@ -118,6 +121,10 @@ def lauf(roh: bytes, t: Any) -> Lauf | None:
     for k in rpr.kinder:
         if _lokal(k.tag) == "rPrChange":
             aus, ab = aus + roh[ab:k.a0], k.e1
+        elif _lokal(k.tag).startswith("hlink"):
+            # Die QuickInfo eines Links in PowerPoint: die Kopie truege den
+            # unmaskierten Wert ein zweites Mal (24.12.2026).
+            aus, ab = aus + roh[ab:k.a0] + _QUICKINFO.sub(b"", roh[k.a0:k.a1]), k.a1
     return Lauf(art, praefix, aus + roh[ab:rpr.e1], folgt)
 
 

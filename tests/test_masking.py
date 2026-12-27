@@ -214,46 +214,50 @@ check(_abweichungen == 0,
 print(f"8. Belegung: bisect == Durchlauf in 1200 Faellen: "
       f"{'OK' if _abweichungen == 0 else 'FEHL'}")
 
-# --- 9. Jede Nadel wird EINMAL gesucht --------------------------------------
-# ⚠️ `_occurrences` laeuft mit einem regulaeren Ausdruck ueber den GANZEN
-# Text. Je Fundstelle ein Seed, und derselbe Name kommt zwanzigmal vor —
-# ohne Gedaechtnis suchte die Schleife tausendfach, was eine Zeile vorher
-# schon gesucht wurde. Ein Woerterbuch je Nadel raeumt das weg.
-#
-# Diese Pruefung haelt die EIGENSCHAFT fest, nicht die Umsetzung: wer die
-# Schleife wieder ohne Gedaechtnis baut, faellt hier auf — und nicht erst
-# dem Anwender bei einem langen Dokument.
-import core.masking as _M
+# --- 9. Viele Werte in einem Lauf (`core/wortsuche.py`, seit 3.5.0) ----------
+# Frueher suchte ein Lauf je Wert durch den ganzen Text. Hier derselbe alte
+# Weg als Massstab: gleiche Fundstellen, und keine Suche je Wert.
+import random
+import re as _re9
 
-_gesucht: list[str] = []
-_echt = _M._occurrences
+from core.masking import propagate as _propagate9
+from core.wortsuche import MIT_STRICH, OHNE_STRICH, Suchplan, Werte
 
-
-def _mitzaehlen(text, needle):
-    _gesucht.append(needle)
-    return _echt(text, needle)
-
-
-_M._occurrences = _mitzaehlen
+_n9 = len(failures)
+_z9 = random.Random(9)
+_funde9 = 0
+for _ in range(1500):
+    _t9 = "".join(_z9.choice(["a", "b", "ab", " ", "  ", "\n", "-", "_", ".", "(", "+4", "É"]) for _ in range(60))
+    _w9 = ["".join(_z9.choice(["a", "b", "ab", " ", "-", "_", ".", "(", "+4", "É"]) for _ in range(_z9.randint(1, 4)))
+           for _ in range(12)]
+    for _k9 in (MIT_STRICH, OHNE_STRICH):
+        for _l9 in (True, False):
+            _soll9 = {}
+            for _nr9, _v9 in enumerate(_w9):
+                if not _v9.strip():
+                    continue
+                _m9 = r"\s+".join(map(_re9.escape, _v9.split())) if _l9 else _re9.escape(_v9)
+                if _s9 := [m.span() for m in _re9.finditer(f"(?<!{_k9}){_m9}(?!{_k9})", _t9)]:
+                    _soll9[_nr9] = _s9
+            _ist9 = {n: s for n, s in Suchplan(_w9, _k9, _l9).treffer(_t9) if _w9[n].strip()}
+            _funde9 += len(_soll9)
+            if _ist9 != _soll9:
+                check(False, f"Wortsuche findet anderes: {_t9!r} {_w9}")
+                break
+check(_funde9 > 5000, f"nur {_funde9} Funde verglichen")
+_viele9 = Suchplan([f"Name{i} Zusatz" for i in range(20000)])
+_viele9.kommt_vor("Name7 Zusatz und Name19999 Zusatz")
+check(len(_viele9._muster) <= 2, f"{len(_viele9._muster)} Muster gebaut statt nur der vorkommenden")
 try:
-    _text = ("Hans Meier wohnt in Bern. Meier arbeitet dort. "
-             "Frau Meier ist die Schwester von Hans Meier. ") * 40
-    _spans = []
-    for _i in range(0, len(_text) - 10, len(_text) // 40):
-        _pos = _text.find("Hans Meier", _i)
-        if _pos >= 0:
-            _spans.append(Span("FULLNAME", _pos, _pos + len("Hans Meier")))
-    _M.propagate(_text, _spans, {"FULLNAME": "teile"})
-finally:
-    _M._occurrences = _echt
-
-check(len(_gesucht) > 0, "propagate hat gar nicht gesucht")
-check(len(_gesucht) == len(set(_gesucht)),
-      f"{len(_gesucht)} Suchlaeufe fuer {len(set(_gesucht))} verschiedene "
-      f"Nadeln — dieselbe Nadel wird mehrfach durch den ganzen Text gejagt")
-print(f"9. Jede Nadel einmal gesucht: {len(_gesucht)} Laeufe, "
-      f"{len(set(_gesucht))} Nadeln: "
-      f"{'OK' if len(_gesucht) == len(set(_gesucht)) else 'FEHL'}")
+    Werte({"[A_1]": "x"})["[A_2]"] = "y"
+    check(False, "Werte laesst sich aendern, der gemerkte Suchplan waere falsch")
+except TypeError:
+    pass
+_namen9 = "Hans Meier wohnt in Bern. Meier arbeitet dort. Frau Hans-Peter. " * 3
+_p9 = _propagate9(_namen9, [Span("FULLNAME", 0, 10)], {"FULLNAME": "teile"})
+check([(s.start, s.end) for s in _p9[:5]] == [(0, 10), (26, 31), (52, 56), (64, 74), (90, 95)],
+      f"Weiterverfolgen: {[(s.start, s.end) for s in _p9]}")
+print(f"9. Viele Werte in einem Lauf, {_funde9} Funde wie bisher: {'OK' if len(failures) == _n9 else 'FEHL'}")
 
 print("\n12. Belegung.luecken: die freien Stuecke einer Spanne")
 _b12 = Belegung([(5, 10), (12, 14)])

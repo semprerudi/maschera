@@ -78,6 +78,8 @@ class ZustandAntwort(TypedDict):
     modell: str | None
     ohne_modell: bool
     max_mb: int
+    formate: list[str]
+    formate_alt: list[str]
     hinweise: list[Hinweis]
     lokal: bool
     paket: str
@@ -87,3 +89,4 @@ class ZustandAntwort(TypedDict):
     vorgaben: dict[str, Any]
     schnittstelle_schalter: bool
     meldungen: bool
+    teststufe: bool

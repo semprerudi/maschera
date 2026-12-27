@@ -84,12 +84,12 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
    [
     "Originaltext",
     [
-     "Text einfügen, tippen oder eine Datei hineinziehen (txt, md, csv, json, eml, msg, mbox, pdf, docx, dotx, xlsx, xlsm, xltx, xltm, pptx, potx, odt, ods, odp, ott, ots, otp, png, jpg, jpeg, bmp, tif, tiff, gif). Dann ",
+     "Text einfügen, tippen oder eine oder mehrere Dateien hineinziehen: Word, Excel, PowerPoint, OpenDocument, PDF, Bilder, Mails, Webseiten und Textdateien. Die ganze Liste steht unten bei «Welche Dateien gehen, hin und zurück». Dann ",
      [
       "b",
       "Maskieren"
      ],
-     ". Höchstens {mb} MB je Datei; die Dauer hängt an der Textlänge und nicht an der Dateigrösse. Rund 100 Seiten (300 000 Zeichen) brauchen etwa eine Minute."
+     ". Höchstens {mb} MB je Datei; die Dauer hängt an der Textlänge und nicht an der Dateigrösse. Rund 100 Seiten (300 000 Zeichen) brauchen etwa eine Minute. Gescannte Seiten und Bilder brauchen länger, weil MASCHERA sie zuerst lesen muss."
     ]
    ],
    [
@@ -128,6 +128,17 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
     "Die Antwort des Dienstes hier einfügen."
    ],
    [
+    "Bearbeitete Datei",
+    [
+     "Hat die KI eine ganze Datei bearbeitet (Word, PowerPoint, Excel, OpenDocument oder Text)? ",
+     [
+      "b",
+      "Datei"
+     ],
+     " unter der Antwort setzt die echten Daten darin ein und lädt sie herunter."
+    ]
+   ],
+   [
     "Finaler Text",
     [
      [
@@ -137,6 +148,72 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
      " setzt Ihre echten Daten wieder ein, über das Wörterbuch."
     ]
    ]
+  ]
+ ],
+ [
+  "h",
+  "Welche Dateien gehen, hin und zurück"
+ ],
+ [
+  "tab",
+  [
+   [
+    "Word, Excel, PowerPoint, OpenDocument, auch als Vorlage",
+    "Im selben Format. Mit echten Daten zurück: ja. Endungen: docx, dotx, xlsx, xlsm, xltx, xltm, pptx, potx, odt, ods, odp, ott, ots, otp."
+   ],
+   [
+    "Text, HTML, CSV, JSON, XML, Markdown, YAML, Untertitel und andere Textdateien",
+    "Im selben Format. Mit echten Daten zurück: ja. Endungen: txt, md, csv, json, tsv, html, htm, xml, yaml, yml, ini, sql, log, tex, rst, adoc, srt, vtt."
+   ],
+   [
+    "Mails, RTF, Kalender, Kontakte",
+    "Als Text (.txt). Mit echten Daten zurück: ja, als Text. Endungen: eml, msg, mbox, rtf, ics, vcf."
+   ],
+   [
+    "PDF, auch gescannt",
+    "Als geschwärztes PDF. Mit echten Daten zurück: nein. Endungen: pdf."
+   ],
+   [
+    "Bilder: JPG, PNG, TIFF, WebP, AVIF, HEIC",
+    "Als geschwärztes Bild, mehrseitige TIFF als PDF. Mit echten Daten zurück: nein. Endungen: png, jpg, jpeg, bmp, tif, tiff, gif. WebP, AVIF und HEIC wandelt der Browser vorher um, wenn er sie kennt."
+   ]
+  ]
+ ],
+ [
+  "p",
+  [
+   [
+    "b",
+    "Mehrere Dateien auf einmal"
+   ]
+  ]
+ ],
+ [
+  "ul",
+  [
+   "Legen Sie bis zu 30 Dateien zusammen ab, auch verschiedene Arten, und maskieren Sie einmal. Dieselbe Person bekommt in allen Dateien denselben Platzhalter.",
+   "Danach lädt der Knopf «5 Dateien mit Tags» (auf dem Handy «ZIP mit Tags») alle maskiert in einem ZIP herunter, jede in ihrem Format.",
+   "Hat die KI sie bearbeitet, entpacken Sie das ZIP und wählen unter der Antwort mit «Datei» alle zusammen. Zurück kommt ein ZIP mit den echten Daten.",
+   "Lässt sich eine Datei nicht maskieren, nennt MASCHERA sie mit dem Grund. Die anderen kommen trotzdem.",
+   "In den Prompt kommen alle Dateien als ein Text. Ändern Sie den Originaltext von Hand, gibt es nur noch den Text und kein ZIP."
+  ]
+ ],
+ [
+  "p",
+  [
+   [
+    "b",
+    "Was nicht geht"
+   ]
+  ]
+ ],
+ [
+  "ul",
+  [
+   "Die alten Formate DOC, XLS und PPT: bitte zuerst als .docx, .xlsx oder .pptx speichern.",
+   "Office-Dateien mit Passwort. Bei einem PDF mit Passwort fragt MASCHERA danach.",
+   "Fertige ZIP-Dateien: bitte zuerst entpacken.",
+   "HEIC-Fotos in Browsern, die das Format nicht kennen: als JPG speichern."
   ]
  ],
  [
@@ -163,26 +240,23 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
    ],
    [
     "PDF",
-    "Jeder Wert bekommt einen schwarzen Balken, der Platzhalter steht weiss darauf. Der Wert wird aus der Seite entfernt, nicht nur verdeckt. Gescannte Seiten und Bilder im PDF liest MASCHERA mit Texterkennung und schwärzt sie ebenso. Angaben, Lesezeichen, Notizen, Links, Formularfelder und Anhänge werden entfernt."
+    "Jeder Wert bekommt einen schwarzen Balken, der Platzhalter steht weiss darauf. Der Wert wird aus der Seite entfernt, nicht nur verdeckt. Gescannte Seiten und Bilder im PDF liest MASCHERA mit Texterkennung und schwärzt sie ebenso. Angaben, Lesezeichen, Notizen, Links, Formularfelder und Anhänge werden entfernt. Ein Archiv-PDF (PDF/A) bleibt eines."
+   ],
+   [
+    "Scans und Fotos",
+    "Die Texterkennung liest sie auch schräg, quer oder auf dem Kopf, blass gedruckt oder im Schatten fotografiert, dazu Tabellen mit Linien und Formulare mit einem Kästchen je Buchstabe. Sie kann sich verlesen: Bitte prüfen Sie das Ergebnis."
    ],
    [
     "Bilder",
-    "PNG, JPEG, BMP, TIFF und GIF liest MASCHERA mit Texterkennung und schwärzt den Text darin. Das Bild behält seine Grösse; Angaben der Kamera wie Ort und Zeit fallen weg. PNG und JPEG behalten ihr Format, die anderen kommen als PNG."
+    "PNG, JPEG, WebP, BMP, TIFF und GIF liest MASCHERA mit Texterkennung und schwärzt den Text darin. Das Bild behält seine Grösse; Angaben der Kamera wie Ort und Zeit fallen weg. PNG und JPEG behalten ihr Format, die anderen kommen als PNG."
    ],
    [
     "PowerPoint, Excel, OpenDocument",
-    "Die Formatierung bleibt. In PowerPoint und OpenDocument ist jeder Platzhalter schwarz hinterlegt; Excel-Zellen lassen sich so nicht hervorheben. Mitmaskiert werden Folienmaster und Layouts, Kopf- und Fusszeilen, Kommentare, Notizen und Bildbeschreibungen, und Text in Bildern wird geschwärzt. Ein Blatt, das nach einer Person heisst, wird samt Verweisen umbenannt. Eine Vorlage kommt als Vorlage zurück."
+    "Die Formatierung bleibt. In PowerPoint und OpenDocument ist jeder Platzhalter schwarz hinterlegt; Excel-Zellen lassen sich so nicht hervorheben. Mitmaskiert werden Folienmaster und Layouts, Kopf- und Fusszeilen, Kommentare, Links, Notizen, Bildbeschreibungen, Auswahllisten und Diagramme, und Text in Bildern wird geschwärzt. Was neben dem Inhalt steht, etwa ein Kommentar, finden Sie am Ende des Originaltexts. Ein Blatt, das nach einer Person heisst, wird samt Verweisen umbenannt. Eine Vorlage kommt als Vorlage zurück."
    ],
    [
     "Mail und Text",
-    [
-     "Hier gibt es keine Datei zurück, nur den maskierten Text: kopieren oder mit ",
-     [
-      "b",
-      "Text herunterladen"
-     ],
-     " speichern."
-    ]
+    "Textdateien, HTML, CSV und JSON kommen im selben Format zurück, Mails, RTF, Kalender und Kontakte als Text. Den maskierten Text können Sie auch kopieren."
    ]
   ]
  ],
@@ -196,7 +270,7 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
  ],
  [
   "p",
-  "Die Datei heisst wie das Original, mit «_masc_and_tags» oder «_black_no_tags» hinten. Verrät der Name zu viel, benennen Sie die Datei vor dem Weitergeben um."
+  "Die Datei heisst wie das Original, mit «_masc_and_tags» oder «_black_no_tags» hinten. Steht darin ein verdeckter Name, sagt es ein Hinweis. Benennen Sie die Datei dann vor dem Weitergeben um."
  ],
  [
   "h",
@@ -292,7 +366,7 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
     "b",
     "Herunterladen"
    ],
-   ". Die Datei enthält die echten Werte im Klartext: sie gehört an einen Ort, an den auch das Original gehört."
+   ". Die Datei enthält die echten Werte. Mit einem Passwort wird sie verschlüsselt (AES-256), beim Hochladen fragt MASCHERA danach. Ohne das Passwort lässt sie sich nie mehr öffnen. Ohne Schutz gesichert, gehört sie an einen Ort, an den auch das Original gehört."
   ]
  ],
  [
@@ -352,7 +426,7 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
  ],
  [
   "p",
-  "Je nach Paket liegt das Modell schon darin, oder es wird einmal beim ersten Start geholt: aus einer benannten Quelle, mit Prüfsumme, und erst nachdem Sie zugestimmt haben. Sie können auch ablehnen und es später tun. Danach ist es hier und bleibt hier."
+  "Je nach Paket liegt das Modell schon darin, oder es wird einmal beim ersten Start geholt: aus einer benannten Quelle, mit Prüfsumme, und erst nachdem Sie zugestimmt haben. Sie können auch ablehnen und es später tun. Reisst die Verbindung ab, lädt MASCHERA an derselben Stelle weiter. Danach ist es hier und bleibt hier."
  ],
  [
   "p",
@@ -476,12 +550,12 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
    [
     "Texte original",
     [
-     "Coller du texte, l’écrire ou y glisser un fichier (txt, md, csv, json, eml, msg, mbox, pdf, docx, dotx, xlsx, xlsm, xltx, xltm, pptx, potx, odt, ods, odp, ott, ots, otp, png, jpg, jpeg, bmp, tif, tiff, gif). Puis ",
+     "Coller du texte, l’écrire ou y glisser un ou plusieurs fichiers : Word, Excel, PowerPoint, OpenDocument, PDF, images, courriels, pages web et fichiers texte. La liste complète se trouve plus bas, sous « Quels fichiers, à l’aller et au retour ». Puis ",
      [
       "b",
       "Masquer"
      ],
-     ". Au plus {mb} Mo par fichier ; la durée dépend de la longueur du texte et non de la taille du fichier. Environ 100 pages (300 000 caractères) prennent à peu près une minute."
+     ". Au plus {mb} Mo par fichier ; la durée dépend de la longueur du texte et non de la taille du fichier. Environ 100 pages (300 000 caractères) prennent à peu près une minute. Les pages scannées et les images demandent plus de temps, car MASCHERA doit d’abord les lire."
     ]
    ],
    [
@@ -520,6 +594,17 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
     "Coller ici la réponse du service."
    ],
    [
+    "Fichier modifié",
+    [
+     "L’IA a modifié un fichier entier (Word, PowerPoint, Excel, OpenDocument ou texte) ? ",
+     [
+      "b",
+      "Fichier"
+     ],
+     " sous la réponse y remet les données réelles et le télécharge."
+    ]
+   ],
+   [
     "Texte final",
     [
      [
@@ -529,6 +614,72 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
      " remet vos données réelles en place, via le vocabulaire."
     ]
    ]
+  ]
+ ],
+ [
+  "h",
+  "Quels fichiers, à l’aller et au retour"
+ ],
+ [
+  "tab",
+  [
+   [
+    "Word, Excel, PowerPoint, OpenDocument, modèles compris",
+    "Dans le même format. Retour avec les données réelles : oui. Extensions : docx, dotx, xlsx, xlsm, xltx, xltm, pptx, potx, odt, ods, odp, ott, ots, otp."
+   ],
+   [
+    "Texte, HTML, CSV, JSON, XML, Markdown, YAML, sous-titres et autres fichiers texte",
+    "Dans le même format. Retour avec les données réelles : oui. Extensions : txt, md, csv, json, tsv, html, htm, xml, yaml, yml, ini, sql, log, tex, rst, adoc, srt, vtt."
+   ],
+   [
+    "Courriels, RTF, calendriers, contacts",
+    "Comme texte (.txt). Retour avec les données réelles : oui, comme texte. Extensions : eml, msg, mbox, rtf, ics, vcf."
+   ],
+   [
+    "PDF, même scanné",
+    "Comme PDF caviardé. Retour avec les données réelles : non. Extensions : pdf."
+   ],
+   [
+    "Images : JPG, PNG, TIFF, WebP, AVIF, HEIC",
+    "Comme image caviardée, TIFF de plusieurs pages comme PDF. Retour avec les données réelles : non. Extensions : png, jpg, jpeg, bmp, tif, tiff, gif. WebP, AVIF et HEIC sont convertis d’abord par le navigateur, s’il les connaît."
+   ]
+  ]
+ ],
+ [
+  "p",
+  [
+   [
+    "b",
+    "Plusieurs fichiers à la fois"
+   ]
+  ]
+ ],
+ [
+  "ul",
+  [
+   "Déposez jusqu’à 30 fichiers ensemble, même de types différents, et masquez une seule fois. La même personne reçoit le même marqueur dans tous les fichiers.",
+   "Le bouton « 5 fichiers avec tags » (sur mobile « ZIP avec tags ») les télécharge ensuite tous masqués dans un ZIP, chacun dans son format.",
+   "Si l’IA les a modifiés, décompressez le ZIP et choisissez-les tous ensemble avec « Fichier » sous la réponse. Vous recevez un ZIP avec les données réelles.",
+   "Si un fichier ne peut pas être masqué, MASCHERA le nomme avec la raison. Les autres arrivent quand même.",
+   "Dans le prompt, tous les fichiers forment un seul texte. Si vous modifiez le texte original à la main, il ne reste que le texte, sans ZIP."
+  ]
+ ],
+ [
+  "p",
+  [
+   [
+    "b",
+    "Ce qui ne va pas"
+   ]
+  ]
+ ],
+ [
+  "ul",
+  [
+   "Les anciens formats DOC, XLS et PPT : enregistrez-les d’abord en .docx, .xlsx ou .pptx.",
+   "Les fichiers Office protégés par mot de passe. Pour un PDF, MASCHERA demande le mot de passe.",
+   "Les fichiers ZIP : décompressez-les d’abord.",
+   "Les photos HEIC dans un navigateur qui ne connaît pas ce format : enregistrez-les en JPG."
   ]
  ],
  [
@@ -555,26 +706,23 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
    ],
    [
     "PDF",
-    "Chaque valeur reçoit une barre noire, le marqueur y figure en blanc. La valeur est retirée de la page, pas seulement cachée. Les pages scannées et les images du PDF sont lues par reconnaissance de texte et caviardées de la même façon. Propriétés, signets, notes, liens, champs de formulaire et pièces jointes sont supprimés."
+    "Chaque valeur reçoit une barre noire, le marqueur y figure en blanc. La valeur est retirée de la page, pas seulement cachée. Les pages scannées et les images du PDF sont lues par reconnaissance de texte et caviardées de la même façon. Propriétés, signets, notes, liens, champs de formulaire et pièces jointes sont supprimés. Un PDF d’archivage (PDF/A) le reste."
+   ],
+   [
+    "Scans et photos",
+    "La reconnaissance de texte les lit même de travers, couchés ou à l’envers, imprimés trop pâle ou photographiés dans l’ombre, ainsi que les tableaux avec des lignes et les formulaires avec une case par lettre. Elle peut se tromper : veuillez vérifier le résultat."
    ],
    [
     "Images",
-    "MASCHERA lit les PNG, JPEG, BMP, TIFF et GIF par reconnaissance de texte et caviarde le texte qu’ils contiennent. L’image garde sa taille ; les données de l’appareil photo comme le lieu et l’heure disparaissent. PNG et JPEG gardent leur format, les autres reviennent en PNG."
+    "MASCHERA lit les PNG, JPEG, WebP, BMP, TIFF et GIF par reconnaissance de texte et caviarde le texte qu’ils contiennent. L’image garde sa taille ; les données de l’appareil photo comme le lieu et l’heure disparaissent. PNG et JPEG gardent leur format, les autres reviennent en PNG."
    ],
    [
     "PowerPoint, Excel, OpenDocument",
-    "La mise en forme reste. Dans PowerPoint et OpenDocument, chaque marqueur est surligné en noir ; les cellules Excel ne le permettent pas. Sont masqués aussi : masques et dispositions des diapositives, en-têtes et pieds de page, commentaires, notes et descriptions d’images, et le texte des images est caviardé. Une feuille qui porte le nom d’une personne est renommée, références comprises. Un modèle revient sous forme de modèle."
+    "La mise en forme reste. Dans PowerPoint et OpenDocument, chaque marqueur est surligné en noir ; les cellules Excel ne le permettent pas. Sont masqués aussi : masques et dispositions des diapositives, en-têtes et pieds de page, commentaires, liens, notes, descriptions d’images, listes de choix et graphiques, et le texte des images est caviardé. Ce qui se trouve à côté du contenu, par exemple un commentaire, figure à la fin du texte original. Une feuille qui porte le nom d’une personne est renommée, références comprises. Un modèle revient sous forme de modèle."
    ],
    [
     "E-mail et texte",
-    [
-     "Ici, aucun fichier ne revient, seulement le texte masqué : copiez-le ou enregistrez-le avec ",
-     [
-      "b",
-      "Télécharger le texte"
-     ],
-     "."
-    ]
+    "Les fichiers texte, HTML, CSV et JSON reviennent dans le même format, les courriels, RTF, calendriers et contacts comme texte. Vous pouvez aussi copier le texte masqué."
    ]
   ]
  ],
@@ -588,7 +736,7 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
  ],
  [
   "p",
-  "Le fichier porte le nom de l’original, suivi de « _masc_and_tags » ou « _black_no_tags ». Si le nom en dit trop, renommez le fichier avant de le transmettre."
+  "Le fichier porte le nom de l’original, suivi de « _masc_and_tags » ou « _black_no_tags ». S’il contient un nom masqué, un avis le signale. Renommez alors le fichier avant de le transmettre."
  ],
  [
   "h",
@@ -684,7 +832,7 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
     "b",
     "Télécharger"
    ],
-   ". Le fichier contient les valeurs réelles en clair : sa place est là où se trouve aussi l’original."
+   ". Le fichier contient les valeurs réelles. Avec un mot de passe, il est chiffré (AES-256), et MASCHERA le demande au chargement. Sans ce mot de passe, il ne pourra plus jamais être ouvert. Enregistré sans protection, sa place est là où se trouve aussi l’original."
   ]
  ],
  [
@@ -744,7 +892,7 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
  ],
  [
   "p",
-  "Selon le paquet, le modèle y est déjà, ou il est récupéré une seule fois au premier démarrage : d’une source nommée, avec une somme de contrôle, et seulement après votre accord. Vous pouvez aussi refuser et le faire plus tard. Ensuite il reste ici."
+  "Selon le paquet, le modèle y est déjà, ou il est récupéré une seule fois au premier démarrage : d’une source nommée, avec une somme de contrôle, et seulement après votre accord. Vous pouvez aussi refuser et le faire plus tard. Si la connexion est coupée, MASCHERA reprend là où il s’était arrêté. Ensuite il reste ici."
  ],
  [
   "p",
@@ -868,12 +1016,12 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
    [
     "Testo originale",
     [
-     "Incollare il testo, scriverlo o trascinarvi un file (txt, md, csv, json, eml, msg, mbox, pdf, docx, dotx, xlsx, xlsm, xltx, xltm, pptx, potx, odt, ods, odp, ott, ots, otp, png, jpg, jpeg, bmp, tif, tiff, gif). Poi ",
+     "Incollare il testo, scriverlo o trascinarvi uno o più file: Word, Excel, PowerPoint, OpenDocument, PDF, immagini, e-mail, pagine web e file di testo. L’elenco completo si trova più sotto, in «Quali file, all’andata e al ritorno». Poi ",
      [
       "b",
       "Mascherare"
      ],
-     ". Al massimo {mb} MB per file; la durata dipende dalla lunghezza del testo e non dalla dimensione del file. Circa 100 pagine (300 000 caratteri) richiedono circa un minuto."
+     ". Al massimo {mb} MB per file; la durata dipende dalla lunghezza del testo e non dalla dimensione del file. Circa 100 pagine (300 000 caratteri) richiedono circa un minuto. Le pagine scansionate e le immagini richiedono più tempo, perché MASCHERA deve prima leggerle."
     ]
    ],
    [
@@ -912,6 +1060,17 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
     "Incollare qui la risposta del servizio."
    ],
    [
+    "File modificato",
+    [
+     "L’IA ha modificato un file intero (Word, PowerPoint, Excel, OpenDocument o testo)? ",
+     [
+      "b",
+      "File"
+     ],
+     " sotto la risposta reinserisce i dati reali e scarica il file."
+    ]
+   ],
+   [
     "Testo finale",
     [
      [
@@ -921,6 +1080,72 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
      " reinserisce i dati reali, tramite il vocabolario."
     ]
    ]
+  ]
+ ],
+ [
+  "h",
+  "Quali file, all’andata e al ritorno"
+ ],
+ [
+  "tab",
+  [
+   [
+    "Word, Excel, PowerPoint, OpenDocument, anche come modello",
+    "Nello stesso formato. Ritorno con i dati reali: sì. Estensioni: docx, dotx, xlsx, xlsm, xltx, xltm, pptx, potx, odt, ods, odp, ott, ots, otp."
+   ],
+   [
+    "Testo, HTML, CSV, JSON, XML, Markdown, YAML, sottotitoli e altri file di testo",
+    "Nello stesso formato. Ritorno con i dati reali: sì. Estensioni: txt, md, csv, json, tsv, html, htm, xml, yaml, yml, ini, sql, log, tex, rst, adoc, srt, vtt."
+   ],
+   [
+    "E-mail, RTF, calendari, contatti",
+    "Come testo (.txt). Ritorno con i dati reali: sì, come testo. Estensioni: eml, msg, mbox, rtf, ics, vcf."
+   ],
+   [
+    "PDF, anche scansionato",
+    "Come PDF annerito. Ritorno con i dati reali: no. Estensioni: pdf."
+   ],
+   [
+    "Immagini: JPG, PNG, TIFF, WebP, AVIF, HEIC",
+    "Come immagine annerita, TIFF di più pagine come PDF. Ritorno con i dati reali: no. Estensioni: png, jpg, jpeg, bmp, tif, tiff, gif. WebP, AVIF e HEIC vengono convertiti prima dal browser, se li conosce."
+   ]
+  ]
+ ],
+ [
+  "p",
+  [
+   [
+    "b",
+    "Più file alla volta"
+   ]
+  ]
+ ],
+ [
+  "ul",
+  [
+   "Si possono trascinare insieme fino a 30 file, anche di tipi diversi, e mascherarli una volta sola. La stessa persona riceve lo stesso segnaposto in tutti i file.",
+   "Il pulsante «5 file con tag» (sul cellulare «ZIP con tag») li scarica poi tutti mascherati in uno ZIP, ciascuno nel proprio formato.",
+   "Se l’IA li ha modificati, basta decomprimere lo ZIP e sceglierli tutti insieme con «File» sotto la risposta. Torna uno ZIP con i dati reali.",
+   "Se un file non si può mascherare, MASCHERA lo indica con il motivo. Gli altri arrivano comunque.",
+   "Nel prompt tutti i file formano un solo testo. Se il testo originale viene modificato a mano, resta solo il testo, senza ZIP."
+  ]
+ ],
+ [
+  "p",
+  [
+   [
+    "b",
+    "Che cosa non funziona"
+   ]
+  ]
+ ],
+ [
+  "ul",
+  [
+   "I vecchi formati DOC, XLS e PPT: salvarli prima come .docx, .xlsx o .pptx.",
+   "I file Office con password. Per un PDF con password MASCHERA la chiede.",
+   "I file ZIP: decomprimerli prima.",
+   "Le foto HEIC nei browser che non conoscono il formato: salvarle come JPG."
   ]
  ],
  [
@@ -947,26 +1172,23 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
    ],
    [
     "PDF",
-    "Ogni valore riceve una barra nera, con il segnaposto scritto in bianco. Il valore viene tolto dalla pagina, non solo coperto. Le pagine scansionate e le immagini nel PDF vengono lette con il riconoscimento del testo e oscurate allo stesso modo. Proprietà, segnalibri, note, link, campi modulo e allegati vengono rimossi."
+    "Ogni valore riceve una barra nera, con il segnaposto scritto in bianco. Il valore viene tolto dalla pagina, non solo coperto. Le pagine scansionate e le immagini nel PDF vengono lette con il riconoscimento del testo e oscurate allo stesso modo. Proprietà, segnalibri, note, link, campi modulo e allegati vengono rimossi. Un PDF di archivio (PDF/A) resta tale."
+   ],
+   [
+    "Scansioni e foto",
+    "Il riconoscimento del testo le legge anche storte, di traverso o capovolte, stampate troppo chiare o fotografate in ombra, e legge tabelle con linee e moduli con una casella per lettera. Può sbagliare: controllare sempre il risultato."
    ],
    [
     "Immagini",
-    "MASCHERA legge PNG, JPEG, BMP, TIFF e GIF con il riconoscimento del testo e oscura il testo che contengono. L’immagine mantiene le sue dimensioni; i dati della fotocamera come luogo e ora spariscono. PNG e JPEG mantengono il loro formato, gli altri tornano come PNG."
+    "MASCHERA legge PNG, JPEG, WebP, BMP, TIFF e GIF con il riconoscimento del testo e oscura il testo che contengono. L’immagine mantiene le sue dimensioni; i dati della fotocamera come luogo e ora spariscono. PNG e JPEG mantengono il loro formato, gli altri tornano come PNG."
    ],
    [
     "PowerPoint, Excel, OpenDocument",
-    "La formattazione resta. In PowerPoint e OpenDocument ogni segnaposto è evidenziato in nero; le celle di Excel non lo permettono. Vengono mascherati anche schemi e layout delle diapositive, intestazioni e piè di pagina, commenti, note e descrizioni delle immagini, e il testo nelle immagini viene oscurato. Un foglio che porta il nome di una persona viene rinominato insieme ai riferimenti. Un modello torna come modello."
+    "La formattazione resta. In PowerPoint e OpenDocument ogni segnaposto è evidenziato in nero; le celle di Excel non lo permettono. Vengono mascherati anche schemi e layout delle diapositive, intestazioni e piè di pagina, commenti, link, note, descrizioni delle immagini, elenchi a discesa e grafici, e il testo nelle immagini viene oscurato. Ciò che sta accanto al contenuto, per esempio un commento, si trova alla fine del testo originale. Un foglio che porta il nome di una persona viene rinominato insieme ai riferimenti. Un modello torna come modello."
    ],
    [
     "E-mail e testo",
-    [
-     "Qui non torna alcun file, solo il testo mascherato: copiarlo o salvarlo con ",
-     [
-      "b",
-      "Scaricare il testo"
-     ],
-     "."
-    ]
+    "File di testo, HTML, CSV e JSON tornano nello stesso formato, e-mail, RTF, calendari e contatti come testo. Il testo mascherato si può anche copiare."
    ]
   ]
  ],
@@ -980,7 +1202,7 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
  ],
  [
   "p",
-  "Il file si chiama come l’originale, con «_masc_and_tags» o «_black_no_tags» in fondo. Se il nome rivela troppo, rinominare il file prima di passarlo ad altri."
+  "Il file si chiama come l’originale, con «_masc_and_tags» o «_black_no_tags» in fondo. Se contiene un nome mascherato, compare un avviso. In quel caso rinominare il file prima di passarlo ad altri."
  ],
  [
   "h",
@@ -1076,7 +1298,7 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
     "b",
     "Scaricare"
    ],
-   ". Il file contiene i valori reali in chiaro: va tenuto dove sta anche l’originale."
+   ". Il file contiene i valori reali. Con una password viene cifrato (AES-256), e MASCHERA la chiede al caricamento. Senza la password non si potrà mai più aprire. Salvato senza protezione, va tenuto dove sta anche l’originale."
   ]
  ],
  [
@@ -1136,7 +1358,7 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
  ],
  [
   "p",
-  "A seconda del pacchetto il modello è già incluso, oppure viene scaricato una sola volta al primo avvio: da una fonte indicata, con somma di controllo, e solo dopo il consenso. Si può anche rifiutare e farlo più tardi. Dopodiché resta qui."
+  "A seconda del pacchetto il modello è già incluso, oppure viene scaricato una sola volta al primo avvio: da una fonte indicata, con somma di controllo, e solo dopo il consenso. Si può anche rifiutare e farlo più tardi. Se la connessione cade, MASCHERA riprende dal punto in cui si era fermato. Dopodiché resta qui."
  ],
  [
   "p",
@@ -1260,12 +1482,12 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
    [
     "Original text",
     [
-     "Paste text, type it, or drag a file in (txt, md, csv, json, eml, msg, mbox, pdf, docx, dotx, xlsx, xlsm, xltx, xltm, pptx, potx, odt, ods, odp, ott, ots, otp, png, jpg, jpeg, bmp, tif, tiff, gif). Then ",
+     "Paste text, type it, or drag in one or more files: Word, Excel, PowerPoint, OpenDocument, PDF, images, mail, web pages and text files. The full list is further down under “Which files work, there and back”. Then ",
      [
       "b",
       "Mask"
      ],
-     ". At most {mb} MB per file; how long it takes depends on the text length, not the file size. About 100 pages (300,000 characters) take roughly a minute."
+     ". At most {mb} MB per file; how long it takes depends on the text length, not the file size. About 100 pages (300,000 characters) take roughly a minute. Scanned pages and images take longer, because MASCHERA has to read them first."
     ]
    ],
    [
@@ -1304,6 +1526,17 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
     "Paste the service’s answer here."
    ],
    [
+    "Edited file",
+    [
+     "Did the AI edit a whole file (Word, PowerPoint, Excel, OpenDocument or text)? ",
+     [
+      "b",
+      "File"
+     ],
+     " below the answer puts the real details back into it and downloads it."
+    ]
+   ],
+   [
     "Final text",
     [
      [
@@ -1313,6 +1546,72 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
      " puts your real data back in, through the vocabulary."
     ]
    ]
+  ]
+ ],
+ [
+  "h",
+  "Which files work, there and back"
+ ],
+ [
+  "tab",
+  [
+   [
+    "Word, Excel, PowerPoint, OpenDocument, templates too",
+    "In the same format. Back with the real details: yes. Extensions: docx, dotx, xlsx, xlsm, xltx, xltm, pptx, potx, odt, ods, odp, ott, ots, otp."
+   ],
+   [
+    "Text, HTML, CSV, JSON, XML, Markdown, YAML, subtitles and other text files",
+    "In the same format. Back with the real details: yes. Extensions: txt, md, csv, json, tsv, html, htm, xml, yaml, yml, ini, sql, log, tex, rst, adoc, srt, vtt."
+   ],
+   [
+    "Mail, RTF, calendars, contacts",
+    "As text (.txt). Back with the real details: yes, as text. Extensions: eml, msg, mbox, rtf, ics, vcf."
+   ],
+   [
+    "PDF, scanned ones too",
+    "As a redacted PDF. Back with the real details: no. Extensions: pdf."
+   ],
+   [
+    "Images: JPG, PNG, TIFF, WebP, AVIF, HEIC",
+    "As a redacted image, multi-page TIFF as a PDF. Back with the real details: no. Extensions: png, jpg, jpeg, bmp, tif, tiff, gif. WebP, AVIF and HEIC are converted by the browser first, if it knows them."
+   ]
+  ]
+ ],
+ [
+  "p",
+  [
+   [
+    "b",
+    "Several files at once"
+   ]
+  ]
+ ],
+ [
+  "ul",
+  [
+   "Drop up to 30 files together, different types too, and mask once. The same person gets the same placeholder in every file.",
+   "The button “5 files with tags” (on a phone “ZIP with tags”) then downloads all of them masked in one ZIP, each in its own format.",
+   "If the AI edited them, unpack the ZIP and choose them all together with “File” below the answer. You get a ZIP with the real details.",
+   "If a file cannot be masked, MASCHERA names it and says why. The others still arrive.",
+   "In the prompt all files become one text. If you change the original text by hand, only the text remains and there is no ZIP."
+  ]
+ ],
+ [
+  "p",
+  [
+   [
+    "b",
+    "What does not work"
+   ]
+  ]
+ ],
+ [
+  "ul",
+  [
+   "The old formats DOC, XLS and PPT: save them as .docx, .xlsx or .pptx first.",
+   "Office files with a password. For a PDF with a password, MASCHERA asks for it.",
+   "ZIP files: unpack them first.",
+   "HEIC photos in browsers that do not know the format: save them as JPG."
   ]
  ],
  [
@@ -1339,26 +1638,23 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
    ],
    [
     "PDF",
-    "Every value gets a black bar with the placeholder in white on it. The value is removed from the page, not just covered. Scanned pages and images in the PDF are read with text recognition and redacted the same way. Properties, bookmarks, notes, links, form fields and attachments are removed."
+    "Every value gets a black bar with the placeholder in white on it. The value is removed from the page, not just covered. Scanned pages and images in the PDF are read with text recognition and redacted the same way. Properties, bookmarks, notes, links, form fields and attachments are removed. An archive PDF (PDF/A) stays one."
+   ],
+   [
+    "Scans and photos",
+    "Text recognition reads them even when skewed, sideways or upside down, faintly printed or photographed in shadow, and also tables with ruled lines and forms with one box per letter. It can misread: please check the result."
    ],
    [
     "Images",
-    "MASCHERA reads PNG, JPEG, BMP, TIFF and GIF with text recognition and redacts the text in them. The image keeps its size; camera details such as place and time are dropped. PNG and JPEG keep their format, the others come back as PNG."
+    "MASCHERA reads PNG, JPEG, WebP, BMP, TIFF and GIF with text recognition and redacts the text in them. The image keeps its size; camera details such as place and time are dropped. PNG and JPEG keep their format, the others come back as PNG."
    ],
    [
     "PowerPoint, Excel, OpenDocument",
-    "Formatting stays. In PowerPoint and OpenDocument every placeholder is highlighted in black; Excel cells cannot be highlighted that way. Also masked: slide masters and layouts, headers and footers, comments, notes and image descriptions, and text in images is redacted. A sheet named after a person is renamed, references included. A template comes back as a template."
+    "Formatting stays. In PowerPoint and OpenDocument every placeholder is highlighted in black; Excel cells cannot be highlighted that way. Also masked: slide masters and layouts, headers and footers, comments, links, notes, image descriptions, drop-down lists and charts, and text in images is redacted. What sits beside the content, such as a comment, appears at the end of the original text. A sheet named after a person is renamed, references included. A template comes back as a template."
    ],
    [
     "Mail and text",
-    [
-     "No file comes back here, only the masked text: copy it or save it with ",
-     [
-      "b",
-      "Download text"
-     ],
-     "."
-    ]
+    "Text files, HTML, CSV and JSON come back in the same format; mail, RTF, calendars and contacts come back as text. You can also copy the masked text."
    ]
   ]
  ],
@@ -1372,7 +1668,7 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
  ],
  [
   "p",
-  "The file keeps the name of the original, with «_masc_and_tags» or «_black_no_tags» at the end. If the name gives too much away, rename the file before passing it on."
+  "The file keeps the name of the original, with «_masc_and_tags» or «_black_no_tags» at the end. If it contains a masked name, a notice says so. Rename the file before passing it on."
  ],
  [
   "h",
@@ -1468,7 +1764,7 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
     "b",
     "Download"
    ],
-   " button. The file holds the real values in the clear: it belongs where the original belongs."
+   " button. The file holds the real values. With a password it is encrypted (AES-256), and MASCHERA asks for it when you upload the file. Without that password it can never be opened again. Saved without protection, it belongs where the original belongs."
   ]
  ],
  [
@@ -1528,7 +1824,7 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
  ],
  [
   "p",
-  "Depending on the package the model is already inside, or it is fetched once on first start: from a named source, with a checksum, and only after you agree. You can also decline and do it another time. After that it stays here."
+  "Depending on the package the model is already inside, or it is fetched once on first start: from a named source, with a checksum, and only after you agree. You can also decline and do it another time. If the connection drops, MASCHERA continues where it stopped. After that it stays here."
  ],
  [
   "p",
@@ -1620,15 +1916,15 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
     "OpenAI"
    ],
    [
-    "Wikipedia, 533 Angaben",
-    "0,8 %",
+    "Wikipedia,\n533 Angaben",
+    "0,4 %",
     "11,8 %",
     "17,1 %",
     "82,6 %"
    ],
    [
-    "Alltag, 201 Angaben",
-    "0,5 %",
+    "Alltag,\n201 Angaben",
+    "0 %",
     "21,4 %",
     "30,8 %",
     "12,9 %"
@@ -1686,15 +1982,15 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
     "OpenAI"
    ],
    [
-    "Wikipédia, 533 données",
-    "0,8 %",
+    "Wikipédia,\n533 données",
+    "0,4 %",
     "11,8 %",
     "17,1 %",
     "82,6 %"
    ],
    [
-    "Documents courants, 201 données",
-    "0,5 %",
+    "Documents courants,\n201 données",
+    "0 %",
     "21,4 %",
     "30,8 %",
     "12,9 %"
@@ -1752,15 +2048,15 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
     "OpenAI"
    ],
    [
-    "Wikipedia, 533 dati",
-    "0,8 %",
+    "Wikipedia,\n533 dati",
+    "0,4 %",
     "11,8 %",
     "17,1 %",
     "82,6 %"
    ],
    [
-    "Documenti quotidiani, 201 dati",
-    "0,5 %",
+    "Documenti quotidiani,\n201 dati",
+    "0 %",
     "21,4 %",
     "30,8 %",
     "12,9 %"
@@ -1818,15 +2114,15 @@ Quelle: `app/static/seiten.js`. Der Aufbau ist Daten, gebaut wird daraus ohne `i
     "OpenAI"
    ],
    [
-    "Wikipedia, 533 details",
-    "0.8 %",
+    "Wikipedia,\n533 details",
+    "0.4 %",
     "11.8 %",
     "17.1 %",
     "82.6 %"
    ],
    [
-    "Everyday documents, 201 details",
-    "0.5 %",
+    "Everyday documents,\n201 details",
+    "0 %",
     "21.4 %",
     "30.8 %",
     "12.9 %"

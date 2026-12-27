@@ -42,7 +42,7 @@ Quelle: `app/static/maschera.css`. Die Bedeutung steht in [11_design.md](../11_d
 | `--color-neutral-300` | `oklch(0.91 0.005 85)` | `oklch(0.32 0.008 85)` |
 | `--color-neutral-400` | `oklch(0.86 0.006 85)` | `oklch(0.38 0.008 85)` |
 | `--color-neutral-500` | `oklch(0.74 0.008 85)` | `oklch(0.5 0.008 85)` |
-| `--color-neutral-600` | `oklch(0.56 0.01 85)` | `oklch(0.64 0.008 85)` |
+| `--color-neutral-600` | `oklch(0.55 0.01 85)` | `oklch(0.64 0.008 85)` |
 | `--color-neutral-700` | `oklch(0.45 0.01 85)` | `oklch(0.76 0.008 85)` |
 | `--color-neutral-800` | `oklch(0.34 0.01 85)` | `oklch(0.86 0.007 85)` |
 | `--color-neutral-900` | `oklch(0.26 0.01 85)` | `oklch(0.93 0.006 85)` |
@@ -155,6 +155,7 @@ Quelle: `app/static/maschera.css`. Die Bedeutung steht in [11_design.md](../11_d
 - `@media (max-width: 33em)`
 - `@media (max-width: 39.99em)`
 - `@media (min-width: 81.25em) and (min-height: 44.01em)`
+- `@media (max-width: 22em)`
 - `@media (max-width: 25em)`
 - `@media (max-width: 30em)`
 - `@media (max-width: 24em)`

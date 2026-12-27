@@ -18,7 +18,7 @@ python3 tools/vergleich/saetze.py synthetisch   # braucht die Nomenklaturen
 python3 tools/vergleich/fremde.py auswerten wiki
 ```
 
-Ohne eigene Regeln und ohne Vorlieben, Modell `runs/ch-v74b` (`--model`
+Ohne eigene Regeln und ohne Vorlieben, Modell `runs/ch-v83` (`--model`
 für ein anderes). Ergebnisse unter `runs/vergleich/`, nicht verfolgt.
 
 ## Die anderen Werkzeuge

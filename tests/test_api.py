@@ -1370,7 +1370,7 @@ check(len(_zeilen) == 4,
 # aussieht, gegen den Server halten.
 _genannt = set()
 for _m in _re.finditer(r"\b((?:txt|md|csv|json|eml|msg|mbox|pdf|docx|doc|"
-                       r"rtf|odt|xlsx)(?:, ?[a-z0-9]+)*)\b", _seiten):
+                       r"rtf|odt|xlsx|png)(?:, ?[a-z0-9]+)*)\b", _seiten):
     for _e in _m.group(1).split(","):
         _genannt.add(_e.strip())
 _zuviel = sorted(_genannt - _erlaubt)
@@ -1395,6 +1395,12 @@ for _weg, _vertreter in [("Text", {"txt", "md", "csv", "json"}),
 # Hilfe, die ein Format weniger kennt, ist derselbe Fehler wie eine
 # deutsche Beschriftung unter italienischer Oberflaeche.
 _pro_sprache = [set(z.replace(" ", "").split(",")) for z in _zeilen]
+# Seit 3.5.0 nennt die Uebersicht «Welche Dateien gehen, hin und zurueck» jede
+# Endung, in jeder Sprache (`.text` ist dasselbe wie `.txt`).
+_hilfen = _re.split(r"const HILFE_[A-Z]{2} =", _seiten)[1:5]
+for _nr, _h in enumerate(_hilfen):
+    _fehlt = sorted(e for e in _erlaubt - {"text"} if not _re.search(rf"[ ,]{e}[,.]", _h))
+    check(not _fehlt, f"Hilfe {_nr + 1} nennt nicht: {_fehlt}")
 check(all(x == _pro_sprache[0] for x in _pro_sprache),
       f"die Sprachfassungen nennen verschiedene Formate: {_pro_sprache}")
 if not failures:
@@ -2863,10 +2869,10 @@ if _pm50 is not None:
             _t50 = "".join(s.get_text() for s in _x50)
         check("756.9217.0769.85" in _t50 and "Postfach" not in _t50 and "[ORG_9]" in _t50,
               f"das PDF folgt den Aenderungen von Hand nicht: {_t50!r}")
-    _r50 = _pdf50(_wb50, name="brief.txt", roh=b"Hans")
+    _r50 = _pdf50(_wb50, name="brief.zip", roh=b"Hans")
     check(_r50.status_code == 400
           and (_r50.get_json() or {}).get("fehler_schluessel") == "dokument_format",
-          f"Text als Dokument angenommen: {_r50.status_code}")
+          f"ZIP als Dokument angenommen: {_r50.status_code}")
 if len(failures) == _n50:
     print("   OK   Wert in keinem Strom mehr, Platzhalter auf jeder Seite, Angaben/Lesezeichen/Notiz/Link/Anhang weg")
 
@@ -3106,6 +3112,48 @@ if _pm50 is not None:
     check(_l54.status_code == 400 and "bild_ohne_text" in _l54.get_data(as_text=True),
           f"Bild ohne Text nicht als leerer Befund gemeldet: {_l54.status_code} "
           f"{_l54.get_data(as_text=True)[:200]}")
+    # Ein TIFF mit zwei Seiten (Scanner, Fax) kommt als PDF mit zwei Seiten
+    # zurueck, ohne die Werte (seit 3.5.0). Von Hand gebaut: Graustufen, ungepresst.
+    def _tiff54(bilder: list, bits: int = 8, predictor: int = 1) -> bytes:
+        aus = b"II*\x00" + (8).to_bytes(4, "little")
+        for nr, p in enumerate(bilder):
+            daten = len(aus) + 2 + 10 * 12 + 4
+            felder = ((256, 4, p.width), (257, 4, p.height), (258, 3, bits), (259, 3, 1), (262, 3, 1),
+                      (273, 4, daten), (277, 3, 1), (278, 4, p.height), (279, 4, len(p.samples)), (317, 3, predictor))
+            aus += len(felder).to_bytes(2, "little")
+            for marke, art, wert in felder:
+                aus += (marke.to_bytes(2, "little") + art.to_bytes(2, "little") + (1).to_bytes(4, "little")
+                        + wert.to_bytes(4, "little"))
+            ende = daten + len(p.samples)
+            aus += (0 if nr == len(bilder) - 1 else ende).to_bytes(4, "little") + p.samples
+        return aus
+
+    _grau54 = [_pm50.Pixmap(_pm50.csGRAY, _pix54)]
+    _s54.insert_text((210, 30), "Olten", fontsize=14)
+    _grau54.append(_s54.get_pixmap(dpi=200, colorspace=_pm50.csGRAY))
+    _l54 = c.post("/api/lesen", data={"datei": (io.BytesIO(_tiff54(_grau54)), "fax.tif")},
+                  content_type="multipart/form-data")
+    _o54 = (_l54.get_json() or {}).get("original", "")
+    check(_l54.status_code == 200 and _o54.count("756.9217.0769.85") == 2 and "Olten" in _o54,
+          f"TIFF mit zwei Seiten: {_l54.status_code} {_o54!r}")
+    _r54 = _pdf50(_wb54, name="fax.tif", roh=_tiff54(_grau54))
+    check(_r54.status_code == 200 and _r54.mimetype == "application/pdf"
+          and "fax_masc_and_tags.pdf" in _r54.headers.get("Content-Disposition", ""),
+          f"TIFF nicht als PDF zurueck: {_r54.status_code} {_r54.mimetype} {_r54.headers.get('Content-Disposition')}")
+    if _r54.mimetype == "application/pdf":
+        with _pm50.open(stream=_r54.data) as _d54:
+            check(_d54.page_count == 2, f"TIFF: {_d54.page_count} Seiten zurueck")
+            for _p54 in _d54:
+                _y54, _, _t54, _ = _ocr51.bild_lesen(_p54.get_pixmap(dpi=200).tobytes("png"), "png")
+                _y54.close()
+                check("Ausweis" in _t54 and "756.9217" not in _t54 and "Muster" not in _t54,
+                      f"TIFF Seite {_p54.number}: {_t54!r}")
+    # 16 Bit mit Predictor liest MuPDF verschmiert, ohne es zu merken: abweisen.
+    for _roh54 in (_tiff54(_grau54[:1], 16, 2), _tiff54(_grau54, 16, 2)):
+        _l54 = c.post("/api/lesen", data={"datei": (io.BytesIO(_roh54), "foto.tif")},
+                      content_type="multipart/form-data")
+        check(_l54.status_code == 400 and "bild_format" in _l54.get_data(as_text=True),
+              f"TIFF mit 16 Bit nicht abgewiesen: {_l54.status_code} {_l54.get_data(as_text=True)[:200]}")
     # WebP oeffnet PyMuPDF nicht: abweisen mit Ausweg, nicht als Binaerdatei.
     _l54 = c.post("/api/lesen", data={"datei": (io.BytesIO(b"RIFF\x00\x00\x00\x00WEBP"),
                                                 "foto.webp")},
@@ -3115,7 +3163,7 @@ if _pm50 is not None:
           f"{_l54.get_data(as_text=True)[:200]}")
 if len(failures) == _n54:
     print("   OK   PNG und JPEG gelesen, im Bild geschwaerzt, gleiche Groesse, ohne EXIF; "
-          "leeres Bild und WebP abgewiesen")
+          "TIFF mit zwei Seiten als PDF; leeres Bild, 16-Bit-TIFF und WebP abgewiesen")
 
 print("\n55. PowerPoint, Excel, OpenDocument maskiert als Datei (FA-081)")
 # Seit 3.0.0. Ueber den Dienst und den Leseprozess: dieselbe Datei kommt als
@@ -3316,8 +3364,8 @@ if len(failures) == _n58:
     print("   OK   Originalname, _masc_and_tags und _black_no_tags")
 
 print("\n59. Fehler melden nur auf der Teststufe mit Meldefach (seit 3.0.0-test.24)")
-# Die Ausnahme von «Nichts wird geschrieben» ist doppelt eng: `-test` in der
-# Fassung UND ein Meldefach aus dem Betrieb. Fehlt eines, ist es ein 404
+# Die Ausnahme von «Nichts wird geschrieben» ist doppelt eng: eine Teststufe
+# (`-test` in der Fassung oder MASCHERA_TESTSTUFE=1) UND ein Meldefach aus dem Betrieb. Fehlt eines, ist es ein 404
 # wie `/api/senden`, und /api/zustand bietet das Formular nicht an.
 _n59 = len(failures)
 import json as _json59
@@ -3337,6 +3385,7 @@ def _melde59(cl, **felder):
 
 
 _alt59 = _os59.environ.pop("MASCHERA_MELDUNGEN", None)
+_altstufe59 = _os59.environ.pop("MASCHERA_TESTSTUFE", None)
 with tempfile.TemporaryDirectory() as _fach59:
     # Ohne Meldefach: 404, auch auf einer Teststufe.
     r = _melde59(c)
@@ -3348,6 +3397,19 @@ with tempfile.TemporaryDirectory() as _fach59:
     _ta = _dm.fach("9.9.9")
     check(_ta is None, "eine Release-Fassung nimmt Meldungen an")
     check(_dm.fach("9.9.9-test.1") is not None, "Teststufe mit Fach nimmt nichts an")
+    # Die Testumgebung behaelt nach einem Release dessen Fassung und bleibt
+    # Test (Rueckmeldung 23.12.2026); nur «1» zaehlt.
+    from app.serve import VERSION as _v59
+    check(c.get("/api/zustand").get_json().get("teststufe") is ("-test" in _v59),
+          "zustand: `teststufe` ohne Testumgebung folgt nicht der Fassung")
+    _os59.environ["MASCHERA_TESTSTUFE"] = "1"
+    check(_dm.fach("9.9.9") is not None, "Testumgebung mit Release: Melden ist aus")
+    _zu59 = c.get("/api/zustand").get_json()
+    check(_zu59.get("teststufe") is True and _zu59.get("meldungen") is True,
+          "Testumgebung: zustand meldet Teststufe oder Meldefach nicht")
+    _os59.environ["MASCHERA_TESTSTUFE"] = "0"
+    check(_dm.fach("9.9.9") is None, "MASCHERA_TESTSTUFE=0 macht eine Teststufe")
+    _os59.environ.pop("MASCHERA_TESTSTUFE")
     _app59 = __import__("flask").Flask("probe59")
     _dm.registriere(_app59, z, "9.9.9")
     check(_app59.test_client().post("/api/meldung", data={"text": "x"}).status_code == 404,
@@ -3409,6 +3471,8 @@ with tempfile.TemporaryDirectory() as _fach59:
     _os59.environ.pop("MASCHERA_MELDUNGEN", None)
 if _alt59 is not None:
     _os59.environ["MASCHERA_MELDUNGEN"] = _alt59
+if _altstufe59 is not None:
+    _os59.environ["MASCHERA_TESTSTUFE"] = _altstufe59
 if len(failures) == _n59:
     print("   OK   404 ohne Fach oder als Release, Bilder geprueft, Testdateien, Meldung abgelegt")
 
@@ -3523,7 +3587,7 @@ if _pm50 is not None:
             check(getattr(_e62, "schluessel", "") == "pdf_nachlese", f"falscher Abbruch: {_e62}")
     _src62 = (WURZEL / "app" / "dienst_maskieren.py").read_text(encoding="utf-8")
     _b62 = _src62[_src62.index("neu = bild_maskieren("):]
-    check("wb" in _b62[:_b62.index("except")],
+    check("wb" in _b62[:_b62.index(")")],
           "der Dienst gibt dem Bild das Woerterbuch nicht mit")
 if len(failures) == _n62:
     print("   OK   Wert nur im Woerterbuch: Bild-Nachlese schlaegt an; der Dienst gibt alle Werte mit")
@@ -3674,12 +3738,29 @@ if os.name != "nt":
     _faden66.join(timeout=10)
     check(_fehler66 == ["lauf_abgebrochen"] and _ti66.monotonic() - _t66 < 15,
           f"der Leser lief weiter: {_fehler66}")
-    _ti66.sleep(0.2)
-    try:
-        os.killpg(_gruppe66, 0)
-        check(False, "ein Unterprozess des Lesers lebt noch")
-    except ProcessLookupError:
-        pass
+
+    def _lebt66(gruppe: int) -> bool:
+        """Lebt in der Gruppe noch jemand? Ein beendeter Prozess, den im Container
+        niemand abholt (PID 1 ist dort kein init), zaehlt nicht als lebend."""
+        try:
+            os.killpg(gruppe, 0)
+        except ProcessLookupError:
+            return False
+        proc = Path("/proc")
+        if not (proc / "self/stat").is_file():
+            return True             # macOS: kein /proc, dort raeumt launchd auf
+        for stat in proc.glob("[0-9]*/stat"):
+            try:
+                zustand, _, pgrp = stat.read_text().rpartition(")")[2].split()[:3]
+            except OSError:
+                continue
+            if int(pgrp) == gruppe and zustand not in "ZX":
+                return True
+        return False
+    _bis66 = _ti66.monotonic() + 5
+    while _lebt66(_gruppe66) and _ti66.monotonic() < _bis66:
+        _ti66.sleep(0.05)
+    check(not _lebt66(_gruppe66), "ein Unterprozess des Lesers lebt noch")
 # Und das Modell: nach dem Abbruch kein weiteres Fenster.
 with z.lauf("d" * 32, 0):
     _stand66 = _fs66.aktuell()
@@ -3780,6 +3861,112 @@ finally:
      _pdf67.PDF_BILDER_HOECHSTENS) = _alt67
 if len(failures) == _n67:
     print("   OK   Proxy, Auspackschutz und Zeitgrenze passen, Bilder und Text zaehlen getrennt, ein Riesenbild wird nie ausgepackt")
+
+print("68. Ein grosses Woerterbuch geht mit der Datei durch (seit 3.5.0)")
+# Eine Tabelle mit 10 000 Zeilen hat ueber 20 000 Werte. Flask nahm nur
+# 500 KB je Formularfeld an, die Datei kam nie: 413 (gemessen 23.12.2026).
+_n68 = len(failures)
+_wb68 = {f"[FULLNAME_{i}]": f"Person{i} Beispiel" for i in range(25000)}
+check(len(_json49.dumps(_wb68)) > 900_000, "Woerterbuch zu klein fuer die Probe")
+_r68 = c.post("/api/dokument", data={"datei": (io.BytesIO(_ROH49), "brief.docx"),
+                                     "woerterbuch": _json49.dumps(_wb68)})
+check(_r68.status_code == 200, f"25 000 Werte: {_r68.status_code} {_r68.get_data()[:80]!r}")
+if len(failures) == _n68:
+    print("   OK   25 000 Werte")
+
+print("69. Ein PDF mit Passwort laesst sich oeffnen (seit 3.5.0)")
+_n69 = len(failures)
+with _mu67.open() as _d69:
+    _d69.new_page().insert_text((70, 100), "Ida Zumsteg wohnt in Olten", fontsize=11)
+    _zu69 = {_name: _d69.tobytes(encryption=_art, owner_pw="Herr", user_pw="Gemüse 12")
+             for _name, _art in (("AES 256", _mu67.PDF_ENCRYPT_AES_256),
+                                 ("AES 128", _mu67.PDF_ENCRYPT_AES_128),
+                                 ("RC4", _mu67.PDF_ENCRYPT_RC4_128))}
+_auf69 = lambda roh, pw, name="brief.pdf": c.post(
+    "/api/entsperren", data={"datei": (io.BytesIO(roh), name), "passwort": pw})
+for _name69, _roh69 in _zu69.items():
+    _pw69 = "Gemüse 12" if _name69 != "RC4" else "Herr"
+    _r69 = _auf69(_roh69, _pw69)
+    check(_r69.status_code == 200 and _r69.mimetype == "application/pdf", f"{_name69}: {_r69.status_code}")
+    _l69 = c.post("/api/lesen", data={"datei": (io.BytesIO(_r69.get_data()), "brief.pdf")}).get_json()
+    check("Zumsteg" in str(_l69.get("original")), f"{_name69}: nach dem Oeffnen nicht lesbar: {_l69}")
+    _m69 = c.post("/api/dokument", data={"datei": (io.BytesIO(_r69.get_data()), "brief.pdf"),
+                                         "woerterbuch": _json49.dumps({"[FULLNAME_1]": "Zumsteg"})})
+    with _mu67.open(stream=_m69.get_data(), filetype="pdf") as _e69:
+        check(not _e69.needs_pass and "Zumsteg" not in _e69[0].get_text(), f"{_name69}: nicht geschwaerzt")
+for _pw69 in ("falsch", ""):
+    _r69 = _auf69(_zu69["AES 256"], _pw69)
+    check(_r69.status_code == 400 and _r69.get_json()["fehler_schluessel"] == "pdf_passwort_falsch"
+          and "falsch" not in _r69.get_data(as_text=True).replace("pdf_passwort_falsch", ""),
+          f"falsches Passwort: {_r69.status_code} {_r69.get_data()[:120]!r}")
+check(_auf69(b"PK", "x", "brief.docx").get_json()["fehler_schluessel"] == "passwort_nur_pdf", "Word nimmt ein Passwort an")
+check(_auf69(b"kein PDF", "x").status_code == 400, "Unsinn als PDF")
+# Die Befehlszeile eines Prozesses sieht jeder auf dem Rechner.
+import core.dokumente.leser as _le69
+_echt69, _befehle69 = _le69._leser_befehl, []
+_le69._leser_befehl = lambda *a: _befehle69.append(_echt69(*a)) or _echt69(*a)
+try:
+    _auf69(_zu69["AES 256"], "Gemüse 12")
+finally:
+    _le69._leser_befehl = _echt69
+check(_befehle69 and "Gemüse" not in str(_befehle69), f"Passwort in der Befehlszeile: {_befehle69}")
+if len(failures) == _n69:
+    print("   OK   drei Verschluesselungen, falsches Passwort, nie in der Befehlszeile")
+
+print("70. Eine bearbeitete Datei zurueckwandeln (seit 3.5.0)")
+_n70 = len(failures)
+_wb70 = _json49.dumps({"[FULLNAME_1]": "Ida Zumsteg", "[CITY_1]": "Olten"})
+_z70 = lambda roh, name, wb=_wb70: c.post(
+    "/api/dokument-zurueck", data={"datei": (io.BytesIO(roh), name), "woerterbuch": wb})
+_r70 = _z70("Für [FULLNAME_1] in [CITY_1], [CITY_9]".encode(), "Brief Ä_masc_and_tags.txt")
+check(_r70.status_code == 200 and _r70.get_data(as_text=True) == "Für Ida Zumsteg in Olten, [CITY_9]",
+      f"{_r70.status_code} {_r70.get_data()!r}")
+check(_json49.loads(_r70.headers.get("X-Maschera-Rueckweg", "{}")) == {"ersetzt": 2, "fehlend": ["[CITY_9]"]},
+      f"Kopf: {_r70.headers}")
+check("_unmasked.txt" in _r70.headers["Content-Disposition"] and "_masc_" not in _r70.headers["Content-Disposition"],
+      f"Name: {_r70.headers['Content-Disposition']}")
+for _was70, _antwort70, _soll70 in (
+        ("PDF", _z70(b"%PDF-1.4", "a.pdf"), "rueckweg_format"), ("ohne Vokabular", _z70(b"[CITY_1]", "a.txt", "{}"), "feld_woerterbuch"),
+        ("kein JSON", _z70(b"[CITY_1]", "a.txt", "x"), "feld_woerterbuch"), ("nichts drin", _z70(b"leer", "a.md"), "rueckweg_nichts"),
+        ("kaputt", _z70(b"PK", "a.docx"), "buero_kaputt"),
+        ("keine Datei", c.post("/api/dokument-zurueck", data={"woerterbuch": _wb70}), "mehrere_dateien")):
+    check(_antwort70.status_code == 400 and _antwort70.get_json()["fehler_schluessel"] == _soll70,
+          f"{_was70}: {_antwort70.status_code} {_antwort70.get_data()[:120]!r}")
+if len(failures) == _n70:
+    print("   OK   Text, Name, Zaehler im Kopf, sechs Absagen")
+
+print("71. Textdateien maskiert im eigenen Format, Word ganz gelesen (seit 3.5.0)")
+_n71 = len(failures)
+for _name71, _roh71, _soll71, _endung71 in (
+        ("Brief.html", "<p>Ida <b>Zumsteg</b></p>", "<p>[FULLNAME_1]<b></b></p>", ".html"),
+        ("a.json", '{"n":"Ida Zumsteg"}', '{"n":"[FULLNAME_1]"}', ".json"),
+        ("a.csv", "Ida Zumsteg;Olten\r\n", "[FULLNAME_1];[CITY_1]\r\n", ".csv"),
+        ("a.txt", "in Olten", "in [CITY_1]", ".txt"), ("a.rtf", "{\\rtf1 in Olten}", "in [CITY_1]", ".txt")):
+    _r71 = c.post("/api/dokument", data={"datei": (io.BytesIO(_roh71.encode()), _name71), "woerterbuch": _wb70})
+    check(_r71.status_code == 200 and _r71.get_data() == _soll71.encode(), f"{_name71}: {_r71.status_code} {_r71.get_data()!r}")
+    check(f"{_name71.split('.')[0]}_masc_and_tags{_endung71}" in _r71.headers.get("Content-Disposition", ""),
+          f"{_name71}: {_r71.headers.get('Content-Disposition')}")
+_r71 = c.post("/api/dokument", data={"datei": (io.BytesIO(b"\x89PNG\r\n\x1a\n\0"), "a.html"), "woerterbuch": _wb70})
+check(_r71.status_code == 400 and _r71.get_json()["fehler_schluessel"] == "datei_binaer", f"Bild als HTML: {_r71.status_code}")
+# Ein Name nur in der Kopfzeile: ohne ihn in 01 bliebe er im ZIP stehen.
+_w71 = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+_o71 = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+_p71 = '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r1" Type="%s/%s" Target="%s"/></Relationships>'
+_b71 = io.BytesIO()
+import zipfile as _zip71
+with _zip71.ZipFile(_b71, "w") as _z71:
+    _z71.writestr("[Content_Types].xml", '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>')
+    _z71.writestr("_rels/.rels", _p71 % (_o71, "officeDocument", "word/document.xml"))
+    _z71.writestr("word/_rels/document.xml.rels", _p71 % (_o71, "comments", "comments.xml"))
+    _z71.writestr("word/document.xml", f'<w:document xmlns:w="{_w71}"><w:body><w:p><w:r><w:t>Haupttext</w:t></w:r></w:p></w:body></w:document>')
+    _z71.writestr("word/comments.xml", f'<w:comments xmlns:w="{_w71}"><w:comment w:id="0"><w:p><w:r><w:t>Notiz Zumsteg</w:t></w:r></w:p></w:comment></w:comments>')
+_l71 = {g: c.post("/api/lesen", data={"datei": (io.BytesIO(_b71.getvalue()), "a.docx"), **({"ganz": "1"} if g else {})}).get_json()
+        for g in (False, True)}
+check("Haupttext" in _l71[True].get("original", "") and "Notiz Zumsteg" in _l71[True].get("original", ""), f"ganz: {_l71[True]}")
+check(c.post("/api/lesen", data={"datei": (io.BytesIO(b"PK"), "a.docx"), "ganz": "1"}).get_json().get("fehler_schluessel")
+      == c.post("/api/lesen", data={"datei": (io.BytesIO(b"PK"), "a.docx")}).get_json().get("fehler_schluessel"), "kaputtes Word: anderer Grund")
+if len(failures) == _n71:
+    print("   OK   fuenf Formate mit Name und Endung, Bild als HTML abgewiesen, Kommentar steht in 01")
 
 print()
 if failures:

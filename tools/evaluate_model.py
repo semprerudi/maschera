@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Trainiertes Modell auswerten (SPEC §4, §11).
 
-    python3 tools/evaluate_model.py --model runs/ch-v74b --data eval.jsonl
-    python3 tools/evaluate_model.py --model runs/ch-v74b --data eval.jsonl --show 5
+    python3 tools/evaluate_model.py --model runs/ch-v83 --data eval.jsonl
+    python3 tools/evaluate_model.py --model runs/ch-v83 --data eval.jsonl --show 5
 
 Misst die **Leckrate** — den gewichteten Anteil der Personendaten, die
 unmaskiert ans Frontier-Modell durchgehen. Micro-F1 steht daneben, ist aber

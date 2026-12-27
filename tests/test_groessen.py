@@ -20,6 +20,7 @@ leeren Konfigurationsordner. Ohne Playwright oder Chromium: uebersprungen.
 """
 from __future__ import annotations
 
+import os
 import sys
 import tempfile
 from pathlib import Path
@@ -34,13 +35,18 @@ except ImportError:
     raise SystemExit(0)
 
 import pymupdf
-from browser_dienst import dienst_starten, mit_namen
+from browser_dienst import chromium, dienst_starten, mit_namen
 
 # Name, Breite, Hoehe, Handy (Touch und mobile Darstellung)
 GROESSEN = [
     ("Handy hoch klein", 360, 740, True),
     ("Handy hoch", 390, 844, True),
     ("Handy hoch gross", 412, 915, True),
+    # Seit 3.5.0: was unter der Adressleiste des Browsers wirklich zu sehen
+    # ist, und 320 Punkte (alte Handys, 400 % Zoom am PC, WCAG 1.4.10).
+    ("Handy mit Adressleiste", 360, 560, True),
+    ("iPhone SE im Safari", 375, 553, True),
+    ("Sehr schmal", 320, 568, True),
     ("Handy quer klein", 740, 360, True),
     ("Handy quer", 844, 390, True),
     ("Handy quer gross", 915, 412, True),
@@ -54,7 +60,11 @@ GROESSEN = [
     ("PC gross", 1920, 1080, False),
 ]
 SPRACHEN = ("de", "fr", "it", "en")
-# Feld, Mindestzahl sichtbarer Zeilen
+# Ein Ordner hier legt Bilder ab, zum Ansehen.
+BILDER = os.environ.get("MASCHERA_PRUEFBILDER", "")
+# Feld, Mindestzahl sichtbarer Zeilen. Unter der Adressleiste (500 bis 600
+# Punkte hoch) vier: der Hinweis «ohne Modell», den nur die Pruefung zeigt,
+# nimmt dort drei weitere.
 # Das Promptfeld teilt sich die Karte 03 untereinander mit der offenen
 # Vorschau, halb und halb (Entscheid 18.12.2026); auf dem kleinsten Handy
 # bleiben ihm knapp drei Zeilen. Quer ist die Vorschau zu, dort hat es mehr.
@@ -132,6 +142,12 @@ ABSTAND = """() => {
     .filter(([, d]) => Math.abs(d) > 1).map(([i, d]) => `${i}: ${d.toFixed(1)}px daneben`);
 }"""
 
+# `MASCHERA_PRUEFBROWSER=firefox` oder `webkit` misst mit der anderen Engine
+# (Safari ist WebKit); Playwright braucht sie installiert.
+MOTOR = os.environ.get("MASCHERA_PRUEFBROWSER", "chromium")
+if MOTOR not in ("chromium", "firefox", "webkit"):
+    raise SystemExit(f"MASCHERA_PRUEFBROWSER={MOTOR}: chromium, firefox oder webkit")
+
 failures: list[str] = []
 
 
@@ -146,16 +162,18 @@ with tempfile.TemporaryDirectory() as konf:
     try:
         with sync_playwright() as pw:
             try:
-                browser = pw.chromium.launch()
+                browser = chromium(pw) if MOTOR == "chromium" else getattr(pw, MOTOR).launch()
             except PwFehler as e:
-                print(f"UEBERSPRUNGEN: Chromium fehlt ({str(e).splitlines()[0]})")
+                print(f"UEBERSPRUNGEN: {MOTOR} fehlt ({str(e).splitlines()[0]})")
                 raise SystemExit(0) from None
-            print("1. Zwoelf Bildschirmgroessen, je beide Ansichten und vier Sprachen")
+            print("1. Fuenfzehn Bildschirmgroessen, je beide Ansichten und vier Sprachen")
             for titel, w, h, handy in GROESSEN:
                 print(f"   {titel} ({w} x {h})")
                 vor = len(failures)
                 ktx = mit_namen(browser.new_context(viewport={"width": w, "height": h},
-                                          is_mobile=handy, has_touch=handy))
+                                          has_touch=handy,
+                                          # Firefox kennt `is_mobile` nicht.
+                                          **({} if MOTOR == "firefox" else {"is_mobile": handy})))
                 # Willkommen und Anleitung sind eigene Dialoge; gemessen wird
                 # das Fenster dahinter.
                 ktx.add_init_script(
@@ -189,8 +207,24 @@ with tempfile.TemporaryDirectory() as konf:
                             check(False, f"{titel}, {ansicht}, {sprache}: Abstand Karte "
                                          f"zu Hauptknopf, {befund}")
                         for befund in seite.evaluate(
-                                MESSEN, {"w": w, "h": h, "felder": FELDER[ansicht]}):
+                                MESSEN, {"w": w, "h": h, "felder": [
+                                    [f, 4 if f == "orig" and 500 < h < 600 else n]
+                                    for f, n in FELDER[ansicht]]}):
                             check(False, f"{titel}, {ansicht}, {sprache}: {befund}")
+                # Mehrere Dateien (seit 3.5.0): der Knopf fuer das ZIP ist
+                # laenger als «Word mit Tags» und steht neben «In Prompt».
+                seite.evaluate("""() => { ansichtWaehlen('maske'); z.dateiText = z.orig;
+                    z.dateien = Array.from({length: 30}, () => new File(['x'], 'a.txt')); zeichne(); }""")
+                for sprache in SPRACHEN:
+                    seite.evaluate(f"() => spracheWaehlen('{sprache}')")
+                    seite.wait_for_function(f"() => z.sprache === '{sprache}'")
+                    seite.wait_for_timeout(120)
+                    check(seite.evaluate("() => !document.getElementById('dokgruppe').hidden"), f"{titel}: kein Knopf fuer 30 Dateien")
+                    for befund in seite.evaluate(MESSEN, {"w": w, "h": h, "felder": []}):
+                        check(False, f"{titel}, 30 Dateien, {sprache}: {befund}")
+                    if sprache == "de" and w in (360, 1280):
+                        seite.screenshot(path=f"{BILDER}/dateien-{w}.png") if BILDER else None
+                seite.evaluate("() => { z.dateien = []; zeichne(); }")
                 # Nebeneinander: alle Karten enden auf einer Hoehe, alle
                 # Hauptknoepfe darunter auf einer Linie, in beiden Ansichten
                 # gleich (Meldung 21.12.2026).

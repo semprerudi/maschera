@@ -343,6 +343,28 @@ for _p10 in ("'FALL-\\d{4}-\\d{3}'", "'[A-Z]{2}\\d{6}'", "'(?:Akte|Dossier) \\d+
     _e10 = _lade6(f"rules:\n  - id: r1\n    type: regex\n    pattern: {_p10}\n")
     check(isinstance(_e10, list), f"gewoehnliches Muster {_p10} abgelehnt: {_e10!r}")
 check(_time10.perf_counter() - _t10 < 1.0, "Pruefung gewoehnlicher Muster zu langsam")
+
+
+class _Stockt10:
+    """Eine Uhr, die einmal 20 ms springt, wie auf einem ausgelasteten Rechner."""
+
+    def __init__(self, wann: int) -> None:
+        self.rest, self.dazu = wann, 0.0
+
+    def perf_counter(self) -> float:
+        self.rest -= 1
+        if self.rest == 0:
+            self.dazu = 0.02
+        return _time10.perf_counter() + self.dazu
+
+
+for _wann10 in range(40, 60):
+    user_rules.time = _Stockt10(_wann10)  # type: ignore[attr-defined]
+    try:
+        _e10 = _lade6("rules:\n  - id: r1\n    type: regex\n    pattern: 'FALL-\\d{4}-\\d{3}'\n")
+    finally:
+        user_rules.time = _time10  # type: ignore[attr-defined]
+    check(isinstance(_e10, list), f"Rechner stockt einmal (Ablesung {_wann10}), Regel abgelehnt: {_e10!r}")
 _e10 = _lade6("rules:\n  - id: r_a\n    type: wordlist\n    words: [AlphaWert]\n    placeholder: Fall\n"
               "  - id: r_b\n    type: wordlist\n    words: [BetaWert]\n    placeholder: fall\n")
 check(getattr(_e10, "schluessel", None) == "regel_platzhalter_doppelt", f"Fall/fall angenommen: {_e10!r}")

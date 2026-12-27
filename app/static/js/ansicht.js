@@ -8,7 +8,7 @@
 
 import { I18N } from "./texte.js";
 import { $, el, fehlerText, hinweisSchluessel, holeDokument, laufBeenden, leseHinweiseZeigen,
-  liesDatei, maskiere, maskiereWord, meldungsZeile, neueKennung, restStellen, t, z } from "./grund.js";
+  entsperre, liesDatei, passwortFrage, maskiere, maskiereWord, meldungsZeile, neueKennung, restStellen, restWort, t, z } from "./grund.js";
 import { protokoll } from "./meldung.js";
 import { ausgehend, zeichneBeschriftung, zeichneFinal, zeichneHinaus, zeichneHinweise,
   zeichneMaskiert, zeichneVokabular } from "./kontext.js";
@@ -16,7 +16,8 @@ import { dienstJetzt, merkeSprache, zeichneVorlagen } from "./einstellungen.js";
 import { ablagefachMoeglich, imEigenenFenster, zeichneBurger, zeichneDienstmenu,
   zeichneDokumentmenu } from "./menue.js";
 import { abgleichOrig, ANLEITUNG_VERZUG, handlungSprung, hatWoerterbuch, kachelGross } from "./verbinde.js";
-import { zeitstempel } from "./vokabular.js";
+import { blobSichern, zeitstempel } from "./vokabular.js";
+import { alsLesbaresBild, dateienHerunter } from "./dateien.js";
 import { anleitungZeigen, fussEinpassenBald, ladeTags, markeGesetzt } from "./start.js";
 
 /* DIE SCHRITTLEISTE (seit 2.0, Entwurf des UX-Architekten).
@@ -253,6 +254,7 @@ function zeichne() {
   // zu leeren ist — ein Knopf, der erscheint und
   // verschwindet, verschiebt seine Nachbarn im Fuss.
   $("knopf-leeren-antwort").disabled = !z.antwort04.trim();
+  $("knopf-datei-antwort").disabled = !hatWoerterbuch();
   $("knopf-leeren-orig").disabled = !z.orig.trim();
   $("knopf-leeren-prompt").disabled = !z.prompt.trim();
   $("knopf-herunter-mask").disabled = !(z.antwort && z.antwort.maskiert);
@@ -261,7 +263,8 @@ function zeichne() {
   // Splitknopf: links die Datei, wie zuletzt
   // gewaehlt, im Pfeil «mit Tags» und «geschwaerzt». Er ersetzt das Haekchen.
   $("dokgruppe").hidden = !(z.antwort && dokumentDirekt()
-    && (dateiIstPdf() || dateiIstBild() || dateiIstBuero() || z.antwort.word));
+    && (z.dateien.length || dateiIstPdf() || dateiIstBild() || dateiIstBuero() || dateiIstText()
+        || z.antwort.word));
   if ($("dokgruppe").hidden) $("dokumentmenu").hidden = true;
   const format = dokumentFormat();
   // Immer ausgeschrieben, was kommt: «Word mit
@@ -276,13 +279,14 @@ function zeichne() {
   // des Fusses reicht dafuer.
   // Passt das Wort nicht in die Haelfte, setzt `fussEinpassen()` die Endung
   // ein («PPTX geschwärzt»).
-  const kurzMuster = z.dokumentTags ? t().dokKurzTags : t().dokKurzSchwarz;
-  const endung = dateiIstBuero() ? bueroEndung().toUpperCase() : "";
+  const kurzMuster = z.dokumentTags ? t().dokKurzTags
+    : z.dateien.length ? t().dokKurzSchwarzN : t().dokKurzSchwarz;
+  const endung = z.dateien.length ? "ZIP" : dateiIstBuero() ? bueroEndung().toUpperCase() : "";
   const kurz = $("herunter-dokument-kurz");
   kurz.textContent = kurzMuster.replace("{}", format);
   kurz.setAttribute("data-voll", kurz.textContent);
   if (endung && endung !== format) {
-    kurz.setAttribute("data-ersatz", kurzMuster.replace("{}", endung));
+    kurz.setAttribute("data-ersatz", (z.dokumentTags ? t().dokKurzTags : t().dokKurzSchwarz).replace("{}", endung));
   } else kurz.removeAttribute("data-ersatz");
   $("knopf-dokumentmenu").title = t().tagsTipp;
   $("knopf-dokumentmenu").setAttribute("aria-label", t().dokArt);
@@ -292,7 +296,8 @@ function zeichne() {
   // Der Tooltip sagt kurz, was dieser Knopf jetzt liefert, nur fuer das
   // Format der abgelegten Datei.
   const be = dateiIstBuero() ? bueroEndung() : "";
-  const tipp = (t().tippDokument || {})[dateiIstPdf() ? "pdf" : dateiIstBild() ? "bild"
+  const tipp = (t().tippDokument || {})[z.dateien.length ? "zip" : dateiIstText() ? "datei"
+    : dateiIstPdf() ? "pdf" : dateiIstBild() ? "bild"
     : be.startsWith("p") ? "pptx" : be.startsWith("x") ? "xlsx" : be ? "odf" : "word"];
   if (tipp) {
     $("knopf-herunter-dokument").title = tipp;
@@ -758,6 +763,17 @@ function laufAnzeigen(stand) {
   const wort = $("lauf-wort");
   const st = t();
   kasten.hidden = false;
+  // Erst nach einem Augenblick: auf dem eigenen Geraet ist sie sofort drueben.
+  const u = z.uebertragung;
+  if (u && (window.performance || Date).now() - u.seit > 700) {
+    kasten.classList.toggle("unbestimmt", u.anteil === null);
+    fuellung.style.width = u.anteil === null ? "" : Math.round(u.anteil * 100) + "%";
+    kasten.title = "";
+    $("lauf-schritt").textContent = st.lSchritt[u.art];
+    wort.textContent = u.anteil === null ? seitWort(st).replace(/^ · /, "")
+      : Math.round(u.anteil * 100) + " %" + seitWort(st);
+    return;
+  }
   if (!stand || !stand.von) {
     kasten.classList.add("unbestimmt");
     fuellung.style.width = "";
@@ -849,17 +865,6 @@ function restTeil(stand, st) {
   return " · " + st.lRest.replace("{}", restWort(rest));
 }
 
-/* Eine Restzeit ist eine Schaetzung, und sie soll auch so aussehen. Volle
- * Sekunden, keine Nachkommastelle — «noch etwa 4,3 s» taeuscht eine
- * Genauigkeit vor, die die Hochrechnung nicht hat. Nebenbei entfaellt
- * damit die Frage nach dem Dezimaltrennzeichen in vier Sprachen. */
-function restWort(ms) {
-  const s = Math.round(ms / 1000);
-  if (s < 60) return Math.max(1, s) + " s";
-  const m = Math.round(s / 60);
-  return m + " min";
-}
-
 function laufAus() {
   clearTimeout(z.fortschrittUhr);
   z.fortschrittUhr = null;
@@ -877,6 +882,12 @@ function laufAus() {
  */
 async function fortschrittHolen() {
   if (!z.laeuft) return;
+  // Unterwegs weiss der Server noch nichts, und die Frage bliebe im selben Netz haengen.
+  if (z.uebertragung) {
+    laufAnzeigen(null);
+    z.fortschrittUhr = setTimeout(fortschrittHolen, 250);
+    return;
+  }
   try {
     const a = await fetch("/api/fortschritt?lauf=" + z.laufKennung);
     // Nach JEDEM `await` neu fragen, ob noch gelaufen wird. Zwischen dem
@@ -885,6 +896,8 @@ async function fortschrittHolen() {
   } catch (e) { /* das Maskieren laeuft weiter; nur die Anzeige nicht */ }
   if (z.laeuft) z.fortschrittUhr = setTimeout(fortschrittHolen, 250);
 }
+
+document.addEventListener("uebertragung", () => laufAnzeigen(null));
 
 /* Wie breit ist der Rollbalken auf DIESEM Geraet?
  *
@@ -1259,27 +1272,23 @@ async function laufen() {
  */
 async function dokumentHerunter() {
   if (!z.antwort || !dokumentDirekt() || z.laeuft) return;
+  if (z.dateien.length) { await dateienHerunter(); return; }
   $("fehler").replaceChildren();
   let melde = null;
   let stellen = null;
   const endung = dateiIstPdf() ? ".pdf" : dateiIstBild() ? bildEndung()
-    : dateiIstBuero() ? "." + bueroEndung()
+    : dateiIstBuero() ? "." + bueroEndung() : dateiIstText() ? "." + textEndung()
     : /\.dotx$/i.test(z.datei.name || "") ? ".dotx" : ".docx";
   z.laeuft = true;
   zeichne();
   const signal = warteAuf("b02", endung === ".pdf" ? t().erzPdf
-    : /^\.do[ct]x$/.test(endung) ? t().erzWord : dateiIstBuero() ? t().erzDatei : t().erzBild,
+    : /^\.do[ct]x$/.test(endung) ? t().erzWord : dateiIstBuero() || dateiIstText() ? t().erzDatei : t().erzBild,
   "dokument");
   fortschrittHolen();
   try {
     const antwort = await holeDokument(z.datei, z.antwort.woerterbuch, z.dokumentTags,
                                        signal);
-    const url = URL.createObjectURL(antwort.blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = antwort.name || "maschera-maskiert-" + zeitstempel() + endung;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 0);
+    blobSichern(antwort.blob, antwort.name || "maschera-maskiert-" + zeitstempel() + endung);
     protokoll("dokument", { ok: true, rest: antwort.rest.length });
     // Die Datei ist da, aber nicht alles ist ersetzt: sagen, was und wo.
     if (antwort.rest.length) {
@@ -1306,7 +1315,7 @@ async function dokumentHerunter() {
  * dafuer schon beim Maskieren ueber die Datei gelesen (Kopfzeilen,
  * Kommentare …), PDF ueber den Text wie jede andere Datei. */
 function dokumentDirekt() {
-  return !!z.datei && z.orig === z.dateiText;
+  return (!!z.datei || z.dateien.length > 0) && z.orig === z.dateiText;
 }
 
 function dateiIstPdf() {
@@ -1335,8 +1344,23 @@ function bueroEndung() {
   return (BUEROENDUNG.exec(z.datei.name || "") || ["", "pptx"])[1].toLowerCase();
 }
 
+// Textdateien (seit 3.5.0): HTML bleibt HTML, CSV bleibt CSV (`text_maske.py`).
+// RTF, Mails und Kontakte haben kein eigenes Format zurueck, ihr Text steht
+// schon unter «Herunterladen».
+const TEXTENDUNG = /\.(html?|xml|json|csv|tsv|ya?ml|ini|sql|txt|text|md|log|tex|rst|adoc|srt|vtt)$/i;
+
+function dateiIstText() {
+  return !!z.datei && TEXTENDUNG.test(z.datei.name || "");
+}
+
+function textEndung() {
+  return (TEXTENDUNG.exec(z.datei.name || "") || ["", "txt"])[1].toLowerCase();
+}
+
 /* Das Wort des Formats im Splitknopf: «Word», «PDF», «PowerPoint» … */
 function dokumentFormat() {
+  if (z.dateien.length) return t().dateienKnopf.replace("{}", String(z.dateien.length));
+  if (dateiIstText()) return textEndung().toUpperCase();
   return dateiIstPdf() ? t().pdfKnopf : dateiIstBild() ? t().bildKnopf
     : dateiIstBuero() ? bueroKnopf() : t().wordKnopf;
 }
@@ -1349,10 +1373,10 @@ function bueroKnopf() {
 }
 
 function wordDirekt() {
-  return dokumentDirekt() && !dateiIstPdf() && !dateiIstBild() && !dateiIstBuero();
+  return dokumentDirekt() && !!z.datei && /\.(docx|dotx)$/i.test(z.datei.name || "");
 }
 
-async function ablegen(datei) {
+async function ablegen(datei, passwort) {
   // Ablegen liest EIN und maskiert NICHT. Maskieren ist die Handlung, um
   // die es hier geht; sie hat einen eigenen Knopf, weil sie eine Entscheidung
   // ist.
@@ -1364,13 +1388,17 @@ async function ablegen(datei) {
   // Minuten. Der Server meldet die Seiten, der Balken zeigt sie.
   const signal = warteAuf("b01", t().lLesen, "lesen");
   fortschrittHolen();
+  let gesperrt = null;
   try {
+    if (passwort != null) datei = await entsperre(datei, passwort, signal);
+    datei = await alsLesbaresBild(datei);
     const d = await liesDatei(datei, signal);
     z.orig = d.original || "";
     $("orig").value = z.orig;
     z.datei = /\.(docx|dotx|pdf)$/i.test(datei.name || "") || BILDENDUNG.test(datei.name || "")
-      || BUEROENDUNG.test(datei.name || "")
+      || BUEROENDUNG.test(datei.name || "") || TEXTENDUNG.test(datei.name || "")
       ? datei : null;
+    z.dateien = [];
     z.dateiText = z.orig;
     // Was vorher da war, gehoert nicht zu diesem Text.
     z.antwort = null;
@@ -1387,6 +1415,7 @@ async function ablegen(datei) {
       return;
     }
     $("fehler").append(meldungsZeile("fehler-text", () => fehlerText(e)));
+    if (/^pdf_passwort/.test(e.schluessel || "")) gesperrt = e.schluessel;
     // Dieselbe Doppelung wie beim Maskieren, siehe dort.
     leseHinweiseZeigen(e.hinweise, (h) =>
       (e.schluessel && hinweisSchluessel(h) === e.schluessel)
@@ -1396,6 +1425,11 @@ async function ablegen(datei) {
     laufAus();
     zeichne();
   }
+  if (!gesperrt) return;
+  // Erst wenn der Ladedialog weg ist: er laege ueber der Frage. «Abbrechen»
+  // laesst die Meldung stehen, sie nennt den Ausweg.
+  const eingetippt = await passwortFrage(gesperrt === "pdf_passwort" ? t().passwortFrage : t().passwortFalsch);
+  if (eingetippt != null) await ablegen(datei, eingetippt);
 }
 
 /* Tab folgt dem Arbeitsweg, nicht den Spalten. Im Quelltext steht 05 unter 01 in derselben Spalte, und Tab
@@ -1472,7 +1506,7 @@ function randElemente(wo) {
 // Ein offener Dialog haelt den Fokus: Tab laeuft darin im Kreis und nicht
 // in die Seite dahinter (Gesamtanalyse 1.12.2026, G9; WCAG 2.1.2). Die
 // Rueckfrage liegt ueber den Einstellungen, deshalb zuerst.
-const DIALOGE = ["frage", "einst", "willkommen"];
+const DIALOGE = ["frage", "einst", "willkommen", "anleitung", "seite"];
 function offenerDialog() {
   for (const id of DIALOGE) {
     const d = $(id);
@@ -1557,8 +1591,9 @@ function pfeilWeg(e) {
   gruppe[(i + (e.key === "ArrowRight" ? 1 : -1) + n) % n].focus();
 }
 
-export { ablegen, ansichtWaehlen, dokumentHerunter, einspaltig, fokusOhneSprung, gestapelt,
-  kiSperreZeigen, knopfTitelSetzen, laufen, messeRollbalken, pfeilWeg, reiterWaehlen,
-  reiterZeigen, rollBehaelter, schieneEinrichten, schrittMitteMarkieren, sendeBeschriftung,
-  spracheMarkieren, spracheWaehlen, springeZu, tabWeg, verlaufGefolgt, vorschauFolgt,
-  vorschauVorgabe, warteAbbrechen, warteAuf, warteZu, zeichne };
+export { abbruchSatz, ablegen, ansichtWaehlen, dokumentHerunter, einspaltig, fokusOhneSprung,
+  fortschrittHolen, gestapelt, istAbbruch, kiSperreZeigen, knopfTitelSetzen, laufAus, laufen,
+  messeRollbalken, pfeilWeg, reiterWaehlen, reiterZeigen, rollBehaelter, schieneEinrichten,
+  schrittMitteMarkieren, sendeBeschriftung, spracheMarkieren, spracheWaehlen, springeZu, tabWeg,
+  verlaufGefolgt, vorschauFolgt, vorschauVorgabe, warteAbbrechen, warteAuf, warteMeldet, warteZu,
+  zeichne };

@@ -15,7 +15,7 @@ Wer MASCHERA in einer Organisation betreibt, beginnt mit
 | `Dockerfile` | das Abbild. Bau-Kontext ist der **Projektstamm** |
 | `compose.yaml` | Betrieb mit Docker Compose. Port nur auf 127.0.0.1 |
 | `bauen.fish` | baut das Abbild und hinterlegt die Fassung für `compose` |
-| `requirements-paket.txt` | die Laufzeit des Pakets — mit torch, begründet |
+| `requirements-paket.txt` | die Laufzeit des Pakets, ohne torch |
 | `requirements-*.txt` | was jeder Bauweg braucht, mit Untergrenzen |
 | `sperren.fish` | erzeugt daraus die Sperrlisten in `sperre/`: feste Fassungen mit sha256 |
 | `sperre/` | was **wirklich** installiert wird; Docker, AppImage, Windows und macOS nehmen nur diese (seit 2.8.0); das Flatpak ist über `flatpak-python-deps.json` mit Prüfsummen festgelegt, aufgelöst mit den Sperrlisten als Vorgabe (`flatpak_deps.py`, seit 2.9.0) |
@@ -32,10 +32,10 @@ Wer MASCHERA in einer Organisation betreibt, beginnt mit
 ### Das Modell holen
 
 Die Gewichte sind nicht im Repository — 1,2 GB gehören nicht in Git. Das
-Abbild erwartet sie unter `runs/ch-v74b` im Projektstamm:
+Abbild erwartet sie unter `runs/ch-v83` im Projektstamm:
 
 ```fish
-hf download semprerudi/maschera-ch-v74b --local-dir runs/ch-v74b
+hf download semprerudi/maschera-ch-v83 --local-dir runs/ch-v83
 ```
 
 `.dockerignore` lässt aus `runs/` **nur** dieses eine Verzeichnis in den
@@ -47,20 +47,19 @@ Bau-Kontext.
 fish tools/paket/bauen.fish
 ```
 
-**Rund 4 GB auf der Platte, 1,4 GB komprimiert übertragen.** Woraus:
+**Rund 1,3 GB ausgepackt.** `docker images` zeigt je nach Einstellung 2,3 GB, weil neuere
+Fassungen von Docker die gepackten Schichten dazuzählen. Woraus (gemessen am 26.12.2026):
 
 | | |
 |---|---|
-| `runs/ch-v74b` | 1,26 GB — das Modell, **torch statt ONNX** |
-| Abhängigkeiten | 1,23 GB — torch 746 MB, transformers 109, sympy 72, pymupdf 64 |
-| Python-Unterbau | rund 130 MB |
-| MASCHERA selbst | unter 1 MB |
+| `onnx/ch-v83` | 874 MB, das Modell als ONNX |
+| Abhängigkeiten | 292 MB, darin onnxruntime, PyMuPDF und numpy |
+| Grundabbild mit Python | rund 135 MB |
+| MASCHERA selbst | rund 15 MB, davon 10 MB Sprachdaten der Texterkennung und Kern |
 
-⚠️ **Warum torch und nicht ONNX.** Gemessen wird mit torch; derselbe Weg
-wird ausgeliefert. Zwei Läufer mit zwei Verhalten sind eine Quelle von
-Lecks, die keine Messung sieht — der eine Weg wäre gemessen und der
-andere ausgeliefert. Die vollständige Begründung und die Messung stehen
-in `requirements-paket.txt`.
+⚠️ **PyTorch ist seit 2.10.0 nicht mehr dabei** (EN-039). Es rechnet nur beim Bauen: Die Stufe `onnx`
+im `Dockerfile` exportiert das Modell und vergleicht das Ergebnis streng mit dem Original.
+Weicht es ab, bricht der Bau ab.
 
 ⚠️ **Der Benutzer wird VOR dem Kopieren angelegt** und mit `--chown`
 kopiert. Ein `chown -R` danach ändert jede Datei, und Docker schriebe
@@ -279,7 +278,7 @@ Die eigenen Regeln jedes Benutzers kommen dazu.
 | | warum |
 |---|---|
 | `packs/*/nomenclatures/` | rund 100 MB, und **die Laufzeit liest sie nicht**. Nur `packs/ch/generators/injector.py` greift darauf zu, und der erzeugt synthetische Trainingsdaten |
-| `runs/*` ausser `ch-v74b` | andere Trainingsläufe |
+| `runs/*` ausser `ch-v83` | andere Trainingsläufe |
 | `release/` | der ONNX-Bau |
 | `*.jsonl` | Trainingsdaten |
 | `tests/`, `docs/`, `beispiele/` | Entwicklung |
@@ -296,10 +295,10 @@ Aus `tools/` geht seit 2.7.0 **nichts** mit: Dokumentleser, Mitschreiber und
 fish tools/paket/appimage_bauen.fish
 ```
 
-Ergebnis: `dist/MASCHERA-<fassung>-x86_64.AppImage`, **rund 1,4 GB**.
+Ergebnis: `dist/MASCHERA-<fassung>-x86_64.AppImage`, **rund 1,1 GB**.
 Eine Datei, kein root, kein Paketmanager, läuft auf Arch wie auf Ubuntu.
 
-Braucht `appimagetool` und `uv`, und das Modell unter `runs/ch-v74b`
+Braucht `appimagetool` und `uv`, und das Modell unter `runs/ch-v83`
 wie beim Docker-Bau.
 
 ⚠️ **Warum `uv` und nicht das System-Python.** Eine AppImage wird zur

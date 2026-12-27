@@ -45,21 +45,24 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, NamedTuple
 
 from core import fortschritt
-from core.dokumente import nachlese, ocr, pdf_zeichen, schwarz
+from core.dokumente import nachlese, ocr, pdf_archiv, pdf_zeichen, schwarz
 from core.dokumente.bildangaben import angaben_entfernen
 from core.dokumente.pdf import _pdf_abweisen, pdf_oeffnen
 from core.hinweise import Abbruch
 from core.textform import ohne_unsichtbare, straffen_mit_karte, wert_spannen
+from core.wortsuche import Suchplan
 
 # Gleich fuer Lesetext und Karte. Ohne MEDIABOX_CLIP fuer die Nachlese:
 # Text ausserhalb der Seite sieht niemand, aber er steht in der Datei.
 _PLATZHALTER = re.compile(r"\[[A-Z][A-Z0-9_]*_\d+[a-z]*\]")
 _RAND = 0.12          # Anteil der Zeichenhoehe, oben und unten weg
 _RAND_SCAN = 0.12     # auf Scanseiten: dazu, rundum
-_SCHRIFT_MIN = 3.0
+_SCHRIFT_MIN = 3.0    # darunter fuellt der Platzhalter den Balken ganz aus
 
 
 def _pymupdf() -> Any:
@@ -187,6 +190,8 @@ class Balken(NamedTuple):
 # Zeichen. Ein Rechteck ueber die ganze Zeile deckte sonst bei 3 Grad schon
 # die Zeilen darueber und darunter mit.
 _SCHRAEG_AB = 0.4
+# Ab etwa 35 Grad gilt die zweite Rechnung der Schrifthoehe.
+_NENNER_MINDESTENS = 0.35
 
 
 def erkannte_balken(lage: list[tuple[int, int, Any] | None], von: int, bis: int,
@@ -206,13 +211,24 @@ def erkannte_balken(lage: list[tuple[int, int, Any] | None], von: int, bis: int,
         winkel = math.degrees(math.atan2(dy, dx))
         rest = math.radians((winkel + 45) % 90 - 45)      # Abweichung von der Achse
         steil = abs(dy) > abs(dx)
+        # Die Zeile im eigenen Achsenkreuz: `u` laeuft mit der Schrift, `v`
+        # zeigt von ihr nach unten.
+        mitten = [((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2) for r in zeichen]
+        us = [x * dx + y * dy for x, y in mitten]
+        vs = [y * dx - x * dy for x, y in mitten]
+        breite = (max(us) - min(us)) / max(len(zeichen) - 1, 1)
         # Hoehe der Schrift aus dem umschreibenden Rechteck eines Zeichens.
-        hoehen = []
-        for r in zeichen:
-            quer, laengs = (r.width, r.height) if steil else (r.height, r.width)
-            hoehen.append((quer * math.cos(rest) - laengs * abs(math.sin(rest)))
-                          / math.cos(2 * rest))
-        hoehe = max(hoehen)
+        # Gegen 45 Grad sagt es ueber Breite und Hoehe einzeln nichts mehr: der
+        # Nenner wird null, und der Balken deckte das ganze Bild (24.12.2026).
+        # Dann aus der Summe beider, weniger die mittlere Breite.
+        nenner = math.cos(2 * rest)
+        if nenner > _NENNER_MINDESTENS:
+            hoehe = max(((r.width if steil else r.height) * math.cos(rest)
+                         - (r.height if steil else r.width) * abs(math.sin(rest))) / nenner
+                        for r in zeichen)
+        else:
+            summe = sum(r.width + r.height for r in zeichen) / len(zeichen)
+            hoehe = max(summe / (math.cos(rest) + abs(math.sin(rest))) - breite, breite)
         d = hoehe * _RAND_SCAN
         if abs(math.degrees(rest)) < _SCHRAEG_AB:
             ganz = pymupdf.Rect(zeichen[0])
@@ -221,12 +237,6 @@ def erkannte_balken(lage: list[tuple[int, int, Any] | None], von: int, bis: int,
             rechtecke = [ganz]
         else:
             rechtecke = zeichen
-        # Die Zeile im eigenen Achsenkreuz: `u` laeuft mit der Schrift, `v`
-        # zeigt von ihr nach unten.
-        mitten = [((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2) for r in zeichen]
-        us = [x * dx + y * dy for x, y in mitten]
-        vs = [y * dx - x * dy for x, y in mitten]
-        breite = (max(us) - min(us)) / max(len(zeichen) - 1, 1)
         u0, v0 = min(us) - breite / 2 - d, sum(vs) / len(vs) - hoehe / 2 - d
         aus.append(Balken(
             seite, [r + (-d, -d, d, d) for r in rechtecke],
@@ -244,8 +254,22 @@ _KLAMMER_LINKS = 0.064
 _FUELLE = 0.6                # Schriftgroesse im Verhaeltnis zur Balkenhoehe
 
 
+def _verdeckt(rechtecke: list[Any], beschriftet: list[Any]) -> bool:
+    """Liegt der Balken zur Haelfte auf einem beschrifteten? Die Texterkennung
+    liest ein Logo manchmal als zwei Zeilen uebereinander; zwei Platzhalter
+    aufeinander kann niemand lesen. Schwarz sind beide."""
+    ganz = _pymupdf().Rect(rechtecke[0])
+    for r in rechtecke[1:]:
+        ganz.include_rect(r)
+    if any((ganz & r).get_area() > 0.5 * ganz.get_area() for r in beschriftet
+           if ganz.intersects(r)):
+        return True
+    beschriftet.append(ganz)
+    return False
+
+
 def _beschriften(flaeche: Any, ecke: Any, breite: float, hoch: float, text: str,
-                 winkel: float = 0.0) -> None:
+                 winkel: float = 0.0, schrift: str = "helv") -> None:
     """Den Platzhalter weiss in den Balken: senkrecht genau in der Mitte,
     links so weit vom Rand wie oben und unten. Reicht die Breite nicht, wird
     die Schrift kleiner, der Abstand waechst mit, bleibt aber gleich. Ohne
@@ -260,11 +284,18 @@ def _beschriften(flaeche: Any, ecke: Any, breite: float, hoch: float, text: str,
     groesse = hoch * _FUELLE
     # Rand + Text + Rand <= Breite, mit Rand = (Hoehe - Tinte) / 2
     breit = (breite - hoch) / max(laenge - _KLAMMER_LINKS - hoehe, 0.1)
-    groesse = max(_SCHRIFT_MIN, min(groesse, breit))
-    rand = max(0.0, (hoch - hoehe * groesse) / 2)
+    groesse = min(groesse, breit)
+    rand = links = max(0.0, (hoch - hoehe * groesse) / 2)
+    if groesse < _SCHRIFT_MIN:
+        # Kurzer Balken («DO», «19»): so gross, wie er hineingeht, und in der
+        # Mitte. Frueher lief der Platzhalter ueber den Rand und lag auf dem
+        # Nachbarn (Meldung 23.12.2026). Lesbar wird er beim Vergroessern.
+        groesse = min(hoch * _FUELLE, 0.92 * breite / laenge)
+        rand = (hoch - hoehe * groesse) / 2
+        links = (breite - laenge * groesse) / 2
     flaeche.insert_text(
-        ecke + (rand - _KLAMMER_LINKS * groesse, rand + _KLAMMER_OBEN * groesse),
-        text, fontname="helv", fontsize=groesse, color=(1, 1, 1),
+        ecke + (links - _KLAMMER_LINKS * groesse, rand + _KLAMMER_OBEN * groesse),
+        text, fontname=schrift, fontsize=groesse, color=(1, 1, 1),
         morph=(ecke, pymupdf.Matrix(-winkel)) if winkel else None)
 
 
@@ -335,8 +366,10 @@ _ATTRIBUTNAMEN = frozenset(
     "Auto BlockAlign InlineAlign Middle After LineHeight Normal BaselineShift "
     "TextDecorationType Underline Overline LineThrough Role Checked".split())
 _NAME = re.compile(r"/([^\s/<>\[\]()]+)")
-# Ein Verweis auf Seiteninhalt im Strukturbaum darf nur das tragen.
-_VERWEIS = re.compile(r"/(?:Type\s*/(?:MCR|OBJR)|MCID\s+\d+|(?:Pg|Obj|Stm)\s+\d+ \d+ R)")
+# Ein Verweis auf Seiteninhalt im Strukturbaum darf nur das tragen. Nie ein
+# Verweis auf ein ganzes Objekt (`OBJR`, `Obj`): er hielt entfernte Links in der
+# Datei, samt der E-Mail-Adresse dahinter (24.12.2026, seit 3.1.0 so).
+_VERWEIS = re.compile(r"/(?:Type\s*/MCR|MCID\s+\d+|(?:Pg|Stm)\s+\d+ \d+ R)")
 _SPRACHKUERZEL = re.compile(r"[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*")
 
 
@@ -516,7 +549,13 @@ def _nur_anzeige(dok: Any) -> None:
             if name not in bleibt:
                 _weg(dok, xref, name)
     for xref in range(1, dok.xref_length()):
-        for name in set(dok.xref_get_keys(xref)) & set(_UEBERALL_WEG):
+        namen = set(dok.xref_get_keys(xref))
+        # Eine Anmerkung (Link, Feld, Notiz) hat als einzige ein `Rect`. Leeren,
+        # nicht nur aushaengen: wer sie noch nennt, findet nichts mehr.
+        if "Rect" in namen and not dok.xref_is_stream(xref):
+            dok.update_object(xref, "<<>>")
+            continue
+        for name in namen & set(_UEBERALL_WEG):
             _weg(dok, xref, name)
 
 
@@ -581,10 +620,10 @@ def _werte_in_objekten(dok: Any, werte: set[str]) -> bool:
     """Steht ein Wert in einem Textobjekt oder Namen ausserhalb der
     Seiteninhalte, gleich in welchem? Unabhaengig davon, was `_nur_anzeige`
     kennt."""
-    lang = {w for w in werte if len(w) > 2}
+    alle, lang = Suchplan(werte), Suchplan(w for w in werte if len(w) > 2)
     for x in range(1, dok.xref_length()):
         objekt = dok.xref_object(x)
-        if (_werte_im_text("\n".join(_textobjekte(objekt)), werte)
+        if (_werte_im_text("\n".join(_textobjekte(objekt)), alle)
                 or _werte_im_text(_namen(objekt), lang)):
             return True
     return False
@@ -638,34 +677,53 @@ def _nachlese(neu: bytes, werte: set[str], scans: set[int], bilder: set[int]) ->
     flags = pymupdf.TEXTFLAGS_TEXT & ~pymupdf.TEXT_MEDIABOX_CLIP
     with pymupdf.open(stream=neu, filetype="pdf") as dok:
         teile = [s.get_text(flags=flags) for s in dok]
+        erkannt: list[str] = []
         # Der dritte Durchgang: nur Seiten mit Scan oder Bild kosten hier Zeit.
         schwer = sorted(scans | bilder)
-        gelesen = fortschritt.seiten(max(1, len(schwer)), "kontrolle",
-                                     zaehlbar=len(schwer) == len(dok))
+        # Jedes Bild einmal, auch wenn es auf jeder Seite steht (Meldung
+        # 23.12.2026: 57 Sekunden fuer zwei Seiten, eine Zierlinie wurde
+        # achtmal gelesen). Eine Scanseite liest ihr Seitenbild selbst.
+        selbst = {x for n in scans for x in _seitenbild(dok[n])}
+        laenge = {e[0]: max(e[2], e[3]) for n in schwer
+                  for e in dok[n].get_images(full=True) if e[0] not in selbst}
+        # Das laengste zuerst: es soll nicht am Ende allein laufen.
+        einzeln = sorted(laenge, key=lambda x: (-laenge[x], x))
+        gelesen = fortschritt.seiten(max(1, len(schwer) + len(einzeln)), "kontrolle",
+                                     zaehlbar=len(schwer) == len(dok) and not einzeln)
         fertig = 0
 
         def weiter() -> None:
             nonlocal fertig
             fertig += 1
             gelesen(fertig)
-        for texte in ocr.verteilt(neu, schwer, "nachlese",
-                                  lambda n: nachgelesen(dok, n, n in scans), weiter,
-                                  scans).values():
-            teile.extend(texte)
-        gelesen(max(1, len(schwer)))
-        text = "\n\n".join(teile)
+        # Wenige Bilder lesen eigene Prozesse schon, waehrend hier die Seiten
+        # drankommen. Viele kaemen sich mit den Seiten in die Quere.
+        with ThreadPoolExecutor(1) as nebenher:
+            if len(schwer) + len(einzeln) <= ocr.ZUGLEICH:
+                nebenher.submit(ocr.vorlesen, [(_als_png(dok, x), "png") for x in einzeln])
+            for texte in ocr.verteilt(neu, schwer, "nachlese",
+                                      lambda n: nachgelesen(dok, n, n in scans), weiter,
+                                      scans).values():
+                erkannt.extend(texte)
+        erkannt.extend(_bilder_text(dok, einzeln, weiter))
+        gelesen(max(1, len(schwer) + len(einzeln)))
         uebrig = bool((dok.metadata or {}).get("author")
                       or (dok.metadata or {}).get("title")
-                      or (dok.get_xml_metadata() or "").strip()
+                      or not pdf_archiv.nur_vermerk(dok.get_xml_metadata() or "")
                       or dok.get_toc() or dok.embfile_count()
                       or any(list(s.annots() or ()) or s.get_links()
                              or list(s.widgets() or ()) for s in dok)
                       or _angaben_uebrig(dok)
                       or _werte_in_objekten(dok, werte))
-    rest = _PLATZHALTER.sub(" ", text)
+    # Getrennte Woerter zuerst ganz, wie beim Lesen: in «Ein-/kaufen» steht der
+    # Wert «Ein» nicht. Ein einzelnes Zeichen («9 Uhr») zaehlt nur im Text der
+    # Datei; in Bildern liest die Texterkennung ueberall einzelne Zeichen.
+    rest, bildrest = (ocr.trennungen(_PLATZHALTER.sub(" ", "\n\n".join(x)))[0]
+                      for x in (teile, erkannt))
+    lang = Suchplan(w for w in werte if sum(z.isalnum() for z in w) > 1)
     # Wo, so genau es geht: im lesbaren Text oder in den
     # Angaben der Datei (Metadaten, Lesezeichen, Links, Anmerkungen, Felder).
-    if _werte_im_text(rest, werte):
+    if _werte_im_text(rest, Suchplan(werte)) or _werte_im_text(bildrest, lang):
         nachlese.befund("Im geschwaerzten PDF stand noch ein Wert", schluessel="pdf_nachlese",
                         ort="text")
     if uebrig:
@@ -675,40 +733,53 @@ def _nachlese(neu: bytes, werte: set[str], scans: set[int], bilder: set[int]) ->
 
 def nachgelesen(dok: Any, n: int, scan: bool) -> list[str]:
     """Was eine Texterkennung auf der fertigen Seite liest: auf einer
-    Scanseite die ganze Seite, auf einer Textseite die Bilder (ihr Text steht
-    als Text in der Datei); dazu jedes Bild fuer sich."""
+    Scanseite die ganze Seite und das Seitenbild fuer sich, auf einer
+    Textseite die Bilder, wie sie dort liegen (ihr Text steht als Text in der
+    Datei). Alle anderen Bilder liest `_nachlese` fuer sich, jedes einmal."""
     seite = dok[n]      # festhalten: die Textseite verweist schwach
     text = (seite.get_text(textpage=ocr.textseite(seite)) if scan
             else ocr.seitentext(seite)[0])
-    return [text, *_bilder_text(dok, seite)]
+    return [text, *(_bilder_text(dok, _seitenbild(seite)) if scan else ())]
 
 
-def _bilder_text(dok: Any, seite: Any) -> list[str]:
-    """Jedes Bild der Seite fuer sich gelesen, OHNE die Balken darueber.
+def _seitenbild(seite: Any) -> list[int]:
+    """Das groesste Bild einer Scanseite, oder keines."""
+    gross = max(seite.get_images(full=True), key=lambda e: e[2] * e[3], default=None)
+    return [gross[0]] if gross else []
+
+
+# So viele Bilder liegen hoechstens zugleich ausgepackt im Speicher.
+_BILDER_ZUGLEICH = 8
+
+
+def _als_png(dok: Any, x: int) -> bytes:
+    pymupdf = _pymupdf()
+    pix = pymupdf.Pixmap(dok, x)
+    if pix.alpha or pix.colorspace is None or pix.colorspace.n not in (1, 3):
+        pix = pymupdf.Pixmap(pymupdf.csRGB, pix)
+    png: bytes = pix.tobytes("png")
+    return png
+
+
+def _bilder_text(dok: Any, nummern: list[int],
+                 fertig: Callable[[], None] = lambda: None) -> list[str]:
+    """Jedes Bild fuer sich gelesen, OHNE die Balken darueber.
     Die gerenderte Seite allein beweist nichts: dort deckt der Balken auch
     Bildpunkte, die noch in der Datei stehen (Gegenprobe 12.12.2026)."""
-    pymupdf = _pymupdf()
     aus = []
-    for eintrag in seite.get_images(full=True):
-        pix = pymupdf.Pixmap(dok, eintrag[0])
-        if pix.alpha or pix.colorspace is None or pix.colorspace.n not in (1, 3):
-            pix = pymupdf.Pixmap(pymupdf.csRGB, pix)
-        aus.append(ocr.bildkarte(pix.tobytes("png"), "png").text)
+    for i in range(0, len(nummern), _BILDER_ZUGLEICH):
+        stapel = [(_als_png(dok, x), "png") for x in nummern[i:i + _BILDER_ZUGLEICH]]
+        ocr.vorlesen(stapel)
+        for daten, art in stapel:
+            aus.append(ocr.bildkarte(daten, art).text)
+            fertig()
     return aus
 
 
-def _werte_im_text(text: str, werte: set[str]) -> bool:
+def _werte_im_text(text: str, werte: Suchplan) -> bool:
     """Leerraum im Wert passt auf jeden Leerraum: ein Name, der im PDF auf
     zwei Zeilen steht, ist derselbe Wert (Gegenpruefung G2)."""
-    text = ohne_unsichtbare(text)
-    for w in werte:
-        if not w.strip():
-            continue
-        kern = r"\s+".join(re.escape(t) for t in w.split())
-        muster = (r"(?<![^\W_])" + kern + r"(?![^\W_])")
-        if re.search(muster, text):
-            return True
-    return False
+    return werte.kommt_vor(ohne_unsichtbare(text))
 
 
 def _unsichtbares_weg(seite: Any) -> None:
@@ -774,9 +845,12 @@ def _schwaerzen(roh: bytes, spannen: list[tuple[int, int, str, str]] | None,
     pymupdf = _pymupdf()
     dok, daten = _oeffnen(roh)
     try:
+        archiv = pdf_archiv.erkennen(dok)
         text, lage, erkannt, bilder, zeichen, richtungen = _karte(dok, daten)
         try:
-            gestrafft, quelle = straffen_mit_karte(text)
+            gefuegt, stellen = ocr.trennungen(text)
+            gestrafft, quelle = straffen_mit_karte(gefuegt)
+            quelle = [stellen[i] for i in quelle]
         except ValueError:
             raise Abbruch("Die Zeichen im PDF liessen sich nicht zuordnen",
                           schluessel="pdf_karte") from None
@@ -839,15 +913,25 @@ def _schwaerzen(roh: bytes, spannen: list[tuple[int, int, str, str]] | None,
             # Erst nach dem Entfernen: sonst nimmt die Redaktion den
             # Platzhalter mit, oder er sitzt oben an der Kante (MuPDF setzt
             # den Text einer Redaktion an den oberen Rand).
+            schrift = pdf_archiv.schrift(seite) if archiv and schwarz.tags() else "helv"
             flaeche = seite.new_shape()
-            for _, platzhalter, ecke, breite, hoch, winkel in balken:
-                if platzhalter:
-                    _beschriften(flaeche, ecke, breite, hoch, platzhalter, winkel)
+            # Der groesste Balken bekommt seinen Platzhalter zuerst zugesagt,
+            # geschrieben wird in der Folge des Textes: sonst steht beim
+            # Herauskopieren der Nachname vor dem Vornamen.
+            beschriftet: list[Any] = []
+            zugesagt = {id(b) for b in sorted(balken, key=lambda b: -b[3] * b[4])
+                        if b[1] and not _verdeckt(b[0], beschriftet)}
+            for eintrag in balken:
+                _, platzhalter, ecke, breite, hoch, winkel = eintrag
+                if id(eintrag) in zugesagt:
+                    _beschriften(flaeche, ecke, breite, hoch, platzhalter, winkel, schrift)
             flaeche.commit()
             if vermerk:
                 seite.set_rotation(vermerk)
         fertig(len(dok))
         _aufraeumen(dok)
+        if archiv:
+            pdf_archiv.wiederherstellen(dok, archiv)
         neu: bytes = dok.tobytes(garbage=4, deflate=True, clean=True,
                                  no_new_id=True, incremental=False)
     finally:

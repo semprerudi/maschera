@@ -42,6 +42,8 @@ TEIL_NAMEN = {
     "t_links": "Link-Adressen und Verknuepfungen",
     "t_pivot": "Zwischenspeicher von Pivot-Tabellen",
     "t_vorlagen": "Folienmaster und Layouts",
+    "t_auswahl": "Auswahllisten",
+    "t_formeln": "Text in Formeln",
 }
 
 # Koepfe, an denen eine Binaerdatei zu erkennen ist: OLE2 (.doc, .msg, .xls),
@@ -49,7 +51,10 @@ TEIL_NAMEN = {
 BINAERKOEPFE = (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1", b"PK\x03\x04", b"%PDF-",
                 b"\x89PNG", b"\xff\xd8\xff", b"GIF8")
 
-TEXTENDUNGEN = {".txt", ".md", ".log", ".text", ".csv", ".json", ""}
+TEXTENDUNGEN = {".txt", ".md", ".log", ".text", ".csv", ".json", "",
+                # Seit 3.5.0; was davon eigene Zeichenfolgen hat, liest `textarten.py`.
+                ".rtf", ".html", ".htm", ".xml", ".tsv", ".yaml", ".yml", ".ini", ".ics", ".vcf",
+                ".srt", ".vtt", ".tex", ".rst", ".adoc", ".sql"}
 MAILENDUNGEN = {".eml", ".msg"}
 
 # ⚠️ Die Signatur eines OLE2-Verbunddokuments. Outlook `.msg`, altes
@@ -104,6 +109,18 @@ class Dokument:
 # Text
 # ---------------------------------------------------------------------------
 
+# Zeichensaetze, die eine Datei fuer sich angeben darf. `punycode` rechnet in
+# Python quadratisch: 8 MB davon hielten den Dienst ueber eine Stunde auf.
+# `undefined` und `idna` werfen Fehler, die niemand erwartet (Durchsicht 25.12.2026).
+_ZEICHENSATZ = re.compile(r"(?:utf|ucs|iso|(?:us-)?ascii|windows|cp|latin|mac|x-mac|koi8|shift|sjis|ms|euc|gb|hz|big5|tis|"
+                          r"johab|ks_?c)[\w.:-]*|l\d+", re.I)
+
+
+def zeichensatz_erlaubt(name: str) -> bool:
+    """Darf mit diesem angegebenen Zeichensatz gelesen werden?"""
+    return _ZEICHENSATZ.fullmatch(name) is not None
+
+
 def entschluessle(roh: bytes) -> tuple[str, str]:
     """Bytes zu Text, mit erkannter Kodierung.
 
@@ -137,11 +154,16 @@ def entschluessle(roh: bytes) -> tuple[str, str]:
 # (Gegenpruefung 28.11.2026).
 _HTML_BLOCK = frozenset("""address article aside blockquote br dd div dl dt fieldset
     figcaption figure footer form h1 h2 h3 h4 h5 h6 header hr li main nav ol p
-    pre section table tbody td tfoot th thead tr ul""".split())
+    pre section table tbody td tfoot th thead tr ul button details dialog legend
+    menu optgroup option select summary textarea""".split())
 _HTML_BEKANNT = _HTML_BLOCK | frozenset("""a abbr b bdi bdo big body caption center
     cite code col colgroup data del dfn em font head html i img input ins kbd
     label link mark meta o:p q s samp small span strike strong sub sup time
-    title tt u var wbr""".split())
+    title tt u var wbr applet area audio base canvas circle clippath datalist defs
+    ellipse embed frame frameset g hgroup iframe line lineargradient map math meter
+    noscript object output param path picture polygon polyline progress radialgradient
+    rect rp rt ruby search slot source stop strike svg symbol text track tspan use
+    video""".split())
 # `head` gehoert NICHT hierher: in HTML5 ist `</head>` freiwillig, und ein
 # `<body>` ohne es liess den ganzen Rumpf stumm (Gegenpruefung 28.11.2026).
 _HTML_STUMM = frozenset({"script", "style", "title", "template"})

@@ -56,7 +56,7 @@ gefahrlos in einen KI-Dienst kopieren und die Antwort zurückverwandeln.
 | `tools/` | Messungen, Bau, Training, Veröffentlichung (`oeffentlich_paket.py`) |
 | `tools/paket/` | Pakete: AppImage, Flatpak, Windows, macOS, Docker |
 | `.github/workflows/` | Tests, Pakete, Release, Signatur |
-| `tests/` | rund 35 Prüfdateien, Start mit `tools/run_tests.py` |
+| `tests/` | über 50 Prüfdateien, Start mit `tools/run_tests.py` |
 | `specs/` | Anforderungskatalog, Kapitel 01 bis 16, gilt als Spezifikation |
 | `README.md`, `README.de.md`, `SECURITY.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `docs/` | öffentliche Dokumentation; `CONTRIBUTING.md` nennt die Codierregeln des Projekts |
 | `train.py`, `tools/generate_dataset.py` | Training auf synthetischen Daten |
@@ -64,43 +64,59 @@ gefahrlos in einen KI-Dienst kopieren und die Antwort zurückverwandeln.
 Öffentlich:
 
 - Code und Releases: <https://github.com/semprerudi/maschera>
-- Modell: <https://huggingface.co/semprerudi/maschera-ch-v74b>
+- Modell: <https://huggingface.co/semprerudi> (veröffentlicht ist das Modell der letzten Fassung)
 - Webseite: <https://www.maschera.ch/en/>
 
-## 1a. Neu in 3.1.0: zuerst prüfen
+## 1a. Neu in 3.5.0: zuerst prüfen
 
-Der oberste Abschnitt in `CHANGELOG.md` listet alles. Das meiste sind Korrekturen aus der
-Gegenprüfung vom 22.12.2026 (Bericht in `berichte/`), aus Rückmeldungen vom Testserver und aus dem
-nachgeführten Training. Prüfe, ob sie halten und ob sie
-Neues beschädigt haben.
+Veröffentlicht ist 3.1.0; eine 3.1.1 erschien nie. Der oberste Abschnitt in `CHANGELOG.md` listet alles seit 3.1.0.
+Du hast am 26.12.2026 den Stand `8e6490f` geprüft (`berichte/2026-12-26-kandidat-8e6490f-gemini-neon.md`, 23 Befunde).
+Was daraus wurde, steht je Befund in `berichte/offen.md`. **Beginne mit der Tabelle «Seit deinem letzten Bericht»**, dann
+prüfe das Neue seit 3.1.0 noch einmal, mit anderen Proben als beim letzten Mal.
+
+**Seit deinem letzten Bericht geändert (noch von keinem zweiten Modell gesehen):**
+
+| Geändert | Wo | Was zu prüfen ist |
+|---|---|---|
+| Behebung deiner 23 Befunde | `berichte/offen.md`, `CHANGELOG.md` | Stelle **jeden** als erledigt geführten Befund mit deinem damaligen Nachweis nach: «hält» oder «hält nicht». Hat die Behebung etwas anderes beschädigt? |
+| Kommentare, Links, Auswahllisten, Diagramme, Pivot-Tabellen | `core/dokumente/nebentexte.py`, `xlsx.py`, `pptx.py`, `odf.py`, FA-081 | Ein Name, der **nur** dort steht: gelesen, maskiert, in der fertigen Datei weg? Alle drei Dateiarten. Bleiben Diagramm und Pivot-Tabelle in Office heil? |
+| Rückweg nach umbenanntem Blatt | `core/dokumente/rueckweg.py` | Blattnamen mit Leerzeichen, Apostroph, Umlaut; Formeln, Diagramme und benannte Bereiche, die darauf zeigen |
+| Linien in Scans finden, neu gerechnet | `core/dokumente/aufrecht.py`, T-SCAN-PDF-32 | Soll dasselbe liefern wie vorher, nur schneller. Sehr kleine, sehr schmale, ganz schwarze und ganz weisse Bilder; Absturz oder falsches Ergebnis am Bildrand |
+| Sprachmodell laden mit Fortsetzen | `core/modell.py`, FA-063, T-MODELL-20 | Falsche oder fehlende Antwort auf `Range`, Datei auf dem Server dazwischen geändert, Abbruch durch den Anwender, volle Platte. Wird die Prüfsumme immer über die ganze Datei gerechnet? |
+| Vokabular einlesen, Sprungmarke, Überschriften | `app/static/js/vokabular.js`, `index.html` | Beschädigte Datei, falsches Passwort, Reihenfolge der Überschriften, Tab-Reihenfolge |
+| Zeitlimits und gunicorn | `tools/paket/Dockerfile`, `docs/SERVERBETRIEB.md` | Passen alle Limits auf dem Weg zusammen (Leser, gunicorn, Proxy)? |
+| Scan-Prüfung in drei Dateien | `tests/test_scan_pdf.py`, `test_scan_lagen.py`, `test_scan_tabellen.py` | Ging beim Aufteilen eine Prüfung verloren? Verweisen `specs/` und `CHANGELOG.md` auf die richtigen Punkte? |
+| Hilfe, Versionshinweise, READMEs, Startseite | `app/static/seiten.js`, `tools/paket/RELEASE-NOTES*.md`, `site/` | Vier Sprachen mit gleichem Inhalt? Stimmt jede Aussage mit der App überein? |
+
+**Neu seit 3.1.0:**
 
 | Neu | Wo | Was zu prüfen ist |
 |---|---|---|
-| Seiten aufrichten vor der Texterkennung | `core/dokumente/aufrecht.py`, `ocr.py` | Quer, auf dem Kopf, schräg, Schatten, blass; kurze Texte wie Ausweise; Zeit bei grossen Fotos. Offen ist bekannt: gedrehte Bilder innerhalb einer Textseite |
-| Balken folgen der Schreibrichtung | `core/dokumente/pdf_maske.py` (`erkannte_balken`) | Bleibt ein Zeichen neben einem schrägen Balken lesbar? |
-| Unsichtbare Zeichen | `core/textform.py` | Nummern und Namen mit weichen Trennstrichen; bleiben Emojis und arabische Schrift ganz? |
-| Orte ausserhalb der Anzeige im PDF | `pdf_maske.py` (`_nur_anzeige`) | Gibt es weitere Orte, die einen Wert tragen? |
-| Bereichsnamen, Seriendruck, unbekannte Teile in Office | `buero_maske.py`, `docx_maske.py` | Öffnet Word und Excel die Datei ohne Reparatur? Meldet auch PowerPoint unbekannte Teile? |
-| Namen, die das Modell Firma nennt | `core/nachbearbeitung.py` (`namen_im_klartext`) | Nur mit ORG im Klartext: offene Namen, zu Unrecht maskierte Firmen |
-| Neues Sprachmodell `ch-v74b` | `packs/ch/modell.json`, `specs/15_entscheide.md` EN-040 | Eigene Proben: Name neben Firma, Grossbuchstaben, Nachname zuerst, kleine Orte, vier Sprachen, auch mit ORG im Klartext. Hat es etwas verlernt? Stimmen die Zahlen in README, EN-040 und Modellkarte überein? |
-| Ausweiskategorie nach Etikett, Webadresse als Ganzes | `packs/ch/patterns.yaml` (`PERMIT_TYPE_ETIKETT`), `core/nachbearbeitung.py` (`webname_ganz`) | Verpasste Schreibweisen; zu Unrecht maskierte Buchstaben («Punkt (B)») und Sätze ohne Leerzeichen nach dem Punkt |
-| Geschwärztes PDF behält die Gliederung für Vorlesehilfen | `pdf_maske.py` (`_struktur`) | Trägt der Strukturbaum irgendwo noch einen Wert (`/Alt`, `/ActualText`, `/T`, `/E`, Rollennamen, Kennungen)? Bleibt das PDF gültig? |
-| Quer eingefügte Bilder, Seiten mit Drehvermerk | `ocr.py`, `pdf_maske.py` | Sitzen die Balken bei 90, 180 und 270 Grad, mit und ohne `/Rotate`? |
-| Word ohne Platzhalter, Rest des Textlaufs | `core/dokumente/schwarz.py` | Nichts Lesbares fehlt, kein Wert bleibt |
-| Mehrere Seiten und Bilder zugleich, Fortschritt | `ocr.py`, `core/fortschritt.py` | Abbruch, Speicher bei vielen Seiten, Vermischung zwischen zwei gleichzeitigen Anfragen |
-| Stille Windows-Installation für alle Konten | `tools/paket/maschera.iss`, `WINDOWS.md` | Rechte am Programmordner, Verhalten neben einer Installation im Benutzerordner (nur lesend prüfen) |
-| Hinweise über dem Sendeknopf, Vergleich im Willkommen | `app/static/js/ansicht.js`, `start.js`, `seiten.js` | Stimmt der Hinweis nach jeder Änderung? Sind die Vergleichszahlen gedeckt? |
-| Angehobene Bausteine | `tools/paket/sperre/*.txt`, `flatpak-python-deps.json` | Alle Listen gleich? Lücken siehe Abschnitt C1 |
-| Dateien bis 80 MB, Bilder zählen beim Auspacken getrennt | `app/dienst_hilfen.py`, `core/dokumente/paket.py`, `pdf.py`, `leser.py` | Kommt ein präpariertes PDF oder ZIP durch, das den Speicher füllt? Reicht die Zeit für einen langen Scan? |
-| Abbrechen beendet die Arbeit auf dem Server | `core/fortschritt.py`, `/api/abbruch` | Kann jemand die Arbeit eines anderen abbrechen oder sehen? Bleibt ein Prozess übrig? |
-| Sprache beim ersten Start | `app/static/js/einstellungen.js` | Browser in fr, it, en und in einer fremden Sprache; bleibt die Wahl nach dem Speichern? |
+| Neues Sprachmodell `ch-v83` | `packs/ch/modell.json`, `specs/15_entscheide.md` EN-041 | Eigene Proben in vier Sprachen: Tabellen, knappe Notizen, Nachnamen, die auch Wörter sind («Winter», «Koch»), Name neben Firma, kleine Orte, auch mit ORG im Klartext. Hat es etwas verlernt? Stimmen die Zahlen in README, EN-041 und `specs/09_evaluation.md` überein? |
+| Beschriftete Angaben | `core/felder.py`, Pack (`feldformen`, `feldhinweise`), FA-088 | Etiketten und Spaltentitel, die fehlen; Werte, die offen bleiben; Hinweise wie «bitte ankreuzen», die zu Unrecht maskiert werden; Tabellen mit zwei Spalten |
+| Bearbeitete Datei zurückwandeln | `core/dokumente/rueckweg.py`, `POST /api/dokument-zurueck` | Word, PowerPoint, Excel, OpenDocument, Text: Kommen alle Werte richtig zurück, auch wenn die KI Text umgestellt hat? Kann ein Wert aus dem Wörterbuch XML, Formeln oder HTML einschleusen? Öffnet Office die Datei ohne Reparatur? |
+| Mehrere Dateien, Rückgabe als ZIP | `app/static/js/`, `app/serve.py`, FA-084 | Gleicher Platzhalter für dieselbe Person über alle Dateien; gleiche Dateinamen, Namen mit Pfad; Personendaten in Dateinamen; eine kaputte Datei unter guten |
+| Textdateien im eigenen Format | `core/dokumente/textarten.py`, `text_maske.py`, FA-085 | HTML, XML, JSON, CSV, YAML, RTF, ICS, VCF, Untertitel: Bleibt die Datei gültig? Werte in Attributen, Kommentaren, Skripten, `\u`-Schreibweise, seltenen Zeichensätzen |
+| PDF mit Passwort | `POST /api/entsperren` | Wird Passwort oder geöffnete Fassung irgendwo gespeichert, gemeldet oder protokolliert? |
+| Vokabular mit Passwort | Oberfläche, EN-042, FA-025 | AES-256-GCM im Browser: Schlüsselableitung, Salt, Nonce, falsches Passwort, veränderte Datei |
+| Gescannte Tabellen, Formulare, Kästchen, schiefe Scans | `core/dokumente/ocr.py`, `luecken.py`, `kaestchen.py`, `aufrecht.py` | Nicht gelesene Stellen ohne Hinweis; sitzen die Balken über dem ganzen Wert? |
+| Texterkennung nur auf Bildflächen, Fotokörnung | `bildflaechen.py`, `ocr.py` (T-SCAN-PDF-30, T-SCAN-PDF-31) | Beides spart Zeit. Bleibt dadurch Text in Bildern ungelesen, der vorher gefunden wurde? |
+| Schlusskontrolle und Links im PDF | `pdf_maske.py`, `nachlese.py`, `pdf_archiv.py` | Werte in Linkzielen, Metadaten, PDF/A-Vermerk; meldet die Kontrolle echte Reste noch? |
+| Lange Texte und grosse Tabellen schneller | `core/inference.py` (T-INFERENCE-Z41) | Gleiches Ergebnis an den Nahtstellen der Stücke? Eigene Probe: derselbe Name am Anfang, in der Mitte und am Ende |
+| Mehr Kennungen und Adressformen | `packs/ch/patterns.yaml`, `core/nachbearbeitung.py` | Hausnummer voran, gesperrte Schrift, Nummern mit falscher Prüfziffer; zu Unrecht maskierte Mengen und Beträge |
+| Präparierte Dateien | T-RANDFAELLE-2, T-RANDFAELLE-3 | Weitere Eingaben, die den Dienst minutenlang rechnen lassen oder den Speicher füllen, bei allen neuen Dateiarten |
+| Grafikkarte | `core/rechenwerk.py` | Nur vorbereitet, die Pakete bringen sie nicht mit. Gibt es einen Weg, auf dem sie falsch rechnet und trotzdem genutzt wird? |
+| Übertragen mit Fortschritt | `app/static/js/grund.js` (`sende`) | Abbruch beim Hochladen und beim Abholen, Netz bricht weg, zwei Dateien nacheinander |
+| Hilfe zu den Dateiarten | `app/static/`, README, FA-083 bis FA-085 | Stimmt die Übersicht mit dem überein, was die App wirklich tut? Jede Zeile einmal ausprobieren |
 
-Bekannt und offen, kein neuer Befund: schräg (nicht rechtwinklig) eingefügte Bilder in PDF-Textseiten, einige
-lange Funktionen (`registriere`), PyMuPDF 1.28.2 im Paket für Intel-Macs, die App wurde noch nie ganz mit einem
+Bekannt und offen, kein neuer Befund: winzige Namen in körnigen Fotos und sehr blasse Kleinschrift; einzelne unnötig
+geschwärzte Fotos; schräg (nicht rechtwinklig) eingefügte Bilder in PDF-Textseiten; Beträge in Statistiken unter
+«Einkommen» oder «Vermögen» werden maskiert; PyMuPDF 1.28.2 im Paket für Intel-Macs; das Modell `ch-v83` liegt noch nicht
+auf Hugging Face, deshalb trägt `packs/ch/modell.json` einen Commit aus Nullen; die App wurde noch nie ganz mit einem
 Vorleseprogramm bedient. Neue Folgen davon sind ein Befund.
 
 **Der ganze Release zählt.** Abschnitt 1a kommt zuerst, ersetzt aber nichts: danach werden alle Teile A bis L
-am ganzen Projekt geprüft, auch das, was seit 3.0.0 gleich geblieben ist.
+am ganzen Projekt geprüft, auch das, was seit 3.1.0 gleich geblieben ist.
 
 **Zwei feste Stichproben (Pflicht):** (a) Jede Einstellung ändern, speichern, die Seite neu laden und
 die Wirkung prüfen, nicht nur die Anzeige. (b) Zwei Dateien zugleich in zwei Fenstern einlesen und eine
@@ -167,7 +183,17 @@ suche das, was dort noch nicht steht.
 - «vermutet» ist erlaubt, muss aber so markiert sein. Lieber zwanzig belegte
   als hundert vermutete Befunde.
 
-### 3.2 Reihenfolge
+### 3.2 Behobenes nachprüfen
+
+Für jeden Befund, der als erledigt gilt:
+
+1. Den damaligen Nachweis unverändert wiederholen.
+2. Die Geschwister prüfen: was in Excel behoben ist, auch in OpenDocument und umgekehrt; was in einer
+   Sprache gilt, in allen vier; was beim Maskieren gilt, auch beim Zurückwandeln.
+3. Blattnamen und Werte mit Apostroph, Leerzeichen, Umlaut und Anführungszeichen einsetzen.
+4. Dieselbe Eingabe zehnmal so lang geben: die Zeit darf rund zehnmal wachsen, nicht hundertmal.
+
+### 3.3 Reihenfolge
 
 1. `README.md`, `specs/01_ziele.md`, `specs/04_architektur.md`,
    `specs/13_sicherheit.md`, `specs/15_entscheide.md` und `SECURITY.md`
@@ -175,7 +201,7 @@ suche das, was dort noch nicht steht.
 2. Alle Tests: `cd maschera; ../venv/bin/python tools/run_tests.py`.
    Ergebnis in den Bericht (bestanden, gescheitert, übersprungen, mit Grund).
    Ein Test, der hier scheitert, ist ein Befund.
-3. Den Server starten (`../venv/bin/python app/serve.py --model runs/ch-v74b`,
+3. Den Server starten (`../venv/bin/python app/serve.py --model runs/ch-v83`,
    Adresse steht in
    der Ausgabe), gezielt bedienen, danach wieder beenden.
 4. Abschnitt 1a (Neues und Leckproben mit Dateien), dann die Teile A bis L

@@ -85,7 +85,8 @@ LESER_ARTEN = ("pdf", "docx", "xlsx", "pptx", "odf", "bild")
 # beide unbekanntes XML lesen. `docx-schreiben` bekommt auf stdin eine Zeile
 # JSON mit den Spannen, danach die Datei.
 MASKE_ARTEN = ("docx-lesetext", "docx-schreiben", "docx-maskieren", "pdf-maskieren",
-               "bild-maskieren", "bild-karte", "pdf-seiten", "buero-maskieren")
+               "bild-maskieren", "pdf-entsperren", "bild-karte", "pdf-seiten", "buero-maskieren",
+               "rueckweg")
 
 
 _FEHLERART = re.compile(
@@ -172,6 +173,10 @@ def _maske_schritt(art: str, eingabe: bytes, angaben: dict[str, Any]) -> dict[st
         from core.dokumente import pdf_maske
         wb = {str(k): str(v) for k, v in angaben["woerterbuch"].items()}
         aus = {"datei": base64.b64encode(pdf_maske.maskieren(eingabe, wb)).decode()}
+    elif art == "pdf-entsperren":
+        from core.dokumente.pdf import pdf_entsperren as entsperren
+        aus = {"datei": base64.b64encode(
+            entsperren(eingabe, str(angaben["passwort"]))).decode()}
     elif art == "bild-maskieren":
         from core.dokumente import bild
         _bild_ohne_ocr()
@@ -180,6 +185,12 @@ def _maske_schritt(art: str, eingabe: bytes, angaben: dict[str, Any]) -> dict[st
             bild.maskieren(eingabe, str(angaben["endung"]), wb)).decode()}
     elif art == "pdf-seiten":
         aus = {"seiten": _seiten_kind(eingabe, angaben)}
+    elif art == "rueckweg":
+        from core.dokumente import rueckweg
+        r = rueckweg.einsetzen(eingabe, str(angaben["endung"]),
+                               {str(k): str(v) for k, v in angaben["woerterbuch"].items()})
+        aus = {"datei": base64.b64encode(r.datei).decode(), "ersetzt": r.ersetzt,
+               "fehlend": sorted(r.fehlend)}
     elif art == "buero-maskieren":
         from core.dokumente import buero_maske
         roh = eingabe
@@ -325,6 +336,12 @@ def pdf_maskieren(roh: bytes, woerterbuch: dict[str, str], tags: bool = True) ->
     return _datei_schritt("pdf-maskieren", roh, {"woerterbuch": woerterbuch}, tags)
 
 
+def pdf_entsperren(roh: bytes, passwort: str) -> bytes:
+    """Ein PDF mit Passwort oeffnen, im eigenen Prozess. Das Passwort geht
+    ueber stdin, nie in die Befehlszeile: die sieht jeder auf dem Rechner."""
+    return _datei_schritt("pdf-entsperren", roh, {"passwort": passwort}, True)
+
+
 def bild_maskieren(roh: bytes, endung: str, woerterbuch: dict[str, str],
                    tags: bool = True) -> bytes:
     """Ein Bild lesen und schwaerzen in einem Prozess (seit 3.1.0)."""
@@ -347,6 +364,16 @@ def buero_maskieren(roh: bytes, endung: str, woerterbuch: dict[str, str],
     `buero_maske.py`)."""
     return _datei_schritt("buero-maskieren", roh,
                           {"endung": endung, "woerterbuch": woerterbuch}, tags)
+
+
+def datei_zurueck(roh: bytes, endung: str, woerterbuch: dict[str, str]
+                  ) -> tuple[bytes, int, list[str]]:
+    """Die Platzhalter einer bearbeiteten Datei zurueck in die Werte (seit
+    3.5.0, `rueckweg.py`): Datei, Zahl der ersetzten, unbekannte."""
+    import base64
+    kopf = json.dumps({"endung": endung, "woerterbuch": woerterbuch}, ensure_ascii=True).encode()
+    aus = _prozess("rueckweg", kopf + b"\n" + roh)
+    return base64.b64decode(aus["datei"]), int(aus["ersetzt"]), [str(x) for x in aus["fehlend"]]
 
 
 def bild_zu_text(roh: bytes) -> tuple[str, list[Hinweis]]:
@@ -605,7 +632,7 @@ def _pdf_lesen(pfad: Path | bytes) -> tuple[str, list[Hinweis]]:
         if not ganz:
             raise _pdf_abweisen()
         raise
-    text = "\n\n".join(seiten)
+    text = ocr.trennungen("\n\n".join(seiten))[0]
 
     if erkannt:
         hinweise.append(hinweis(

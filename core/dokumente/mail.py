@@ -5,17 +5,70 @@ Teil von `core/dokumente/` (seit 2.8.0 aufgeteilt, Gemini Ge1).
 
 from __future__ import annotations
 
-from email.message import Message
+from email.message import EmailMessage, Message
 from typing import Any
 
 import email
 import email.policy
 import re
 from email.header import decode_header, make_header
+from functools import lru_cache
 from pathlib import Path
 
 from core.hinweise import Abbruch, Hinweis, hinweis
-from core.dokumente.gemeinsam import entschluessle, html_zu_text, text_bis_binaer
+from core.dokumente.gemeinsam import entschluessle, html_zu_text, text_bis_binaer, zeichensatz_erlaubt
+from core.dokumente.textarten import html_aus_bytes, rtf_auspacken, rtf_zu_text
+
+
+# Der Kopfleser der Standardbibliothek rechnet an einer langen Zeile quadratisch
+# und mehr: 40 KB Kommas in `To:` dauern ueber eine Minute, und Mails liest der
+# Dienst selbst. Laengere Zeilen gehen darum einen einfachen Weg.
+KOPF_LANG = 1000
+_KODIERT = re.compile(r"=\?[^?\s]+\?[QqBb]\?[^?\s]*\?=")
+_KODIERT_DAZWISCHEN = re.compile(r"(\?=)\s+(?==\?)")
+
+
+class _LangerKopf(str):
+    """Eine lange Zeile, schon entschluesselt."""
+
+
+def _wort_entschluesselt(m: re.Match[str]) -> str:
+    try:
+        return str(make_header(decode_header(m.group(0))))
+    except Exception:  # noqa: BLE001, ein kaputtes Wort bleibt roh
+        return m.group(0)
+
+
+@lru_cache(maxsize=256)
+def _inhaltszeile(name: str, wert: str) -> Any:
+    """`Content-Type` und Verwandte: in einer Mail mit tausend Teilen steht
+    tausendmal dieselbe Zeile."""
+    return email.policy.default.header_fetch_parse(name, wert)
+
+
+class _Regeln(email.policy.EmailPolicy):
+    def header_fetch_parse(self, name: str, value: str) -> Any:
+        if hasattr(value, "name"):
+            return value
+        if name.lower().startswith(("content-", "mime-")):
+            # Art, Trennzeile und Kodierung stehen vorne; gezeigt wird davon nichts.
+            return _inhaltszeile(name, value[:KOPF_LANG])
+        if len(value) <= KOPF_LANG:
+            return super().header_fetch_parse(name, value)
+        text = _KODIERT_DAZWISCHEN.sub(r"\1", " ".join(re.split(r"[\r\n]+[ \t]*", value)))
+        return _LangerKopf(_KODIERT.sub(_wort_entschluesselt, text).strip())
+
+
+_REGELN = _Regeln()
+
+
+def nachricht_lesen(roh: bytes) -> EmailMessage:
+    """Eine Mail zerlegen, jede ueber diese Stelle. In den Kopfzeilen
+    (`=?punycode?q?…?=`, `filename*=punycode''…`) entschluesselt die
+    Standardbibliothek selbst; der quadratische Zeichensatz faellt vorher weg
+    (siehe `zeichensatz_erlaubt`)."""
+    roh = re.sub(rb"(?i)\b(?:punycode|idna|undefined)(?=[?*'])", b"unknown-8bit", roh)
+    return email.message_from_bytes(roh, policy=_REGELN)  # type: ignore[arg-type]
 
 
 def _kopfzeile(nachricht: Message, feld: str) -> str:
@@ -48,13 +101,10 @@ def _kopfzeile(nachricht: Message, feld: str) -> str:
             text = " ".join(text.split())
             # Kodierte Woerter daneben (`=?utf-8?Q?…?=`) einzeln entschluesseln;
             # die ganze Zeile scheitert an den schon gelesenen 8-Bit-Zeichen.
-            def wort(m: re.Match[str]) -> str:
-                try:
-                    return str(make_header(decode_header(m.group(0))))
-                except Exception:  # noqa: BLE001
-                    return m.group(0)
-            text = re.sub(r"=\?[^?\s]+\?[QqBb]\?[^?\s]*\?=", wort, text)
-            werte.append(text)
+            werte.append(_KODIERT.sub(_wort_entschluesselt, text))
+            continue
+        if isinstance(wert, _LangerKopf):
+            werte.append(wert)
             continue
         try:
             werte.append(str(make_header(decode_header(str(wert)))))
@@ -102,8 +152,7 @@ def _innere_nachrichten(teil: Any, hinweise: list[Hinweis]) -> list[Message]:
         if isinstance(innen, list) and innen and len(innen[0].keys()) \
                 and kodierung == "quoted-printable":
             # Kopf UND Rumpf: auch der Kopf kann QP-kodiert sein (`M=C3=BCller`).
-            return [email.message_from_bytes(quopri.decodestring(innen[0].as_bytes()),
-                                             policy=email.policy.default)]
+            return [nachricht_lesen(quopri.decodestring(innen[0].as_bytes()))]
         if isinstance(innen, list) and innen and len(innen[0].keys()):
             roh = innen[0].as_bytes()
             for trenner in (b"\r\n\r\n", b"\n\n"):
@@ -111,13 +160,12 @@ def _innere_nachrichten(teil: Any, hinweise: list[Hinweis]) -> list[Message]:
                 if gefunden:
                     rumpf = (quopri.decodestring(rumpf) if kodierung == "quoted-printable"
                              else base64.b64decode(rumpf, validate=False))
-                    return [email.message_from_bytes(kopf + trenner + rumpf,
-                                                     policy=email.policy.default)]
+                    return [nachricht_lesen(kopf + trenner + rumpf)]
         roh = innen[0].get_payload() if isinstance(innen, list) and innen else str(innen)
         try:
             daten = (base64.b64decode(roh) if kodierung == "base64"
                      else quopri.decodestring(roh.encode("ascii", "replace")))
-            return [email.message_from_bytes(daten, policy=email.policy.default)]
+            return [nachricht_lesen(daten)]
         except Exception:  # noqa: BLE001
             # Ein leerer Befund ist keine Entwarnung: der Rohtext laeuft
             # weiter, aber die Namen darin sieht das Modell nicht als Namen.
@@ -358,6 +406,18 @@ def _msg_strom(ole: Any, kennung: str, vor: str = "") -> str:
     return ""
 
 
+def _msg_rumpf_sonst(ole: Any) -> str:
+    """Der Rumpf, wenn Outlook ihn nur als HTML (1013) oder gepacktes RTF (1009) fuehrt (seit 3.5.0)."""
+    for kennung, lesen in (("1013", html_aus_bytes), ("1009", lambda r: rtf_zu_text(rtf_auspacken(r)))):
+        name = f"__substg1.0_{kennung}0102"
+        if ole.exists(name):
+            text = lesen(ole.openstream(name).read()).strip()
+            if text:
+                return text
+    html = _msg_strom(ole, "1013")
+    return html_zu_text(html).strip() if html else ""
+
+
 def _msg_person(ole: Any, namen: tuple[str, ...], adressen: tuple[str, ...]) -> str:
     """Name und Adresse. Ein Exchange-Pfad (`/O=…`) gilt nur, wenn es keine
     SMTP-Adresse gibt; er steht trotzdem im Text, damit er maskiert wird."""
@@ -494,6 +554,8 @@ def msg_zu_text(pfad: Path | bytes) -> tuple[str, list[Hinweis]]:
             hinweise.append(hinweis("anhang_uebersprungen",
                                     f"Anhang übersprungen: {name}", name=name))
         rumpf = _msg_strom(ole, MSG_RUMPF)
+        if not rumpf.strip():
+            rumpf = _msg_rumpf_sonst(ole)
     finally:
         ole.close()
 
@@ -503,7 +565,7 @@ def msg_zu_text(pfad: Path | bytes) -> tuple[str, list[Hinweis]]:
         # leere Maskierung als Entwarnung auszugeben.
         hinweise.append(hinweis(
             "msg_ohne_textrumpf",
-            "Die .msg hat keinen reinen Textrumpf (nur RTF oder HTML). "
+            "Die .msg hat keinen lesbaren Textrumpf. "
             "In Outlook «Speichern unter» -> .eml waehlen."))
 
     # ⚠️ Auch hier der Schnitt: ein `.msg` fuehrt Anhaenge im selben
@@ -547,9 +609,16 @@ def _teil_text(teil: Any, hinweise: list[Hinweis] | None = None) -> str:
     if roh is None:
         return str(teil.get_payload())
     zeichensatz = (teil.get_content_charset() or "").lower()
-    if zeichensatz in ("iso-8859-1", "latin-1", "latin1", "us-ascii", "ascii"):
+    if zeichensatz in ("iso-8859-1", "latin-1", "latin1", "us-ascii", "ascii", "windows-1252", "cp1252"):
+        # Umlaute, die zufaellig gueltiges UTF-8 bilden, gibt es in echtem
+        # Latin-1 nicht: die Angabe ist falsch («ZoÃ«», 24.12.2026).
         zeichensatz = "cp1252"
-    if zeichensatz:
+        if not roh.isascii():
+            try:
+                return roh.decode("utf-8")
+            except UnicodeDecodeError:
+                pass
+    if zeichensatz_erlaubt(zeichensatz):
         try:
             return roh.decode(zeichensatz)
         except UnicodeDecodeError:

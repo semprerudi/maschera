@@ -86,7 +86,7 @@ def get_oberflaeche() -> dict[str, Any]:
 
 
 @lru_cache(maxsize=1)
-def get_nachbearbeitung() -> dict[str, frozenset[str]]:
+def get_nachbearbeitung() -> dict[str, frozenset[Any]]:
     """Wortlisten und Tag-Gruppen fuer `core/woerter.py` (seit 2.8.0, Ge4).
 
     Aus `nachbearbeitung.yaml`. Die Tag-Gruppen muessen Tags des Packs
@@ -94,13 +94,26 @@ def get_nachbearbeitung() -> dict[str, frozenset[str]]:
     """
     with (PACK_DIR / "nachbearbeitung.yaml").open(encoding="utf-8") as fh:
         roh = yaml.safe_load(fh)
-    aus: dict[str, frozenset[str]] = {}
+    aus: dict[str, frozenset[Any]] = {}
     bekannt = {t.tag for t in get_tags()}
     for name, tags in roh.pop("tags").items():
         fremd = set(tags) - bekannt
         if fremd:
             raise ValueError(f"nachbearbeitung.yaml, tags.{name}: unbekannt {sorted(fremd)}")
         aus[f"tags_{name}"] = frozenset(tags)
+    felder = roh.pop("felder", {})
+    if fremd := set(felder) - bekannt:
+        raise ValueError(f"nachbearbeitung.yaml, felder: unbekannt {sorted(fremd)}")
+    aus["felder"] = frozenset((str(w).lower(), tag) for tag, worte in felder.items() for w in worte)
+    kurz = roh.pop("kurzangaben", {})
+    if fremd := set(kurz) - bekannt:
+        raise ValueError(f"nachbearbeitung.yaml, kurzangaben: unbekannt {sorted(fremd)}")
+    aus["kurzangaben"] = frozenset((str(w).lower(), tag) for tag, worte in kurz.items() for w in worte)
+    formen = roh.pop("feldformen", {})
+    if fremd := set(formen) - set(felder):
+        raise ValueError(f"nachbearbeitung.yaml, feldformen: ohne Beschriftung {sorted(fremd)}")
+    aus["feldformen"] = frozenset(formen.items())
+    aus["beschriftungen"] = frozenset(str(w).lower() for w in roh.pop("beschriftungen", []))
     for name, woerter in roh.items():
         aus[name] = frozenset(str(woerter).split())
     return aus
@@ -115,6 +128,7 @@ def get_texterkennung() -> dict[str, Any]:
     return {"sprachen": str(roh["sprachen"]),
             "zuerst": {str(s): str(w) for s, w in roh["zuerst"].items()},
             "haeufig": {str(s): frozenset(str(w).split()) for s, w in roh["haeufig"].items()},
+            "nach_ergaenzungsstrich": frozenset(str(roh["nach_ergaenzungsstrich"]).split()),
             "paare": tuple(str(roh["paare"] or "").split())}
 
 

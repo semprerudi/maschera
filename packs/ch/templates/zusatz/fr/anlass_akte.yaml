@@ -1,0 +1,66 @@
+# Zusatzvorlagen FR, seit 3.5.0: Plakate und Programme (Anlaesse bleiben stehen, Datum
+# und Zeit nicht), nackte Fallnummern, kleine Orte im Satz. Nur mit `--zusatz`. Alles erfunden.
+templates:
+  - id: fr_zusatz_presse_anlass_01
+    text: |
+      FÊTE D’HIVER
+      {CITY}
+
+      {ANLASSTAG}
+
+      {DATE=VE} — {ANLASSTAG}
+      Cortège aux lanternes
+      Place du village
+      dès {TIME=18} h
+
+      {DATE=SA} — {ANLASSTAG}
+      Course en raquettes
+      {TIME=10} - {TIME=21} h
+
+      Avec le soutien de
+      {ORG}
+      {ORG}
+  - id: fr_zusatz_presse_anlass_02
+    text: |
+      Le bonhomme de neige arrive en calèche le {ANLASSTAG}. Rendez-vous à la fontaine, vin chaud au stand.
+  - id: fr_zusatz_presse_anlass_03
+    text: |
+      MARCHÉ DE PRINTEMPS
+      {ANLASSTAG}, {TIME=8} - {TIME=17} h
+      Fromage, fleurs, miel, artisanat
+      Entrée libre
+  - id: fr_zusatz_presse_anlass_04
+    text: |
+      SEMI-MARATHON
+      Départ rue du Village, arrivée au bord du lac
+      {DATE=DI} — {ANLASSTAG}
+      Dossards dès {TIME=7} h
+      Sponsor principal: {ORG}
+  - id: fr_zusatz_presse_anlass_05
+    text: |
+      CONCERT
+      Chœur et orgue
+      {DATE=SA}, {ANLASSTAG}, {TIME=19} h
+      Direction: {GIVENNAME} {FULLNAME}
+      Collecte
+  - id: fr_zusatz_akte_01
+    text: |
+      Bonjour {GIVENNAME},
+
+      il manque encore la signature pour {AKTE}. Peux-tu l’envoyer demain?
+  - id: fr_zusatz_akte_02
+    text: |
+      Objet: {AKTE} / {ORG}
+
+      Les documents sont arrivés. Nous vous recontactons.
+  - id: fr_zusatz_akte_03
+    text: |
+      Restent ouverts {AKTE}, {AKTE} et {AKTE}. {GIVENNAME} {FULLNAME} s’en occupe.
+  - id: fr_zusatz_akte_04
+    text: |
+      Séance {AKTE} du {DATE}, {TIME}
+      Lieu: {CITY}
+      Présents: {GIVENNAME} {FULLNAME}
+  - id: fr_zusatz_akte_05
+    text: |
+      Le hameau fait partie de {CITY}. Depuis {CITY}, seul un sentier y monte.

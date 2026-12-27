@@ -216,7 +216,7 @@ check("onnx_bauen.fish" in _app8 and "usr/lib/python/torch" in _app8
       "appimage_bauen.fish exportiert nicht ueber onnx_bauen.fish oder sieht nicht nach, "
       "dass torch und transformers fehlen")
 _dock8 = ohne_kommentare((WURZEL / "tools/paket/Dockerfile").read_text(encoding="utf-8"))
-check("('torch', 'transformers')" in _dock8 and "MASCHERA_ONNX=onnx/ch-v74b" in _dock8,
+check("('torch', 'transformers')" in _dock8 and "MASCHERA_ONNX=onnx/ch-v83" in _dock8,
       "Dockerfile sieht nicht nach, dass torch und transformers im Abbild fehlen")
 for _datei in ("onnx_bauen.fish", "Dockerfile"):
     _q = (WURZEL / "tools" / "paket" / _datei).read_text(encoding="utf-8")
@@ -608,8 +608,8 @@ if not failures:
 
 
 print("\n25. Kein Paket nimmt Pickle-Dateien aus dem Modellordner mit")
-# ⚠️ `runs/ch-v74b/training_args.bin` ist eine Pickle-Datei. Docker
-# (`COPY runs/ch-v74b/`), AppImage (`cp -a`) und Windows (`--add-data`)
+# ⚠️ `runs/ch-v83/training_args.bin` ist eine Pickle-Datei. Docker
+# (`COPY runs/ch-v83/`), AppImage (`cp -a`) und Windows (`--add-data`)
 # kopierten das ganze Verzeichnis; ausgeschlossen war nur `checkpoint-*`.
 # Die Datei wird zur Laufzeit nicht gelesen (`core/modell.py`, `PFLICHT`),
 # kann aber beim Oeffnen Code ausfuehren — im Paket hat sie nichts verloren.
@@ -1025,7 +1025,7 @@ check(not ({"torch", "transformers"} & _pak33),
       f"requirements-macos-intel.txt traegt {sorted({'torch','transformers'} & _pak33)}")
 check(re.search(r"^onnxruntime==1\.23\.2\b", _intel33, re.M) is not None,
       "requirements-macos-intel.txt: onnxruntime nicht fest auf 1.23.2")
-check("onnx_vergleich.py --torch runs/ch-v74b --onnx onnx-fp32 --streng" in _wf33,
+check("onnx_vergleich.py --torch runs/ch-v83 --onnx onnx-fp32 --streng" in _wf33,
       "pakete.yml: ONNX-Export ohne strengen Vergleich mit torch")
 # Seit 2.8.0 steht die Fassung in den Sperrlisten (Punkt 44): beide gleich.
 _ort33 = [re.search(r"^onnxruntime==(\S+)", (WURZEL / "tools/paket/sperre" / _n).read_text(encoding="utf-8"), re.M)
@@ -1036,6 +1036,13 @@ check(all(_ort33) and {_m[1] for _m in _ort33} == {"1.23.2"}
       "pakete.yml: Export prueft nicht mit derselben onnxruntime wie das Paket")
 check("--no-quantize" in _wf33 and "--no-trim" in _wf33,
       "pakete.yml: Intel-Modell nicht als unbeschnittenes FP32 exportiert")
+# Seit 3.5.0 (T-MODELL-19): die Wortschatz-Tabelle als fp16, auf JEDEM Bauweg.
+# Fehlt der Schalter an einem, ist ein Paket 390 MB groesser als die anderen.
+for _weg33 in (".github/workflows/pakete.yml", "tools/paket/Dockerfile", "tools/paket/onnx_bauen.fish"):
+    _bau33 = re.sub(r"\\\n\s*", " ", ohne_kommentare((WURZEL / _weg33).read_text(encoding="utf-8")))
+    _zeilen33 = [z for z in _bau33.splitlines() if "build_release.py --checkpoint" in z]
+    check(bool(_zeilen33) and all("--tabelle-halb" in z for z in _zeilen33),
+          f"{_weg33}: Export ohne --tabelle-halb")
 _rel33 = (WURZEL / ".github/workflows/release.yml").read_text(encoding="utf-8")
 check("aus/MASCHERA-latest-x86_64.dmg" in _rel33,
       "release.yml: das Intel-DMG kommt nicht ins Release")
@@ -1440,6 +1447,29 @@ check("set -l GEPRUEFT -c $ZIEL/linux-onnx.txt" in _sf49
       "sperren.fish: die ausgelieferten Listen sind nicht gegen die gepruefte gesperrt")
 if len(failures) == _vor49:
     print("   OK   fuenf ausgelieferte Sperrlisten mit den Fassungen der Pruefungen")
+
+print("\n50. Kein Dienst davor bricht einen grossen Scan ab; was beim Bau mitlaeuft, ist aktuell (seit 3.5.0)")
+# gunicorn und der Proxy gaben nach 300 s auf, der Leser darf 840 s rechnen
+# (Gegenpruefung 26.12.2026, G15).
+from core.dokumente.leser import PDF_ZEITLIMIT_GROSS
+
+_vor50 = len(failures)
+_docker50 = re.search(r'"--timeout", "(\d+)"', (WURZEL / "tools/paket/Dockerfile").read_text(encoding="utf-8"))
+check(bool(_docker50) and int(_docker50[1]) > PDF_ZEITLIMIT_GROSS, f"Dockerfile: {_docker50 and _docker50[0]}")
+check('"--no-control-socket"' in (WURZEL / "tools/paket/Dockerfile").read_text(encoding="utf-8"),
+      "Dockerfile: gunicorn oeffnet eine Steuerschnittstelle, die niemand braucht")
+for _n50 in ("SERVERBETRIEB", "SERVER_SETUP", "GUIDE_SERVEUR", "GUIDA_SERVER"):
+    _p50 = re.search(r"UPSTREAM_TIMEOUT: (\d+)s", (WURZEL / f"docs/{_n50}.md").read_text(encoding="utf-8"))
+    check(bool(_p50) and int(_p50[1]) > PDF_ZEITLIMIT_GROSS, f"docs/{_n50}.md: {_p50 and _p50[0]}")
+_rel50 = (WURZEL / ".github/workflows/release.yml").read_text(encoding="utf-8")
+check(_rel50.count("uses: sigstore/cosign-installer@") == len(re.findall(r"cosign-installer@\S+.*\n\s+with:\n\s+cosign-release: v", _rel50)),
+      "release.yml: cosign ohne feste Fassung nimmt die Vorgabe der Aktion")
+for _n50 in ("LIZENZ.md", "app/static/seiten.js"):
+    _l50 = (WURZEL / _n50).read_text(encoding="utf-8")
+    check(_l50.count("Wikinews") >= (4 if _n50.endswith("js") else 1) and "CC BY 2.5" in _l50 and "CC BY 4.0" in _l50,
+          f"{_n50}: die Uebungstexte von Wikinews verlangen eine Quellenangabe")
+if len(failures) == _vor50:
+    print("   OK   Zeitlimits ueber dem des Lesers, cosign fest, Wikinews genannt")
 
 print()
 if failures:

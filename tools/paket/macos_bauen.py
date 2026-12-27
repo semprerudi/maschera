@@ -12,7 +12,7 @@ Ergebnis: `dist/MASCHERA-<fassung>-<arch>.dmg`, `<arch>` ist `arm64` oder
 `x86_64` — das sind zwei Pakete (`MACOS.md` Abschnitt 2).
 
 Beide rechnen seit 2.10.0 (S12 Schritt 3) mit onnxruntime 1.23.2 und
-demselben Modell als ONNX FP32 unter `onnx/ch-v74b`, wie Windows, AppImage
+demselben Modell als ONNX FP32 unter `onnx/ch-v83`, wie Windows, AppImage
 und Docker. Sie unterscheiden sich im Minimum:
 
   arm64   ab macOS 14 (bis 2.9 rechnete es mit torch, dessen Raeder 14.0

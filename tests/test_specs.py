@@ -226,7 +226,7 @@ _orte = [_stand.find(f"`{k}`") for k in _weg]
 check(-1 not in _orte, "10_oberflaeche.md: ein Element des Tab-Wegs fehlt")
 check(_orte == sorted(_orte),
       "10_oberflaeche.md: der Tab-Weg steht in anderer Folge als ARBEITSWEG")
-_accept = re.search(r'id="datei"\s+accept="([^"]+)"',
+_accept = re.search(r'id="datei"[^>]*?accept="([^"]+)"',
                     _lies("app/static/index.html")).group(1).split(",")
 _steht("specs/10_oberflaeche.md", *(f"`{e}`" for e in _accept))
 _adr = yaml.safe_load(_lies("app/static/adressen.json"))["eintraege"]

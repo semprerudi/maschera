@@ -10,9 +10,11 @@ import sys
 from flask import Flask, jsonify, request
 
 from core import neueste
+from core.dokumente import ALLE
 from app import dienst_meldung
 from app.dienst_antworten import ereignisse, fehler, merke
 from app.antwortformen import ZustandAntwort
+from app.dienst_maskieren import ALTE_ENDUNGEN
 from app.dienst_hilfen import (MAX_UPLOAD, WIRTE_LOKAL, _hinweise_ohne_modell, kurzpfad, paketart, wirt_von)
 from typing import TYPE_CHECKING
 
@@ -42,6 +44,10 @@ def registriere(app: Flask, z: Zustand, VERSION: str) -> None:
             # Die Obergrenze gehoert in die Antwort, damit die Hilfe sie NENNEN kann,
             # ohne sie ein zweites Mal zu tragen.
             "max_mb": MAX_UPLOAD // (1024 * 1024),
+            # Damit der Browser ein Video gleich abweist, statt es zuerst
+            # hochzuladen (seit 3.5.0). `formate_alt`: der Leser nennt den Ausweg.
+            "formate": sorted(e for e in ALLE if e),
+            "formate_alt": sorted(ALTE_ENDUNGEN),
             "hinweise": _hinweise_ohne_modell() if z.ohne_modell else [],
             # Kommt der Browser ueber einen lokalen Namen? Dann laeuft die
             # Erkennung auf seinem Geraet, und die Oberflaeche sagt «100%
@@ -68,6 +74,8 @@ def registriere(app: Flask, z: Zustand, VERSION: str) -> None:
             # «Fehler melden» im Menue: nur auf der Teststufe mit Meldefach
             # (seit 3.0.0, `app/dienst_meldung.py`).
             "meldungen": dienst_meldung.fach(VERSION) is not None,
+            # Gelbe Kopfzeile und «TEST» (seit 3.5.0 sagt es der Betrieb).
+            "teststufe": dienst_meldung.teststufe(VERSION),
         }
         return jsonify(antwort)
 

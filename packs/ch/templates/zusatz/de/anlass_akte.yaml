@@ -1,0 +1,111 @@
+# Zusatzvorlagen DE, seit 3.5.0: Plakate und Programme (Anlaesse bleiben stehen, Datum
+# und Zeit nicht), nackte Fallnummern, kleine Orte im Satz. Nur mit `--zusatz`. Alles erfunden.
+templates:
+  - id: de_zusatz_presse_anlass_01
+    text: |
+      WINTERFEST
+      {CITY}
+
+      {ANLASSTAG}
+
+      {DATE=FR} — {ANLASSTAG}
+      Laternenumzug
+      Dorfplatz
+      ab {TIME=18} Uhr
+
+      {DATE=SA} — {ANLASSTAG}
+      Schneeschuhlauf
+      Terrasse
+      {TIME=10} - {TIME=21} Uhr
+
+      Mit Unterstützung von
+      {ORG}
+      {ORG}
+  - id: de_zusatz_presse_anlass_02
+    text: |
+      Der Samichlaus reist am {ANLASSTAG} mit der Kutsche ins Dorf. Treffpunkt ist der Brunnen, Glühwein gibt es am Stand.
+
+      {DATE=DO} — {ANLASSTAG}
+      Fackellauf
+      {TIME=9} - {TIME=16} Uhr
+  - id: de_zusatz_presse_anlass_03
+    text: |
+      SLOWUP RUND UM DEN SEE
+      {ANLASSTAG}
+      Start: {TIME=10} Uhr, Ziel: {TIME=17} Uhr
+      Verpflegung, Musik, Hüpfburg
+
+      Hauptsponsor: {ORG}
+      Medienpartner: {ORG}
+  - id: de_zusatz_presse_anlass_04
+    text: |
+      Frühlingsmarkt in {CITY}
+      {ANLASSTAG}, {TIME=8} - {TIME=17} Uhr
+      Käse, Blumen, Honig, Handwerk
+      Festwirtschaft im Zielgelände
+      Eintritt frei
+  - id: de_zusatz_presse_anlass_05
+    text: |
+      PROGRAMM
+      {TIME} Türöffnung
+      {TIME} Begrüssung durch {GIVENNAME} {FULLNAME}
+      {TIME} Blasmusik
+      {TIME} Tombola
+      {TIME} Tanz und Barbetrieb
+
+      {ORG}, {ANLASSTAG}
+  - id: de_zusatz_presse_anlass_06
+    text: |
+      HALBMARATHON
+      Start Dorfstrasse, Ziel Seepromenade
+      {DATE=SO} — {ANLASSTAG}
+      Startnummern ab {TIME=7} Uhr
+      Garderoben in der Turnhalle
+  - id: de_zusatz_presse_anlass_07
+    text: |
+      Silvesterlauf, Nachtschwimmen, Fasnachtsumzug, Räbeliechtli: Was in diesem Winter los ist. Auftakt ist am {ANLASSTAG} in {CITY}.
+  - id: de_zusatz_presse_anlass_08
+    text: |
+      KONZERT IM KIRCHGARTEN
+      Chor und Orgel
+      {DATE=SA}, {ANLASSTAG}, {TIME=19} Uhr
+      Leitung: {GIVENNAME} {FULLNAME}
+      Kollekte
+  - id: de_zusatz_akte_01
+    text: |
+      Hallo {GIVENNAME}
+
+      zu {AKTE} fehlt noch die Unterschrift. Kannst du das bis morgen nachreichen?
+  - id: de_zusatz_akte_02
+    text: |
+      Betreff: {AKTE} / {ORG}
+
+      Guten Tag
+
+      Die Unterlagen sind angekommen. Wir melden uns.
+  - id: de_zusatz_akte_03
+    text: |
+      Rechnung von {ORG} für {GIVENNAME} {FULLNAME}, {AKTE}, bezahlt am {DATE}.
+  - id: de_zusatz_akte_04
+    text: |
+      Offen sind noch {AKTE}, {AKTE} und {AKTE}. {GIVENNAME} {FULLNAME} schaut sie an.
+  - id: de_zusatz_akte_05
+    text: |
+      Bitte bei jeder Zahlung {AKTE} angeben.
+
+      {ORG}
+      {CITY}
+  - id: de_zusatz_akte_06
+    text: |
+      {AKTE} erledigt, {AKTE} pendent, {AKTE} an {FULLNAME} übergeben.
+  - id: de_zusatz_akte_07
+    text: |
+      Sitzung {AKTE} vom {DATE}, {TIME}
+      Ort: {CITY}
+      Anwesend: {GIVENNAME} {FULLNAME}
+  - id: de_zusatz_akte_08
+    text: |
+      Der Weiler gehört zu {CITY}. Von {CITY} führt nur ein Fussweg hinauf, im Winter ist er gesperrt.
+  - id: de_zusatz_akte_09
+    text: |
+      {GIVENNAME} zog letztes Jahr von {CITY} nach {CITY}. Die Schule ist in {CITY}.

@@ -20,8 +20,10 @@ Aus den Dekoratoren in `app/oberflaeche.py` und `app/dienst_*.py`. Der Vertrag s
 | POST | `/api/schnittstelle` | `app/dienst_einstellungen.py` | Einschalten, oder einen neuen Schluessel: der alte gilt danach |
 | DELETE | `/api/schnittstelle` | `app/dienst_einstellungen.py` |  |
 | POST | `/api/lesen` | `app/dienst_maskieren.py` | Eine Datei zu Text machen, und SONST NICHTS. |
+| POST | `/api/entsperren` | `app/dienst_maskieren.py` | Ein PDF mit Passwort oeffnen (seit 3.5.0): zurueck kommt dasselbe |
 | POST | `/api/anonymisieren` | `app/dienst_maskieren.py` |  |
 | POST | `/api/dokument` | `app/dienst_maskieren.py` | Das maskierte Dokument im Format der abgelegten Datei (seit 3.0.0) |
+| POST | `/api/dokument-zurueck` | `app/dienst_maskieren.py` | Eine bearbeitete Datei mit den echten Werten (seit 3.5.0): der |
 | GET | `/api/fortschritt` | `app/dienst_maskieren.py` | Wie weit ist der Durchgang mit der Kennung `lauf`? |
 | POST | `/api/abbruch` | `app/dienst_maskieren.py` | Einen laufenden Durchgang beenden. Die Kennung kennt nur, wer ihn |
 | POST | `/api/zurueckwandeln` | `app/dienst_maskieren.py` |  |

@@ -75,6 +75,8 @@ description:
       - Allemand, français, italien et anglais
       - Fonctionne en local sur le CPU, sans GPU ni connexion réseau
       - Réversible grâce à un dictionnaire, ou sans dictionnaire
+      - PDF (y compris numérisés), Word, Excel, PowerPoint, OpenDocument, images, e-mails et texte
+      - Documents entiers rendus dans leur format, avec marqueurs ou caviardés définitivement
       - Windows, macOS, Linux et Docker
   it:
     localisedName: MASCHERA
@@ -100,6 +102,8 @@ description:
       - Tedesco, francese, italiano e inglese
       - Funziona in locale sulla CPU, senza GPU né connessione di rete
       - Reversibile tramite un dizionario, oppure senza dizionario
+      - PDF (anche scansionati), Word, Excel, PowerPoint, OpenDocument, immagini, e-mail e testo
+      - Documenti interi restituiti nel proprio formato, con segnaposto o anneriti in modo definitivo
       - Windows, macOS, Linux e Docker
   en:
     localisedName: MASCHERA
@@ -125,6 +129,8 @@ description:
       - German, French, Italian and English
       - Runs locally on the CPU, without GPU or network connection
       - Reversible through a dictionary, or without one
+      - PDF (scans included), Word, Excel, PowerPoint, OpenDocument, images, emails and text
+      - Whole documents returned in their own format, with placeholders or permanently redacted
       - Windows, macOS, Linux and Docker
 
 legal:

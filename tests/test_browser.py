@@ -15,15 +15,17 @@ Pruefung als uebersprungen (in der CI fehlen sie).
 """
 from __future__ import annotations
 
+import io
 import re
 import signal
 import subprocess
 import sys
 import tempfile
+import zipfile
 from pathlib import Path
 
 WURZEL = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(WURZEL / "tests"))
+sys.path[:0] = [str(WURZEL / "tests"), str(WURZEL)]
 
 try:
     from playwright.sync_api import Error as PwFehler
@@ -32,7 +34,8 @@ except ImportError:
     print("UEBERSPRUNGEN: Playwright nicht installiert (requirements-dev.txt).")
     raise SystemExit(0)
 
-from browser_dienst import dienst_starten, mit_namen
+from browser_dienst import chromium, dienst_starten, mit_namen
+from core.dokumente import lies_daten, ocr
 
 failures: list[str] = []
 
@@ -69,7 +72,10 @@ def scan(seiten: int) -> bytes:
 
 
 def willkommen_zu(seite) -> None:
-    seite.evaluate("() => willkommenSchliessen(false)")
+    # Die Anleitung geht eine Sekunde nach dem ersten Maskieren von selbst auf
+    # und lag am 23.12.2026 auf GitHub ueber dem Knopf, den Punkt 12 klickt.
+    # Die Marke, nicht `z.anleitungFaellig`: das setzt erst das Maskieren.
+    seite.evaluate("() => { willkommenSchliessen(false); markeSetzen('anleitung', true); }")
     seite.wait_for_selector("#willkommen", state="hidden")
 
 
@@ -105,7 +111,7 @@ with tempfile.TemporaryDirectory() as konf:
     try:
         with sync_playwright() as pw:
             try:
-                browser = pw.chromium.launch()
+                browser = chromium(pw)
             except PwFehler as e:
                 print(f"UEBERSPRUNGEN: Chromium fehlt ({str(e).splitlines()[0]}); "
                       "einmal: python3 -m playwright install chromium")
@@ -158,22 +164,29 @@ with tempfile.TemporaryDirectory() as konf:
             if len(failures) == vor:
                 print("   OK   60 Mal Tab und 10 Mal Shift+Tab, immer im Dialog")
 
-            print("\n4. Mit der Tastatur traegt der fokussierte Knopf einen Rahmen")
+            print("\n4. Mit der Tastatur traegt jedes Element im Dialog einen Rahmen")
             vor = len(failures)
-            rahmen = seite.evaluate("""() => {
-                const e = document.activeElement, s = getComputedStyle(e);
-                return {id: e.id || e.tagName, stil: s.outlineStyle,
-                        breite: parseFloat(s.outlineWidth), schatten: s.boxShadow};
-            }""")
-            check(rahmen["stil"] != "none" and rahmen["breite"] > 0
-                  or rahmen["schatten"] not in ("none", ""),
-                  f"kein sichtbarer Fokusrahmen an {rahmen}")
+            # Jedes, nicht das zufaellig erreichte: die Adressfelder der Dienste
+            # hatten keinen, und der Test traf sie nur, wenn sie frueh geladen waren.
+            seite.wait_for_selector("#einst-dienste input")
+            gesehen4 = set()
+            for _ in range(60):
+                seite.keyboard.press("Tab")
+                rahmen = seite.evaluate("""() => {
+                    const e = document.activeElement, s = getComputedStyle(e);
+                    return {id: e.id || e.tagName + " " + e.className, stil: s.outlineStyle, in_dienst: !!e.closest("#einst-dienste") && e.tagName === "INPUT",
+                            breite: parseFloat(s.outlineWidth), schatten: s.boxShadow};
+                }""")
+                gesehen4.add(rahmen["in_dienst"])
+                check(rahmen["stil"] != "none" and rahmen["breite"] > 0 or rahmen["schatten"] not in ("none", ""),
+                      f"kein sichtbarer Fokusrahmen an {rahmen}")
+            check(True in gesehen4, "kein Adressfeld erreicht, die Probe prueft nichts")
             seite.click("#knopf-einst-abbrechen")
             seite.wait_for_selector("#einst", state="hidden")
             check(not versteckt_aber_sichtbar(seite),
                   f"nach dem Schliessen sichtbar trotz hidden: {versteckt_aber_sichtbar(seite)}")
             if len(failures) == vor:
-                print(f"   OK   Rahmen an {rahmen['id']}, Dialog schliesst sauber")
+                print("   OK   Rahmen an jedem Element, Dialog schliesst sauber")
 
             print("\n5. Beispiel maskieren, auch ohne Modell bleibt keine Pruefziffer offen")
             vor = len(failures)
@@ -439,6 +452,10 @@ with tempfile.TemporaryDirectory() as konf:
                 s_.wait_for_function("() => z.entfernt", timeout=5000)
                 # Was obenauf liegt, nicht was `visible` heisst: im grossen
                 # Vokabular liegt Bereich 02 sichtbar darunter.
+                # Die Seite rollt weich dorthin; gezaehlt wird erst, wenn sie steht.
+                s_.wait_for_function("""() => new Promise((r) => { const y = scrollY;
+                    setTimeout(() => r(scrollY === y && [...document.querySelectorAll('[id^=knopf-rueckgaengig]')]
+                      .some((k) => k.offsetParent && k.getBoundingClientRect().bottom <= innerHeight)), 150); })""", timeout=8000)
                 oben = s_.evaluate("""() => [...document.querySelectorAll('[id^=knopf-rueckgaengig]')]
                     .filter((k) => { const r = k.getBoundingClientRect();
                       return r.width && k.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); })
@@ -451,6 +468,410 @@ with tempfile.TemporaryDirectory() as konf:
                 s_.close()
             if len(failures) == vor:
                 print("   OK   breit, vergroessert und auf dem Handy genau ein Knopf, und er wirkt")
+
+            print("\n13. Handy: wischen, Tabelle ohne Worttrennung, Meldeformular, Video sofort abgewiesen (seit 3.5.0)")
+            vor = len(failures)
+            s_ = mit_namen(browser.new_page(viewport={"width": 432, "height": 760},
+                                            is_mobile=True, has_touch=True))
+            anfragen: list[str] = []
+            s_.on("request", lambda q: anfragen.append(q.url))
+            s_.goto(adresse)
+            bereit(s_)
+            willkommen_zu(s_)
+            finger = s_.context.new_cdp_session(s_)
+
+            def zug(von: tuple[int, int], bis: tuple[int, int]) -> None:
+                """Ein Finger von hier nach dort, als echte Beruehrung."""
+                finger.send("Input.dispatchTouchEvent", {
+                    "type": "touchStart", "touchPoints": [{"x": von[0], "y": von[1]}]})
+                for i in range(1, 6):
+                    finger.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{
+                        "x": von[0] + (bis[0] - von[0]) * i / 5,
+                        "y": von[1] + (bis[1] - von[1]) * i / 5}]})
+                finger.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+
+            for oeffnen, feld, zu in (("willkommenZeigen(0)", "willkommenSeite", "willkommenSchliessen(false)"),
+                                      ("anleitungZeigen(0)", "anleitungSeite", "anleitungSchliessen()")):
+                s_.evaluate(f"() => {{ {oeffnen}; }}")
+                kasten = s_.locator("#" + feld.replace("Seite", "-buehne")).bounding_box()
+                y = int(kasten["y"] + 60)
+                folge = []
+                for von, bis in (((340, y), (90, y + 10)), ((340, y), (90, y)), ((90, y), (340, y)),
+                                 ((340, y), (310, y)), ((200, y), (260, y + 150))):
+                    zug(von, bis)
+                    folge.append(s_.evaluate(f"() => z.{feld}"))
+                # Links, links, rechts; ein kurzer und ein schraeger Zug blaettern nicht.
+                check(folge == [1, 2, 1, 1, 1], f"{feld}: Seiten nach dem Wischen {folge}")
+                s_.evaluate(f"() => {{ {zu}; }}")
+            for sprache in ("de", "fr", "it", "en"):
+                s_.evaluate("(l) => { z.sprache = l; }", sprache)
+                s_.evaluate("() => willkommenZeigen(6)")
+                koepfe = s_.evaluate("""() => {
+                  const tab = document.querySelector(".willkommen-blatt.aktiv .willkommen-tabelle");
+                  const f = tab.closest(".willkommen-bild");
+                  return { breit: tab.scrollWidth > f.clientWidth, zeilen: [...tab.querySelectorAll("th")].map((th) => {
+                    const n = th.firstChild, zeilen = [];
+                    let oben = null;
+                    for (let i = 0; i < n.length; i++) {
+                      const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + 1);
+                      const k = r.getClientRects()[0];
+                      if (!k || n.data[i] === "\\n") continue;
+                      if (oben === null || Math.abs(k.top - oben) > 3) { zeilen.push(""); oben = k.top; }
+                      zeilen[zeilen.length - 1] += n.data[i];
+                    }
+                    return [n.data, zeilen];
+                  }) };
+                }""")
+                check(not koepfe["breit"], f"{sprache}: die Tabelle ist breiter als ihr Feld")
+                for text, zeilen in koepfe["zeilen"]:
+                    # Jede Zeile besteht aus ganzen Woertern, die Zahl steht allein.
+                    check(" ".join(z.strip() for z in zeilen).split() == text.split(),
+                          f"{sprache}: getrenntes Wort in {zeilen}")
+                    check("," not in text or zeilen[-1][0].isdigit(), f"{sprache}: Umbruch nicht nach dem Komma: {zeilen}")
+                s_.evaluate("() => { willkommenSchliessen(false); testMeldungZeigen(); }")
+                form = s_.evaluate("""() => {
+                  const k = document.getElementById("knopf-meldung-senden").getBoundingClientRect();
+                  const r = document.getElementById("seite-rumpf"), s = document.getElementById("seite");
+                  return { unten: k.bottom, marke: !!r.querySelector(".marke"),
+                    rollt: [r, s].some((e) => e.scrollHeight > e.clientHeight + 1 && getComputedStyle(e).overflowY !== "visible") };
+                }""")
+                check(form["unten"] <= 760 and not form["rollt"] and not form["marke"],
+                      f"{sprache}: Meldeformular passt nicht auf den Schirm: {form}")
+                s_.evaluate("() => seiteSchliessen()")
+            s_.evaluate("() => { z.sprache = 'de'; }")
+            for name, gross, erwartet in (("ferien.mp4", 1000, "Format .mp4"), ("riesig.pdf", 81 * 1024 * 1024, "grösser als 80 MB")):
+                s_.evaluate("""([n, g]) => { document.getElementById("fehler").replaceChildren();
+                  return ablegen(new File([new Uint8Array(g)], n)); }""", [name, gross])
+                check(erwartet in s_.inner_text("#fehler"), f"{name}: Meldung {s_.inner_text('#fehler')!r}")
+            check(not any("/api/lesen" in u for u in anfragen), "die Datei ging trotzdem an den Server")
+            # Alte Formate nennt der Server, mit dem Ausweg.
+            s_.evaluate("() => ablegen(new File([new Uint8Array(20)], 'alt.doc'))")
+            check(any("/api/lesen" in u for u in anfragen) and ".docx" in s_.inner_text("#fehler"),
+                  f"alt.doc: kein Ausweg genannt: {s_.inner_text('#fehler')!r}")
+            s_.close()
+            if len(failures) == vor:
+                print("   OK   wischt in beiden Folgen, vier Sprachen ohne Trennung und ohne Rollen, Video ohne Hochladen")
+
+            print("\n14. Handy: Passwortfrage fuer ein PDF, fett ist der ganze erste Satz (seit 3.5.0)")
+            vor = len(failures)
+            import pymupdf
+            gesperrt = Path(konf) / "gesperrt.pdf"
+            with pymupdf.open() as pdf:
+                pdf.new_page().insert_text((60, 80), "Vertrag mit Renate Zumsteg")
+                pdf.save(gesperrt, encryption=pymupdf.PDF_ENCRYPT_AES_256, user_pw="geheim", owner_pw="anders")
+            s_ = mit_namen(browser.new_page(viewport={"width": 360, "height": 640}, is_mobile=True, has_touch=True))
+            s_.goto(adresse)
+            bereit(s_)
+            willkommen_zu(s_)
+            masse = """() => { const b = (q) => document.querySelector(q).getBoundingClientRect();
+                const f = document.querySelector("#frage-text");
+                return { fett: f.querySelector("strong").textContent, ganz: f.textContent,
+                  loch: b(".frage-knoepfe").top - b("#frage-eingabe").bottom,
+                  geheim: document.activeElement.id === "frage-eingabe" && document.activeElement.type === "password" }; }"""
+            for sprache in ("de", "fr", "it", "en"):
+                s_.evaluate("(l) => { z.sprache = l; z.orig = ''; document.getElementById('orig').value = ''; }", sprache)
+                s_.set_input_files("#datei", str(gesperrt))
+                for eintrag, schluessel in (("falsch", "passwortFrage"), ("geheim", "passwortFalsch")):
+                    soll = s_.evaluate("(k) => t()[k]", schluessel)
+                    s_.wait_for_function("(x) => !document.getElementById('frage').hidden"
+                                         " && document.getElementById('frage-text').textContent === x", arg=soll, timeout=20000)
+                    m = s_.evaluate(masse)
+                    check(m["fett"] == soll.split("\n")[0] and "\n" in m["ganz"], f"{sprache}: fett ist nur {m['fett']!r}")
+                    check(m["loch"] < 40, f"{sprache}: {m['loch']:.0f} px Leere unter dem Feld")
+                    check(m["geheim"], f"{sprache}: kein Fokus im verdeckten Feld")
+                    s_.keyboard.type(eintrag)
+                    s_.keyboard.press("Enter")
+                s_.wait_for_function("() => z.orig.includes('Zumsteg') && !z.laeuft", timeout=20000)
+                check(s_.input_value("#frage-eingabe") == "", f"{sprache}: das Passwort bleibt im Feld liegen")
+            s_.close()
+            if len(failures) == vor:
+                print("   OK   falsches und richtiges Passwort in vier Sprachen, nichts bleibt liegen")
+
+            print("\n15. Mit der Tastatur in jeden Dialog und zurueck (seit 3.5.0)")
+            # Hilfe, Impressum und Versionshinweise bekamen keinen Fokus, und
+            # Escape schloss sie nicht: man kam nicht hinein und nicht hinaus.
+            vor = len(failures)
+            taste = mit_namen(browser.new_page(viewport={"width": 1400, "height": 900}))
+            taste.goto(adresse)
+            bereit(taste)
+            willkommen_zu(taste)
+            punkte = taste.evaluate("""() => { burgerAuf(true);
+                const n = document.querySelectorAll('#burgermenu button:not(:disabled)').length;
+                burgerAuf(false); return n; }""")
+            check(punkte >= 5, f"nur {punkte} Punkte im Menue")
+            drin = "() => !!document.activeElement.closest('[role=dialog]')"
+            offen15 = """() => ['seite', 'einst', 'willkommen', 'anleitung', 'burgermenu']
+                .filter((i) => !document.getElementById(i).hidden)"""
+            for n in range(-1, punkte):
+                knopf = "knopf-einstellungen" if n < 0 else "knopf-burger"
+                taste.focus(f"#{knopf}")
+                taste.keyboard.press("Enter")
+                name = "Einstellungen"
+                if n >= 0:
+                    name = taste.evaluate("""(n) => { const b = document
+                        .querySelectorAll('#burgermenu button:not(:disabled)')[n];
+                        b.focus(); return b.textContent; }""", n)
+                    taste.keyboard.press("Enter")
+                taste.wait_for_timeout(250)
+                check(taste.evaluate(drin), f"{name}: der Fokus steht nicht im Dialog")
+                for _ in range(3):
+                    taste.keyboard.press("Tab")
+                check(taste.evaluate(drin), f"{name}: Tab verlaesst den Dialog")
+                taste.keyboard.press("Escape")
+                taste.wait_for_timeout(100)
+                check(not taste.evaluate(offen15), f"{name}: nach Escape offen: {taste.evaluate(offen15)}")
+                wo15 = taste.evaluate("() => document.activeElement.id")
+                check(wo15 == knopf, f"{name}: der Fokus steht danach auf {wo15!r} statt {knopf}")
+            taste.close()
+            if len(failures) == vor:
+                print(f"   OK   Einstellungen und {punkte} Punkte des Menues: hinein, Tab bleibt, Escape zurueck")
+
+            print("\n16. Eine bearbeitete Datei kommt mit den echten Werten zurueck (seit 3.5.0)")
+            vor = len(failures)
+            for breite, hoehe in ((1400, 900), (390, 844)):
+                for sprache in ("de", "fr", "it", "en"):
+                    s_ = mit_namen(browser.new_page(viewport={"width": breite, "height": hoehe}))
+                    s_.goto(adresse)
+                    bereit(s_)
+                    willkommen_zu(s_)
+                    s_.evaluate("""(sp) => { spracheWaehlen(sp); ansichtWaehlen('ki');
+                        z.antwort = { maskiert: '[CITY_1]', woerterbuch: { '[CITY_1]': 'Olten' },
+                                      spans: [], kennzahlen: {} }; zeichne(); }""", sprache)
+                    knopf = s_.locator("#knopf-datei-antwort")
+                    knopf.scroll_into_view_if_needed()
+                    kasten = knopf.bounding_box()
+                    check(knopf.is_enabled() and bool(kasten) and kasten["x"] >= 0
+                          and kasten["x"] + kasten["width"] <= breite, f"{sprache} {breite}: Knopf {kasten}")
+                    ueber = s_.evaluate("""() => { const f = document.querySelector('.fuss-04');
+                        return f.scrollWidth - f.clientWidth; }""")
+                    check(ueber <= 1, f"{sprache} {breite}: der Fuss von 04 laeuft {ueber} px ueber")
+                    with s_.expect_file_chooser() as wahl:
+                        knopf.click()
+                    with s_.expect_download() as laden:
+                        wahl.value.set_files({"name": "Brief_masc_and_tags.txt", "mimeType": "text/plain",
+                                              "buffer": b"Aus [CITY_1]"})
+                    check(laden.value.suggested_filename == "Brief_unmasked.txt"
+                          and Path(laden.value.path()).read_text() == "Aus Olten",
+                          f"{sprache} {breite}: {laden.value.suggested_filename}")
+                    s_.close()
+            if len(failures) == vor:
+                print("   OK   Auswahl, Herunterladen und Platz im Fuss, vier Sprachen, breit und am Handy")
+
+            print("\n17. WebP wird im Browser zu PNG, mehrere Dateien werden ein Text (seit 3.5.0)")
+            vor = len(failures)
+            s_ = mit_namen(browser.new_page())
+            s_.goto(adresse)
+            bereit(s_)
+            willkommen_zu(s_)
+            m = s_.evaluate("""async () => {
+                const c = document.createElement('canvas'); c.width = 40; c.height = 20;
+                c.getContext('2d').fillRect(0, 0, 20, 20);
+                const webp = await new Promise((r) => c.toBlob(r, 'image/webp'));
+                const neu = await alsLesbaresBild(new File([webp], 'Foto.Ausweis.webp'));
+                const b = new Uint8Array(await neu.arrayBuffer());
+                const bild = await createImageBitmap(neu);
+                c.getContext('2d').drawImage(bild, 0, 0);
+                const kaputt = new File(['x'], 'a.webp'), txt = new File(['x'], 'a.txt');
+                return { art: webp.type, name: neu.name, kopf: [...b.slice(1, 4)].map((x) => String.fromCharCode(x)).join(''),
+                    masse: [bild.width, bild.height], punkte: [...c.getContext('2d').getImageData(5, 5, 1, 1).data,
+                        ...c.getContext('2d').getImageData(35, 5, 1, 1).data],
+                    gleich: await alsLesbaresBild(kaputt) === kaputt && await alsLesbaresBild(txt) === txt }; }""")
+            check(m == {"art": "image/webp", "name": "Foto.Ausweis.png", "kopf": "PNG", "masse": [40, 20],
+                        "punkte": [0, 0, 0, 255, 255, 255, 255, 255], "gleich": True}, f"{m}")
+            s_.set_input_files("#datei", [{"name": n, "mimeType": "text/plain", "buffer": i} for n, i in (
+                ("a.txt", b"Erste"), ("b.rtf", b"{\\rtf1 Zw\\'e4te}"), ("c.json", b'{"n":"Dr\\u00fctte"}'))])
+            s_.wait_for_function("() => !z.laeuft && z.orig.includes('Drütte')", timeout=20000)
+            text17 = s_.input_value("#orig")
+            check(all(w in text17 for w in ("Erste", "Zwäte", '"Drütte"')), f"drei Dateien: {text17!r}")
+            s_.close()
+            if len(failures) == vor:
+                print("   OK   Name, Format, Masse, durchsichtig wird weiss, Unlesbares geht unveraendert weiter")
+
+            print("\n18. Sehr schmale Handys: nichts ragt hinaus, in vier Sprachen (seit 3.5.0)")
+            vor = len(failures)
+            for breite in (360, 340, 320):
+                s_ = mit_namen(browser.new_page(viewport={"width": breite, "height": 640}))
+                s_.goto(adresse)
+                bereit(s_)
+                willkommen_zu(s_)
+                for l_ in ("de", "fr", "it", "en"):
+                    s_.evaluate("(l) => spracheWaehlen(l)", l_)
+                    s_.wait_for_function("(l) => document.documentElement.lang.startsWith(l)", arg=l_)
+                    grund = zu_breit(s_)
+                    check(grund is None, f"{breite} {l_}: {grund}")
+                    rechts = s_.evaluate("() => document.getElementById('ansicht-ki').getBoundingClientRect().right")
+                    check(rechts <= breite + 0.5, f"{breite} {l_}: der Schritt 2 endet bei {rechts}")
+                s_.close()
+            if len(failures) == vor:
+                print("   OK   360, 340 und 320 px")
+
+            print("\n19. Fuenf Formate zusammen: maskiert im ZIP und wieder zurueck (seit 3.5.0)")
+            vor = len(failures)
+            def pack(teile):
+                b = io.BytesIO()
+                with zipfile.ZipFile(b, "w") as z_:
+                    for n_, i_ in {"[Content_Types].xml": ct, **teile}.items():
+                        z_.writestr(n_, i_)
+                return b.getvalue()
+            OX, OD = "http://schemas.openxmlformats.org/", "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+            def bez(art, ziel):
+                return (f'<Relationships xmlns="{OX}package/2006/relationships"><Relationship Id="r1" '
+                        f'Type="{OD}/{art}" Target="{ziel}"/></Relationships>')
+            ct = f'<Types xmlns="{OX}package/2006/content-types"/>'
+            mail = "ida.zumsteg@example.ch"
+            W, S, P, A = (OX + x + "/2006/main" for x in ("wordprocessingml", "spreadsheetml", "presentationml", "drawingml"))
+            fuenf = {
+                "Brief.docx": pack({"_rels/.rels": bez("officeDocument", "word/document.xml"), "word/document.xml":
+                    f'<w:document xmlns:w="{W}"><w:body><w:p><w:r><w:t>Mail {mail}</w:t></w:r></w:p></w:body></w:document>'}),
+                "Liste.xlsx": pack({"_rels/.rels": bez("officeDocument", "xl/workbook.xml"), "xl/workbook.xml":
+                    f'<workbook xmlns="{S}" xmlns:r="{OD}"><sheets><sheet name="T" sheetId="1" r:id="r1"/></sheets></workbook>',
+                    "xl/_rels/workbook.xml.rels": bez("worksheet", "worksheets/sheet1.xml"), "xl/worksheets/sheet1.xml":
+                    f'<worksheet xmlns="{S}"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>{mail}</t></is></c></row></sheetData></worksheet>'}),
+                "Folien.pptx": pack({"_rels/.rels": bez("officeDocument", "ppt/presentation.xml"), "ppt/presentation.xml":
+                    f'<p:presentation xmlns:p="{P}" xmlns:r="{OD}"><p:sldIdLst><p:sldId id="256" r:id="r1"/></p:sldIdLst></p:presentation>',
+                    "ppt/_rels/presentation.xml.rels": bez("slide", "slides/slide1.xml"), "ppt/slides/slide1.xml":
+                    f'<p:sld xmlns:p="{P}" xmlns:a="{A}"><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>{mail}</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>'}),
+                "Seite.html": f'<p>Mail <a href="mailto:{mail}">{mail}</a></p>'.encode(),
+                "Notiz.txt": f"Mail {mail}\r\n".encode()}
+            s_ = mit_namen(browser.new_page())
+            s_.goto(adresse)
+            bereit(s_)
+            willkommen_zu(s_)
+            als = lambda d: [{"name": n, "mimeType": "application/octet-stream", "buffer": i} for n, i in d.items()]
+            s_.set_input_files("#datei", als(fuenf))
+            s_.wait_for_function("() => !z.laeuft && z.dateien.length === 5", timeout=60000)
+            s_.click("#knopf-maskieren")
+            s_.wait_for_function("() => !z.laeuft && z.antwort", timeout=60000)
+            check(list(s_.evaluate("() => z.antwort.woerterbuch").values()) == [mail], "nicht genau ein Eintrag fuer dieselbe Adresse")
+            s_.evaluate("() => { for (const k of ['willkommen', 'frage']) document.getElementById(k).hidden = true; }")
+            def geladen(tun):
+                with s_.expect_download(timeout=60000) as d_:
+                    tun()
+                with zipfile.ZipFile(d_.value.path()) as z_:
+                    check(z_.testzip() is None, "das ZIP ist kaputt")
+                    return {n_: z_.read(n_) for n_ in z_.namelist()}
+            zu = geladen(lambda: s_.click("#knopf-dok-tags"))
+            check(sorted(zu) == sorted(n.replace(".", "_masc_and_tags.") for n in fuenf), f"im ZIP: {sorted(zu)}")
+            for n_, i_ in zu.items():
+                t_ = lies_daten(i_, n_)[0].text
+                check(mail not in t_ and "[EMAIL_1]" in t_, f"{n_}: {t_!r}")
+            s_.wait_for_function("() => !z.laeuft")
+            offen = geladen(lambda: s_.set_input_files("#datei-antwort", als(zu)))
+            check(sorted(offen) == sorted(n.replace(".", "_unmasked.") for n in fuenf), f"zurueck: {sorted(offen)}")
+            for n_, i_ in offen.items():
+                t_ = lies_daten(i_, n_)[0].text
+                check(mail in t_ and "[EMAIL" not in t_, f"{n_}: {t_!r}")
+            check(offen.get("Seite_unmasked.html") == fuenf["Seite.html"] and offen.get("Notiz_unmasked.txt") == fuenf["Notiz.txt"],
+                  "HTML oder Text nicht Byte fuer Byte wie vorher")
+            s_.close()
+            if len(failures) == vor:
+                print("   OK   Word, Excel, PowerPoint, HTML und Text: ein Platzhalter, Namen der Dateien, echte Daten zurueck")
+
+            print("\n20. PDF, gesperrtes PDF, Bild, Mail und Text in einem ZIP (seit 3.5.0)")
+            vor = len(failures)
+            def pdf_mit(zeile, **art):
+                with pymupdf.open() as p_:
+                    p_.new_page(width=420, height=200).insert_text((40, 80), zeile, fontsize=18)
+                    return p_.tobytes(**art), p_[0].get_pixmap(dpi=150).tobytes("png")
+            satz = f"Mail {mail} heute"
+            offen_, bild_ = pdf_mit(satz)
+            zu_, _ = pdf_mit(satz, encryption=pymupdf.PDF_ENCRYPT_AES_256, user_pw="geheim", owner_pw="anders")
+            gemischt = {
+                "Offen.pdf": offen_, "Gesperrt.pdf": zu_, "Foto.png": bild_,
+                "Post.eml": f"From: {mail}\nTo: b@example.ch\nSubject: Termin\n\n{satz}\n".encode(),
+                "Notiz.txt": satz.encode()}
+            if not ocr.verfuegbar():
+                gemischt.pop("Foto.png")
+            s_ = mit_namen(browser.new_page())
+            s_.goto(adresse)
+            bereit(s_)
+            willkommen_zu(s_)
+            s_.set_input_files("#datei", als(gemischt))
+            # Die Frage nennt die Datei, sonst weiss niemand, welches Passwort gemeint ist.
+            for eintrag, schluessel in (("falsch", "passwortFrage"), ("geheim", "passwortFalsch")):
+                soll = "Gesperrt.pdf\n" + s_.evaluate("(k) => t()[k]", schluessel)
+                s_.wait_for_function("(x) => !document.getElementById('frage').hidden"
+                                     " && document.getElementById('frage-text').textContent === x", arg=soll, timeout=60000)
+                s_.keyboard.type(eintrag)
+                s_.keyboard.press("Enter")
+            s_.wait_for_function("(n) => !z.laeuft && z.dateien.length === n", arg=len(gemischt), timeout=60000)
+            s_.click("#knopf-maskieren")
+            s_.wait_for_function("() => !z.laeuft && z.antwort", timeout=60000)
+            s_.evaluate("() => { for (const k of ['willkommen', 'frage']) document.getElementById(k).hidden = true; }")
+            zu = geladen(lambda: s_.click("#knopf-dok-tags"))
+            check(sorted(zu) == sorted(n.replace(".eml", ".txt").replace(".", "_masc_and_tags.") for n in gemischt),
+                  f"im ZIP: {sorted(zu)}")
+            for n_, i_ in zu.items():
+                t_ = lies_daten(i_, n_)[0].text
+                # Eine einzige Zeile mit Balken liest die Texterkennung nicht mehr sicher.
+                check("zumsteg" not in t_.lower() and ("heute" in t_ or n_.endswith(".png")), f"{n_}: {t_!r}")
+            s_.close()
+            # Kein Passwort: nur diese Datei fehlt, und ihre Meldung nennt sie.
+            s_ = mit_namen(browser.new_page())
+            s_.goto(adresse)
+            bereit(s_)
+            willkommen_zu(s_)
+            s_.set_input_files("#datei", als({n: gemischt[n] for n in ("Gesperrt.pdf", "Notiz.txt")}))
+            s_.wait_for_function("() => !document.getElementById('frage').hidden", timeout=20000)
+            s_.click("#frage-nein")
+            s_.wait_for_function("() => !z.laeuft && z.dateien.length === 1", timeout=20000)
+            check("Gesperrt.pdf" in s_.text_content("#fehler"), "die Meldung nennt das gesperrte PDF nicht")
+            s_.close()
+            if len(failures) == vor:
+                print("   OK   alle Arten im ZIP ohne Wert, das Passwort wird mitten im Stapel erfragt")
+
+            print("\n21. Langsames Netz: der Balken zeigt das Uebertragen, hin und zurueck (seit 3.5.0)")
+            vor = len(failures)
+            s_ = mit_namen(browser.new_page())
+            s_.goto(adresse)
+            bereit(s_)
+            willkommen_zu(s_)
+            netz = s_.context.new_cdp_session(s_)
+            netz.send("Network.enable")
+            tempo = 250 * 1024
+            netz.send("Network.emulateNetworkConditions", {
+                "offline": False, "latency": 20, "downloadThroughput": tempo, "uploadThroughput": tempo})
+            s_.evaluate("""() => { z.sprache = "de"; window.gesehen21 = [];
+                new MutationObserver(() => window.gesehen21.push([document.getElementById("lauf-schritt").textContent,
+                    parseInt(document.getElementById("lauf-wort").textContent, 10)]))
+                  .observe(document.getElementById("lauf"), { childList: true, subtree: true, characterData: true }); }""")
+            gross21 = ("Renate Zumsteg wohnt in Bern. " * 24000).encode()
+            s_.set_input_files("#datei", {"name": "Lang.txt", "mimeType": "text/plain", "buffer": gross21})
+            s_.wait_for_function("() => !z.laeuft && z.datei", timeout=30000)
+
+            def anteile(art: str) -> list[int]:
+                return [n for w, n in s_.evaluate("() => window.gesehen21.filter((e) => e[1] !== null)") if w == art]
+            hoch = anteile("Datei wird übertragen")
+            check(len(set(hoch)) >= 3 and hoch == sorted(hoch), f"Hochladen nicht gezeigt: {hoch[:12]}")
+            groesse = s_.evaluate("""async () => {
+                z.laeuft = true;
+                const a = await holeDokument(z.datei, { "[FULLNAME_1]": "Zumsteg" }, true, null);
+                z.laeuft = false; laufAus();
+                const t = await a.blob.text();
+                return [a.name, t.length, t.includes("Zumsteg"), z.uebertragung]; }""")
+            check(groesse[0].startswith("Lang") and groesse[1] > 700000 and groesse[2:] == [False, None],
+                  f"die Datei kam nicht heil zurueck: {groesse}")
+            runter = anteile("Ergebnis wird abgeholt")
+            check(len(set(runter)) >= 3, f"Abholen nicht gezeigt: {runter[:12]}")
+            # Ist alles uebertragen, rechnet der Server: die Anzeige steht nicht auf 100 % still.
+            stand = s_.evaluate("""async () => {
+                const da = []; const horche = () => da.push(z.uebertragung ? z.uebertragung.art : "weg");
+                document.addEventListener("uebertragung", horche);
+                z.laeuft = true;
+                await holeDokument(z.datei, { "[FULLNAME_1]": "Zumsteg" }, true, null);
+                z.laeuft = false; laufAus(); document.removeEventListener("uebertragung", horche);
+                return da; }""")
+            check("weg" in stand and stand[stand.index("weg") - 1] == "hoch", f"nach dem Uebertragen nicht neu gezeichnet: {stand[-4:]}")
+            # Abbrechen mitten im Hochladen: gemeldet wie immer, nichts bleibt stehen.
+            s_.evaluate("""() => { window.lauf21 = ablegen(new File([new Uint8Array(3e6).fill(97)], "Weg.txt")); }""")
+            s_.wait_for_function("() => z.uebertragung && z.uebertragung.anteil > 0", timeout=10000)
+            s_.evaluate("() => warteAbbrechen()")
+            s_.evaluate("() => window.lauf21")
+            check(s_.evaluate("() => !z.laeuft && !z.uebertragung && document.getElementById('warten').hidden")
+                  and "Abgebrochen" in s_.inner_text("#fehler"), f"nach dem Abbruch: {s_.inner_text('#fehler')!r}")
+            s_.close()
+            if len(failures) == vor:
+                print("   OK   Prozente beim Hochladen und Abholen, Abbrechen mitten drin")
             browser.close()
     finally:
         dienst.send_signal(signal.SIGINT)

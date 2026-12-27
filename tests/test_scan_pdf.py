@@ -742,208 +742,13 @@ check(_l14._leser_befehl("pdf", "-")[-2:] == ["pdf", "-"], "stdin-Lauf geht nich
 print("   OK   fremde Art und Optionspfad abgewiesen, «-» geht")
 
 print()
-print("\n15. Schief, quer, auf dem Kopf, im Schatten, blass (seit 3.1.0)")
-# Bis 3.0.0 ergaben eine quer liegende Seite, eine auf dem Kopf und ein Foto
-# mit Schatten Zeichensalat; kein Wert war zu finden. Geprueft wird der ganze
-# Weg: lesen, schwaerzen, nachlesen. Neben den Balken muss der Rest stehen
-# bleiben, sonst deckten sie bei schiefen Zeilen die Nachbarn mit.
+# Punkte 15, 16, 17 und 19 stehen seit 3.5.0 in `test_scan_lagen.py`, 27 und 28 in
+# `test_scan_tabellen.py`; die Nummern der anderen bleiben, weil `specs/` sie nennt.
+sys.path.insert(0, str(WURZEL / "tests"))
+from core.dokumente import leser as _ls16
 from core.dokumente import ocr as _ocr15
 from core.dokumente import pdf_maske as _pm15
-from core.textform import absaetze_straffen as _straff15
-
-_vor15 = len(failures)
-_ZEILEN15 = {
-    "de": ["Sehr geehrter Herr Zumsteg", "Ihre Nummer lautet 756.9217.0769.85 und das ist die",
-           "Nummer, die wir auf der Karte und in den Akten haben.",
-           "Sonnenbergstrasse 14 in Bern ist die Adresse, die wir kennen."],
-    "it": ["Gentile signora Però", "il numero della tessera 756.9217.0769.85 non cambia e resta",
-           "nella banca dati per la durata del contratto con il cliente.",
-           "Via della Libertà 14 a Lugano era il recapito che risulta."],
-}
-_WERTE15 = {"de": ["Zumsteg", "756.9217.0769.85", "Sonnenbergstrasse 14"],
-            "it": ["Però", "756.9217.0769.85", "Via della Libertà 14"]}
-_REST15 = {"de": ["Karte", "Akten", "Adresse", "kennen"],
-           "it": ["banca", "contratto", "cliente", "recapito"]}
-
-
-def _blatt15(sprache: str, winkel: float, stoerung: str, vermerk: int) -> bytes:
-    """Ein gescanntes Blatt: die Seite als Bild, gestoert, ohne Textebene."""
-    import numpy as np
-    d = pymupdf.open()
-    s = d.new_page()
-    for k, z in enumerate(_ZEILEN15[sprache]):
-        s.insert_text((70, 120 + 18 * k), z, fontsize=11)
-    pix = s.get_pixmap(matrix=pymupdf.Matrix(200 / 72, 200 / 72).prerotate(winkel),
-                       colorspace=pymupdf.csGRAY, alpha=False)
-    feld = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.stride)
-    feld = feld[:, :pix.width].astype(np.float32)
-    if stoerung == "Schatten":
-        feld = feld * np.linspace(1.0, 0.4, pix.width, dtype=np.float32)[None, :]
-    elif stoerung == "blass":
-        feld = 175 + feld * (60 / 255)
-    bild = pymupdf.Pixmap(pymupdf.csGRAY, pix.width, pix.height,
-                          feld.astype(np.uint8).tobytes(), 0)
-    neu = pymupdf.open()
-    seite = neu.new_page(width=pix.width * 0.36, height=pix.height * 0.36)
-    seite.insert_image(seite.rect, pixmap=bild)
-    seite.set_rotation(vermerk)
-    return neu.tobytes()
-
-
-if not _ocr15.verfuegbar():
-    check(False, "Texterkennung fehlt, Punkt 15 nicht pruefbar")
-for _name15, _sp15, _w15, _st15, _v15 in (
-        ("gerade", "it", 0, "", 0), ("schief", "de", 4, "", 0), ("quer", "it", 90, "", 0),
-        ("quer mit Drehvermerk", "de", 270, "", 90), ("auf dem Kopf", "de", 180, "", 0),
-        ("Schatten", "de", 0, "Schatten", 0), ("blass", "de", 0, "blass", 0)):
-    _roh15 = _blatt15(_sp15, _w15, _st15, _v15)
-    with pymupdf.open(stream=_roh15) as _d15:
-        _t15 = _straff15(_ocr15.seitentext(_d15[0])[0])
-    _fehlt15 = [w for w in _WERTE15[_sp15] if w not in _t15]
-    check(not _fehlt15, f"{_name15}: nicht gelesen {_fehlt15}")
-    if _fehlt15:
-        continue
-    _neu15 = _pm15.schwaerzen(_roh15, [
-        (_t15.index(w), _t15.index(w) + len(w), f"[X_{k}]", w)
-        for k, w in enumerate(_WERTE15[_sp15], 1)], _WERTE15[_sp15])
-    with pymupdf.open(stream=_neu15) as _d15:
-        _u15 = _ocr15.seitentext(_d15[0])[0]
-        check(_d15[0].rotation == _v15, f"{_name15}: Drehvermerk der Seite geaendert")
-    check(not [w for w in _WERTE15[_sp15] if w in _u15], f"{_name15}: Wert blieb lesbar")
-    _weg15 = [w for w in _REST15[_sp15] if w not in _u15]
-    check(not _weg15, f"{_name15}: neben den Balken verschwand {_weg15}")
-if len(failures) == _vor15:
-    print("   OK   sieben Lagen gelesen und geschwaerzt, der Rest blieb stehen")
-
-print("16. Scan und Bild in einem Zug, Seiten zugleich gelesen, gleiches Ergebnis (seit 3.1.0)")
-# Jede gescannte Seite ging viermal durch die Texterkennung, eine nach der
-# anderen: acht Seiten brauchten beim Schwaerzen 102 Sekunden, jetzt 23.
-from core.dokumente import bild as _bild16
-from core.dokumente import leser as _ls16
-from core.textform import wert_spannen as _ws16
-_vor16 = len(failures)
-_wb16 = {f"[X_{k}]": w for k, w in enumerate(_WERTE15["de"], 1)}
-_d16 = pymupdf.open()
-for _w16, _v16 in ((0, 0), (4, 0), (270, 90)):
-    with pymupdf.open(stream=_blatt15("de", _w16, "", _v16)) as _q16:
-        _d16.insert_pdf(_q16)
-_s16 = _d16.new_page()          # eine Textseite mit Bild dazwischen
-_s16.insert_text((70, 100), "Beilage fuer Frau Zumsteg", fontsize=11)
-with pymupdf.open(stream=_blatt15("de", 0, "", 0)) as _q16:
-    _png16 = _q16[0].get_pixmap(dpi=150).tobytes("png")
-_s16.insert_image((70, 130, 370, 430), stream=_png16)
-_d16.new_page().insert_text((70, 100), "Nur Text: Sonnenbergstrasse 14", fontsize=11)
-_roh16 = _d16.tobytes()
-
-
-def _sicht16(roh: bytes) -> list[bytes]:
-    with pymupdf.open(stream=roh, filetype="pdf") as d:
-        return [s.get_pixmap(dpi=60).samples for s in d]
-
-
-def _spannen16(text: str) -> list[tuple[int, int, str, str]]:
-    return [(a, b, ph, text[a:b]) for a, b, ph in _ws16(text, _wb16, leerraum=True)]
-
-
-with pymupdf.open(stream=_roh16) as _q16:
-    _einzeln16 = "\n\n".join(_ocr15.seitentext(s)[0] for s in _q16)
-_gelesen16 = _ls16.pdf_zu_text(_roh16)[0]
-check(_gelesen16 == _einzeln16, "zugleich gelesen steht ein anderer Text da")
-check(all(_gelesen16.count(w) >= 3 for w in ("Zumsteg", "Sonnenbergstrasse 14")),
-      "der Prueftext enthaelt die Werte nicht")
-_zwei16 = _pm15.schwaerzen(_roh16, _spannen16(_straff15(_gelesen16)), list(_wb16.values()))
-_eins16 = _ls16.pdf_maskieren(_roh16, _wb16)
-check(_sicht16(_eins16) == _sicht16(_zwei16) != _sicht16(_roh16),
-      "PDF: in einem Zug entsteht etwas anderes als in zwei Schritten")
-_lt16 = _straff15(_ls16.bild_zu_text(_png16)[0])
-check(_ls16.bild_maskieren(_png16, ".png", _wb16)
-      == _bild16.schwaerzen(_png16, ".png", _spannen16(_lt16), list(_wb16.values())) != _png16,
-      "Bild: in einem Zug entsteht etwas anderes als in zwei Schritten")
-# Ein Teilprozess, der scheitert, laesst keine Seite aus: sie wird hier gelesen.
-_alt16 = (_ocr15._helfer, _ocr15._gemerkt)
-_ruf16: list[int] = []
-
-
-def _kaputt16(roh: bytes, seiten: list[int], *_: object) -> dict[int, object]:
-    _ruf16.extend(seiten)
-    raise RuntimeError("Teilprozess weg")
-
-
-try:
-    _ocr15.merken(_ocr15.Helfer(bild=_ls16.bild_karte, seiten=_kaputt16))
-    _fertig16: list[int] = []
-    with pymupdf.open(stream=_roh16) as _q16:
-        _karten16 = _ocr15.seitenkarten(_q16, _roh16, lambda: _fertig16.append(1))
-finally:
-    _ocr15._helfer, _ocr15._gemerkt = _alt16
-check("\n\n".join(k.text for k in _karten16) == _einzeln16,
-      "ein gescheiterter Teilprozess laesst Seiten aus")
-check(len(_fertig16) == 5, f"Fortschritt zaehlt {len(_fertig16)} statt 5 Seiten")
-if (_ocr15.os.cpu_count() or 1) >= 4:
-    check(sorted(_ruf16) == [0, 1, 2, 3], f"verteilt wurden die Seiten {sorted(_ruf16)}")
-if len(failures) == _vor16:
-    print("   OK   fuenf Seiten und ein Bild: gleiches Ergebnis, ein toter Teilprozess laesst nichts aus")
-
-print("17. Quer eingefuegte Bilder in einer Textseite, auch mit Drehvermerk (seit 3.1.0)")
-# Ein Ausweis, quer in einen Brief eingefuegt, ergab Zeichensalat: sein Name
-# blieb unerkannt. Mit Drehvermerk sassen ausserdem alle Balken einer Seite
-# mit Bild an der falschen Stelle, auch die im gewoehnlichen Text.
-_vor17 = len(failures)
-_wb17 = {"[FULLNAME_1]": "Hans Muster", "[DATE_1]": "14.03.1987", "[FULLNAME_2]": "Petra Beispiel"}
-
-
-def _bild17(zeilen: tuple[str, ...]) -> bytes:
-    d = pymupdf.open()
-    s = d.new_page(width=320, height=40 + 24 * len(zeilen))
-    for i, z in enumerate(zeilen):
-        s.insert_text((15, 35 + i * 24), z, fontsize=15)
-    aus: bytes = s.get_pixmap(dpi=200).tobytes("png")
-    return aus
-
-
-_AUSWEIS17 = _bild17(("Kopie des Ausweises", "Name: Hans Muster", "Geboren am 14.03.1987", "Heimatort Bern"))
-_FUSS17 = _bild17(("Beilage zum Schreiben", "Kontakt: Petra Beispiel"))
-
-
-def _seite17(winkel: int, vermerk: int) -> bytes:
-    d = pymupdf.open()
-    s = d.new_page()
-    s.insert_text((60, 60), "Brief an Petra Beispiel wegen der Rente", fontsize=11)
-    s.insert_image((100, 150, 400, 280) if winkel % 180 == 0 else (100, 150, 230, 450),
-                   stream=_AUSWEIS17, rotate=winkel)
-    # Aufrecht, so wie die Seite angezeigt wird.
-    s.insert_image((280, 500, 560, 600) if vermerk % 180 == 0 else (300, 500, 400, 780),
-                   stream=_FUSS17, rotate=vermerk)
-    s.set_rotation(vermerk)
-    aus: bytes = d.tobytes()
-    return aus
-
-
-for _w17, _v17 in ((0, 0), (90, 0), (180, 0), (270, 0), (0, 90), (90, 90), (180, 270)):
-    _roh17 = _seite17(_w17, _v17)
-    with pymupdf.open(stream=_roh17) as _d17:
-        _karte17 = _ocr15.seitenkarte(_d17[0])
-    check(_karte17.text == _karte17.zeichen
-          and all(w in _karte17.text for w in ("Hans Muster", "14.03.1987", "Kontakt: Petra Beispiel")),
-          f"Bild {_w17}, Vermerk {_v17}: nicht gelesen")
-    _neu17 = _pm15.maskieren(_roh17, _wb17)      # ein Wert, der bleibt, bricht ab
-    with pymupdf.open(stream=_neu17) as _d17, pymupdf.open(stream=_roh17) as _a17:
-        check(_d17[0].rotation == _v17, "Drehvermerk geaendert")
-        check("Brief an" in _d17[0].get_text() and "Petra" not in _d17[0].get_text(),
-              f"Bild {_w17}, Vermerk {_v17}: Balken im Text falsch")
-        # Geaendert ist nur, wo ein Wert stand: hoechstens 3 % der Seite.
-        _p17, _q17 = (x[0].get_pixmap(dpi=50, colorspace=pymupdf.csGRAY).samples for x in (_d17, _a17))
-        _anders17 = sum(abs(x - y) > 60 for x, y in zip(_p17, _q17, strict=True)) / len(_q17)
-        check(0.001 < _anders17 < 0.03, f"Bild {_w17}, Vermerk {_v17}: {_anders17:.1%} der Seite geaendert")
-# Dasselbe Bild einmal quer und einmal aufrecht: beide Stellen werden gelesen.
-_d17 = pymupdf.open()
-_s17 = _d17.new_page()
-_s17.insert_text((60, 60), "Zweimal dasselbe Bild", fontsize=11)
-_x17 = _s17.insert_image((60, 100, 360, 230), stream=_AUSWEIS17)
-_s17.insert_image((400, 100, 530, 400), xref=_x17, rotate=90)
-check(_ocr15.seitentext(_s17)[0].count("Hans Muster") == 2, "eine der zwei Stellen fehlt")
-if len(failures) == _vor17:
-    print("   OK   sieben Lagen gelesen, Balken am Ort, dasselbe Bild zweimal")
+from scanblatt import blatt as _blatt15
 
 print("18. Die Gliederung fuer Vorleseprogramme bleibt, ihre Texte nicht (seit 3.1.0)")
 # Bis 3.0.0 fiel der Strukturbaum ganz weg: ein zugaengliches PDF war nach dem
@@ -982,27 +787,6 @@ with pymupdf.open(stream=_neu18) as _e18:
           _e18.xref_object(_e18[0].xref, compressed=True), f"Verbindung zur Seite fehlt: {_katalog18}")
 if len(failures) == _vor18:
     print("   OK   Ueberschrift und Absatz bleiben, eigene Namen und Texte fallen weg")
-
-print("19. Ein einzelner Name im Bild, in jeder Lage (seit 3.1.0)")
-# «CHANTAL VUILLEUMIER» auf dem Kopf ergibt «YAINNATIINA IWLNVHO»: Buchstaben wie
-# ein richtiger Name, deshalb galt die falsche Lage als gelesen (Gemini G2).
-_vor19 = len(failures)
-for _name19 in ("CHANTAL VUILLEUMIER", "Name: Beat Zbinden"):
-    _bild19 = _bild17((_name19,))
-    for _w19 in (0, 90, 180, 270):
-        _d19 = pymupdf.open()
-        _s19 = _d19.new_page()
-        _s19.insert_text((60, 60), "Guten Tag, der Termin steht fest.", fontsize=11)
-        _s19.insert_image((60, 100, 380, 164) if _w19 % 180 == 0 else (60, 100, 124, 420),
-                          stream=_bild19, rotate=_w19)
-        with pymupdf.open(stream=_d19.tobytes()) as _e19:
-            check(_name19.split()[-1] in _ocr15.seitentext(_e19[0])[0],
-                  f"{_name19}, {_w19} Grad: nicht gelesen")
-from core.dokumente import aufrecht as _auf19
-check(_auf19.guete("CHANTAL VUILLEUMIER") > _auf19.guete("YAINNATIINA IWLNVHO") + _auf19.VORSPRUNG,
-      "eine Buchstabenfolge auf dem Kopf gilt als Name")
-if len(failures) == _vor19:
-    print("   OK   zwei Namen, vier Lagen")
 
 print("20. Kein Name in versteckten Angaben eines PDF (seit 3.1.0)")
 # Vier Orte ausserhalb des Texts (Gemini G1): Attribut als Name, Verweis auf
@@ -1186,6 +970,398 @@ check(_koeder21() not in _an_mupdf21 and not any(b"/Filter/Br" in x for x in _an
 pymupdf.open = _open21
 if len(failures) == _vor21:
     print("   OK   Bilder unveraendert, sechs Formen eines Filters abgewiesen, Koeder wirkungslos")
+
+print("22. Woerter ueber zwei Zeilen werden im PDF wieder ganz, auch fuer Balken und Nachlese (seit 3.5.0)")
+# Meldung 23.12.2026: in einem Zeitungsartikel in Spalten galten halbe Woerter
+# als Namen, und ein getrennter Name haette halb stehen bleiben koennen.
+_vor22 = len(failures)
+for _s22, _soll22 in (("Zusam-\nmenhang", "Zusammenhang"), ("Werk-\nstatt", "Werkstatt"),
+                      ("Bohnen\u00ad\nblust", "Bohnenblust"), ("Haus- \nbau", "Hausbau"),
+                      ("Kinder-\nund Jugendheim", None), ("Meier-\nBohne", None),
+                      ("info@my-\nfirma.example", None), ("www.ab-\ncd.example", None), ("E-\nmail", None)):
+    _neu22, _k22 = _ocr15.trennungen(_s22)
+    check(_neu22 == (_soll22 or _s22), f"{_s22!r} wird {_neu22!r}")
+    check([_s22[i] for i in _k22] == list(_neu22), f"{_s22!r}: Stellen passen nicht")
+_d22 = pymupdf.open()
+_s22 = _d22.new_page()
+for _i22, _z22 in enumerate(("Das Buch schrieb Frau Bohnen-", "blust aus Olten, Kinder-", "und Jugendbuch.")):
+    _s22.insert_text((70, 100 + 16 * _i22), _z22, fontsize=11)
+_roh22 = _d22.tobytes()
+_t22 = _ls16.pdf_zu_text(_roh22)[0]
+check("Bohnenblust" in _t22 and "Kinder-\nund" in _t22, f"gelesen: {_t22!r}")
+_neu22 = _ls16.pdf_maskieren(_roh22, {"[FULLNAME_1]": "Bohnenblust"})
+with pymupdf.open(stream=_neu22) as _q22:
+    _rest22 = _q22[0].get_text()
+check("Bohnen" not in _rest22 and "blust" not in _rest22 and "Olten" in _rest22,
+      f"nach dem Schwaerzen: {_rest22!r}")
+# Die Nachlese findet einen getrennten Wert, den das Schwaerzen stehen liess.
+from core.dokumente import nachlese as _nl22
+with _nl22.melden() as _rest22b:
+    _pm15._nachlese(_roh22, {"Bohnenblust"}, set(), set())
+check(any(r["werte"].get("ort") == "text" for r in _rest22b), f"Nachlese meldet {_rest22b}")
+# Kein Fehlalarm: «Bohnen» steht im Text nur als Haelfte von «Bohnenblust».
+with _nl22.melden() as _rest22c:
+    _pm15._nachlese(_roh22, {"Bohnen"}, set(), set())
+check(not _rest22c, f"Fehlalarm an der Trennstelle: {_rest22c}")
+if len(failures) == _vor22:
+    print("   OK   zusammengefuegt, ganz geschwaerzt, Doppelnamen und Adressen unveraendert")
+
+print("23. Die Schlusskontrolle liest jedes Bild einmal, auch schmale Streifen (seit 3.5.0)")
+# Meldung 23.12.2026: 57 Sekunden fuer zwei Seiten; eine Zierlinie von 9
+# Bildpunkten Hoehe wurde achtmal gelesen, jede in vier Lagen. Weglassen waere
+# falsch: schon ab 6 Bildpunkten liest die Texterkennung in Streifen Namen.
+from core.dokumente import aufrecht as _auf23
+_vor23 = len(failures)
+
+
+def _streifen23(text: str, dreh: int = 0) -> bytes:
+    with pymupdf.open() as d:
+        s = d.new_page(width=420, height=12)
+        s.insert_text((6, 10), text, fontsize=11, fontname="hebo")
+        with pymupdf.open() as e:
+            z = e.new_page(width=12 if dreh else 420, height=420 if dreh else 12)
+            z.show_pdf_page(z.rect, d, 0, rotate=dreh)
+            return z.get_pixmap().tobytes("png")
+
+
+_st23 = _streifen23("Frau Zumsteg wohnt in Olten")
+for _w23 in (0, 90):
+    check("Zumsteg" in _ocr15.bildkarte(_streifen23("Frau Zumsteg wohnt in Olten", _w23), "png").text,
+          f"Streifen in Lage {_w23}: der Name wird nicht gelesen")
+check(_auf23.moegliche([0.0, 180.0, 90.0, 270.0], pymupdf.Rect(0, 0, 500, 5)) == [0.0, 180.0]
+      and _auf23.moegliche([0.0, 180.0, 90.0, 270.0], pymupdf.Rect(0, 0, 5, 500)) == [90.0, 270.0]
+      and len(_auf23.moegliche([0.0, 180.0, 90.0, 270.0], pymupdf.Rect(0, 0, 50, 9))) == 4,
+      "falsche Lagen fuer einen Streifen")
+_d23 = pymupdf.open()
+for _n23 in range(3):
+    _s23 = _d23.new_page()
+    _s23.insert_text((70, 100), f"Seite {_n23 + 1}", fontsize=11)
+    for _y23 in (200, 400):
+        _s23.insert_image((70, _y23, 490, _y23 + 12), stream=_st23)
+_roh23 = _d23.tobytes(garbage=4)
+_gelesen23: list[bytes] = []
+_echt23 = _ocr15.bildkarte
+_ocr15.bildkarte = lambda daten, art: (_gelesen23.append(daten), _echt23(daten, art))[1]
+try:
+    with _nl22.melden() as _rest23:
+        _pm15._nachlese(_roh23, {"Zumsteg"}, set(), {0, 1, 2})
+finally:
+    _ocr15.bildkarte = _echt23
+check(len(_gelesen23) == 1, f"dasselbe Bild {len(_gelesen23)} mal gelesen")
+check(any(r["werte"].get("ort") == "text" for r in _rest23), f"der Name im Streifen bleibt unbemerkt: {_rest23}")
+# Keine Lage zweimal, wenn der Ausschnitt schon das ganze Bild ist.
+_lagen23: list[float] = []
+_echtlesen23 = _ocr15._erkennen
+
+
+def _zaehlt23(seite: object, winkel: float, sprachen: str = "", clip: object = None) -> object:
+    if not sprachen:
+        _lagen23.append(round(winkel))
+    return _echtlesen23(seite, winkel, sprachen, clip)
+
+
+_ocr15._erkennen = _zaehlt23
+try:
+    _ocr15.bildkarte(_streifen23("|||  ///  |||  ///  ||| ///"), "png")
+finally:
+    _ocr15._erkennen = _echtlesen23
+check(len(_lagen23) == len(set(_lagen23)) and set(_lagen23) <= {0, 180}, f"gelesene Lagen: {_lagen23}")
+# Ein Scan liest sein Seitenbild selbst, das Bild daneben die Kontrolle.
+with pymupdf.open(stream=_blatt15("de", 0, "", 0)) as _q23:
+    _q23[0].insert_image((70, 20, 490, 32), stream=_st23)
+    _roh23 = _q23.tobytes()
+with _nl22.melden() as _rest23:
+    _pm15._nachlese(_roh23, {"Zumsteg wohnt"}, {0}, set())
+check(any(r["werte"].get("ort") == "text" for r in _rest23), "Streifen auf einer Scanseite: nicht gelesen")
+if len(failures) == _vor23:
+    print("   OK   einmal je Bild, kein Streifen ausgelassen, keine Lage doppelt")
+
+print("24. Platzhalter bleiben in ihrem Balken und liegen nicht aufeinander (seit 3.5.0)")
+# Meldung 23.12.2026 (Plakat): «[JOBTITLE_1]» lief aus dem Balken von «DO».
+_vor24 = len(failures)
+with pymupdf.open() as _d24:
+    _s24 = _d24.new_page()
+    for _i24, _t24 in enumerate(("DO", "9", "Zumsteg", "Marktgasse 14")):
+        _s24.insert_text((70, 100 + 40 * _i24), _t24, fontsize=11)
+    _roh24 = _d24.tobytes()
+_neu24 = _pm15.maskieren(_roh24, {"[FULLNAME_12]": "DO", "[BUILDINGNUM_1]": "9",
+                                  "[FULLNAME_1]": "Zumsteg", "[STREET_1]": "Marktgasse 14"})
+with pymupdf.open(stream=_roh24) as _a24, pymupdf.open(stream=_neu24) as _b24:
+    _alt24 = [w[:4] for w in _a24[0].get_text("words")]
+    _tag24 = [w for w in _b24[0].get_text("words") if w[4].startswith("[")]
+    check(len(_tag24) == 4, f"Platzhalter: {[w[4] for w in _tag24]}")
+    for _w24 in _tag24:
+        _r24 = pymupdf.Rect(min(_alt24, key=lambda r: abs(r[1] - _w24[1])))
+        if _w24[4] != "[STREET_1]":
+            check(_w24[0] >= _r24.x0 - 1 and _w24[2] <= _r24.x1 + 1, f"{_w24[4]} laeuft aus dem Balken")
+_l24: list = []
+check(not _pm15._verdeckt([pymupdf.Rect(0, 0, 50, 10)], _l24)
+      and _pm15._verdeckt([pymupdf.Rect(5, 2, 45, 12)], _l24)
+      and not _pm15._verdeckt([pymupdf.Rect(48, 0, 90, 10)], _l24),
+      "aufeinander liegende Balken falsch beurteilt")
+if len(failures) == _vor24:
+    print("   OK   auch «DO» und «9» fassen ihren Platzhalter")
+
+print("25. PDF mit Passwort sagt es, und Platzhalter stehen in der Folge des Textes (seit 3.5.0)")
+_vor25 = len(failures)
+from core.dokumente import pdf_zu_text
+with pymupdf.open() as _d25:
+    _d25.new_page().insert_text((70, 100), "Ida Zumsteg", fontsize=11)
+    _roh25 = _d25.tobytes()
+    _zu25 = _d25.tobytes(encryption=pymupdf.PDF_ENCRYPT_AES_256, owner_pw="a", user_pw="b")
+    _frei25 = _d25.tobytes(encryption=pymupdf.PDF_ENCRYPT_AES_256, owner_pw="a", user_pw="")
+try:
+    pdf_zu_text(_zu25)
+    check(False, "PDF mit Passwort wurde gelesen")
+except BaseException as _e25:  # noqa: BLE001
+    check(getattr(_e25, "schluessel", "") == "pdf_passwort", f"Passwort: {_e25!r}")
+check("Zumsteg" in pdf_zu_text(_frei25)[0], "nur gegen Aendern gesperrtes PDF: nicht gelesen")
+with pymupdf.open(stream=_pm15.maskieren(
+        _roh25, {"[GIVENNAME_1]": "Ida", "[FULLNAME_1]": "Zumsteg"})) as _n25:
+    _t25 = _n25[0].get_text()
+check(0 <= _t25.find("[GIVENNAME_1]") < _t25.find("[FULLNAME_1]"), f"Folge: {_t25!r}")
+if len(failures) == _vor25:
+    print("   OK   Passwort benannt, Vorname vor Nachname")
+
+print("26. Hinter einem Link bleibt nichts, auch wenn die Gliederung ihn nennt (seit 3.5.0)")
+# Word nennt jeden Link in der Gliederung (`OBJR`). Der Verweis hielt den
+# entfernten Link in der Datei, samt Adresse (gefunden 24.12.2026).
+_vor26 = len(failures)
+from core.dokumente import nachlese as _nl26
+with pymupdf.open() as _d26:
+    _s26 = _d26.new_page()
+    _s26.insert_text((70, 100), "Mail an Ida Zumsteg", fontsize=11)
+    for _y26, _ziel26 in ((90, "mailto:ida.zumsteg@muster.ch"), (120, "https://example.ch/Unbekannt-Meier")):
+        _s26.insert_link({"kind": pymupdf.LINK_URI, "from": pymupdf.Rect(70, _y26, 200, _y26 + 14), "uri": _ziel26})
+    _links26 = [x[0] for x in _s26.annot_xrefs()]
+    _w26, _e26a, _e26b, _k26 = (_d26.get_new_xref() for _ in range(4))
+    _pg26 = f"/Pg {_s26.xref} 0 R"
+    _d26.update_object(_k26, f"<</Type/OBJR/Obj {_links26[1]} 0 R{_pg26}>>")
+    _d26.update_object(_e26a, f"<</Type/StructElem/S/Link/P {_w26} 0 R/K [0 <</Type/OBJR/Obj {_links26[0]} 0 R{_pg26}>>]>>")
+    _d26.update_object(_e26b, f"<</Type/StructElem/S/Link/P {_w26} 0 R/K {_k26} 0 R>>")
+    _d26.update_object(_w26, f"<</Type/StructTreeRoot/K [{_e26a} 0 R {_e26b} 0 R]>>")
+    _d26.xref_set_key(_d26.pdf_catalog(), "StructTreeRoot", f"{_w26} 0 R")
+    _roh26 = _d26.tobytes()
+with _nl26.melden() as _rest26:
+    _aus26 = _pm15.maskieren(_roh26, {"[EMAIL_1]": "ida.zumsteg@muster.ch", "[FULLNAME_1]": "Zumsteg"})
+with pymupdf.open(stream=_aus26) as _n26:
+    _alles26 = "\n".join(_n26.xref_object(x) for x in range(1, _n26.xref_length()))
+check(not _rest26, f"Rest gemeldet: {_rest26}")
+check("muster.ch" not in _alles26 and "Unbekannt" not in _alles26 and "/Annot" not in _alles26, "ein Link steht noch in der Datei")
+check(_alles26.replace(" ", "").count("/S/Link") == 2, "die Gliederung ging verloren")
+if len(failures) == _vor26:
+    print("   OK   zwei Links, direkt und ueber ein eigenes Objekt genannt")
+
+print("29. Formulare mit einem Kaestchen je Buchstabe (seit 3.5.0)")
+# Weit auseinander stehende Buchstaben las die Texterkennung als einzelne
+# Woerter und verlas sie: «T 56: 9 2 1 7» statt der AHV-Nummer, ohne Meldung.
+_vor29 = len(failures)
+if _ocr9.verfuegbar():
+    import numpy as np
+
+    from core.dokumente import kaestchen as _kast29
+    _FELDER29 = (("Name", "Brodbeck"), ("Ort", "Bellinzona"), ("Geburtsdatum", "23.07.1990"),
+                 ("Telefon", "031 555 09 08"), ("AHV-Nummer", "756.3047.5009.62"))
+
+    def _lesen29(d: pymupdf.Document, grad: float = 0.0) -> tuple[str, list]:
+        s = pymupdf.open().new_page()
+        s.insert_image(s.rect, stream=d[0].get_pixmap(
+            matrix=pymupdf.Matrix(200 / 72, 200 / 72).prerotate(grad)).tobytes("png"))
+        return _ocr9.zeichenkarte(s, _ocr9.textseite(s))
+
+    for _art29, _luft29, _hoch29 in (("aneinander", 0, 22), ("einzeln", 3, 20), ("klein", 0, 14)):
+        _d29 = pymupdf.open()
+        _s29 = _d29.new_page()
+        _s29.insert_text((60, 60), "Anmeldung zur Mitgliedschaft", fontsize=15)
+        _ort29 = {}
+        for _i29, (_k29, _w29) in enumerate(_FELDER29):
+            _y29 = 110 + _i29 * 40
+            _s29.insert_text((60, _y29), _k29, fontsize=10)
+            for _j29, _c29 in enumerate(_w29):
+                _x29 = 160 + _j29 * (17 + _luft29)
+                _s29.draw_rect((_x29, _y29 - 0.7 * _hoch29, _x29 + 17, _y29 + 0.3 * _hoch29), width=0.6)
+                _s29.insert_text((_x29 + 5, _y29), _c29, fontsize=min(12, 0.6 * _hoch29))
+            _ort29[_w29] = (160, _x29 + 17, _y29)
+        _text29, _lage29 = _lesen29(_d29)
+        for _w29, (_a29, _b29, _y29) in _ort29.items():
+            _p29 = _text29.find(_w29)
+            if _p29 < 0:
+                check(False, f"Kaestchen {_art29}: {_w29!r} nicht gelesen: {_text29!r}")
+                continue
+            _r29 = [_lage29[_n][1] for _n in range(_p29, _p29 + len(_w29)) if _lage29[_n]]
+            # Der Balken muss jedes Kaestchen decken, nicht die zusammengerueckte Schrift.
+            check(abs(_r29[0][0] - _a29) < 5 and abs(_r29[-1][2] - _b29) < 5
+                  and all(r[1] < _y29 - 2 < r[3] for r in _r29),
+                  f"Kaestchen {_art29}: {_w29!r} liegt falsch: {_r29[0]} {_r29[-1]}")
+        check("IL" not in _text29, f"Kaestchen {_art29}: Raender als Schrift gelesen: {_text29!r}")
+    # Ein Kalender hat mehrere Ziffern je Feld: der bleibt, wie er ist.
+    _striche29 = [(100 + 90 * _i, 200, 290) for _i in range(8)]
+    _r29b = _kast29.reihen(_striche29)
+    check(len(_r29b) == 1 and len(_r29b[0].kaesten) == 7, f"Reihe nicht erkannt: {_r29b}")
+    _bild29 = np.full((400, 900), 250, np.uint8)
+    for _i in range(7):
+        for _z in (25, 50):
+            _bild29[225:265, 100 + 90 * _i + _z:100 + 90 * _i + _z + 14] = 0
+    _neu29, _um29 = _kast29.zusammengerueckt(_bild29, np.full((400, 900), 250.0), _r29b)
+    check(not _um29 and (_neu29 == _bild29).all(), "zweistellige Zahlen im Kalender zusammengerueckt")
+    check(not _kast29.reihen([(100 + 90 * _i, 200, 290) for _i in range(4)]), "drei Kaestchen sind noch keine Reihe")
+if len(failures) == _vor29:
+    print("   OK   aneinander, einzeln und klein: gelesen und an der richtigen Stelle, Kalender bleibt")
+
+print("30. Auf einer Textseite liest die Texterkennung nur, wo etwas steht (seit 3.5.0)")
+# Meldung 25.12.2026: ein Zeitungsartikel von zwei Seiten mit Portraet und Skizze brauchte 9 Sekunden zum
+# Einlesen und 22 fuer die Datei. PyMuPDF las die ganze Seite, die Kontrolle noch zweimal.
+_vor30 = len(failures)
+if _ocr9.verfuegbar():
+    import numpy as np
+    _gelesen30: list[tuple[int, int]] = []
+    _echt30 = _ocr15._als_pdf
+
+    def _merkt30(pix: pymupdf.Pixmap) -> bytes:
+        _gelesen30.append((pix.width, pix.height))
+        return _echt30(pix)
+
+    def _bild30(zeilen: tuple[str, ...], pfade: bool = False) -> pymupdf.Document:
+        with pymupdf.open() as d:
+            s = d.new_page(width=220, height=20 + 20 * len(zeilen))
+            for i, z in enumerate(zeilen):
+                s.insert_text((10, 24 + 20 * i), z, fontsize=12)
+            if pfade:
+                return pymupdf.open("pdf", pymupdf.open(
+                    stream=s.get_svg_image(text_as_path=True).encode(), filetype="svg").convert_to_pdf())
+            return pymupdf.open("pdf", d.tobytes())
+
+    with pymupdf.open() as _d30:
+        _s30 = _d30.new_page()
+        for _i30 in range(10):
+            _s30.insert_text((50, 60 + 14 * _i30), "Sehr geehrte Damen und Herren, das ist Text.", fontsize=10)
+        for _x30, _z30 in ((50, ("Renate Zumsteg", "Thun")), (300, ("Marco Aebischer", "Chur"))):
+            _s30.insert_image((_x30, 250, _x30 + 220, 310), pixmap=_bild30(_z30)[0].get_pixmap(dpi=200))
+        # Gezeichnete Schrift, eine Zierlinie und viele schwarze Balken.
+        _s30.show_pdf_page(pymupdf.Rect(50, 350, 270, 410), _bild30(("Beat Oberholzer", "Aarau"), True))
+        _s30.draw_line((50, 40), (550, 40), width=3)
+        for _i30 in range(24):
+            _s30.draw_rect((50 + 120 * (_i30 % 4), 450 + 40 * (_i30 // 4), 110 + 120 * (_i30 % 4),
+                            462 + 40 * (_i30 // 4)), fill=(0, 0, 0))
+        _roh30 = _d30.tobytes()
+    _ocr15._als_pdf = _merkt30
+    try:
+        with pymupdf.open(stream=_roh30) as _d30:
+            _k30 = _ocr15.seitenkarte(_d30[0])
+    finally:
+        _ocr15._als_pdf = _echt30
+    for _w30 in ("Zumsteg", "Aebischer", "Oberholzer", "Aarau"):
+        check(_k30.zeichen.count(_w30) == 1, f"{_w30} steht {_k30.zeichen.count(_w30)} mal im gelesenen Text")
+    _p30 = _k30.zeichen.find("Oberholzer")
+    if _p30 >= 0:
+        _r30 = _k30.lage[_p30][1]
+        check(50 < _r30[0] < 270 and 350 < _r30[1] < 410, f"der Name liegt falsch: {_r30}")
+    check(len(_gelesen30) >= 3 and sum(b * h for b, h in _gelesen30) < 0.35 * 2480 * 3508, f"nicht nur die Flaechen gelesen: {_gelesen30}")
+    from core.dokumente import bildflaechen as _bf30
+    _weiss30 = np.full((800, 800, 3), 255, np.uint8)
+    check(_bf30.flaechen(_weiss30, []) == [], "eine leere Seite hat Flaechen")
+    _i30b = _weiss30.copy()
+    _i30b[300:360, 300:330] = 0
+    check(len(_bf30.flaechen(_i30b, [])) == 1, "ein stehendes Rechteck («I») gilt als Balken")
+    _i30b[:] = 255
+    _i30b[300:360, 100:500] = (20, 40, 120)
+    check(_bf30.flaechen(_i30b, []) == [], "ein Balken gilt als Schrift")
+    _i30b[320:340, 200:206] = 255
+    check(len(_bf30.flaechen(_i30b, [])) == 1, "helle Schrift in einem Balken faellt weg")
+    # Ein Bild in schmalen Streifen bleibt eines, zwei Bilder nebeneinander bleiben zwei.
+    check(len(_bf30.flaechen(_weiss30, [(80, y, 400, y + 9) for y in range(80, 300, 10)])) == 1
+          and len(_bf30.flaechen(_weiss30, [(80, 80, 300, 300), (340, 80, 600, 300)])) == 2,
+          "Bilder falsch zusammengefasst")
+if len(failures) == _vor30:
+    print("   OK   Bilder und gezeichnete Schrift ganz, Balken und leere Flaechen nicht")
+
+print("31. Zeichensalat aus einem Foto kommt nicht in den Text, Listen und Kuerzel schon (seit 3.5.0)")
+# Meldung 25.12.2026: aus einem Portraet kamen «King», «BEL» und «EN Gir», und sie wurden maskiert.
+_vor31 = len(failures)
+
+
+def _woerter31(zeilen: list[str], versatz: int = 0) -> list[tuple]:
+    """Wie `extractWORDS`; mit `versatz` liegt jedes Wort kreuz und quer."""
+    return [(20 + s * 40 + versatz * (z * 53 % 90), 20 + z * 15 + versatz * (s * 47 % 80), 45 + s * 40 + versatz * (z * 53 % 90),
+             30 + z * 15 + versatz * (s * 47 % 80) + versatz * (z * 7 % 20), w)
+            for z, zeile in enumerate(zeilen) for s, w in enumerate(zeile.split())]
+
+
+_liste31 = ["A. Rey 12 BE", "U. Ott 7 ZH", "B. Kull 33 TI", "I. Roth 4 UR"]
+check(not _auf23.verstreut(_woerter31(_liste31)), "eine Namensliste gilt als verstreut")
+check(not _auf23.verstreut(_woerter31(["JA B 4", "XL 5 m2", "TI 12 A"])), "Kuerzel gelten als verstreut")
+_rausch31 = _woerter31(["i a = 4", "x ET n :", "EE r à o", "l | ni e"], 1)
+check(_auf23.verstreut(_rausch31) and _auf23.nur_rauschen(_rausch31), "Schnipsel kreuz und quer gelten als Text")
+for _w31 in ("Zumsteg", "Imhoof", "WYSS", "Kull", "769123", "5.8.26"):
+    check(not _auf23.nur_rauschen([*_rausch31, (300, 300, 340, 312, _w31)]), f"{_w31} im Foto faellt mit dem Rauschen weg")
+check(_auf23.nur_rauschen([(10, 10, 14, 16, "5"), (80, 60, 92, 70, "OF,"), (30, 90, 40, 104, "O")]), "drei Schnipsel gelten als Text")
+for _k31 in (["SG 12"], ["A. M."], ["Nr. 7 b"], ["Rey"], ["B 4", "C 7"]):
+    check(not _auf23.nur_rauschen(_woerter31(_k31)), f"{_k31} faellt weg")
+check(not _auf23.nur_rauschen([]), "ein leeres Bild ist kein Rauschen")
+check(_auf23.nur_rauschen([(-12, -23, 442, 254, "per"), (-13, 31, 443, 311, "ia")]), "zwei Stuecke, beide so gross wie das Bild, gelten als Text")
+_foto31 = [(-4, -4, 87, 87, "St"), (181, -14, 284, 77, "ME"), (314, -19, 371, 70, "CS"), (-12, 33, 444, 311, "ms")]
+check(_auf23.nur_rauschen(_foto31), "ein Stueck so gross wie das Bild liegt ueber anderen und gilt als Text")
+check(not _auf23.nur_rauschen([(200, 100, 224, 112, "Rey"), _foto31[3]]), "ein kleiner Name unter einem Riesenstueck faellt weg")
+check(not _auf23.nur_rauschen([(10, 10, 60, 60, "Rey"), (31, 31, 81, 81, "Uri")]), "zwei schraege kurze Woerter fallen weg")
+# Viele Schnipsel, darunter einer wie ein Name: der zweite Blick entscheidet.
+_viele31 = [(20 + 70 * (_i % 9), 20 + 53 * (_i // 9) + 7 * (_i % 5), 30 + 70 * (_i % 9), 30 + 53 * (_i // 9) + 7 * (_i % 5), "x")
+            for _i in range(27)]
+with pymupdf.open() as _d31:
+    for _dreh31 in (0, 90, 180, 270):
+        _s31 = _d31.new_page()
+        _s31.insert_text((250, 400), "Imhoof", fontsize=20, rotate=_dreh31)
+        _w31 = _s31.get_text("words")[0]
+        check(not _ocr9._rauschen(_s31, [*_viele31, _w31[:5]]), f"ein Name zwischen Schnipseln faellt weg ({_dreh31})")
+    check(_ocr9._rauschen(_s31, [*_viele31, (300, 600, 360, 620, "PALIO")]), "ein erfundenes Wort haelt den Zeichensalat fest")
+    check(not _ocr9._rauschen(_s31, [*_viele31[:10], (300, 600, 360, 620, "PALIO")]), "bei wenigen Stuecken entscheidet der zweite Blick")
+_king31 = [(51, 12, 60, 16, "BEL"), (36, 18, 46, 28, "EN"), (52, 18, 66, 28, "Gir"), (71, 31, 75, 36, "A"), (83, 50, 90, 55, "vd"),
+           (30, 50, 34, 55, ">"), (78, 52, 84, 55, "PA"), (54, 71, 57, 73, "+"), (48, 77, 55, 80, "King")]
+check(_auf23.nur_rauschen(_king31), "der Salat aus dem Portraet gilt als Text")
+if _ocr9.verfuegbar():
+    with pymupdf.open(stream=_roh30) as _d31:
+        _echt31 = _auf23.nur_rauschen
+        _auf23.nur_rauschen = lambda woerter: any("Zumsteg" in w[4] for w in woerter)
+        try:
+            _k31 = _ocr15.seitenkarte(_d31[0]).zeichen
+        finally:
+            _auf23.nur_rauschen = _echt31
+    check("Zumsteg" not in _k31 and "Aebischer" in _k31, "Salat faellt nicht je Flaeche weg")
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+    from mischdateien import foto as _foto31
+    check(_ocr15.bildkarte(_foto31(5, korn=4), "jpeg").text.strip() == "", "ein Foto ohne Schrift hat Text")
+if len(failures) == _vor31:
+    print("   OK   Rauschen schweigt, ein Name oder eine Nummer darin haelt den Text")
+
+print("\n32. Die Suche nach Linien rechnet am Stueck dasselbe wie Punkt fuer Punkt (seit 3.5.0)")
+# Sie brauchte 9 von 14 Sekunden einer geschwaerzten Scanseite, das Lesen selbst 2
+# (26.12.2026). Am Ergebnis darf die schnelle Rechnung nichts aendern.
+_vor32 = len(failures)
+import numpy as np
+
+_zufall32 = np.random.default_rng(32)
+for _h32, _b32, _dicht32 in ((1, 1, .5), (3, 40, .5), (60, 47, .9), (47, 60, .1), (30, 30, 0), (30, 30, 1)):
+    _m32 = _zufall32.random((_h32, _b32)) < _dicht32
+    _soll32 = [(z, a, next((e for e in range(a, _b32) if not _m32[z, e]), _b32)) for z in range(_h32)
+               for a in range(_b32) if _m32[z, a] and (a == 0 or not _m32[z, a - 1])]
+    _z32, _a32, _e32 = _auf23._kanten(_m32)
+    check(list(zip(_z32.tolist(), _a32.tolist(), _e32.tolist(), strict=True)) == _soll32, f"Laeufe in {_h32}x{_b32} falsch")
+    check((_auf23._gemalt(_m32.shape, _z32, _a32, _e32) == _m32).all(), f"Maske aus Laeufen in {_h32}x{_b32} falsch")
+    for _n32 in (2, 3, 4) if min(_h32, _b32) > 8 else ():
+        _soll32b = np.array([[_m32[max(y - _n32, 0):y + _n32 + 1, max(x - _n32, 0):x + _n32 + 1].any()
+                              for x in range(_b32)] for y in range(_h32)])
+        check((_auf23._geweitet(_m32, _n32) == _soll32b).all(), f"um {_n32} Punkte verbreitert: falsch")
+# Eine Linie, ein dicker Balken, der Rand eines grauen Streifens: nur die Linie geht weg.
+_g32 = np.full((500, 700), 250, np.uint8)
+_g32[100:104, 50:650] = 0
+_g32[200:260, 50:650] = 0
+_g32[350:, 50:650] = 214
+_g32[350:358, 50:650] = 195     # dunkler Rand: heller ist es nur oben
+_p32 = pymupdf.Pixmap(pymupdf.csGRAY, 700, 500, _g32.tobytes(), 0)
+_n32b = _auf23.feld(_auf23.ohne_linien(_p32))
+check(_n32b[98:106, 60:640].min() > 200 and (_n32b[205:255, 60:640] == 0).all() and (_n32b[340:, 60:640] == _g32[340:, 60:640]).all(),
+      "Linie bleibt, oder Balken und Streifen fallen weg")
+if len(failures) == _vor32:
+    print("   OK   Laeufe, Masken und Verbreitern wie von Hand gerechnet, Linie weg, Balken bleibt")
 
 if failures:
     print(f"{len(failures)} Pruefung(en) fehlgeschlagen.")

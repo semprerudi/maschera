@@ -21,7 +21,7 @@ einen saehe den Weg des anderen nicht.
 
 Seit der Gesamtanalyse vom 1.12.2026 (G16) misst Punkt 3 jeden Laeufer,
 dessen Modell da ist. Vorher brauchte er das ONNX-Modell unter `release/`;
-in einem Klon mit `runs/ch-v74b` lief damit der ausgelieferte Weg nie.
+in einem Klon mit `runs/ch-v83` lief damit der ausgelieferte Weg nie.
 
 ⚠️ Ein Testset aus kurzen Golddokumenten (unter 512 Token) kann diesen
 Fehler STRUKTURELL nicht sehen. Diese Pruefung stellt den Fall deshalb
@@ -56,8 +56,8 @@ NAME = "Mathias Ramseyer und Toni La Rosa haben reagiert."
 TEXT = NAME + " " + FUELL * 10 + " " + NAME + " " + FUELL * 40 + " " + NAME
 STELLEN = [0, TEXT.index(NAME, 100), TEXT.rindex(NAME)]
 
-MODELL = WURZEL / "release" / "ch-v74b"
-TRAINING = WURZEL / "runs" / "ch-v74b"
+MODELL = WURZEL / "release" / "ch-v83"
+TRAINING = WURZEL / "runs" / "ch-v83"
 
 
 print("1. Der Quelltext schaltet die Abschneidung ab")
@@ -86,7 +86,7 @@ if not failures:
 
 print("\n2. Der Tokenizer schneidet den Text nicht mehr ab")
 # Der rohe Tokenizer ist in beiden Ordnern derselbe. Bis 2.7.0 stand hier
-# nur `release/`, und in einem Klon mit `runs/ch-v74b` lief der Punkt nie
+# nur `release/`, und in einem Klon mit `runs/ch-v83` lief der Punkt nie
 # (Gegenpruefung 5.12.2026, G15).
 TOKENIZER = next((d / "tokenizer.json" for d in (MODELL, TRAINING)
                   if (d / "tokenizer.json").is_file()), None)

@@ -1,5 +1,225 @@
 # Änderungen
 
+## 3.5.0 (27.12.2026; enthält alles aus 3.1.1, das nicht separat erschien)
+
+- **Neues Sprachmodell `ch-v83`:** In Tabellen und knappen Notizen bleiben viel weniger Angaben offen,
+  und Nachnamen wie «Winter» oder «Koch» werden besser von den gewöhnlichen Wörtern unterschieden.
+  Zahlen und gewöhnliche Wörter werden seltener unnötig maskiert (EN-041). Trainiert erstmals auch
+  mit Texten von Wikinews, in denen Namen, Firmen, Orte und Daten ersetzt sind.
+- **Beschriftete Angaben** wie «Konfession: reformiert», «Âge: 45» oder eine Spalte «Alter» werden jetzt zuverlässig
+  maskiert, in vier Sprachen, ebenso Personal-, Kunden- und Policennummern, Lohn, Benutzername und Ausweisart. Das Modell liess sie in Tabellen und Formularen oft stehen; betroffen ist auch 3.1.0
+  (FA-088, `core/felder.py`, T-FELDER-1 bis T-FELDER-4).
+- **Excel, PowerPoint und OpenDocument: Namen in Kommentaren und Links.** Stand ein Name nur in einem Kommentar, einer
+  Fussnote, einer Link-Adresse, einer Bildbeschreibung, einer Auswahlliste, einem Diagramm oder einer Pivot-Tabelle, las MASCHERA ihn nicht, und
+  er blieb in der maskierten Datei. Es kam nur der Hinweis, selbst nachzusehen. Jetzt stehen diese Stellen am Ende des Texts und werden maskiert.
+  Betroffen ist auch 3.1.0 (FA-081, `core/dokumente/nebentexte.py`, T-DOKUMENTE-BUERO-36).
+- **Langsames Netz:** Ist eine grosse Datei unterwegs, zeigt der Balken das Übertragen in Prozent, beim Hochladen und
+  beim Abholen (FA-024, T-BROWSER-21). Vorher sah es aus, als rechne MASCHERA.
+- **Tastatur:** Die Adressfelder in den Einstellungen und die Felder im Vokabular zeigen jetzt deutlich, wo man ist (T-BROWSER-4).
+- **Eigene Regeln:** Auf einem ausgelasteten Rechner konnte MASCHERA eine harmlose Regel als «zu langsam» ablehnen.
+  Ein Verdacht wird jetzt nachgemessen (`core/user_rules.py`, T-USER-RULES-10).
+- **Bearbeitete Datei zurückwandeln:** Hat die KI eine ganze Word-, PowerPoint-, Excel-, OpenDocument- oder
+  Textdatei bearbeitet, setzt der neue Knopf «Datei» unter der Antwort die echten Daten darin wieder ein und
+  lädt sie herunter. Die schwarze Hinterlegung verschwindet, Beträge und Daten in Excel sind wieder Zahlen
+  (FA-083, `POST /api/dokument-zurueck`, T-RUECKWEG-1 bis T-RUECKWEG-9, T-API-70, T-OBERFLAECHE-145, T-BROWSER-16).
+- **Mehr Dateiarten:** RTF, HTML, XML, YAML, Kalender (ICS), Kontakte (VCF), Untertitel (SRT, VTT) und
+  Bilder als WebP, AVIF und auf dem Mac HEIC (FA-009, T-TEXTARTEN-1 bis T-TEXTARTEN-7, T-BROWSER-17).
+- **TIFF mit mehreren Seiten**, wie sie Scanner und Fax schreiben, werden ganz gelesen und kommen als geschwärztes
+  PDF zurück. Bisher wies MASCHERA sie ab. Seltene TIFF mit 16 Bit je Farbe, die verschmiert gelesen wurden,
+  weist MASCHERA jetzt mit einem Hinweis ab (FA-080, T-API-54).
+- **Mehrere Dateien auf einmal:** Bis zu 30 Dateien werden zusammen als ein Text gelesen, und dieselbe Person hat
+  überall denselben Platzhalter. Zurück kommen alle maskiert in einem ZIP, jede im eigenen Format, und bearbeitete
+  Dateien lassen sich ebenso zusammen zurückwandeln. Bisher zählte wortlos nur die erste Datei (FA-084,
+  T-OBERFLAECHE-146, T-OBERFLAECHE-147, T-BROWSER-17, T-BROWSER-19). Ein PDF mit Passwort darf dabei sein,
+  MASCHERA fragt danach (T-BROWSER-20).
+- **Textdateien maskiert im eigenen Format:** HTML, XML, JSON, CSV, YAML und weitere Textdateien lassen sich als
+  Datei herunterladen, nicht nur als Text (FA-085, T-TEXTARTEN-8, T-API-71).
+- **Vokabular mit Passwort:** Die gesicherte Vokabulardatei lässt sich mit einem Passwort verschlüsseln (AES-256-GCM),
+  gerechnet im Browser. Ohne Passwort bleibt sie wie bisher lesbar, mit Rückfrage. Ältere Dateien lassen sich weiter
+  einlesen, geschützte erst ab 3.5.0 (FA-025, EN-042, T-BEDIENUNG-3).
+- **Hilfe:** Eine Übersicht zeigt, welche Datei wie maskiert zurückkommt, welche sich mit den echten Daten
+  zurückwandeln lässt und was nicht geht (T-API-22). Neu steht dort auch, was die Texterkennung bei Scans und Fotos kann,
+  wo Kommentare und Diagramme erscheinen, dass ein Archiv-PDF eines bleibt und dass ein abgerissener Download weitergeht.
+- Anbindung für KI-Programme (MCP): Antwortet unter der Adresse ein anderes Programm als MASCHERA, kommt eine
+  Meldung. Bisher beendete sich die Anbindung (T-RANDFAELLE-7).
+- **Präparierte Dateien:** Eine Mail, Webseite oder Kontaktdatei konnte einen ausgefallenen Zeichensatz angeben, mit
+  dem das Einlesen über eine Stunde rechnete. MASCHERA lässt nur noch übliche Zeichensätze gelten (T-RANDFAELLE-3).
+  Betroffen ist auch 3.1.0. Ebenso rechnet die Rückgabe grosser OpenDocument-Tabellen jetzt schnell (T-RANDFAELLE-2).
+- **Umlaute in JSON:** Viele Programme schreiben «Müller» in JSON als `M\u00fcller`. Solche Namen wurden nicht
+  erkannt und blieben stehen. Jetzt werden sie lesbar und maskiert (T-TEXTARTEN-3).
+- **Outlook-Nachrichten ohne reinen Text:** Steht der Text nur als HTML oder RTF in der `.msg`, liest ihn
+  MASCHERA jetzt. Bisher kam nur ein Hinweis (T-TEXTARTEN-5).
+- JSON, XML, YAML und INI: Feldnamen wie `"kundin"` oder `<arbeitgeber>` bleiben lesbar, nur ihre Werte werden
+  maskiert (T-INFERENCE-Z38). Vorher war rund jeder siebte Feldname verdeckt.
+- **Server:** gunicorn im Docker-Abbild und der Proxy in den Anleitungen brachen nach fünf Minuten ab, obwohl ein
+  grosser Scan 14 Minuten rechnen darf. Beide warten jetzt 15 Minuten. Wer den Proxy selbst eingerichtet hat, setzt
+  `OAUTH2_PROXY_UPSTREAM_TIMEOUT` auf `900s` (T-VERPACKUNG-50). Die Steuerschnittstelle von gunicorn ist abgeschaltet,
+  sie schrieb bei jedem Start eine Fehlerzeile ins Protokoll.
+- **Tastatur und Vorleseprogramme:** Jede Kachel hat eine Überschrift, und am Anfang der Seite bietet ein Link den Sprung ins
+  Textfeld an. Gesperrte Hauptknöpfe sind besser lesbar (T-BEDIENUNG-4).
+- **Sprachmodell laden:** Reisst die Verbindung beim ersten Start ab, lädt MASCHERA an derselben Stelle weiter. Bisher
+  begann die Datei mit 1,2 GB von vorn, und die Meldung sprach von einer Datei, die sich nicht schreiben lässt
+  (FA-063, T-MODELL-20).
+- Eine gekürzte Vokabulardatei meldet sich als beschädigt, statt endlos nach dem Passwort zu fragen (T-BEDIENUNG-3).
+- **Erkennung nicht mehr zufällig langsam:** Unter Linux und auf dem Server rechnete das Sprachmodell nach manchen
+  Starts dauerhaft rund 50 % langsamer. Die Zahl der Rechenfäden steht jetzt fest (T-RECHENWERK-4).
+- **Firmen im Klartext:** Spitäler und Kliniken bleiben trotzdem verdeckt, ebenso der Name in
+  «Jean-Luc Rochat de Banque Cantonale SA» (T-INFERENCE-Z42).
+- **«Rechnung von Muster Bau AG»** bekommt den Platzhalter einer Firma. Bisher galt die Firma als Heimatort, weil «AG» auch
+  für Aargau steht. Umgekehrt sind «Aarau und Baden AG» jetzt zwei Heimatorte und bleiben verdeckt, auch wenn
+  Firmen lesbar bleiben sollen (T-INFERENCE-Z43).
+- **Beschriftungen** wie «Cassa malati», «Stato civile» oder «Medico curante» bleiben lesbar; verdeckt wird der Wert daneben (T-INFERENCE-Z43).
+- **Dateiname:** Trägt eine maskierte Datei einen verdeckten Namen im Dateinamen, sagt es MASCHERA nach dem
+  Herunterladen (FA-084, T-OBERFLAECHE-147).
+- **Knappe Notizen:** «Lohn 6200 / ref. / verh. / 48 J.» wird auch ohne Doppelpunkt maskiert (T-FELDER-5).
+- **Excel und OpenDocument-Tabellen:** Namen in Formeln und bedingten Formaten werden gelesen und maskiert
+  (T-DOKUMENTE-BUERO-37).
+- Grosse Kontaktdateien (VCF) lesen sich schnell; eine präparierte konnte das Einlesen aufhalten (T-TEXTARTEN-8).
+- Eine Mail mit einer überlangen Kopfzeile und ein Text mit sehr langen Zeichenketten oder Zahlenreihen halten MASCHERA
+  nicht mehr minutenlang auf (T-RANDFAELLE-10, T-RANDFAELLE-11).
+- Anbindung für KI-Programme (MCP): Ohne `MASCHERA_MCP_ORDNER` weist sie beim Start darauf hin, dass jeder nicht
+  versteckte Ordner offen steht.
+- Lizenz und Impressum nennen Wikinews als Quelle von Übungstexten (CC BY 2.5 und 4.0).
+- Handys unter 350 Pixel Breite: «Mit KI weiterarbeiten» ragt nicht mehr aus der Kopfzeile (T-BROWSER-18).
+- Für Vorleseprogramme: Die bewegte Skizze in der Hilfe hat einen Namen, und Symbolknöpfe behalten ihren, während
+  der Mauszeiger darauf steht (T-BEDIENUNG-2).
+- Rechtsklick im maskierten Text: Die Eingabetaste nimmt den gesuchten Eintrag auch, wenn er zusätzlich unter
+  «Häufig» steht. Bisher tat sie dann nichts (T-BEDIENUNG-1).
+- Untertitel: Die Zeitmarken bleiben stehen, nur der gesprochene Text wird maskiert (T-INFERENCE-Z37).
+- **Adressen mit der Hausnummer voran:** «12, rue du Lac», «8 bis, avenue de la Gare» und «12 High Street» werden
+  ganz verdeckt. Bisher blieb die Nummer oft stehen, manchmal die ganze Strasse. Ebenso «Bahnhofstr. Nr. 8», «16/3»
+  und «12-14» (T-INFERENCE-Z36). In 1820 erfundenen Adressen blieb in 7 statt 400 etwas lesbar.
+- «Skype: renate.zumsteg» und «Instagram reto_92» werden auch mitten im Satz maskiert (T-PATTERNS-19).
+- **Mengen bleiben lesbar:** «Kilometerstand 49889», «Rückstellung 23922» oder «2500 Besucher» gelten nicht
+  mehr als Aktennummer oder Postleitzahl (T-INFERENCE-Z35, T-PATTERNS-14). In 774 gewöhnlichen Zahlen in
+  Sätzen wurden 6 statt 21 unnötig verdeckt, ohne eine neue offene Stelle.
+- **Hilfe, Impressum, Versionshinweise und «Fehler melden» mit der Tastatur:** Sie bekommen beim Öffnen den
+  Fokus, Tab bleibt darin, Escape schliesst sie, und danach geht es beim Menüknopf weiter (T-BROWSER-15).
+- **Tippflächen und Kontrast:** Die kleinen Schalter in den Einstellungen lassen sich leichter treffen, der
+  Knopf «Maskieren» ist im dunklen Design auch ohne Sprachmodell gut lesbar.
+- **Vergleich mit anderen Werkzeugen neu gemessen:** Wikipedia 0.4 statt 0.8 %, Alltagsdokumente 0 statt 0.5 %.
+- **Kleinere Pakete:** Das Modell in den Paketen ist rund 390 MB kleiner und rechnet dasselbe
+  (T-MODELL-19, T-VERPACKUNG-33).
+- PDF/A: Ein Archiv-PDF bleibt nach dem Schwärzen eines (Stufe B, PDF/A-1 bis PDF/A-3). Vorher fehlten
+  danach der Vermerk, das Farbprofil und die eingebettete Schrift der Platzhalter. Aus den Metadaten und
+  dem Farbprofil kommt dabei kein Text mit (T-PDF-ARCHIV-1 bis T-PDF-ARCHIV-3).
+- Prüfwerkzeuge angehoben: ruff 0.17.8, playwright 1.66.1 (braucht `pyee` nicht mehr), types-PyYAML. In den Paketen ändert sich nichts.
+- Wochenprüfung vom 26.12.2026: Eine Lücke in onnxruntime beim Laden fremder Modelle ist geprüft und für MASCHERA
+  nicht ausnutzbar (`specs/13_sicherheit.md`), die Untergrenze für transformers im Export liegt über zwei
+  weiteren Lücken, und zwei Prüfungen schlagen auf GitHub nicht mehr zufällig fehl.
+- Grafikkarte: Ist eine da, prüft MASCHERA beim Start, ob sie dasselbe rechnet und schneller ist,
+  und nutzt sie dann. Sonst rechnet wie bisher der Prozessor (`core/rechenwerk.py`,
+  T-RECHENWERK-1 bis T-RECHENWERK-3). Die Pakete bringen die passende Fassung noch nicht mit.
+- PDF mit Passwort: MASCHERA fragt danach und öffnet die Datei selbst. Bisher musste man sie zuerst
+  ohne Passwort speichern. Gespeichert wird weder das Passwort noch die geöffnete Fassung
+  (`POST /api/entsperren`, T-API-69, T-SCAN-PDF-25, T-OBERFLAECHE-144, T-BROWSER-14).
+- Kurze Aktennummern ohne Etikett («Schaden Thun 40718») werden öfter maskiert: Die Schwelle von `CASE_ID`
+  liegt neu bei 0.30 statt 0.50.
+- Rückfragen: Auf dem Handy ist jetzt die ganze Frage fett, nicht nur die erste Bildschirmzeile, und
+  unter einem Eingabefeld klafft kein Loch mehr (T-BROWSER-14).
+- Tabellen: Eine Telefonnummer oder ein Autokennzeichen reicht nie mehr über zwei Spalten, und
+  keines beginnt mitten in einer Zahl. «Oberried FR» neben «120» galt als Autonummer
+  (T-PATTERNS-18).
+- **PDF mit Links:** In einem PDF mit Gliederung, wie Word es erzeugt, blieb das Ziel eines Links in
+  der geschwärzten Datei stehen, zum Beispiel eine E-Mail-Adresse. Zu sehen war sie nicht, aber mit
+  einem PDF-Werkzeug zu lesen. MASCHERA meldete dabei einen möglichen Rest. Jetzt wird jeder Link
+  geleert (T-SCAN-PDF-26). Betroffen ist 3.1.0.
+- **OpenDocument-Folien mit Tabellen:** LibreOffice legt zu jeder Tabelle auf einer Folie ein
+  Vorschaubild ab, das ihren ganzen Text enthält. Es blieb unverändert in der maskierten Datei, mit
+  einer Meldung. Jetzt fällt es weg, LibreOffice zeichnet die Tabelle selbst (T-DOKUMENTE-BUERO-34).
+- **PowerPoint:** Die QuickInfo eines Links (Text beim Zeigen mit der Maus) blieb stehen, wenn auch der
+  verlinkte Text maskiert wurde (T-DOKUMENTE-BUERO-35).
+- **Word:** Namen vor und nach einem Ausrichtungstabulator, in verschobenem Text und neben einer
+  Lautschrift klebten zusammen und wurden nur gemeldet, nicht ersetzt (T-DOKUMENTE-BUERO-35).
+- **Nummern mit Tippfehler:** Eine AHV-Nummer, UID, IBAN, QR-Referenz oder Kartennummer in der üblichen
+  Schreibweise wird auch mit einer falschen Ziffer maskiert. Vorher blieb sie ohne Etikett davor ganz
+  stehen, zum Beispiel in einer Tabellenspalte (T-PATTERNS-2A).
+- **Gesperrte Schrift:** Namen wie «Z u m s t e g», etwa in Briefköpfen, werden erkannt. Vorher blieb
+  je nach Schreibweise ein Teil offen: in 160 erfundenen Briefköpfen 61 Namen, jetzt keiner
+  (T-INFERENCE-Z34).
+- **Einstellungen:** Die Felder der KI-Dienste und der eigenen Regeln haben Namen für Bildschirmleser, und
+  «Name» steht auch auf Französisch und Italienisch in der richtigen Sprache.
+- **Gescannte Tabellen:** In einer Tabelle mit Linien las die Texterkennung fast nichts, in den Proben 0 bis
+  1 von 200 Einträgen, und meldete es nicht. Die Linien werden jetzt vor dem Lesen aus der Kopie entfernt:
+  200 von 200, auch in Bildern auf einer Textseite (T-SCAN-TABELLEN-2).
+- **Gescannte Formulare:** Werte auf gepunkteten oder gestrichelten Linien wurden verstümmelt gelesen
+  («.ZumMStegiii» statt «Zumsteg») und darum nicht erkannt. Auch diese Linien fallen vor dem Lesen weg
+  (T-SCAN-TABELLEN-2).
+- **Formulare mit einem Kästchen je Buchstabe:** AHV-Nummern, Daten und Namen in solchen Feldern zerfielen
+  beim Lesen in einzelne, oft falsche Zeichen und blieben unbemerkt stehen. MASCHERA rückt die Buchstaben
+  für das Lesen zusammen und schwärzt danach die ganzen Kästchen (T-SCAN-PDF-29).
+- **Plakate und Logos:** Kleine, verstreute Schrift neben einem Text, etwa eine Sponsorenreihe oder weisse
+  Schrift in einem farbigen Feld, wurde übergangen. Ein zweiter Durchgang liest solche Stellen nach
+  (T-SCAN-TABELLEN-2).
+- **Schiefe Scans und Fotos:** werden in jedem Winkel gelesen und geschwärzt, vorher nur bis etwa
+  12 Grad (T-SCAN-TABELLEN-1). Pläne mit Schraffuren liest MASCHERA jetzt auch dann, wenn die Striche wie
+  schiefe Zeilen aussehen.
+- **E-Mails:** Umlaute in Mails, die ihren Zeichensatz falsch angeben, werden richtig gelesen
+  («Zoë» statt «ZoÃ«», T-MAIL-16).
+- **OpenDocument-Texte:** Das Feld «Titel» (Einfügen, Feldbefehl) wurde nicht gelesen, ein Name darin
+  blieb unerkannt. Stand ein Name in den Feldern «Titel» oder «Autor» oder im Alternativtext eines
+  Textrahmens, brach das Maskieren ab. Und eine Postleitzahl wie 2026 galt im Zeitstempel eines Kommentars als stehen geblieben
+  (T-DOKUMENTE-BUERO-34).
+
+- Die Testumgebung sagt selbst, dass sie Test ist (`MASCHERA_TESTSTUFE`): Nach einem Release
+  behält sie die gelbe Kopfzeile und «Fehler melden». Bisher hing beides an `-test` in der
+  Fassung (T-API-59). Für alle anderen ändert sich nichts.
+- PDF: Am Zeilenende getrennte Wörter («Zusam-» / «menhang») werden wieder ganz, bevor die
+  Erkennung läuft. In Zeitungsspalten galten die Bruchstücke oft als Namen, und ein getrennter
+  Name hätte halb lesbar bleiben können. Doppelnamen («Meier-» / «Müller»), Ergänzungsstriche
+  («Kinder-» / «und Jugendheim») und Adressen behalten ihren Strich. Der Balken deckt beide
+  Zeilen, die Nachlese sucht auch über den Umbruch (T-SCAN-PDF-22).
+- PDF mit vielen Bildern entstehen schneller: Die Schlusskontrolle liest jedes Bild einmal statt
+  auf jeder Seite neu, mehrere zugleich und keine Lage doppelt. Zwei Seiten mit Zierlinien
+  brauchten auf demselben Rechner 25 Sekunden, jetzt 15. Kein Bild fällt weg: Auch in Streifen
+  von 6 Bildpunkten Höhe liest die Texterkennung Namen (T-SCAN-PDF-23).
+- PDF-Seiten mit Text und Bildern: Die Texterkennung liest nur noch die Flächen, auf denen ein Bild oder eine
+  Zeichnung steht. PyMuPDF las bisher die ganze Seite, und die Schlusskontrolle tat es noch zweimal. Ein
+  Zeitungsartikel mit zwei Bildern brauchte auf demselben Rechner 2,8 Sekunden zum Einlesen und 7,8 für die Datei,
+  jetzt 1,2 und 2,6. Auf 120 erfundenen Seiten wurde gleich viel erkannt (`bildflaechen.py`, T-SCAN-PDF-30).
+- **Lange Tabellen** (Excel, CSV, Tabellen in Word) sind rund ein Fünftel schneller maskiert: Das Modell liest sie
+  zeilenweise am Stück statt mit fester Überlappung (FA-015, T-INFERENCE-Z41).
+- **Fotos in Dokumenten** werden schneller gelesen: Körnung wird nicht mehr in einer zweiten Sprache und in falscher
+  Lage noch einmal ganz gelesen. Ein Name oder eine Nummer im Foto hält den Text weiterhin fest; bei vielen Schnipseln
+  liest MASCHERA solche Stellen einzeln noch einmal, zufällige Buchstabenfolgen fallen dabei weg (T-SCAN-PDF-31).
+- Bricht eine Nummer oder ein Name am Zeilenende um, hat die Stelle denselben Platzhalter wie die übrigen
+  (`[PHONE_1a]` statt `[PHONE_2]`), und in anderen Dateien kommt kein Umbruch zurück (T-INFERENCE-Z40).
+- **Grosse gemischte Dateien** laufen vor jeder Teststufe und jedem Release ganz durch den Dienst, klein bei jeder
+  Änderung (NFA-007, T-MISCHDATEIEN-1).
+- **Weniger unnötig maskiert:** Aus Fotos gelesene Buchstabenschnipsel kommen nicht mehr in den Text (T-SCAN-PDF-31).
+  Und nach einem Wort wie «Odermatt-Knie» bleibt das gewöhnliche «Knie» im übrigen Text lesbar (T-INFERENCE-Z39).
+- Eine Datei, die MASCHERA nicht liest (ein Video), oder eine zu grosse weist schon der Browser
+  ab, statt sie zuerst hochzuladen (T-BROWSER-13). `GET /api/zustand` nennt dafür `formate` und
+  `formate_alt`.
+- Handy: Willkommen und Bedienung lassen sich mit dem Finger blättern. Die Vergleichstabelle
+  trennt keine Wörter mehr und bricht nach dem Komma um. Das Meldeformular der Testumgebung
+  passt ohne Rollen auf den Schirm (T-BROWSER-13).
+- Plakate und Programme: «5. – 8. MÄRZ 26», «7.MÄRZ» und «DO — 5. März» sind jetzt ganze Daten,
+  und in «9 - 16 Uhr» bleibt die 9 nicht mehr stehen (T-PATTERNS-17). Bisher las das Modell
+  Stücke davon als Strasse und liess andere lesbar.
+- Geschwärzte PDF: Ein Platzhalter bleibt immer in seinem Balken, auch wenn dieser schmal ist, und
+  zwei liegen nie aufeinander (T-SCAN-PDF-24). Die Schlusskontrolle meldet keinen Rest mehr,
+  wenn ein Wert nur als Hälfte eines getrennten Wortes vorkommt («Ein-» / «kaufen»), und keinen für
+  ein einzelnes Zeichen, das die Texterkennung in einem Bild zu sehen glaubt (T-SCAN-PDF-22).
+- Lange Texte und grosse Tabellen: Das Maskieren wuchs mit dem Quadrat der Länge. Eine
+  Excel-Tabelle mit 3000 Zeilen brauchte auf demselben Rechner 82 Sekunden, jetzt 8; ein Word
+  mit 147 000 Zeichen 16 Sekunden, jetzt 4. Gefunden wird genau dasselbe (T-INFERENCE-Z33).
+- Grosse Dateien entstehen viel schneller, mit demselben Ergebnis: ein PDF mit 99 Textseiten in
+  4 statt 155 Sekunden, ein Word mit 410 000 Zeichen in 0,7 statt 10, eine PowerPoint mit 100
+  Folien in 0,8 statt 3. Statt je Wert den ganzen Text abzusuchen, geht ein Lauf über alle
+  Werte (`core/wortsuche.py`, T-MASKING-9).
+- Excel mit 10 000 Zeilen lässt sich als Datei erzeugen. Bisher brach es mit «zu gross» ab, weil
+  das Wörterbuch über 500 KB hatte (T-API-68). Die Schlusskontrolle hält Zellnummern und die
+  Nummer eines Platzhalters («5» in `[FULLNAME_5]`) nicht mehr für Werte
+  (T-DOKUMENTE-BUERO-33).
+- OpenDocument-Tabellen (`.ods`) mit 10 000 Zeilen entstehen in 10 Sekunden. Bisher waren sie nach
+  zwei Minuten nicht fertig (T-DOKUMENTE-BUERO-33).
+- Geschwärzte PDF: Beim Herauskopieren steht der Platzhalter des Vornamens wieder vor dem des
+  Nachnamens (T-SCAN-PDF-25).
+- `train.py`: `--lehrer-frei-tags` nimmt auch `O` an; dann schweigt der Lehrer in den
+  genannten Vorlagen auch dort, wo nichts zu maskieren ist. Neue Zusatzvorlagen mit erfundenen
+  Zeitungstexten; sie flossen in `ch-v83` ein.
+
 ## 3.1.0 (23.12.2026)
 
 - Der Windows-Installer ist wieder signiert (Certum). In 3.0.0 rechnete das Anmeldeskript
@@ -37,7 +257,7 @@
   Schatten fotografiert oder blass gedruckt sind, werden gelesen und geschwärzt. Bis 3.0.0
   fand die Texterkennung auf gedrehten Seiten keinen einzigen Wert. An 60 selbst gestörten
   Briefseiten in vier Sprachen liest sie jetzt 535 von 540 Angaben richtig, vorher 383. Die
-  Balken folgen der Schrift, auch schräg, und der Platzhalter dreht mit (T-SCAN-PDF-15).
+  Balken folgen der Schrift, auch schräg, und der Platzhalter dreht mit (T-SCAN-LAGEN-1).
 - Scans auf Französisch und Italienisch: Akzente stimmen («Hélène», «Libertà»).
 - Nachkontrolle: Auf blassen Seiten las sie neben den schwarzen Balken nichts mehr und hätte
   einen übersehenen Wert nicht gemeldet. Jetzt liest sie auch dort.
@@ -141,15 +361,15 @@
 - Gescannte PDF und Bilder: Bis zu vier Seiten werden gleichzeitig gelesen, und beim Schwärzen
   geht jede Seite einmal weniger durch die Texterkennung. Acht gescannte Seiten brauchten auf
   dem Testserver 189 Sekunden zum Schwärzen, jetzt 44, zum Einlesen 36, jetzt 12, mit demselben
-  Ergebnis (T-SCAN-PDF-16).
+  Ergebnis (T-SCAN-LAGEN-2).
 - PDF: Ein quer oder kopfstehend eingefügtes Bild (etwa ein Ausweis in einem Brief) wird gelesen
-  und geschwärzt; bisher blieb ein Name darin unerkannt (T-SCAN-PDF-17).
+  und geschwärzt; bisher blieb ein Name darin unerkannt (T-SCAN-LAGEN-3).
 - PDF: Auf Seiten mit Drehvermerk (oft Querformat) und einem Bild sassen die schwarzen Balken an
-  der falschen Stelle. Die Nachkontrolle meldete es; jetzt sitzen sie richtig (T-SCAN-PDF-17).
+  der falschen Stelle. Die Nachkontrolle meldete es; jetzt sitzen sie richtig (T-SCAN-LAGEN-3).
 - Ein Alter in Klammern direkt hinter einem Namen («Deniz (7)») wird immer maskiert
   (T-INFERENCE-Z28).
 - Gegenprüfung vom 22.12.2026, Dokumente: Ein kleines Bild mit nur einem Namen wird viel öfter
-  auch quer oder auf dem Kopf gelesen (T-SCAN-PDF-19). In geschwärzten PDF bleiben keine Namen
+  auch quer oder auf dem Kopf gelesen (T-SCAN-LAGEN-4). In geschwärzten PDF bleiben keine Namen
   mehr in den Angaben zur Gliederung, zur Sprache und zu den Ebenen (T-SCAN-PDF-20). Unbekannte
   Teile in Word, Excel, PowerPoint und OpenDocument werden beim Einlesen gemeldet und nach dem
   Maskieren durchsucht (T-DOKUMENTE-BUERO-32).

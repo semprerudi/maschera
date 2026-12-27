@@ -332,6 +332,9 @@ const z = {
   // (seit 3.0.0). Nur solange 01 genau diesen Text zeigt, wird die Datei
   // direkt maskiert; wer den Text aendert, maskiert den Text.
   datei: null,
+  // Mehrere auf einmal (seit 3.5.0): 01 zeigt sie als einen Text, zurueck
+  // kommen sie einzeln maskiert in einem ZIP.
+  dateien: [],
   dateiText: "",
   antwort: null,          // /api/anonymisieren
   laeuft: false,
@@ -358,6 +361,8 @@ const z = {
   willkommenSeite: 0,
   willkommenKurz: false,
   laufKennung: "",
+  // Eine grosse Datei ist unterwegs: { art: "hoch" | "runter", anteil, seit }.
+  uebertragung: null,
   // Was «Rückgängig» nach dem Entfernen einer Maske wiederherstellt.
   entfernt: null,
   anleitungSeite: 0,
@@ -574,11 +579,21 @@ function frageZeigen(text, opt) {
   // Eine noch offene Frage gilt als abgelehnt. Zwei Versprechen auf einen
   // Dialog liessen das erste fuer immer haengen.
   if (frageOffen) frageSchliessen(false);
-  $("frage-text").textContent = text;
+  // Fett ist die Frage, nicht die erste Bildschirmzeile: auf dem Handy hoerte das Fett sonst
+  // mitten im Satz auf (bis 24.12.2026 `::first-line`).
+  const [kopf, ...folge] = String(text).split("\n");
+  const fett = document.createElement("strong");
+  fett.textContent = kopf;
+  $("frage-text").replaceChildren(fett, folge.length ? "\n" + folge.join("\n") : "");
   $("frage-ja-text").textContent = mitEingabe ? s.frageOk : s.frageJa;
   $("frage-nein-text").textContent = s.frageNein;
+  // Ganz schmal steht dort nur das Kreuz.
+  $("frage-nein").setAttribute("aria-label", s.frageNein);
   $("frage-feld").hidden = !mitEingabe;
+  // Ein Passwort steht nie lesbar da und bleibt nach der Antwort nicht liegen.
+  $("frage-eingabe").type = o.geheim ? "password" : "text";
   $("frage-eingabe").value = mitEingabe ? o.vorschlag : "";
+  fokusMerken($("frage"));
   $("frage").hidden = false;
   // Der Fokus steht auf «Abbrechen», wenn etwas verloren geht: ein
   // versehentliches Enter soll nichts wegwerfen. Mit Eingabe im Feld.
@@ -593,13 +608,30 @@ function frageZeigen(text, opt) {
   });
 }
 
+/* Der Fokus geht in den Dialog und beim Schliessen dorthin zurueck, wo er war
+ * (seit 3.5.0; WCAG 2.4.3). Bis 3.1.0 blieb er bei Hilfe, Impressum und
+ * Versionshinweisen hinter dem Fenster stehen: wer mit der Tastatur arbeitet,
+ * kam nicht hinein, und nach dem Schliessen begann er wieder ganz oben. */
+const fokusVorher = {};
+function fokusMerken(huelle) {
+  // Schon offen (Sprachwechsel, naechste Seite): der alte Ort gilt weiter.
+  if (huelle.hidden) fokusVorher[huelle.id] = document.activeElement;
+}
+function fokusZurueck(huelle) {
+  const ziel = fokusVorher[huelle.id];
+  delete fokusVorher[huelle.id];
+  if (ziel && ziel.isConnected && ziel !== document.body) ziel.focus({ preventScroll: true });
+}
+
 function frageSchliessen(ja) {
   const offen = frageOffen;
   frageOffen = null;
   $("frage").hidden = true;
+  fokusZurueck($("frage"));
   if (!offen) return;
   if (offen.mitEingabe) {
     offen.erledigt(ja ? $("frage-eingabe").value : null);
+    $("frage-eingabe").value = "";
   } else {
     offen.erledigt(Boolean(ja));
   }
@@ -612,6 +644,8 @@ function frage(text) { return frageWeg(text, {}); }
 function eingabe(text, vorschlag) {
   return frageWeg(text, { vorschlag: String(vorschlag == null ? "" : vorschlag) });
 }
+
+function passwortFrage(text) { return frageWeg(text, { vorschlag: "", geheim: true }); }
 
 /* Die Vorgaben der IT aus `/api/zustand` (seit 2.9.0). Ohne Vorgaben ein
  * leeres Objekt: dann gilt jede Abfrage darauf als «nicht vorgegeben». */
@@ -654,7 +688,8 @@ const WICHTIGE_HINWEISE = new Set([
  * Fusszeilen, Kommentare, Fussnoten). Sie kommen zusammen in EINE graue Zeile.
  * ⚠️ NICHT ruhig: `nicht_gelesen_buero`. In Excel, PowerPoint und
  * OpenDocument ersetzt die Datei nur Werte, die im Text gefunden wurden; ein
- * Name, der nur in einem ungelesenen Teil steht, bliebe stehen. */
+ * Name, der nur in einem ungelesenen Teil steht (Einbettung), bliebe stehen.
+ * Kommentare, Links und Diagramme liest `nebentexte.py` seit 3.5.0 mit. */
 const STILLE_HINWEISE = new Set(["pdf_seiten"]);
 const RUHIGE_HINWEISE = {
   pdf_links: ["r_links"], pdf_metadaten: ["r_angaben"],
@@ -799,6 +834,68 @@ function laufBeenden(kennung) {
   }).catch(() => { /* der Server ist weg; dann laeuft dort auch nichts */ });
 }
 
+/* Ein Formular mit einer Datei schicken. Ueber ein langsames Netz dauerte das
+ * Uebertragen laenger als das Rechnen, und es sah aus, als rechne MASCHERA
+ * (Meldung 25.12.2026). `fetch` nennt keine gesendeten Bytes, `XMLHttpRequest`
+ * schon; darum geht eine grosse Datei diesen Weg. Zurueck kommt in beiden
+ * Faellen eine `Response`. */
+const UEBERTRAGUNG_AB = 300 * 1024;
+function sende(weg, formular, groesse, signal) {
+  if (!(groesse > UEBERTRAGUNG_AB) || !window.XMLHttpRequest) {
+    return fetch(weg, { method: "POST", headers: laufKopf(), body: formular, signal: signal });
+  }
+  return new Promise((ja, nein) => {
+    const x = new XMLHttpRequest();
+    const stand = (art, e) => {
+      const alt = z.uebertragung;
+      z.uebertragung = {
+        art: art, seit: alt && alt.art === art ? alt.seit : (window.performance || Date).now(),
+        anteil: e && e.lengthComputable && e.total ? e.loaded / e.total : null,
+      };
+      document.dispatchEvent(new Event("uebertragung"));
+    };
+    const abbrechen = () => x.abort();
+    const ende = () => {
+      z.uebertragung = null;
+      if (signal) signal.removeEventListener("abort", abbrechen);
+    };
+    const abgebrochen = () => { ende(); nein(new DOMException("Abgebrochen", "AbortError")); };
+    if (signal && signal.aborted) { abgebrochen(); return; }
+    x.open("POST", weg);
+    for (const [k, v] of Object.entries(laufKopf())) x.setRequestHeader(k, v);
+    x.responseType = "blob";
+    x.upload.onprogress = (e) => stand("hoch", e);
+    x.upload.onloadend = () => { z.uebertragung = null; document.dispatchEvent(new Event("uebertragung")); };
+    x.onprogress = (e) => stand("runter", e);
+    x.onload = () => {
+      ende();
+      const kopf = new Headers();
+      for (const zeile of x.getAllResponseHeaders().trim().split(/[\r\n]+/)) {
+        const [name, ...wert] = zeile.split(":");
+        if (name) kopf.append(name.trim(), wert.join(":").trim());
+      }
+      ja(new Response(x.response, { status: x.status, headers: kopf }));
+    };
+    // Derselbe Fehler wie bei `fetch`, damit dieselbe Meldung erscheint.
+    x.onerror = () => { ende(); nein(new TypeError("Failed to fetch")); };
+    x.onabort = abgebrochen;
+    if (signal) signal.addEventListener("abort", abbrechen);
+    stand("hoch");
+    x.send(formular);
+  });
+}
+
+/* Eine Restzeit ist eine Schaetzung, und sie soll auch so aussehen. Volle
+ * Sekunden, keine Nachkommastelle — «noch etwa 4,3 s» taeuscht eine
+ * Genauigkeit vor, die die Hochrechnung nicht hat. Nebenbei entfaellt
+ * damit die Frage nach dem Dezimaltrennzeichen in vier Sprachen. */
+function restWort(ms) {
+  const s = Math.round(ms / 1000);
+  if (s < 60) return Math.max(1, s) + " s";
+  const m = Math.round(s / 60);
+  return m + " min";
+}
+
 async function maskiere(text, signal) {
   const a = await fetch("/api/anonymisieren", {
     signal: signal,
@@ -821,7 +918,7 @@ async function maskiereWord(datei, signal) {
   f.append("als", "docx");
   f.append("woerterbuch", "true");
   f.append("regeln", "true");
-  const a = await fetch("/api/anonymisieren", { method: "POST", headers: laufKopf(), body: f, signal: signal });
+  const a = await sende("/api/anonymisieren", f, datei.size, signal);
   const d = await a.json().catch(() => ({}));
   if (!a.ok) throw serverFehler(d, a.status);
   return d;
@@ -835,26 +932,33 @@ async function holeDokument(datei, woerterbuch, tags, signal) {
   f.append("datei", datei);
   f.append("woerterbuch", JSON.stringify(woerterbuch || {}));
   f.append("tags", tags === false ? "0" : "1");
-  const a = await fetch("/api/dokument", { method: "POST", headers: laufKopf(), body: f, signal: signal });
+  const a = await sende("/api/dokument", f, datei.size, signal);
   if (!a.ok) {
     const d = await a.json().catch(() => ({}));
     throw serverFehler(d, a.status);
   }
   // Der Name kommt vom Server: wie die abgelegte Datei,
-  // maskiert, mit `_tags` oder `_black`. `filename*` traegt ihn in UTF-8.
-  const kopf = a.headers.get("Content-Disposition") || "";
-  const utf = /filename\*=UTF-8''([^;]+)/i.exec(kopf);
-  const einfach = /filename="?([^";]+)"?/i.exec(kopf);
-  let name = "";
-  try { name = utf ? decodeURIComponent(utf[1]) : einfach ? einfach[1] : ""; }
-  catch (e) { name = ""; }
+  // maskiert, mit `_tags` oder `_black`.
+  const name = dateinameAus(a);
   // Was die Nachlese noch fand: die Datei kommt
   // trotzdem, und die Oberflaeche sagt, welcher Platzhalter wo stehen blieb.
   let rest = [];
   try { rest = JSON.parse(a.headers.get("X-Maschera-Rest") || "[]"); }
   catch (e) { rest = []; }
   if (!Array.isArray(rest)) rest = [];
-  return { blob: await a.blob(), name: name, rest: rest };
+  return { blob: await a.blob(), name: name, rest: [...rest, ...namenImDateinamen(datei.name, woerterbuch)] };
+}
+
+/* «Lohn_Beat-Zumsteg.pdf» verraet, was die Datei verdeckt. Den Namen aendert
+ * MASCHERA nicht, er steht als Stelle in derselben Meldung. Es zaehlen ganze
+ * Woerter ab drei Zeichen mit einem Buchstaben: «2026» steht in jedem zweiten Namen. */
+function namenImDateinamen(name, woerterbuch) {
+  const woerter = (s) => String(s).normalize("NFC").toLowerCase().match(/[\p{L}\p{M}\d]+/gu) || [];
+  const da = new Set(woerter(name));
+  return Object.entries(woerterbuch || {}).filter(([, wert]) => {
+    const w = woerter(wert).filter((x) => x.length > 2);
+    return w.some((x) => /\p{L}/u.test(x)) && w.every((x) => da.has(x));
+  }).map(([ph]) => ({ werte: { platzhalter: ph.slice(1, -1), ort: "dateiname" } }));
 }
 
 /* Der Teil der Datei in Worten. Unbekannte Teile bleiben, wie sie heissen. */
@@ -880,7 +984,8 @@ function restStellen(rest) {
     const w = (r && r.werte) || {};
     const ph = typeof w.platzhalter === "string" ? w.platzhalter : "";
     const teil = typeof w.teil === "string" ? w.teil
-      : w.ort === "text" ? t().restOrtText : w.ort === "angaben" ? t().restOrtAngaben : "";
+      : w.ort === "text" ? t().restOrtText : w.ort === "angaben" ? t().restOrtAngaben
+        : w.ort === "dateiname" ? t().restOrtName : "";
     const ort = w.teil ? teilName(teil) : teil;
     if (!ph && !ort) continue;
     if (!orte.has(ph)) orte.set(ph, new Set());
@@ -897,12 +1002,38 @@ function restStellen(rest) {
 // `/api/anonymisieren`. Dessen Dateizweig bleibt — er steht im Vertrag, und
 // die Kommandozeile braucht ihn —, aber die Oberflaeche geht ihn nicht.
 
-async function liesDatei(datei, signal) {
+/* Was der Server sicher abweist, sagt schon der Browser: ein Video von 60 MB
+ * war sonst zehn Sekunden unterwegs, bevor «wird nicht gelesen» kam (Meldung
+ * 23.12.2026). Die Liste kommt vom Server (`/api/zustand`); fehlt sie,
+ * entscheidet er wie bisher. Alte Office-Formate stehen darin, ihre Absage
+ * nennt den Ausweg. */
+function vorabAbsage(datei) {
+  const st = z.zustand || {};
+  const name = String(datei.name || "");
+  const punkt = name.lastIndexOf(".");
+  const endung = punkt > 0 ? name.slice(punkt).toLowerCase() : "";
+  if (endung && Array.isArray(st.formate) && !st.formate.includes(endung)
+      && !(st.formate_alt || []).includes(endung)) {
+    return serverFehler({ fehler: endung, fehler_schluessel: "format_unbekannt",
+      fehler_werte: { endung: endung, moeglich: st.formate.join(", ") } }, 400);
+  }
+  if (st.max_mb && datei.size > st.max_mb * 1024 * 1024) {
+    return serverFehler({ fehler: "413", fehler_schluessel: "datei_zu_gross",
+      fehler_werte: { mb: st.max_mb } }, 413);
+  }
+  return null;
+}
+
+async function liesDatei(datei, signal, ganz) {
+  const absage = vorabAbsage(datei);
+  if (absage) throw absage;
   // Ein eigener Endpunkt, der NUR liest: ein Ablegen soll nicht die ganze
   // Kette fahren. Siehe die Begruendung an `/api/lesen` in `app/serve.py`.
   const f = new FormData();
   f.append("datei", datei);
-  const a = await fetch("/api/lesen", { method: "POST", headers: laufKopf(), body: f, signal: signal });
+  // Word samt Kopfzeilen und Kommentaren, fuer mehrere Dateien auf einmal.
+  if (ganz) f.append("ganz", "1");
+  const a = await sende("/api/lesen", f, datei.size, signal);
   const d = await a.json().catch(() => ({}));
   if (!a.ok) {
     // Der Grund ist wichtiger als der Status: ein gescanntes PDF ohne
@@ -913,6 +1044,40 @@ async function liesDatei(datei, signal) {
     throw e;
   }
   return d;
+}
+
+/* Ein PDF mit Passwort: zurueck kommt dieselbe Datei ohne (seit 3.5.0). Sie
+ * bleibt im Speicher des Browsers wie jede abgelegte Datei. */
+async function entsperre(datei, passwort, signal) {
+  const f = new FormData();
+  f.append("datei", datei);
+  f.append("passwort", passwort);
+  const a = await sende("/api/entsperren", f, datei.size, signal);
+  if (!a.ok) throw serverFehler(await a.json().catch(() => ({})), a.status);
+  return new File([await a.blob()], datei.name, { type: "application/pdf" });
+}
+
+/* Der Name der Datei aus der Antwort; `filename*` traegt ihn in UTF-8. */
+function dateinameAus(antwort) {
+  const kopf = antwort.headers.get("Content-Disposition") || "";
+  const utf = /filename\*=UTF-8''([^;]+)/i.exec(kopf);
+  const einfach = /filename="?([^";]+)"?/i.exec(kopf);
+  try { return utf ? decodeURIComponent(utf[1]) : einfach ? einfach[1] : ""; }
+  catch (e) { return ""; }
+}
+
+/* Eine vom KI-Werkzeug bearbeitete Datei mit den echten Werten (seit 3.5.0). */
+async function holeRueckweg(datei, woerterbuch, signal) {
+  const f = new FormData();
+  f.append("datei", datei);
+  f.append("woerterbuch", JSON.stringify(woerterbuch || {}));
+  const a = await sende("/api/dokument-zurueck", f, datei.size, signal);
+  if (!a.ok) throw serverFehler(await a.json().catch(() => ({})), a.status);
+  let stand = {};
+  try { stand = JSON.parse(a.headers.get("X-Maschera-Rueckweg") || "{}"); }
+  catch (e) { stand = {}; }
+  return { blob: await a.blob(), name: dateinameAus(a), ersetzt: Number(stand.ersetzt) || 0,
+    fehlend: Array.isArray(stand.fehlend) ? stand.fehlend.map(String) : [] };
 }
 
 async function zurueckwandeln(text, woerterbuch) {
@@ -996,9 +1161,9 @@ async function setzeVorlagen(liste) {
 
 export { $, BEISPIEL, DIENSTE, eingabe, el, entwerteteReste, farbe, fehlerText, frage,
   frageSchliessen, FREQUENT, GRUPPE_VON, gruppenSetzen, hinweisSchluessel, hinweisText,
-  holeDokument, holeEinstellungen, holeRegeln, holeTags, holeVorlagen, holeVorlieben, holeZustand,
-  laufBeenden, leseHinweiseZeigen, liesDatei, markdownZurueck, maskeAdresse, maskiere,
+  holeDokument, holeEinstellungen, holeRegeln, holeRueckweg, holeTags, holeVorlagen, holeVorlieben, holeZustand,
+  laufBeenden, leseHinweiseZeigen, entsperre, liesDatei, passwortFrage, markdownZurueck, maskeAdresse, maskiere,
   maskiereWord, meldungenNeuSetzen, meldungsZeile, meldungText, neueKennung, neuladenErlauben,
-  neuladenErlaubt, oberflaecheSetzen, PH_RE, restStellen, serverFehler, setzeEinstellungen,
+  neuladenErlaubt, oberflaecheSetzen, PH_RE, restStellen, restWort, serverFehler, setzeEinstellungen,
   setzeRegeln, setzeVorlagen, setzeVorlieben, SRC_STYLE, t, TAG_GRUPPEN, themaAnwenden, typOf,
-  vorgaben, warnungText, z, zerschlageneErgaenzen, zurueckwandeln };
+  vorgaben, warnungText, z, zerschlageneErgaenzen, zurueckwandeln, fokusMerken, fokusZurueck };

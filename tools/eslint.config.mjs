@@ -43,8 +43,8 @@ for (const teil of TEILE) {
 
 const BROWSER = Object.fromEntries([
   "window", "document", "navigator", "location", "history", "console",
-  "fetch", "Response", "Request", "Headers", "FormData", "URL", "URLSearchParams",
-  "Blob", "File", "FileReader", "TextEncoder", "TextDecoder", "AbortController",
+  "fetch", "XMLHttpRequest", "DOMException", "Response", "Request", "Headers", "FormData", "URL", "URLSearchParams",
+  "createImageBitmap", "Blob", "File", "FileReader", "TextEncoder", "TextDecoder", "AbortController",
   "setTimeout", "clearTimeout", "setInterval", "clearInterval",
   "requestAnimationFrame", "cancelAnimationFrame", "queueMicrotask",
   "getComputedStyle", "matchMedia", "localStorage", "sessionStorage",

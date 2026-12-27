@@ -116,12 +116,15 @@ function knopftippEinrichten() {
       || !window.matchMedia("(hover: hover)").matches) return;
   let ziel = null;
   let uhr = 0;
+  let geliehen = false;
   const weg = () => {
     clearTimeout(uhr);
     tipp.hidden = true;
     if (!ziel) return;
     const alt = ziel.getAttribute("data-titel");
     ziel.removeAttribute("data-titel");
+    if (geliehen) ziel.removeAttribute("aria-label");
+    geliehen = false;
     if (alt && !ziel.hasAttribute("title")) ziel.setAttribute("title", alt);
     ziel = null;
   };
@@ -150,6 +153,10 @@ function knopftippEinrichten() {
     ziel = k;
     k.setAttribute("data-titel", text);
     k.removeAttribute("title");
+    // Ein Symbolknopf hat oft nur den `title` als Namen. Ohne ihn las ein
+    // Vorleseprogramm unter dem Zeiger bloss «Knopf» (25.12.2026).
+    geliehen = !k.hasAttribute("aria-label") && !k.textContent.trim();
+    if (geliehen) k.setAttribute("aria-label", text);
     uhr = setTimeout(() => zeigen(k, text), KNOPFTIPP_VERZUG);
   });
   document.addEventListener("mouseout", (e) => {
@@ -624,6 +631,7 @@ function zeichneKontext(x, y, lage, lageBehalten) {
     const meta = z.tags[tag] || {};
     const b = el("button", "tagwahl");
     b.type = "button";
+    b.dataset.tag = tag;
     // Drei Zeichen, drei Aussagen — nie zwei gleichzeitig, sonst wird die
     // Spalte unlesbar. Reihenfolge: gesetzt schlaegt bsPD schlaegt Pruefsumme.
     let marke = " ", klasse = "marke";
@@ -689,7 +697,8 @@ function zeichneKontext(x, y, lage, lageBehalten) {
   feld.addEventListener("keydown", (e) => {
     if (e.key !== "Enter") return;
     const k = [...menu.querySelectorAll("button.tagwahl:not(:disabled)")];
-    if (k.length === 1) { e.preventDefault(); k[0].click(); }
+    // Ein haeufiges Tag steht zweimal da, unter «Häufig» und in seiner Rubrik.
+    if (new Set(k.map((b) => b.dataset.tag)).size === 1) { e.preventDefault(); k[0].click(); }
   });
   // «Maske entfernen» und die Suche auf EINER Zeile.
   // Ohne Platzhalter gibt es nichts zu entfernen; dann hat die Suche die
@@ -1112,6 +1121,7 @@ function zeichneBeschriftung() {
   const s = t();
   document.documentElement.lang = z.sprache;
   meldungenNeuSetzen();
+  $("sprung").textContent = s.sprung;
   $("titel-01").textContent = s.orig;
   $("titel-02").textContent = s.masked;
   $("titel-05").textContent = s.fertig;
@@ -1188,6 +1198,7 @@ function zeichneBeschriftung() {
   $("reiter-vok-wort").textContent = s.vokabular;
   $("titel-02-gestapelt").textContent = $("titel-vok-gestapelt").textContent = s.maskierterText;
   $("herunter-final-text").textContent = s.herunterladen; $("einfuegen-antwort-text").textContent = s.einfuegen;
+  $("datei-antwort-text").textContent = s.dateiKnopf;
   // Seit 2.1 stehen diese Knoepfe im Fuss, oft nur als Zeichen. Der Tooltip
   // sagt deshalb genau, WAS kopiert, geleert oder heruntergeladen wird. Nach `knopfTitelSetzen()`, damit er gewinnt.
   for (const [kid, wort] of Object.entries(s.knopfTipps || {})) {
@@ -1240,6 +1251,9 @@ function zeichneBeschriftung() {
   // Wortstellung falsch — deshalb zwei Schluessel und nicht ein `split()`.
   $("einst-zu-rest").textContent = s.einstZuRest;
   $("einst-abbrechen-text").textContent = s.einstAbbrechen;
+  // Ganz schmal zeigen beide nur ihr Zeichen; der Name bleibt.
+  $("knopf-einst-abbrechen").setAttribute("aria-label", s.einstAbbrechen);
+  $("knopf-einst-zu").setAttribute("aria-label", $("knopf-einst-zu").textContent.replace(/\s+/g, " ").trim());
   $("schritte").setAttribute("aria-label", s.ablauf); $("ansicht-maske-text").textContent = s.ansichtMaske; $("ansicht-ki-text").textContent = s.ansichtKi;
   $("einst-darstellung-titel").textContent = s.darstellungT;
   $("einst-thema-hilfe").textContent = s.themaH;

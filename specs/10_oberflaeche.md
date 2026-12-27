@@ -201,7 +201,8 @@ bleibt (`--kachel-frei`), leer wie gefüllt und bei jeder Fensterhöhe (seit 2.5
 Gerechnet wird mit `svh`, der Höhe mit allen Leisten des Browsers (seit 3.0.0): mit
 `dvh` wuchs 02 auf dem Handy, sobald die Adressleiste wegrollte. Steht
 eine Kachel oben, ist von der nächsten das letzte Fünftel zu sehen. Was nicht passt,
-rollt in der Kachel. Im sehr schmalen, hohen Fenster wird eine Kachel höchstens 5/3 so
+rollt in der Kachel. Bis hinunter zu 320 Punkten Breite ragt in
+keiner Sprache etwas hinaus (seit 3.5.0, T-BROWSER-18). Im sehr schmalen, hohen Fenster wird eine Kachel höchstens 5/3 so
 hoch wie breit, also Hochformat 3 zu 5 (seit 2.7.0, T-OBERFLAECHE-99). In 2.5 galt eine Mindesthöhe (zwei Hälften, im niedrigen Fenster
 eine ganze); gefüllt wuchs die Kachel über sie hinaus, auch auf Handys im Format 21:9.
 
@@ -258,9 +259,12 @@ schwarze Schrift der roten Spalte nimmt sie aus (`T-OBERFLAECHE-97`).
 
 - Datei wählen oder ablegen: `.pdf`, `.docx`, `.xlsx`, `.xlsm`, `.pptx`, `.odt`,
   `.ods`, `.odp`, dazu ihre Vorlagen `.dotx`, `.xltx`, `.xltm`, `.potx`, `.ott`, `.ots`,
-  `.otp` (seit 3.0.0-test.33, maskiert wieder als Vorlage desselben Typs), `.txt`, `.md`, `.log`, `.csv`, `.json`, `.eml`, `.msg`, `.mbox` und
+  `.otp` (seit 3.0.0-test.33, maskiert wieder als Vorlage desselben Typs), `.txt`, `.md`, `.log`, `.csv`, `.json`, `.eml`, `.msg`, `.mbox`,
+  die weiteren Textarten aus [FA-009](02_funktional.md) (`.tsv`, `.xml`, `.yaml`, `.yml`, `.html`, `.htm`,
+  `.rtf`, `.ini`, `.sql`, `.tex`, `.rst`, `.adoc`, `.ics`, `.vcf`, `.srt`, `.vtt`, seit 3.5.0) und
   Bilder als `.png`, `.jpg`, `.jpeg`, `.bmp`, `.tif`, `.tiff`, `.gif` (seit 3.0.0,
-  [FA-080](02_funktional.md)). Word, PowerPoint, Excel, OpenDocument ([FA-081](02_funktional.md)), PDF und
+  [FA-080](02_funktional.md)), dazu `.webp`, `.avif`, `.heic` und `.heif`, soweit der Browser sie kennt
+  (seit 3.5.0). Word, PowerPoint, Excel, OpenDocument ([FA-081](02_funktional.md)), PDF und
   Bilder gibt der Knopf links von «Übernahme in Prompt» in 02 im eigenen Format maskiert zurück.
   Die Ablage ist mit der Tastatur erreichbar,
   Enter oder Leertaste öffnet die Dateiwahl.
@@ -422,7 +426,9 @@ Betriebssystem mit Prozessorart, Python, Modellname, Labelvertrag, Sprache der O
 `GET /api/zustand`; kein Text, kein Pfad, kein Rechnername). «Kopieren und GitHub öffnen»
 kopiert sie und öffnet die Vorlage `.github/ISSUE_TEMPLATE/fehler.yml`; die Systeminfo geht nicht
 in der Adresse mit, nichts verlässt den Rechner vor dem Absenden. Darunter der private Weg für
-Sicherheitslücken und «Kontakt» für Meldungen ohne GitHub-Konto.
+Sicherheitslücken und «Kontakt» für Meldungen ohne GitHub-Konto. Auf der Testumgebung öffnet sich
+stattdessen das eigene Formular ([07](07_api.md)); es passt seit 3.5.0 auf einem Handy mit 432 mal
+760 Punkten ohne Rollen auf den Schirm (T-BROWSER-13).
 
 **Tastatur** (seit 2.6.0): In einem offenen Dialog läuft Tab im Kreis und nicht in die Seite
 dahinter. Wer mit Tab geht, sieht in den randlosen Textfeldern einen Rahmen; ein Mausklick

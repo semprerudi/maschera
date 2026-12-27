@@ -37,6 +37,8 @@ import json
 import re
 from dataclasses import dataclass, field
 
+from core.wortsuche import MIT_STRICH, Suchplan
+
 __all__ = ["Span", "MaskResult", "mask", "restore", "propagate"]
 
 # Der Namensteil darf UNTERSTRICHE enthalten, die Nummer steht am Schluss.
@@ -170,73 +172,50 @@ def resolve_overlaps(spans: list[Span], stages: dict[str, int]) -> list[Span]:
 # Dokument-Propagation
 # ---------------------------------------------------------------------------
 
-def _occurrences(text: str, needle: str) -> list[tuple[int, int]]:
-    """Vorkommen an Wortgrenzen. Zeilenumbrüche im Wert werden toleriert."""
-    if not needle.strip():
-        return []
-    pattern = r"\s+".join(re.escape(part) for part in needle.split())
-    return [
-        (m.start(), m.end())
-        for m in re.finditer(rf"(?<!\w){pattern}(?!\w)", text)
-    ]
-
-
 def propagate(text: str, spans: list[Span],
-              weiter: dict[str, str]) -> list[Span]:
+              weiter: dict[str, str],
+              sachen: frozenset[str] = frozenset()) -> list[Span]:
     """Jeden erkannten Namen im ganzen Dokument weiterverfolgen (SPEC §10).
 
     Grösster einzelner Recall-Gewinn: Anreden kommen einmal vor, der Name
     viermal — in Tabellen, Unterschriftenblöcken, Verteilern, Kopfzeilen.
 
     `weiter`: Tag -> `wert` (nur der ganze Wert) oder `teile` (dazu die
-    Namensteile), aus dem Pack.
+    Namensteile), aus dem Pack. `sachen`: hintere Teile eines Doppelworts, die
+    kein Name sind («Knie» in «Odermatt-Knie», `nachbearbeitung.sachwoerter`).
     """
     belegt = Belegung((sp.start, sp.end) for sp in spans)
     free = belegt.frei
     belegen = belegt.belegen
     added: list[Span] = []
 
-    # Je Nadel nur einmal suchen. Je Fundstelle gibt es einen Seed, und
-    # derselbe Name kommt oft zwanzigmal vor; `_occurrences` haengt nur an
-    # `text` und `needle`, und `text` steht hier fest.
-    fundstellen: dict[str, list[tuple[int, int]]] = {}
-
-    def wo(needle: str) -> list[tuple[int, int]]:
-        treffer = fundstellen.get(needle)
-        if treffer is None:
-            treffer = _occurrences(text, needle)
-            fundstellen[needle] = treffer
-        return treffer
-
     seeds = [s for s in spans if s.tag in weiter]
-
-    # 1. Der vollständige Wert an anderen Stellen
+    # Jede Nadel einmal: nach ihrem ersten Durchgang ist jede ihrer Stellen
+    # belegt, ein zweiter faende nichts mehr. Erst der vollstaendige Wert an
+    # anderen Stellen, dann die einzelnen Namensbestandteile, das nackte «Meier».
+    ganz: dict[str, Span] = {}
+    teil: dict[str, tuple[Span, str]] = {}
     for seed in seeds:
         value = seed.value(text)
-        for a, b in wo(value):
-            if free(a, b):
-                belegen(a, b)
-                added.append(
-                    Span(seed.tag, a, b, canonical=value, source="propagation")
-                )
-
-    # 2. Einzelne Namensbestandteile — das nackte "Meier"
-    for seed in seeds:
+        ganz.setdefault(value, seed)
         if weiter[seed.tag] != "teile":
             continue
-        value = seed.value(text)
         parts = [p for p in re.split(r"[\s\-]+", value) if len(p) >= MIN_PART_LEN]
         if len(parts) < 2:
             continue  # einteiliger Wert, nichts zu zerlegen
         for part in parts:
-            if not part[0].isupper():
-                continue
-            for a, b in wo(part):
-                if free(a, b):
-                    belegen(a, b)
-                    added.append(
-                        Span(seed.tag, a, b, canonical=value, source="propagation")
-                    )
+            if part[0].isupper() and not (part in sachen and value.endswith("-" + part)):
+                teil.setdefault(part, (seed, value))
+
+    nadeln = [(v, s.tag, v) for v, s in ganz.items()]
+    nadeln += [(p, s.tag, v) for p, (s, v) in teil.items()]
+    # Vorkommen an Wortgrenzen. Zeilenumbrueche im Wert werden toleriert.
+    for nr, stellen in Suchplan((n for n, _, _ in nadeln), MIT_STRICH).treffer(text):
+        _, tag, value = nadeln[nr]
+        for a, b in stellen:
+            if free(a, b):
+                belegen(a, b)
+                added.append(Span(tag, a, b, canonical=value, source="propagation"))
 
     return sorted(spans + added, key=lambda s: s.start)
 
@@ -244,6 +223,12 @@ def propagate(text: str, spans: list[Span],
 # ---------------------------------------------------------------------------
 # Maskieren
 # ---------------------------------------------------------------------------
+
+def _einzeilig(wert: str) -> str:
+    """Eine Nummer, die am Zeilenende umbricht, ist dieselbe Nummer: ein
+    Platzhalter mit Variante statt zwei verschiedener (seit 3.5.0)."""
+    return " ".join(wert.split())
+
 
 def mask(
     text: str,
@@ -253,6 +238,7 @@ def mask(
     excluded: set[str] | None = None,
     mapping_enabled: bool = True,
     extra: dict[str, Any] | None = None,
+    sachen: frozenset[str] = frozenset(),
 ) -> MaskResult:
     """Spannen durch Platzhalter ersetzen und das Woerterbuch aufbauen.
 
@@ -284,7 +270,7 @@ def mask(
     if do_propagate:
         spans = propagate(text, spans, {t.tag: t.weiterverfolgen
                                         for t in pack.get_tags()
-                                        if t.weiterverfolgen})
+                                        if t.weiterverfolgen}, sachen)
         spans = resolve_overlaps(spans, stages)
 
     masked = [s for s in spans if actions.get(s.tag) == "mask"]
@@ -294,7 +280,7 @@ def mask(
     members: dict[tuple[str, str], list[str]] = {}
     for span in masked:
         value = span.value(text)
-        key = (span.tag, span.canonical or value)
+        key = (span.tag, _einzeilig(span.canonical or value))
         if key not in members:
             members[key] = []
             order.append(key)
@@ -321,16 +307,18 @@ def mask(
             if mapping_enabled:
                 dictionary[placeholder] = value
 
-    # Durchgang 3: ersetzen, von hinten nach vorne
+    # Durchgang 3: ersetzen, in einem Zug
     replacements: list[tuple[int, int, str]] = []
     for span in masked:
         value = span.value(text)
-        key = (span.tag, span.canonical or value)
+        key = (span.tag, _einzeilig(span.canonical or value))
         replacements.append((span.start, span.end, assigned[key][value]))
 
-    out = text
-    for start, end, placeholder in sorted(replacements, reverse=True):
-        out = out[:start] + placeholder + out[end:]
+    stuecke, bis = [], 0
+    for start, end, placeholder in sorted(replacements):
+        stuecke += [text[bis:start], placeholder]
+        bis = end
+    out = "".join(stuecke) + text[bis:]
 
     return MaskResult(text=out, dictionary=dictionary, spans=spans)
 

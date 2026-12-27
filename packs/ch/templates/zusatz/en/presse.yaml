@@ -1,0 +1,87 @@
+# Zusatzvorlagen EN, seit 3.5.0: Zeitungs- und Magazintexte, in denen gewoehnliche
+# Woerter (Koerper, Sport, Essen, Richtungen) gewoehnlich bleiben. Nur mit `--zusatz`.
+# Meldung 23.12.2026; der gemeldete Artikel steht absichtlich NICHT hier.
+templates:
+  - id: en_zusatz_presse_01
+    text: |
+      “Wood never lies”
+
+      {GIVENNAME} {FULLNAME} opens the workshop door in {CITY}. Planes and chisels line the wall, a chair without legs lies on the bench. The smell of resin drifts out into the street.
+  - id: en_zusatz_presse_02
+    text: |
+      The knee is a delicate joint. Ligaments, meniscus and cartilage absorb every step. After a fall, rest and ice are often enough. The left leg compensates, the right one tires, and then the back complains.
+  - id: en_zusatz_presse_02_spalte
+    text: |
+      The knee is a delicate joint. Ligaments,
+      meniscus and cartilage absorb every step.
+      After a fall, rest and ice are often enough.
+      The left leg compensates, the right one tires,
+      and then the back complains.
+  - id: en_zusatz_presse_03
+    text: |
+      Giant slalom: {GIVENNAME} {FULLNAME} lost rhythm on the steep pitch and missed the second-last gate. Victory went to {GIVENNAME} {FULLNAME}, ahead of {FULLNAME}. Cowbells, flags and mulled wine at the finish.
+  - id: en_zusatz_presse_04
+    text: |
+      Recipe: pumpkin soup. Dice the flesh, soften the onion in butter, add ginger and stock. Simmer for twenty minutes, blend, and finish with cream, salt and pepper.
+  - id: en_zusatz_presse_04_spalte
+    text: |
+      Recipe: pumpkin soup. Dice the flesh, soften
+      the onion in butter, add ginger and stock.
+      Simmer for twenty minutes, blend, and finish
+      with cream, salt and pepper.
+  - id: en_zusatz_presse_05
+    text: |
+      Satire. The coffee machine has resigned. It wants more time for itself and less pressure. The kettle steps in, the printer stays silent, the sofa declines to comment.
+  - id: en_zusatz_presse_06
+    text: |
+      Letters
+
+      Your article of {DATE} made me smile. Another roundabout, more concrete. Why not simply plant three trees and a bench?
+
+      {GIVENNAME} {FULLNAME}, {CITY}
+  - id: en_zusatz_presse_06_spalte
+    text: |
+      Letters
+
+      Your article of {DATE} made me smile. Another
+      roundabout, more concrete. Why not simply
+      plant three trees and a bench?
+
+      {GIVENNAME} {FULLNAME}, {CITY}
+  - id: en_zusatz_presse_07
+    text: |
+      A good plan fits on one page: goals, steps, buffer. The agile method moves in short sprints, the classic one in long phases. Both fail when nobody listens.
+  - id: en_zusatz_presse_08
+    text: |
+      To the left the lake, to the right the forest, straight ahead the village. The path climbs in zigzags, crosses a stream and then a clearing. At the top there is a bench, some wind and a huge view.
+  - id: en_zusatz_presse_08_spalte
+    text: |
+      To the left the lake, to the right the forest,
+      straight ahead the village. The path climbs in
+      zigzags, crosses a stream and then a clearing.
+      At the top there is a bench, some wind and a
+      huge view.
+  - id: en_zusatz_presse_09
+    text: |
+      The novel by {GIVENNAME} {FULLNAME} tells of a summer, a mistake and a long silence. The language is spare, the images strong. The ending stays open like a window.
+  - id: en_zusatz_presse_10
+    text: |
+      Three questions for {GIVENNAME} {FULLNAME}
+
+      Your favourite tool?
+      The plane. It forgives nothing.
+      Your worst mistake?
+      A wardrobe too wide for the door.
+      Any advice?
+      Start slowly.
+  - id: en_zusatz_presse_11
+    text: |
+      Weather: fog in the lowlands in the morning, sunshine above. Snow down to low levels in the evening. The wind drops, the avalanche danger rises.
+  - id: en_zusatz_presse_12
+    text: |
+      Head up, belly tight, shoulders low: every exercise starts like this. Ten repetitions, a break, then the other side. If it hurts, stop.
+  - id: en_zusatz_presse_12_spalte
+    text: |
+      Head up, belly tight, shoulders low: every
+      exercise starts like this. Ten repetitions, a
+      break, then the other side. If it hurts, stop.

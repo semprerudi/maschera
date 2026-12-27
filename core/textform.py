@@ -19,7 +19,9 @@ mit diesem Text, nicht mit dem eingefuegten.
 from __future__ import annotations
 
 import re
-from functools import lru_cache
+from collections.abc import Mapping
+
+from core.wortsuche import fest
 
 # Leer heisst hier auch: geschuetztes Leerzeichen, schmale Leerzeichen,
 # unsichtbare Trenner und Tabulatoren. Sichtbare Zeichen bleiben.
@@ -80,35 +82,58 @@ def straffen_mit_karte(text: str) -> tuple[str, list[int]]:
     return neu, [q for _, q in aus]
 
 
+_TRENNSTELLE = re.compile(r"([^\W\d_])[-\u00ad\u2010][ \t]?\n([^\W\d_]+)")
+_ADRESSTEIL = re.compile(r"[@/.\d]\S*\Z")
+
+
+def trennungen_fuegen(text: str, bleibt: frozenset[str]) -> tuple[str, list[int]]:
+    """Woerter wieder ganz machen, die am Zeilenende getrennt sind, und je
+    Zeichen des Ergebnisses die Stelle im Ausgangstext.
+
+    Fuer PDF: dort steht «Zusam-» und «menhang» auf zwei Zeilen, und die
+    Bruchstuecke hielt das Modell fuer Namen (Meldung 23.12.2026, ein
+    Zeitungsartikel in Spalten). Getrennt wird nur zwischen Kleinbuchstaben:
+    «Meier-» und «Mueller» bleibt ein Doppelname. `bleibt`: Woerter, vor denen
+    der Strich ein Ergaenzungsstrich ist («Kinder- und Jugendheim»). Adressen
+    (Punkt, Schraegstrich, @) behalten ihren Strich."""
+    fort: set[int] = set()
+    for m in _TRENNSTELLE.finditer(text):
+        if (m[1].islower() and m[2][0].islower() and m[2] not in bleibt
+                and not _ADRESSTEIL.search(text[max(0, m.start() - 80):m.end(1)])):
+            fort.update(range(m.end(1), m.start(2)))
+    karte = [i for i in range(len(text)) if i not in fort]
+    return "".join(text[i] for i in karte), karte
+
+
+# Mindestens vier einzelne Buchstaben mit je einem Leerzeichen dazwischen.
+_GESPERRT = re.compile(r"(?<![^\s(«\"])[^\W\d_](?:[ \u00a0][^\W\d_]){3,}(?![^\s,.;:)»\"])")
+
+
+def sperrung_fuegen(text: str) -> tuple[str, list[int]] | None:
+    """«R e n a t e  Z u m s t e g» als «Renate Zumsteg», dazu je Zeichen die
+    Stelle im Ausgangstext, oder None, wenn nichts gesperrt geschrieben ist.
+
+    Nur fuer die Erkennung: Briefkoepfe setzen Namen gesperrt, und das Modell
+    liess davon je nach Schreibweise bis zu vier von fuenf offen (gemessen
+    24.12.2026). Der Text selbst bleibt, wie er ist. Wo auf einen kleinen ein
+    grosser Buchstabe folgt, beginnt ein neues Wort."""
+    fort: set[int] = set()
+    for m in _GESPERRT.finditer(text):
+        fort.update(i for i in range(m.start() + 1, m.end(), 2)
+                    if not (text[i - 1].islower() and text[i + 1].isupper()))
+    if not fort:
+        return None
+    karte = [i for i in range(len(text)) if i not in fort]
+    return "".join(text[i] for i in karte), karte
+
+
 # Seit 3.0.0 hier und nicht im Dienst: auch der Leseprozess maskiert Bueroformate
 # ueber das Woerterbuch (`buero_maske.py`), mit derselben Regel.
-_GRENZE = r"[^\W_]"
+
+_PLATZHALTER = re.compile(r"\[?\b([A-Z][A-Z0-9_]*_\d+[a-z]*)\b\]?")
 
 
-@lru_cache(maxsize=16)
-def _suchplan(werte: tuple[tuple[str, str], ...], leerraum: bool,
-              ) -> tuple[re.Pattern[str] | None, list[tuple[str, re.Pattern[str]]]]:
-    """Die Muster zu einem Woerterbuch, einmal uebersetzt: eines fuer die
-    Frage, ob ueberhaupt ein Wert vorkommt, und je Wert eines.
-
-    Beim Schreiben einer Word-Datei wird jedes Attribut gefragt. Mit 138
-    Werten waren das drei Millionen Muster und auf dem Server ueber 40
-    Sekunden (gemessen 22.12.2026), fast immer fuer die Antwort «nein»."""
-    einzeln = []
-    for ph, wert in sorted(werte, key=lambda x: -len(x[1])):
-        if not wert.strip():
-            continue
-        kern = (r"\s+".join(re.escape(t) for t in wert.split()) if leerraum
-                else re.escape(wert))
-        einzeln.append((ph, kern))
-    if not einzeln:
-        return None, []
-    alle = "|".join(k for _, k in einzeln)
-    return (re.compile(f"(?<!{_GRENZE})(?:{alle})(?!{_GRENZE})"),
-            [(ph, re.compile(f"(?<!{_GRENZE}){k}(?!{_GRENZE})")) for ph, k in einzeln])
-
-
-def wert_spannen(text: str, woerterbuch: dict[str, str],
+def wert_spannen(text: str, woerterbuch: Mapping[str, str],
                  leerraum: bool = False) -> list[tuple[int, int, str]]:
     """Jedes Vorkommen jedes Werts an Wortgrenzen, der laengere zuerst, ohne
     Ueberschneidung. `(Anfang, Ende, Platzhalter)`.
@@ -125,14 +150,22 @@ def wert_spannen(text: str, woerterbuch: dict[str, str],
         stellen = [i for i in stellen if i >= 0]
         return [(stellen[a], stellen[b - 1] + 1, ph) for a, b, ph
                 in wert_spannen("".join(text[i] for i in stellen), woerterbuch, True)]
-    irgendeiner, muster_je_wert = _suchplan(tuple(woerterbuch.items()), leerraum)
-    if irgendeiner is None or not irgendeiner.search(text):
-        return []
-    belegt = [False] * len(text)
+    werte = fest(woerterbuch)
+    # Belegt je Stelle, erst wenn etwas vorkommt: die meisten Texte sind
+    # kurze Attribute ohne Treffer.
+    belegt: bytearray | None = None
     spannen: list[tuple[int, int, str]] = []
-    for ph, muster in muster_je_wert:
-        for m in muster.finditer(text):
-            if not any(belegt[m.start():m.end()]):
-                belegt[m.start():m.end()] = [True] * (m.end() - m.start())
-                spannen.append((m.start(), m.end(), ph))
+    for nr, orte in werte.plan(leerraum).treffer(text):
+        if belegt is None:
+            belegt = bytearray(len(text))
+        for von, bis in orte:
+            if not any(belegt[von:bis]):
+                belegt[von:bis] = b"\1" * (bis - von)
+                spannen.append((von, bis, werte.reihe[nr][0]))
+    if spannen and "_" in text:
+        # Die 5 in «[FULLNAME_5]» ist nicht die Hausnummer 5: die Kontrolle
+        # der fertigen Datei meldete sonst einen Rest (23.12.2026). Nur
+        # Platzhalter dieses Woerterbuchs, auch ohne Klammern (Blattnamen).
+        eigene = [m.span() for m in _PLATZHALTER.finditer(text) if f"[{m[1]}]" in werte]
+        spannen = [s for s in spannen if not any(a <= s[0] and s[1] <= b for a, b in eigene)]
     return sorted(spannen)

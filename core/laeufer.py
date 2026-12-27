@@ -8,10 +8,13 @@ Training und in der Messung. Beide gehen denselben Weg durch den Text
 from __future__ import annotations
 
 import json
+from bisect import bisect_left, bisect_right
 from dataclasses import dataclass, replace
+from itertools import accumulate
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol
 
+from core.rechenwerk import Rechenwerk
 from core.woerter import Woerter, woerter
 from packs import load_pack
 
@@ -36,26 +39,58 @@ class Scored:
     ort: float = 0.0
 
 
-def fensterzahl(token: int, nutz: int, step: int) -> int:
-    """Wie oft die Fensterschleife laeuft — bevor sie laeuft.
+def zeilenschnitte(text: str, offsets: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """Wo eine Tabelle zwischen zwei Zeilen geschnitten werden darf: je Stelle
+    das erste Token der Zeile und das erste der Zeile davor.
 
-    Darauf steht der Fortschrittsbalken der Oberflaeche: nach dem
-    Tokenisieren ist die Zahl bekannt, also zeigt der Balken etwas
-    Gemessenes und keine Schaetzung.
-
-    Nicht `ceil(token / step)`: die Schleife bricht ab, sobald ein Fenster
-    bis ans Ende reicht, und laeuft also seltener, als die einfache Teilung
-    sagt. Ein Balken, der ueber 100 % hinauslaeuft, sagt dem Anwender, dass
-    hier niemand zaehlt.
-
-    Eine Funktion und nicht zweimal dieselbe Zeile: die Schleife steht in
-    BEIDEN Laeufern, und zwei Laeufer duerfen kein unterschiedliches
-    Verhalten haben. `tests/test_inference.py` vergleicht sie gegen die
-    nachgebaute Schleife.
+    Eine Tabellenzeile traegt einen Tabulator (`core/dokumente/`: Excel, CSV,
+    Tabellen in Word und PowerPoint). Sie steht fuer sich, in Excel sogar mit
+    der Spalte vor jedem Wert; Fliesstext tut das nicht.
     """
-    if token <= nutz:
-        return 1
-    return 1 + -(-(token - nutz) // step)
+    if "\t" not in text:
+        return []
+    anfaenge = [a for a, _ in offsets]
+    schnitte: list[tuple[int, int]] = []
+    ort, davor = 0, None                # davor: erstes Token der Tabellenzeile davor
+    for zeile in text.splitlines(keepends=True):
+        token = bisect_left(anfaenge, ort)
+        ort += len(zeile)
+        tabelle = "\t" in zeile
+        if tabelle and davor is not None and davor < token < len(offsets):
+            schnitte.append((token, davor))
+        davor = token if tabelle else None
+    return schnitte
+
+
+def fensterplan(token: int, nutz: int, step: int,
+                schnitte: list[tuple[int, int]] | None = None) -> list[tuple[int, int]]:
+    """Anfang und Ende jedes Fensters, bevor gerechnet wird.
+
+    Die Laenge des Plans traegt den Fortschrittsbalken: etwas Gemessenes und
+    keine Schaetzung.
+
+    Fliesstext ueberlappt um `nutz - step`, damit ein Wert an der Schnittkante
+    in einem der beiden Fenster ganz steht. In einer Tabelle endet das Fenster
+    zwischen zwei Zeilen, und das naechste beginnt mit der letzten Zeile davor
+    (seit 3.5.0): kein Wert wird zerschnitten, und eine lange Liste braucht ein
+    Fuenftel weniger Rechnung.
+    """
+    plan: list[tuple[int, int]] = []
+    schnitte = schnitte or []
+    enden = [s for s, _ in schnitte]
+    begin = 0
+    while True:
+        ende = min(begin + nutz, token)
+        weiter = begin + step
+        if ende < token:
+            i = bisect_right(enden, ende) - 1
+            # Nur, wenn es weiter kommt als die feste Ueberlappung.
+            if i >= 0 and schnitte[i][1] > weiter:
+                ende, weiter = schnitte[i]
+        plan.append((begin, ende))
+        if ende >= token:
+            return plan
+        begin = weiter
 
 
 def kopf_paesse(logits: Any, kopf_alt: int | None) -> list[tuple[Any, Any]]:
@@ -125,8 +160,13 @@ def spannen_aus_paessen(paesse: list[dict[tuple[int, int], tuple[str, float]]], 
         geordnet = sorted(results.items())
         off = [k for k, _ in geordnet]
         lab = [v[0] for _, v in geordnet]
+        # Suchen statt alle Token je Spanne durchgehen: eine Tabelle mit 3000
+        # Zeilen brauchte 82 Sekunden, vier Fuenftel davon hier (seit 3.5.0).
+        anfaenge = [k[0] for k in off]
+        weiteste = list(accumulate((k[1] for k in off), max))
         for span in decode(off, lab, text):
-            stellen = [k for k, _ in geordnet if k[0] < span.end and span.start < k[1]]
+            stellen = [k for k in off[bisect_right(weiteste, span.start):
+                                      bisect_left(anfaenge, span.end)] if span.start < k[1]]
             spannen.append(Scored(
                 span.tag, span.start, span.end,
                 min((results[k][1] for k in stellen), default=0.0),
@@ -237,17 +277,17 @@ class _Laeufer:
         ort: dict[tuple[int, int], float] = {}
         nutz = self.max_length - 2          # Platz fuer Anfangs- und Endtoken
         step = max(1, nutz - self.stride)
-        # Die Zahl der Fenster steht VOR der Rechnung fest; darauf beruht der
+        # Der Plan steht VOR der Rechnung fest; darauf beruht der
         # Balken der Oberflaeche. `melde` bleibt None, wenn niemand zusieht.
-        fenster = fensterzahl(len(ids), nutz, step)
+        plan = fensterplan(len(ids), nutz, step, zeilenschnitte(text, offsets))
         melde = getattr(self, "melde", None)
-        for nr, begin in enumerate(range(0, max(1, len(ids)), step), start=1):
+        for nr, (begin, ende) in enumerate(plan, start=1):
             if melde is not None:
-                melde(nr, fenster)
-            stueck = list(ids[begin:begin + nutz])
+                melde(nr, len(plan))
+            stueck = list(ids[begin:ende])
             if not stueck:
                 break
-            stellen = offsets[begin:begin + nutz]
+            stellen = offsets[begin:ende]
             # Sondertoken JE FENSTER, wie im Training. Einmal um den ganzen
             # Text gesetzt, bekaeme jedes mittlere Fenster eine Eingabeform,
             # die das Modell nie gesehen hat, und das kostet Lecks. Die Logits
@@ -269,8 +309,6 @@ class _Laeufer:
                     prev = results.get((a, b))
                     if prev is None or p > prev[1]:
                         results[(a, b)] = (self.labels[int(best[i + 1])], p)
-            if begin + nutz >= len(ids):
-                break
         # Vertrauen aus allen Token, die sich mit der Spanne UEBERSCHNEIDEN,
         # nicht nur aus den ganz enthaltenen: SentencePiece haengt das fuehrende
         # Leerzeichen an das Token, sein Anfang liegt also VOR dem Wort. Bei
@@ -357,10 +395,9 @@ class OnnxScorer(_Laeufer):
                 f"  sep/eos: {sep_name!r} -> {self.sep_id}\n"
                 "  Das Modell wurde mit beiden trainiert. Ohne sie ist\n"
                 "  jede Vorhersage auf einer fremden Eingabeform.")
-        self.session = ort.InferenceSession(
-            str(path / datei),
-            providers=["CPUExecutionProvider"],
-        )
+        # Grafikkarte, wenn sie da ist und dasselbe rechnet, sonst Prozessor.
+        self.session = Rechenwerk(ort, np, str(path / datei), self.cls_id, self.sep_id,
+                                  self.tokenizer.get_vocab_size())
         self.max_length = max_length
         self.stride = stride
 

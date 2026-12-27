@@ -101,12 +101,33 @@ check(not missed, f"{len(missed)} Positivfaelle nicht erkannt: "
 # 2. Was NICHT anschlagen darf
 # ---------------------------------------------------------------------------
 
+print("\n2a. Amtliche Form mit einer falschen Ziffer, ohne Etikett (seit 3.5.0)")
+# Ein Tippfehler oder eine im Scan falsch gelesene Ziffer liess die ganze
+# Nummer stehen, in der Tabellenspalte steht das Etikett weit weg.
+_vor2a = len(failures)
+for _wert, _tag in (("756.9217.0769.86", "AHVN13"), ("756 9217 0769 86", "AHVN13"),
+                    ("CHE-116.281.711", "UID"), ("CH93 0076 2011 6238 5296 0", "IBAN"),
+                    ("CH9300762011623852960", "IBAN"), ("DE89 3704 0044 0532 0130 01", "IBAN"),
+                    ("21 00000 00003 13947 14300 09018", "QR_REFERENCE"),
+                    ("4111 1111 1111 1112", "CREDITCARD")):
+    for _satz in ("{}", "Zumsteg\tOlten\t{}\tVertrag", "Bitte pruefen Sie {}, danke."):
+        _t2a = _satz.format(_wert)
+        _s2a = [s for s in recognize(_t2a) if s.tag == _tag and _t2a[s.start:s.end] == _wert]
+        check(bool(_s2a), f"{_tag}: {_t2a!r} bleibt offen")
+if len(failures) == _vor2a:
+    print("   OK   AHV, UID, IBAN, QR-Referenz und Kartennummer")
+
 print("\n2. Decoys und Negativanker")
 
 NEGATIVE = [
-    ("756.9217.0769.86", "AHVN13", "AHV-Nummer mit falscher Pruefziffer"),
-    ("CHE-116.281.711", "UID", "UID mit falscher Pruefziffer"),
-    ("CH93 0076 2011 6238 5296 0", "IBAN", "erfundene IBAN"),
+    # Lose Ziffernfolgen: die Pruefziffer entscheidet allein. Die amtliche,
+    # gruppierte Form gilt seit 3.5.0 auch mit einer falschen Ziffer (2a).
+    ("7569217076986", "AHVN13", "AHV-Nummer ohne Gruppen, falsche Pruefziffer"),
+    ("Artikel 756-92170769-86", "AHVN13", "andere Gruppen, falsche Pruefziffer"),
+    ("CHE116281711", "UID", "UID ohne Gruppen, falsche Pruefziffer"),
+    ("DE12 3456 7890", "IBAN", "zu kurz fuer eine IBAN"),
+    ("Seriennummer 21000000000313947143000901", "QR_REFERENCE", "26 Ziffern ohne Gruppen"),
+    ("Code 7111 1111 1111 1111", "CREDITCARD", "keine Kartenkennung"),
     ("Der Vermögensfreibetrag von 4000 Franken", "AMOUNT", "Freibetrag = Decoy"),
     ("Die Gebühr beträgt CHF 50.00", "AMOUNT", "Gebuehr = Decoy"),
     ("Gestützt auf Art. 6 Abs. 1 Bst. i RHG", "PERMIT_TYPE", "Rechtsverweis"),
@@ -425,6 +446,12 @@ for text, tag, rest in [
     check(any(s.tag == tag for s in r.spans), f"{tag} nicht erkannt: {text!r} -> {r.masked!r}")
     check(rest not in r.masked, f"{text!r}: Rest {rest!r} im Klartext -> {r.masked!r}")
     print(f"   {text[:38]!r:<42} -> {r.masked!r}")
+# Seit 3.5.0: eine ausgeschriebene Menge ist keine Postleitzahl, ein Ort bleibt
+# einer, auch wenn er wie ein Mass heisst (Watt ZH) oder so beginnt (Wattwil).
+for text, plz in (("Produziert: 7069 Stück", False), ("Es kamen 2500 Besucher.", False),
+                  ("8105 Watt", True), ("9630 Wattwil", True), ("8712 Stäfa", True)):
+    r = filter_text(text, _P13, None)
+    check(any(s.tag == "ZIPCODE" for s in r.spans) is plz, f"Menge oder Ort: {text!r} -> {r.masked!r}")
 for text in ("Speicher 4096 MB frei", "Port 5432 TCP", "Seite 3 von 12"):
     r = filter_text(text, _P13, None)
     check(r.masked == text, f"zu viel maskiert: {text!r} -> {r.masked!r}")
@@ -483,6 +510,43 @@ check(_iban16("DE89 3704 0044 0532 0130 00", countries=()) and not _iban16("DE89
       "IBAN-Pruefung im Kern falsch")
 if len(failures) == _vor16:
     print("   OK   kein fester Pack-Bezug in core/ und app/, Adapter vollstaendig")
+
+print("17. Datum und Zeit auf Plakaten (seit 3.5.0)")
+_vor17 = len(failures)
+for _t17, _soll17 in (
+        ("ENGELBERG, 5. – 8. MÄRZ 26", {"5. – 8. MÄRZ 26"}), ("vom 5. bis 8. März 2027", {"5. bis 8. März 2027", "8. März 2027"}),
+        ("DO — 5.MÄRZ", {"DO", "5.MÄRZ"}), ("Sa, 7. März, ab 17 Uhr", {"Sa", "7. März"}),
+        ("du 5 au 8 mars 2027", {"5 au 8 mars 2027", "8 mars 2027"}), ("5.–8. März 19 Uhr", {"5.–8. März"}),
+        ("Bundesgesetz vom 19.Juni 1992", set()), ("2-3 may apply", set()), ("am 1. August wird gefeiert", set()),
+        ("Er war so 3 Meter weg", set()), ("Seite 5 - 8", set())):
+    check(set(values(_t17, "DATE")) == _soll17, f"{_t17!r}: {values(_t17, 'DATE')}")
+for _t17, _soll17 in (("10 - 21 Uhr", ["10"]), ("9 - 16 Uhr", ["9"]), ("08:30–12 Uhr", ["08:30"]), ("10 - 21 Stück", [])):
+    check(values(_t17, "TIME") == _soll17, f"{_t17!r}: {values(_t17, 'TIME')}")
+if len(failures) == _vor17:
+    print("   OK   Zeitraum, Monat ohne Leerraum, Wochentag; Gesetz und Zahlen bleiben")
+
+print("18. Tabellen: keine Nummer ueber zwei Spalten, keine mitten in einer Zahl (seit 3.5.0)")
+_vor18 = len(failures)
+for _tag18, _t18, _soll18 in (
+        ("PHONE", "1970.0\t3303498.22", []), ("PHONE", "7064398.0353", []), ("PHONE", "2220.096 842 28 70", []),
+        ("PHONE", "Tel.\t079 555 12 34\t12", ["079 555 12 34"]), ("PHONE", "+41 (0)44 500 12 34", ["+41 (0)44 500 12 34"]),
+        ("PHONE", "0445001234/0795551234", ["0445001234", "0795551234"]), ("PHONE", "079\n555 12 34", ["079\n555 12 34"]),
+        ("PLATE", "Oberried FR\t0.02", []), ("PLATE", "Studen BE\t77", []), ("PLATE", "FR 12.50", []),
+        ("PLATE", "Wagen FR 123456, ZH·12", ["FR 123456", "ZH·12"]), ("PLATE", "Halter: ZH 12.", ["ZH 12"]),
+        ("ZIPCODE", "4646324.5496\tHabibija", []), ("ZIPCODE", "5496\tWürenlos", ["5496"])):
+    check(values(_t18, _tag18) == _soll18, f"{_tag18} {_t18!r}: {values(_t18, _tag18)}")
+if len(failures) == _vor18:
+    print("   OK   Telefon, Autonummer und PLZ bleiben in ihrer Spalte")
+
+print("19. Name in einem sozialen Netz (seit 3.5.0)")
+_vor19 = len(failures)
+for _t19, _soll19 in (
+        ("Ablage unter Skype: renate.zumsteg suchen", ["renate.zumsteg"]), ("Instagram reto_92.", ["reto_92"]),
+        ("Threema: @zumsteg.r", ["zumsteg.r"]), ("Instagram: Neue Bilder", []), ("Facebook und Twitter-Konto", []),
+        ("Skype ist langsam, Version 8.1", []), ("auf Facebook z.B. gestern", [])):
+    check(values(_t19, "USERNAME") == _soll19, f"{_t19!r}: {values(_t19, 'USERNAME')}")
+if len(failures) == _vor19:
+    print("   OK   Benutzername gefunden, gewoehnliche Woerter bleiben")
 
 print()
 if failures:

@@ -12,6 +12,8 @@ Aufbau: `content.xml` mit `office:text`, `office:spreadsheet` oder
   Zelle, also das, was LibreOffice anzeigt (ein Datum steht dort als Datum).
 - Praesentation (.odp): wie PowerPoint, je Folie `## <Nummer>`, Notizen
   als Zitat (`> `).
+- Kommentare, Fussnoten, geloeschter Text, Bildbeschreibungen, Diagramme und
+  Links kommen ans Ende (`nebentexte.py`).
 - Ausgeblendete Blaetter, Zeilen, Spalten und Folien werden mitgelesen.
 
 ⚠️ `table:number-rows-repeated` und `number-columns-repeated` koennen eine
@@ -22,24 +24,41 @@ dieselbe Grenze wie alles andere (`HOECHSTENS`).
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
-from core.dokumente import ocr
+from core.dokumente import nebentexte, ocr
 from core.dokumente.gemeinsam import GELEERT, TEIL_NAMEN
 from core.dokumente.paket import (HOECHSTENS, TIEFE, Paket, Tabellenform, attr,
                                   lokal, unten, zu_gross, zu_tief)
 from core.hinweise import Abbruch, Hinweis, hinweis
 
 # Was in einem Absatz nicht zum sichtbaren Text gehoert: Fussnoten,
-# Kommentare, Aenderungsverfolgung, Alternativtexte von Bildern.
+# Kommentare, Aenderungsverfolgung, Alternativtexte von Bildern. Es kommt
+# unter eigenen Ueberschriften ans Ende.
 _AUSSEN = {"note": "t_fussnoten", "annotation": "t_kommentare",
            "tracked-changes": "t_geloescht", "title": "t_alttexte",
            "desc": "t_alttexte"}
+_FELD = re.compile(r"\{[^}]*:text:1\.0\}")
 _BLOCK = {"p", "h", "table", "notes", "tracked-changes", "annotation",
           "sequence-decls", "forms", "variable-decls", "user-field-decls"}
 
 
-def _absatz(p: Any, gesehen: set[str]) -> str:
+def _daneben(k: Any, gesehen: nebentexte.Gesehen, tiefe: int = 0) -> None:
+    """Der Text einer Fussnote, eines Kommentars oder eines geloeschten Stuecks,
+    ohne Autor und Datum."""
+    if tiefe > 20:                      # Kommentar in Fussnote in Kommentar …
+        raise zu_tief()
+    art = _AUSSEN[lokal(k.tag)]
+    if lokal(k.tag) in ("title", "desc"):
+        gesehen.dazu(art, k.text)
+        return
+    for a, _t in unten(k, {"p", "h"}):
+        if lokal(a.tag) in ("p", "h"):
+            gesehen.dazu(art, _absatz(a, gesehen, tiefe + 1))
+
+
+def _absatz(p: Any, gesehen: nebentexte.Gesehen, daneben: int = 0) -> str:
     """Ein `text:p` oder `text:h` zu Text, ohne Rekursion.
 
     Gemischter Inhalt: erst der Text des Elements, dann je Kind dessen
@@ -56,12 +75,12 @@ def _absatz(p: Any, gesehen: set[str]) -> str:
         if tiefe > TIEFE:
             raise zu_tief()
         n = lokal(k.tag)
-        if n in _AUSSEN:
-            gesehen.add(_AUSSEN[n])
+        # `text:title` ist das Feld «Dokumenttitel» und steht sichtbar im Satz;
+        # aussen liegt nur `svg:title` (bis 24.12.2026 fehlte das Feld im Text).
+        if n in _AUSSEN and not (n == "title" and _FELD.match(k.tag)):
+            _daneben(k, gesehen, daneben)
             stueck.append(k.tail or "")
             continue
-        if n == "a" and attr(k, "href"):
-            gesehen.add("t_links")
         if n == "s":
             try:
                 anzahl = max(1, min(int(attr(k, "c") or "1"), 1000))
@@ -87,7 +106,7 @@ class _Leser:
     def __init__(self, p: Paket, versteckte_stile: set[str]) -> None:
         self.p = p
         self.versteckte_stile = versteckte_stile
-        self.gesehen: set[str] = set()
+        self.gesehen = nebentexte.Gesehen()
         self.zeichen = 0
         self.versteckt = 0
         self.tabellen = 0
@@ -103,7 +122,7 @@ class _Leser:
         teile = []
         for k, _t in unten(c, {"p", "h", "annotation"}):
             if lokal(k.tag) == "annotation":
-                self.gesehen.add("t_kommentare")
+                _daneben(k, self.gesehen)
             elif lokal(k.tag) in ("p", "h"):
                 teile.append(_absatz(k, self.gesehen))
         return " ".join(" ".join(t.split("\n")).strip() for t in teile).strip()
@@ -177,7 +196,7 @@ class _Leser:
             elif n == "table":
                 zeilen += self.tabelle(k)
             elif n in _AUSSEN:
-                self.gesehen.add(_AUSSEN[n])
+                _daneben(k, self.gesehen)
         self._zaehle(zeilen)
         return zeilen
 
@@ -195,7 +214,7 @@ def _versteckte_stile(wurzel: Any) -> set[str]:
     return aus
 
 
-def _kopf_fuss(p: Paket, gesehen: set[str]) -> list[str]:
+def _kopf_fuss(p: Paket, gesehen: nebentexte.Gesehen) -> list[str]:
     """Kopf- und Fusszeilen der Seitenvorlagen und der eigene Text der
     Masterfolien (`styles.xml`), gelesen seit 3.0.0; vorher nur
     gemeldet. Platzhalter der Masterfolien (Titel, Gliederung, Datum,
@@ -294,8 +313,24 @@ def odf_zu_text(roh: bytes, name: str = "eingabe.odt"
     if uebrig:
         les.gesehen.add("t_fotos")
     zeilen += bildzeilen
-    if p.da("object ") or p.fremde():
+    if p.fremde():
         les.gesehen.add("t_einbettungen")
+    for teil in ["content.xml", "styles.xml", *p.namen_unter("object ")]:
+        if not teil.endswith("content.xml") and teil != "styles.xml":
+            continue
+        # Der Baum von `content.xml` liegt schon da; er kann gross sein.
+        w = wurzel if teil == "content.xml" else p.xml_oder_nichts(teil)
+        if w is None:
+            continue
+        for k in w.iter():
+            n = lokal(k.tag)
+            if n == "a":
+                les.gesehen.link(attr(k, "href"), name)
+            elif teil.startswith("object ") and n == "p":
+                les.gesehen.dazu("t_diagramme", _absatz(k, les.gesehen), name)
+            else:
+                nebentexte.odf_teil(k, n, les.gesehen, name)
+    zeilen += les.gesehen.anhang(zeilen)
 
     if les.tabellen:
         hinweise.append(hinweis("tabellen", f"{les.tabellen} Tabellen, zeilenweise gelesen",
@@ -314,6 +349,7 @@ def odf_zu_text(roh: bytes, name: str = "eingabe.odt"
             "bilder_gelesen",
             f"Text in {bilder_gelesen} Bild(ern) mit Texterkennung gelesen; er "
             f"steht am Ende, je unter dem Namen des Bilds.", anzahl=bilder_gelesen))
+    hinweise += les.gesehen.hinweis()
     teile = [k for k in TEIL_NAMEN if k in les.gesehen and k not in GELEERT]
     if teile:
         hinweise.append(hinweis(

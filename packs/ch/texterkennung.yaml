@@ -25,6 +25,13 @@ haeufig:
   en: >-
     the of and to is in for you your are on by an date
 
+# Vor diesen Woertern ist ein Strich am Zeilenende ein Ergaenzungsstrich und
+# keine Trennung («Kinder-» / «und Jugendheim»); alles andere wird im PDF
+# wieder zu einem Wort (seit 3.5.0). Nur Woerter, auf die keines endet:
+# «statt» stuende sonst der «Werkstatt» im Weg, «bis» dem «Cannabis».
+nach_ergaenzungsstrich: >-
+  und oder bzw sowie et ou e ed o oppure and or
+
 # Wie ueblich ein Buchstabe nach dem anderen ist, 0 bis 9: Zeilen und Spalten
 # in der Folge Wortgrenze, a bis z. Gebaut von `tools/buchstabenpaare.py`.
 paare: |

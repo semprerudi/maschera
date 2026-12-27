@@ -1,7 +1,7 @@
 """Das Modell finden — und wenn es fehlt, es holen. Auf Befehl, nie von selbst.
 
     from core import modell
-    ort = modell.suche("ch-v74b")          # None, wenn es fehlt
+    ort = modell.suche("ch-v83")          # None, wenn es fehlt
     m   = modell.manifest()               # woher, wie gross, welche Pruefsumme
     modell.hole(m, ziel, melde=...)        # holt und prueft
 
@@ -31,11 +31,13 @@ Start wie ein fertiges Modell aussieht.
 """
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import Any
 
 import hashlib
+import http.client
 import json
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -292,12 +294,60 @@ def _grund_schluessel(fehler: Exception) -> tuple[str, dict[str, Any]]:
     return "m_f_keine_verbindung", {}
 
 
+# Pausen vor einem neuen Anlauf, wenn die Gegenstelle stockt (in Sekunden).
+PAUSEN = (2.0, 5.0, 15.0)
+
+
+class _Abriss(Exception):
+    """Die Verbindung riss mitten im Laden ab; `grund` ist der letzte Fehler."""
+
+    def __init__(self, grund: Exception) -> None:
+        super().__init__(str(grund))
+        self.grund = grund
+
+
+def _stuecke(antwort: Any) -> Iterator[bytes]:
+    """Den Koerper stueckweise. Ein Abriss wirft `_Abriss`: `read(n)` liefert dann
+    einfach nichts mehr, und ein Netzfehler sah bis 3.1 aus wie eine volle Platte."""
+    while True:
+        try:
+            brocken = antwort.read(BROCKEN)
+        except (OSError, http.client.HTTPException) as e:
+            raise _Abriss(e) from e
+        if not brocken:
+            if getattr(antwort, "length", None):
+                raise _Abriss(ConnectionResetError("Verbindung abgerissen"))
+            return
+        yield brocken
+
+
+def _nochmal(e: Exception, geholt: int) -> bool:
+    """Lohnt ein neuer Anlauf? Bei 429 und 5xx ja, und wenn schon etwas ankam. Wer gar
+    nicht verbunden ist, soll es sofort lesen und nicht erst nach allen Pausen."""
+    if isinstance(e, urllib.error.HTTPError):
+        return e.code == 429 or e.code >= 500
+    return geholt > 0
+
+
+def _warte(sekunden: float, abbruch: Callable[[], bool] | None) -> None:
+    ende = time.monotonic() + sekunden
+    while True:
+        if abbruch is not None and abbruch():
+            raise Abgelehnt("abgebrochen", "m_f_abgebrochen")
+        rest = ende - time.monotonic()
+        if rest <= 0:
+            return
+        time.sleep(min(rest, 0.2))
+
+
 def _hole_datei(url: str, ziel: Path, erwartet: str, bytes_soll: int,
                 melde: Callable[[str, int, int], None] | None = None, abbruch: Callable[[], bool] | None = None) -> None:
     """Eine Datei holen, pruefen, erst dann an ihren Platz legen.
 
     Die Pruefsumme wird WAEHREND des Ladens gebildet, nicht danach aus der
-    Datei gelesen — sonst gingen 1,2 GB zweimal durch den Speicher.
+    Datei gelesen — sonst gingen 1,2 GB zweimal durch den Speicher. Reisst die
+    Verbindung ab, geht es nach einer Pause an derselben Stelle weiter
+    (seit 3.5.0); kann die Gegenstelle das nicht, beginnt die Datei von vorn.
     """
     # Nur https (ruff S310, S4): `urlopen` nimmt auch `file:` und `ftp:`. Das
     # Manifest wird mitgeliefert, aber eine falsche Quelle soll laut scheitern
@@ -309,25 +359,42 @@ def _hole_datei(url: str, ziel: Path, erwartet: str, bytes_soll: int,
     arbeit = ziel.with_name(ziel.name + ".teil")
     h = hashlib.sha256()
     geholt = 0
+    pausen = list(PAUSEN)
     try:
-        with (urllib.request.urlopen(url, timeout=60) as antwort,  # noqa: S310 (https, oben)
-              arbeit.open("wb") as fh):
-            while brocken := antwort.read(BROCKEN):
-                if abbruch is not None and abbruch():
-                    raise Abgelehnt("abgebrochen", "m_f_abgebrochen")
-                # Mehr als angekuendigt: sofort aufhoeren, nicht erst am Ende.
-                # Ein falscher Server haette sonst beliebig viel auf die Platte
-                # geschrieben (Gegenpruefung 28.11.2026).
-                if geholt + len(brocken) > bytes_soll:
-                    raise Abgelehnt(
-                        f"{ziel.name}: mehr als {bytes_soll} Bytes.",
-                        "m_f_groesse", datei=ziel.name, ist=geholt + len(brocken),
-                        soll=bytes_soll)
-                fh.write(brocken)
-                h.update(brocken)
-                geholt += len(brocken)
-                if melde is not None:
-                    melde(ziel.name, geholt, bytes_soll)
+        with arbeit.open("wb") as fh:
+            while True:
+                try:
+                    anfrage = urllib.request.Request(  # noqa: S310 (https, oben)
+                        url, headers={"Range": f"bytes={geholt}-"} if geholt else {})
+                    with urllib.request.urlopen(anfrage, timeout=60) as antwort:  # noqa: S310
+                        if geholt and antwort.status != 206:
+                            fh.seek(0)
+                            fh.truncate()
+                            h = hashlib.sha256()
+                            geholt = 0
+                        for brocken in _stuecke(antwort):
+                            if abbruch is not None and abbruch():
+                                raise Abgelehnt("abgebrochen", "m_f_abgebrochen")
+                            # Mehr als angekuendigt: sofort aufhoeren, nicht erst am Ende.
+                            # Ein falscher Server haette sonst beliebig viel auf die Platte
+                            # geschrieben (Gegenpruefung 28.11.2026).
+                            if geholt + len(brocken) > bytes_soll:
+                                raise Abgelehnt(
+                                    f"{ziel.name}: mehr als {bytes_soll} Bytes.",
+                                    "m_f_groesse", datei=ziel.name, ist=geholt + len(brocken),
+                                    soll=bytes_soll)
+                            fh.write(brocken)
+                            h.update(brocken)
+                            geholt += len(brocken)
+                            if melde is not None:
+                                melde(ziel.name, geholt, bytes_soll)
+                    break
+                except (urllib.error.URLError, _Abriss) as e:
+                    grund = e.grund if isinstance(e, _Abriss) else e
+                    if not pausen or not _nochmal(grund, geholt):
+                        raise (grund if isinstance(grund, urllib.error.URLError)
+                               else urllib.error.URLError(grund)) from e
+                    _warte(pausen.pop(0), abbruch)
     except urllib.error.URLError as e:
         arbeit.unlink(missing_ok=True)
         _s, _w = _grund_schluessel(e)

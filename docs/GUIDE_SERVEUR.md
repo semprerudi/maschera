@@ -2,7 +2,7 @@
 
 Ce guide installe MASCHERA comme service Docker pour plusieurs personnes : derrière
 l'authentification de l'organisation, avec des réglages propres à chaque personne et
-des règles fixées par l'informatique. État : version 3.1.0. Allemand :
+des règles fixées par l'informatique. État : version 3.5.0. Allemand :
 [SERVERBETRIEB.md](SERVERBETRIEB.md), anglais : [SERVER_SETUP.md](SERVER_SETUP.md),
 italien : [GUIDA_SERVER.md](GUIDA_SERVER.md). Ce que le service enregistre et où il se
 connecte figure dans la [fiche technique sécurité informatique](FICHE_TECHNIQUE.md).
@@ -24,14 +24,14 @@ Le serveur n'a pas besoin de connexion Internet, sauf pour récupérer l'image.
 ## 2. Récupérer et vérifier l'image
 
 ```sh
-docker pull ghcr.io/semprerudi/maschera:3.1.0
+docker pull ghcr.io/semprerudi/maschera:3.5.0
 ```
 
 La signature montre que l'image provient du processus de publication du dépôt :
 
 ```sh
-cosign verify ghcr.io/semprerudi/maschera:3.1.0 \
-    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v3.1.0 \
+cosign verify ghcr.io/semprerudi/maschera:3.5.0 \
+    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v3.5.0 \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
@@ -62,7 +62,7 @@ trouve le proxy TLS que vous exploitez déjà (nginx, Traefik, Caddy), qui trans
 ```yaml
 services:
   maschera:
-    image: ghcr.io/semprerudi/maschera:3.1.0
+    image: ghcr.io/semprerudi/maschera:3.5.0
     restart: unless-stopped
     environment:
       MASCHERA_WIRT: maschera.firma.ch
@@ -92,11 +92,15 @@ services:
       OAUTH2_PROXY_REDIRECT_URL: https://maschera.firma.ch/oauth2/callback
       OAUTH2_PROXY_EMAIL_DOMAINS: firma.ch
       OAUTH2_PROXY_REVERSE_PROXY: "true"
-      OAUTH2_PROXY_UPSTREAM_TIMEOUT: 300s
+      OAUTH2_PROXY_UPSTREAM_TIMEOUT: 900s
 
 volumes:
   maschera-config:
 ```
+
+**Mémoire :** `mem_limit: 6g` suffit au service avec le modèle (environ 2 Go) et à un grand
+scan : 76 Mo et 37 pages ont demandé 5 Go au total. Sans grands scans, 4 Go suffisent. Avec
+moins, le noyau arrête le conteneur au lieu que le lecteur s'interrompe proprement.
 
 Et `.env`, avec les valeurs de l'enregistrement de l'application auprès de votre
 service d'authentification :
@@ -245,7 +249,8 @@ docker compose up -d
 choisissez « Watch », « Custom », « Releases », ou abonnez-vous au flux
 `https://github.com/semprerudi/maschera/releases.atom`.
 
-Les réglages et les règles sont conservés. Les nouveautés figurent dans le menu sous
+**Revenir à la version précédente :** remettre l'ancienne version dans `compose.yaml` et
+exécuter les deux mêmes commandes. Les réglages et les règles sont conservés dans les deux sens. Les nouveautés figurent dans le menu sous
 « Notes de version » et sur la page de publication.
 
 **Sauvegarder :** le volume `maschera-config` (modèles, règles, réglages de chaque
@@ -281,7 +286,7 @@ sont nécessaires :
 
 ```sh
 docker run -d --name maschera -p 127.0.0.1:4141:4141 \
-    ghcr.io/semprerudi/maschera:3.1.0
+    ghcr.io/semprerudi/maschera:3.5.0
 ```
 
 Ensuite `http://127.0.0.1:4141` dans le navigateur. Ainsi, le service n'est joignable

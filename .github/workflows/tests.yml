@@ -120,6 +120,31 @@ jobs:
       - name: Pruefungen
         run: python tools/run_tests.py
 
+  # Bildschirmgroessen, Maus, Namen und Kontrast noch einmal in Firefox (seit
+  # 3.5.0). Haelt nichts an; die volle Pruefung oben laeuft in Chromium.
+  firefox:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    continue-on-error: true
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    env:
+      MASCHERA_PRUEFBROWSER: firefox
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Abhaengigkeiten (die Sperrlisten des Pakets)
+        run: |
+          for liste in linux-paket pdf pruefen; do
+            pip install --require-hashes --no-deps -r "tools/paket/sperre/$liste.txt"
+          done
+          python -m playwright install --with-deps firefox
+      - name: Pruefungen
+        run: |
+          python tests/test_groessen.py
+          python tests/test_bedienung.py
+
   # Statische Pruefung mit ruff (Regeln in `pyproject.toml`). Die Fassung ist
   # fest, damit eine neue Regel in ruff den Lauf nicht ueber Nacht rot macht.
   ruff:

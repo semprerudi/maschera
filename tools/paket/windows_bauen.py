@@ -6,8 +6,8 @@
 Auf einer Windows-Maschine, im Projektstamm, in einer Umgebung aus
 `sperre/windows.txt` und `sperre/pdf.txt` (siehe `tools/paket/WINDOWS.md`).
 Das Modell kommt als ONNX FP32 aus dem Ordner, den `MASCHERA_ONNX` nennt;
-er entsteht mit `tools/build_release.py --no-trim --no-quantize` (im
-Workflow: Job `onnx-export`, streng gegen torch verglichen).
+er entsteht mit `tools/build_release.py --no-trim --no-quantize
+--tabelle-halb` (im Workflow: Job `onnx-export`, streng gegen torch verglichen).
 
 Ergebnis: `dist/MASCHERA-<fassung>-x64-setup.exe`.
 
@@ -50,7 +50,7 @@ from pathlib import Path
 
 WURZEL = Path(__file__).resolve().parent.parent.parent
 BAU = WURZEL / "dist" / "windows-bau"
-MODELL = "ch-v74b"
+MODELL = "ch-v83"
 
 # Was der Quellcode zur Laufzeit liest — als Daten, unveraendert.
 DATEN = ("app", "core", "packs")
@@ -128,7 +128,7 @@ def onnx_quelle() -> Path:
     if not (quelle / "model.onnx").is_file():
         raise SystemExit("MASCHERA_ONNX zeigt nicht auf einen Ordner mit "
                          "model.onnx (tools/build_release.py "
-                         "--no-trim --no-quantize).")
+                         "--no-trim --no-quantize --tabelle-halb).")
     return quelle
 
 

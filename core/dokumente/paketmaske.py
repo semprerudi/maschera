@@ -22,8 +22,9 @@ from core.dokumente.paket import KOPF_ELEMENTE, Paket, kopf_getarnt, vml_lesbar
 from core.dokumente.paket import lokal as _lokal
 from core.hinweise import Abbruch
 from core.textform import wert_spannen
+from core.wortsuche import Suchplan, fest
 from core.dokumente.bildangaben import angaben_entfernen
-from core.dokumente.karte import (Bild, FORMKOPIE, Karte, _anwenden, _ist_zahl, _melde,
+from core.dokumente.karte import (Bild, FORMKOPIE, Karte, _anwenden, _attr_wert, _ist_zahl, _melde,
     attr_ersetzt, attr_spannen, feste_form, ziel_gueltig)
 
 # Attribute mit freiem Text, die mitmaskiert werden (Alternativtexte, einfache
@@ -34,6 +35,10 @@ _ATTR_TEXT = {"docPr": ("descr", "title", "name"), "fldSimple": ("instr",)}
 _PERSONENATTR = {"author": "MASCHERA", "initials": "M", "userId": ""}
 
 # Eigenschaften, die bleiben: Daten und Zaehler sagen nichts ueber Personen.
+# Wo ein Bild, eine Form oder eine Notiz sitzt: Zeile, Spalte, Abstand. Mit
+# «28» im Woerterbuch meldete die Nachlese die Zeile 28 eines Bilds (25.12.2026).
+_LAGE = {"row", "col", "rowOff", "colOff", "posOffset", "pctWidth", "pctHeight", "Row", "Column", "Anchor"}
+_NUR_ZAHLEN = re.compile(r"[\d\s,.-]+")
 _EIGENSCHAFT_BLEIBT = {"created", "modified", "revision", "TotalTime", "Pages",
                        "Words", "Characters", "Lines", "Paragraphs",
                        "CharactersWithSpaces", "DocSecurity", "ScaleCrop",
@@ -65,6 +70,9 @@ def _neutral(teil: str, name: str) -> bytes | None:
         return None if teil.lower().endswith("app.xml") else b"false"
     return b""
 _THUMB = re.compile(r"^docprops/thumbnail\.[a-z]+$")
+
+# Der Zeitstempel eines Kommentars in OpenDocument (`<dc:date>`).
+_ZEITSTEMPEL = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[\d.]*Z?")
 
 # Alles unter `customXml/` ausser den Beziehungen: Daten der Bindungen und
 # eigene Teile eines Programms. Bis 12.12.2026 nur `item*.xml`
@@ -342,7 +350,7 @@ def gesamtnachlese(neu: bytes, wb: dict[str, str], schluessel: str,
     Zaehler, Programm, absichtlich stehen gelassen) und in Attributen Werte
     aus reinen Ziffern, wie beim Ersetzen."""
 
-    werte = {ph: w for ph, w in wb.items() if w.strip()}
+    werte = fest({ph: w for ph, w in wb.items() if w.strip()})
     if not werte:
         return
     fertig = arbeit(neu, "kontrolle")
@@ -373,7 +381,13 @@ def gesamtnachlese(neu: bytes, wb: dict[str, str], schluessel: str,
                 stuecke = []
                 if not (zaehler and (_lokal(k.tag) in bleibt
                                      or _neutral(klein, _lokal(k.tag)) != b"")):
-                    stuecke = [t for t in (pruefbar(_lokal(k.tag), k.text or ""), k.tail) if t]
+                    # Excel: `<c t="s"><v>117</v>` ist die Nummer eines geteilten
+                    # Texts, kein Wert. Den Text prueft `sharedStrings.xml`.
+                    nummer = (_lokal(k.tag) == "v" and k.eltern is not None
+                              and _lokal(k.eltern.tag) == "c" and _attr_wert(k.eltern, "t") == "s")
+                    nummer = nummer or (_lokal(k.tag) in _LAGE and _NUR_ZAHLEN.fullmatch(k.text or "") is not None)
+                    stuecke = [t for t in ("" if nummer else pruefbar(_lokal(k.tag), k.text or ""),
+                                           k.tail) if t]
                 if _lokal(k.tag) in KOPF_ELEMENTE and k.text:
                     # Excel-Kopfzeile: roh hat «&LHans» keine Wortgrenze.
                     stuecke.append(kopf_getarnt(k.text))
@@ -381,7 +395,11 @@ def gesamtnachlese(neu: bytes, wb: dict[str, str], schluessel: str,
                         klein.endswith(".svg") and _lokal(k.tag) == "text"):
                     # SVG seit 3.1.0: ein Name ueber zwei `<tspan>` verteilt.
                     stuecke.append(_alles_text(k))
-                treffer = [sp for s in stuecke for sp in wert_spannen(s, werte, leerraum=True)]
+                # Ein Zeitstempel hat eine feste Form wie ein Attribut: die
+                # Postleitzahl «2026» ist dort das Jahr (Fehlalarm, 24.12.2026).
+                treffer = [sp for s in stuecke for sp in (
+                    attr_spannen(s, werte) if _lokal(k.tag) == "date" and _ZEITSTEMPEL.fullmatch(s.strip())
+                    else wert_spannen(s, werte, leerraum=True))]
                 treffer += [sp for a, v in k.attrib.items() if not _ist_zahl(v)
                             and not feste_form(_lokal(k.tag), _lokal(a), v)
                             and not autostil(k.tag, _lokal(a), v)
@@ -608,7 +626,7 @@ def bilder_nachlesen(karte: Karte) -> None:
         ocr.vorlesen([(neu, b.art) for b, neu, _ in karte.nachzulesen])
     for bild, neu, werte in karte.nachzulesen:
         nachher = ocr.bildkarte(neu, bild.art).text
-        if pdf_maske._werte_im_text(pdf_maske._PLATZHALTER.sub(" ", nachher), werte):
+        if pdf_maske._werte_im_text(pdf_maske._PLATZHALTER.sub(" ", nachher), Suchplan(werte)):
             nachlese.befund("Im geschwaerzten Bild stand noch ein Wert",
                             schluessel="docx_nachlese", teil=bild.teil)
     karte.nachzulesen.clear()

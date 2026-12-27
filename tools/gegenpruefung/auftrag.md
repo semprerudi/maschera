@@ -36,7 +36,7 @@ Erkennung in `core/`. Die Spezifikation steht in `specs/` (Kapitel 01 bis 16).
 2. Alle Tests: `cd maschera; ../venv/bin/python tools/run_tests.py`.
    Ergebnis in den Bericht (bestanden, gescheitert, übersprungen, mit
    Grund). Ein Test, der hier scheitert, ist ein Befund.
-3. Den Server starten (`../venv/bin/python app/serve.py --model runs/ch-v74b`,
+3. Den Server starten (`../venv/bin/python app/serve.py --model runs/ch-v83`,
    Adresse steht in
    der Ausgabe) und gezielt prüfen. Danach wieder beenden.
 4. Code lesen, mit diesen Schwerpunkten:

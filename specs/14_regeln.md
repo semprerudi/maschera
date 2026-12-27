@@ -105,5 +105,11 @@ haben dasselbe Muster?*
 - **Grün heisst nur, was geprüft wurde.** Ein Hilfsprogramm kann ungeprüft Code
   mitbringen, wie die Telemetrie über eine Abhängigkeit zeigte: Laufzeitverbindungen
   gehören gemessen, nicht vermutet.
+- **Drei Fragen an jede neue Funktion** (Gegenprüfung 26.12.2026): Was geschieht mit einem Wert, der nur in einem
+  Nebenteil steht? Welche andere Funktion fasst dieselbe Datei an, und was tun beide zusammen? Welcher Satz
+  der Hilfe oder welcher Entscheid (EN) sagt etwas dazu, und stimmt er noch?
+- **Eine Behebung gilt erst mit ihren Geschwistern** (Gegenprüfung 26.12.2026): derselbe Nachweis noch einmal, dann
+  Excel und OpenDocument, Maskieren und Zurückwandeln, alle vier Sprachen, Namen mit Apostroph, und dieselbe
+  Eingabe zehnmal so lang.
 - **Eine Frage an die Daten geht vor der Vermutung.** Grösste offene Rätsel
   standen in vorhandenen Dateien, nur ungelesen.

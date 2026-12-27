@@ -56,6 +56,7 @@ thresholds:
   STREET: 0.10
   AGE: 0.30
   CITY: 0.40
+  CASE_ID: 0.30
   # AGE: 0.30 und CITY: 0.40 seit 2.7.0 (3.12.2026), Budget A sonst 0.50. Das
   # Kalibrierwerkzeug rechnet seither GEWICHTET. Uebungstexte (600 Texte, je
   # Tag): AGE 0.50 Leckgewicht 12.3, 0.30 6.3, Uebermask gleich (767); CITY
@@ -63,6 +64,12 @@ thresholds:
   # (65)» mit Vertrauen 0.32 bis 0.49 im Klartext. Danach 2000 Texte: 59 ->
   # 35 Lecks (AGE 18 -> 0, CITY 6 -> 3), Uebermask 2669 -> 2663; Gold (6
   # Lecks, 122) und Protokoll-Pruefset (20, 23) unveraendert.
+  # CASE_ID: 0.30 seit 3.5.0 (24.12.2026), Budget A sonst 0.50. Nackte kurze
+  # Aktennummern lagen knapp darunter. Golddokumente: Leckgewicht 4.8 -> 1.8,
+  # Uebermask 74 -> 74; 1000 Uebungstexte: kein Unterschied. Eigene Probe mit
+  # Saetzen ausserhalb des Trainings (260 Nummern, 240 gewoehnliche Zahlen):
+  # ch-v80 58 -> 29 offen, Zahlen zu Unrecht maskiert 24 -> 24. 0.10 brachte
+  # nur noch zwei Nummern mehr.
   # STREET: 0.10 seit 2.7.0 (2.12.2026), Budget A sonst 0.30. Uebungstexte
   # (31168 Spannen, `kalibriere_schwellen.py --synthetisch 2000 --tag STREET`):
   # 0.30: 345 Lecks, Uebermask 2645; 0.10: 343 Lecks, Uebermask 2649. An den

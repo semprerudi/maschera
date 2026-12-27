@@ -22,11 +22,12 @@ import { adresseGeaendert, antwortEinfuegen, antwortUebernehmen, befundeLeeren, 
 import { ablageFernMass, ablageGrossAuf, ablageGrossZu, ablageOben, burgerAuf,
   dienstOeffnenAlsVerweis, dienstUeberVerweis, hintergrundSchliesst, imEigenenFenster,
   seiteSchliessen, zeichneDienstmenu, ZIEH_NETZ_MS } from "./menue.js";
-import { ablegen, ansichtWaehlen, dokumentHerunter, fokusOhneSprung, kiSperreZeigen, laufen,
+import { ansichtWaehlen, dokumentHerunter, fokusOhneSprung, kiSperreZeigen, laufen,
   pfeilWeg, reiterWaehlen, reiterZeigen, rollBehaelter, schieneEinrichten, schrittMitteMarkieren,
   sendeBeschriftung, spracheWaehlen, springeZu, tabWeg, verlaufGefolgt, vorschauFolgt,
   vorschauVorgabe, warteAbbrechen, zeichne } from "./ansicht.js";
 import { textHerunter, vokabularEinlesen, vokabularSichern } from "./vokabular.js";
+import { ablegenAlle, dateiZurueck } from "./dateien.js";
 import { anleitungAusrichten, anleitungBlaettern, anleitungSchliessen, anlSeiten,
   fussEinpassenBald, markeSetzen, suchStand, tagsMerken, willkommenBlaettern, willkommenNummern,
   willkommenSchliessen } from "./start.js";
@@ -116,9 +117,10 @@ function verbinde() {
   });
 
   $("datei").addEventListener("change", async (e) => {
-    const d = e.target.files && e.target.files[0];
-    if (!d || !(await verwerfenOk())) { e.target.value = ""; return; }
-    ablegen(d);
+    // Kopieren: `value = ""` leert die Liste, bevor alle gelesen sind.
+    const d = [...(e.target.files || [])];
+    if (!d.length || !(await verwerfenOk())) { e.target.value = ""; return; }
+    ablegenAlle(d);
     e.target.value = "";
   });
 
@@ -142,10 +144,9 @@ function verbinde() {
     e.preventDefault(); ablage.classList.remove("drueber");
     ablageGross.classList.remove("drueber");
     schleierAus();
-    const d = e.dataTransfer && e.dataTransfer.files &&
-              e.dataTransfer.files[0];
-    if (d) {
-      if (await verwerfenOk()) ablegen(d);
+    const d = [...((e.dataTransfer && e.dataTransfer.files) || [])];
+    if (d.length) {
+      if (await verwerfenOk()) ablegenAlle(d);
       return;
     }
     // Apple Mail & Co. liefern ein Versprechen statt einer Datei. Kein
@@ -206,7 +207,7 @@ function verbinde() {
     allesLeeren();
     zeichne();
     handlungSprung("b01");
-    ablegen(d);
+    ablegenAlle(d);
   }
   // ⚠️ SEIT 23.10.2026: das Ende sagen die Ereignisse, nicht eine kurze Uhr.
   // Bis dahin schloss alles nach 250 ms ohne `dragover`. Ruht die Maus,
@@ -253,8 +254,8 @@ function verbinde() {
     if (ziel && ($("ablage").contains(ziel) || $("ablage-gross").contains(ziel))) return;
     e.preventDefault();
     schleierAus();
-    const d = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-    if (d) neuMitDatei(d);
+    const d = [...((e.dataTransfer && e.dataTransfer.files) || [])];
+    if (d.length) neuMitDatei(d);
   });
 
   for (const knopf of document.querySelectorAll("[data-sprache]")) {
@@ -480,6 +481,12 @@ function verbinde() {
   // Der Klick auf den Hintergrund schliesst ebenfalls. Nur der Hintergrund
   // selbst, nicht ein Kind — sonst schloesse jeder Klick im Text die Seite.
   hintergrundSchliesst($("seite"), seiteSchliessen);
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || e.defaultPrevented) return;
+    if ($("seite").hidden || !$("frage").hidden) return;
+    e.preventDefault();
+    seiteSchliessen();
+  });
 
   // Der Willkommensschirm: Kreuz, Escape und der Hintergrund schliessen,
   // die Pfeiltasten blaettern, das Kreuzchen merkt sich sofort.
@@ -987,6 +994,11 @@ function verbinde() {
     zeichne();
   });
   $("knopf-einfuegen-antwort").addEventListener("click", antwortEinfuegen);
+  $("knopf-datei-antwort").addEventListener("click", () => $("datei-antwort").click());
+  $("datei-antwort").addEventListener("change", (e) => {
+    dateiZurueck([...(e.target.files || [])]);
+    e.target.value = "";
+  });
   $("knopf-herunter-mask").addEventListener("click", () => {
     textHerunter(z.antwort && z.antwort.maskiert, "maschera-maskiert");
   });
@@ -1336,6 +1348,7 @@ function hatWoerterbuch() {
 function allesLeeren() {
   z.orig = "";
   z.datei = null;
+  z.dateien = [];
   z.dateiText = "";
   z.antwort = null;
   z.bearbeiten = false;

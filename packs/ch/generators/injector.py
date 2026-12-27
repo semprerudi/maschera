@@ -404,6 +404,39 @@ _AREA = ["21", "22", "24", "26", "27", "31", "32", "33", "34", "41", "43",
          "78", "79", "81", "91"]
 
 
+def _akte(rng: random.Random) -> str:
+    """Fallnummern ausserhalb der Aemter: nackte Zahl, Jahr mit Laufnummer,
+    Kuerzel. `_fallback` kennt nur die eine Form der Vorlagen (seit 3.5.0)."""
+    n, j = rng.randint(100, 9_999_999), rng.randint(2015, 2027)
+    k = rng.choice(["INC", "REQ", "SR", "TCK", "CS", "VB", "BG", "ZH", "RA"])
+    return rng.choice([
+        str(rng.randint(10_000, 99_999)), str(rng.randint(100_000, 9_999_999)),
+        f"{j}-{n % 10_000:04d}", f"{j}/{n % 1000}", f"{k}{n:07d}", f"{k}-{n % 100_000}",
+        f"{k}.{j}.{n % 100_000:05d}", f"{n % 1000}.{rng.randint(1, 9)}-{n % 10_000}",
+        f"{rng.randint(1, 9)}{rng.choice('ABC')}_{n % 1000}/{j}"])
+
+
+_MONATE = {
+    "de": "Januar Februar März April Mai Juni Juli August September Oktober November Dezember",
+    "fr": "janvier février mars avril mai juin juillet août septembre octobre novembre décembre",
+    "it": "gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre",
+    "en": "January February March April May June July August September October November December",
+}
+
+
+def _anlasstag(rng: random.Random, sprache: str) -> str:
+    monat = rng.choice(_MONATE[sprache].split())
+    if rng.random() < 0.4:
+        monat = monat.upper()
+    a = rng.randint(1, 25)
+    b, punkt = a + rng.randint(1, 3), "." if sprache == "de" else ""
+    jahr = rng.choice(["", "", f" {rng.randint(2024, 2028)}", f" {rng.randint(24, 28)}"])
+    strich = rng.choice([" - ", " – ", "–", ".-" if punkt else "-"])
+    tag = f"{a}{punkt}" if rng.random() < 0.5 else (
+        f"{a}{strich}{b}{punkt}" if strich == ".-" else f"{a}{punkt}{strich}{b}{punkt}")
+    return f"{tag}{'' if punkt and rng.random() < 0.3 else ' '}{monat}{jahr}"
+
+
 def _fallback(tag: str, rng: random.Random) -> str:
     """Fuer Tags ohne Liste: aus dem Muster erzeugen."""
     if tag == "DATE":
@@ -801,7 +834,7 @@ def inject(template: dict[str, Any], rng: random.Random) -> Example | None:
     def emit_tag(tag: str, canonical: str | None,
                  wert: str | None = None) -> None:
         nonlocal pos
-        if tag == "DATE":
+        if tag == "DATE" and wert is None:
             tail = "".join(out)
             if _announces_birth(tail):
                 # Geburtsdatum: Jahrzehnte vor dem Dokument
@@ -896,6 +929,14 @@ def inject(template: dict[str, Any], rng: random.Random) -> Example | None:
         elif name == "ROLLE":
             # Rollenkuerzel aus Sitzungsprotokollen («PL», «Stv. BL»), JOBTITLE.
             emit_tag("JOBTITLE", None, _rolle(rng, template.get("lang", "de")))
+
+        elif name == "AKTE":
+            # Fallnummer in den Formen, die in Mails und Protokollen stehen.
+            emit_tag("CASE_ID", None, _akte(rng))
+
+        elif name == "ANLASSTAG":
+            # Datum, wie es auf Plakaten steht («5. - 8. MÄRZ 26», «7.MÄRZ»).
+            emit_tag("DATE", None, _anlasstag(rng, template.get("lang", "de")))
 
         elif name == "EINHEIT":
             # Kuerzel einer Organisationseinheit («LE ISC», «BJ»), ORG.

@@ -9,7 +9,8 @@ Das Verhalten im Einzelnen steht in den Fachkapiteln.
 
 MASCHERA nimmt eingefügten Text sowie PDF, DOCX, XLSX, XLSM, PPTX, ODT, ODS, ODP, TXT, MD,
 LOG, CSV, JSON, EML, MSG und MBOX an (die Büroformate seit 3.0.0, FA-008). Eine Binärdatei mit fehlender oder falscher Endung wird abgewiesen, Text in
-UTF-16 mit Kennung (BOM) richtig gelesen (seit 2.5.1). Eine Datei je Anfrage: kommen
+UTF-16 mit Kennung (BOM) richtig gelesen (seit 2.5.1). Eine Datei je Anfrage an den Server (die
+Oberfläche schickt mehrere nacheinander, FA-084): kommen
 mehrere, gibt es 400 statt still nur die erste (seit 2.6.0). Vor der Erkennung werden
 Leerzeilen zusammengefasst: höchstens eine am Stück, auch Zeilen aus Leerzeichen; die
 Antwort trägt diesen Text als `original`, und 01 zeigt ihn danach (seit 2.7.0). Seit 3.1.0
@@ -17,7 +18,65 @@ fallen auch unsichtbare Zeichen weg (weiche Trennzeichen, nullbreite Zeichen,
 Richtungszeichen): eines davon mitten in einer AHV-Nummer liess sie sonst ganz stehen.
 Verbinder in Emojis und in arabischer Schrift bleiben (T-VARIANTEN-1B). Ein halbes
 Zeichen (abgeschnittenes Emoji) wird zu «�» statt zu einem Fehler (T-API-65). Prüfung: T-API-8,
-T-DOKUMENTE-DOCX-1, T-MAIL-1, T-MAIL-6, T-MAIL-8, T-MAIL-10, T-API-38.
+T-DOKUMENTE-DOCX-1, T-MAIL-1, T-MAIL-6, T-MAIL-8, T-MAIL-10, T-API-38, T-RANDFAELLE-4, T-RANDFAELLE-6.
+
+### FA-084 Mehrere Dateien auf einmal
+
+Zwei bis 30 Dateien, zusammen gewählt oder abgelegt, liest die Oberfläche nacheinander und macht daraus
+einen Text (seit 3.5.0). So hat dieselbe Angabe in allen Dateien denselben Platzhalter. Über jedem Teil
+steht «=== Dokument 1 ===», nie der Dateiname: er trägt oft selbst einen Namen. Eine Datei, die sich nicht
+lesen lässt, wird mit Namen und Grund gemeldet, die übrigen zählen trotzdem. Bis 3.1.0 galt
+wortlos nur die erste.
+
+Nach dem Maskieren lädt der Knopf «5 Dateien mit Tags» (oder «geschwärzt») ein ZIP: jede Datei maskiert im
+eigenen Format, unter ihrem Namen, alle mit demselben Vokabular. Zwei gleiche Namen werden zu «a.txt» und
+«a (2).txt». Das ZIP entsteht im Browser. Was sich nicht erstellen lässt, steht mit Namen und Grund in der
+Meldung, die übrigen Dateien kommen trotzdem. Steht ein Wert des Vokabulars im Dateinamen («Lohn_Zumsteg.pdf»),
+nennt die Meldung nach dem Herunterladen seinen Platzhalter, auch bei einer einzelnen Datei; umbenennen muss man selbst. Bei Word liest MASCHERA dafür auch Kopfzeilen und Kommentare
+nach 01, sonst fehlte ein Name, der nur dort steht, im Vokabular. Wer den Text in 01 ändert, maskiert nur
+noch den Text, und der Knopf verschwindet, wie bei einer einzelnen Datei.
+
+Der Rückweg geht ebenso zusammen: unter der Antwort mehrere bearbeitete Dateien wählen, zurück kommt ein ZIP
+(FA-083). Liegt ein PDF mit Passwort im Stapel, fragt MASCHERA mitten im Einlesen danach und nennt die Datei;
+ohne Eingabe fehlt nur sie. Prüfung: T-OBERFLAECHE-146, T-OBERFLAECHE-147, T-BROWSER-17, T-BROWSER-19, T-BROWSER-20.
+
+### FA-085 Textdateien maskiert im eigenen Format
+
+Seit 3.5.0 kommt HTML als HTML zurück, JSON als gültiges JSON, dazu XML, CSV, TSV, YAML, INI, SQL, Markdown,
+Untertitel und reiner Text (`core/dokumente/text_maske.py`). Jeder Wert des Vokabulars wird überall ersetzt,
+alles andere bleibt Zeichen für Zeichen, auch Kodierung und Zeilenenden.
+
+- Gefunden wird ein Wert auch als `M&uuml;ller`, `M\u00fcller` oder `%C3%BC` geschrieben und über mehrere Tags verteilt.
+- HTML: ersetzt wird auch in Titel, Kommentaren, Skripten und Attributen. Zahlen unter fünf Ziffern bleiben
+  in Skripten und Massen (`width="47"`) stehen, sonst wäre die Seite zerstört.
+- JSON: eine maskierte Zahl wird zu Text in Anführungszeichen, damit die Datei gültig bleibt; auf dem Rückweg
+  bleibt sie Text.
+- Feldnamen bleiben lesbar. Steht ein Wert als Name eines XML-Elements da, wird er nicht ersetzt, sondern gemeldet.
+- RTF, Kalender, Kontakte und Mails kommen im ZIP als maskierter Text (`.txt`).
+
+Der in der Seite angegebene Zeichensatz bleibt; gelten lässt MASCHERA nur solche, die Webseiten wirklich
+verwenden. Prüfung: T-TEXTARTEN-8, T-API-71, T-RANDFAELLE-3, T-RANDFAELLE-10,
+T-RANDFAELLE-11 (überlange Kopfzeilen einer Mail, lange Zeichenketten in den Mustern).
+
+### FA-009 Weitere Textarten
+
+Seit 3.5.0 liest MASCHERA auch RTF, HTML, XML, TSV, YAML, INI, SQL, TeX, RST, ADOC, Kalender (`.ics`),
+Kontakte (`.vcf`) und Untertitel (`.srt`, `.vtt`). Entscheidend ist, dass ein Name lesbar im Text steht:
+nur dann wird er erkannt.
+
+- RTF wird zu Text, mit Kopfzeilen, Fussnoten, Textfeldern und Kommentaren. Ein `.doc`, das innen RTF ist,
+  geht auch.
+- HTML wird zu Text wie der Rumpf einer Mail. In XML und JSON werden nur die umschriebenen Buchstaben
+  lesbar (`&#252;`, `\u00fc`), das Format bleibt gültig.
+- Kalender und Kontakte: umbrochene Zeilen kommen wieder zusammen, `=C3=BC` wird ein Buchstabe, und die
+  Adresse steht als gewöhnliche Zeile da («Obere Gasse 5, 4600 Olten»).
+- Eine Outlook-Nachricht, deren Text nur als HTML oder RTF gespeichert ist, wird gelesen.
+- WebP, AVIF und, wo der Browser es kann, HEIC macht die Oberfläche auf dem Gerät zu PNG. Der Endpunkt
+  selbst nimmt sie nicht an.
+- Die Zeitmarken eines Untertitels bleiben lesbar (T-INFERENCE-Z37).
+
+Prüfung: T-TEXTARTEN-1, T-TEXTARTEN-2, T-TEXTARTEN-3, T-TEXTARTEN-4, T-TEXTARTEN-5, T-TEXTARTEN-6,
+T-TEXTARTEN-7, T-BROWSER-17.
 
 ### FA-002 Ablegen liest nur
 
@@ -28,7 +87,7 @@ wird nicht ungefragt ersetzt. Prüfung: T-OBERFLAECHE-29, T-OBERFLAECHE-30.
 
 Ein leeres Ergebnis ist ein Fehler mit Begründung. Seit 3.0.0 liest zuerst die
 Texterkennung (FA-079); leer heisst dann: auch sie fand nichts. Prüfung: T-SCAN-PDF-1,
-T-SCAN-PDF-3, T-SCAN-PDF-5, T-API-7.
+T-SCAN-PDF-3, T-SCAN-PDF-5, T-API-7, T-RANDFAELLE-1.
 
 ### FA-004 Mail
 
@@ -45,7 +104,7 @@ dazu. Eine leere Mail nennt ihren Grund, eine `.eml` mit UTF-8-BOM wird als Mail
 Lässt sich eine weitergeleitete Mail nicht entschlüsseln, läuft ihr Rohtext weiter und der
 Hinweis `mail_innen_unlesbar` sagt es (seit 2.8.0). Ein Generator prüft alle Verschachtelungen bis zur Tiefe zwei mit drei Kodierungen und zwei
 Zeichensätzen. Prüfung: T-MAIL-2, T-MAIL-3, T-MAIL-4, T-MAIL-5,
-T-MAIL-9, T-MAIL-11, T-MAIL-12, T-MAIL-13, T-MAIL-14, T-MAIL-15, T-API-35, T-API-36, T-VARIANTEN-2.
+T-MAIL-9, T-MAIL-11, T-MAIL-12, T-MAIL-13, T-MAIL-14, T-MAIL-15, T-MAIL-16, T-API-35, T-API-36, T-VARIANTEN-2, T-RANDFAELLE-3.
 
 ### FA-005 Word
 
@@ -98,8 +157,10 @@ in Office-Dateien. Die Nachlese meldet jede Anmerkung in der Datei (auch ohne Se
 jeden anderen Ebenennamen und jedes JPEG mit Angaben (T-API-61). Ein Bild bekommt für
 die Nachlese ebenfalls jeden Wert des Wörterbuchs, nicht nur die gefundenen (T-API-62).
 Katalog und Seiten behalten nur, was die Anzeige braucht (Erlaubnisliste): benannte Ziele,
-Seitenbeschriftungen, Formularreste und Daten des schreibenden Programms fallen weg. Vom
-Strukturbaum bleibt die Gliederung für Vorlesehilfen (Rolle, Reihenfolge, Lage, Sprache);
+Seitenbeschriftungen, Formularreste und Daten des schreibenden Programms fallen weg.
+Jede Anmerkung (Link, Feld, Notiz) wird geleert, auch wenn die Gliederung sie nennt
+(T-SCAN-PDF-26). Vom Strukturbaum bleibt die Gliederung für Vorlesehilfen
+(Rolle, Reihenfolge, Lage, Sprache);
 Alternativtexte, Titel, Kennungen und Zusammenfassungen fallen weg, ein eigener Rollenname
 wird über die RoleMap zum Standardnamen, sonst `NonStruct`. Grenze: die Platzhalter auf den
 Balken stehen nicht im Strukturbaum, eine Vorlesehilfe liest an der Stelle nichts
@@ -134,23 +195,45 @@ tessdata_fast, Apache-2.0, Prüfsummen in `ocr.py`; nichts wird nachgeladen). Ei
 Scanseite ist eine Seite, auf der ein Bild mehr als die halbe Fläche deckt und sichtbar
 weniger als 300 Zeichen Text stehen, oder eine Seite ohne Text mit Bild oder vielen
 Vektorpfaden; unsichtbarer Text zählt nicht. Seit 3.1.0 bereitet `aufrecht.py` jede Seite
-vor: Schieflage bis 10 Grad, quer liegende und kopfstehende Seiten werden erkannt (am
+vor: Schieflage in jedem Winkel (bis 3.1.0 nur bis 10 Grad, T-SCAN-TABELLEN-1), Linien von Tabellen und Formularen, auch gepunktete, entfernt (seit 3.5.0, T-SCAN-PDF-32), quer liegende und kopfstehende Seiten werden erkannt (am
 Bild, bei Zweifel an einer gelesenen Probe), Schatten und blasse Schrift ausgeglichen;
 Französisch und Italienisch liest ein zweiter Durchgang mit ihrer Sprache zuerst, damit die
-Akzente stimmen. Balken und Platzhalter folgen der Richtung der Schrift, der Drehvermerk der
-Seite bleibt (T-SCAN-PDF-15). Ein Bild innerhalb einer Textseite, das so, wie die Seite steht, nicht lesbar
-ist, wird in den drei anderen Lagen (90, 180, 270 Grad) geprüft und in der besten gelesen;
+Akzente stimmen. Schrift, die der erste Durchgang übergeht (Logos, Text in farbigen Feldern), sucht
+`luecken.py` und liest sie auf einem eigenen Blatt nach (seit 3.5.0, T-SCAN-TABELLEN-2). Steht in einem Formular je Buchstabe ein Kästchen, rückt
+`kaestchen.py` die Buchstaben vor dem Lesen zusammen und legt den Text danach wieder über seine Kästchen
+(seit 3.5.0, T-SCAN-PDF-29). Balken und Platzhalter folgen der Richtung der Schrift, der Drehvermerk der
+Seite bleibt (T-SCAN-LAGEN-1). Auf einer Textseite liest die Erkennung nur die
+Flächen, auf denen ein Bild oder eine Zeichnung steht (`bildflaechen.py`, seit 3.5.0, T-SCAN-PDF-30); einfarbige
+Balken und Linien zählen nicht dazu. Liegen dort nur Schnipsel kreuz und quer, wie in der Körnung eines Fotos,
+kommt nichts davon in den Text; ein Wort ab fünf Buchstaben oder eine Nummer darin hält alles fest,
+ab 20 Schnipseln aber nur, wenn die Stelle beim zweiten, einzelnen Lesen wieder erscheint (`aufrecht.nur_rauschen`, seit 3.5.0, T-SCAN-PDF-31). Ein Bild innerhalb einer Textseite,
+das so, wie die Seite steht, nicht lesbar ist, wird in den drei anderen Lagen (90, 180, 270 Grad) geprüft und in der besten gelesen, ein Bild mit Tabellenlinien in allen vier und ganz;
 schräg eingefügte Bilder nicht. Welche Lage gilt, entscheidet, wie üblich die Buchstabenfolgen
 der gelesenen Wörter für die vier Sprachen sind (Tabelle im Pack, `texterkennung.yaml`): ein
 Name auf dem Kopf ergibt Buchstaben, aber keine glaubhaften Wörter. Von 80 kleinen Bildern mit
 nur einem Namen wurden auf dem Kopf 61 statt 37 gelesen, quer 73 bis 75 statt 45 bis 69,
-aufrecht gleich viele (T-SCAN-PDF-19). Grenze: ein einzelnes kurzes Wort kann weiter in der
+aufrecht gleich viele (T-SCAN-LAGEN-4). Grenze: ein einzelnes kurzes Wort kann weiter in der
 falschen Lage gelesen werden. Auf einer Seite mit Drehvermerk und Bild rechnen Lesen und
-Schwärzen mit der ungedrehten Seite (T-SCAN-PDF-17). Lesen und Schwärzen nutzen dieselbe Funktion
+Schwärzen mit der ungedrehten Seite (T-SCAN-LAGEN-3). Lesen und Schwärzen nutzen dieselbe Funktion
 (`ocr.seitentext`). Seit 3.1.0 lesen bis zu vier Prozesse die Seiten mit Scan oder Bild
 zugleich (`ocr.verteilt`), und die maskierte Datei entsteht in einem Zug: einmal lesen,
 schwärzen, dann die Nachlese. Scheitert ein Teilprozess, liest der Leseprozess dessen Seiten
-selbst (T-SCAN-PDF-16). Eine erkannte Seite wird gemeldet (`pdf_erkannt`), weil falsch
+selbst (T-SCAN-LAGEN-2). Die Nachlese liest jedes Bild der Datei für sich, seit 3.5.0 genau
+einmal, auch wenn es auf jeder Seite steht, und bis zu vier zugleich; eine Scanseite liest ihr
+Seitenbild selbst. Ein Streifen, in dem quer keine Zeile Platz hat (unter 16 Bildpunkten), wird
+nur der Länge nach gelesen, weggelassen wird keiner (T-SCAN-PDF-23). Ein am Zeilenende
+getrenntes Wort wird seit 3.5.0 vor der Erkennung wieder ganz (`trennungen_fuegen`), mit denselben
+Regeln beim Lesen, Schwärzen und Nachlesen: nur zwischen Kleinbuchstaben, nicht in Adressen und
+nicht vor einem Bindewort (`nach_ergaenzungsstrich` im Pack, `texterkennung.yaml`;
+T-SCAN-PDF-22). Für die Nachlese zählt ein einzelnes Zeichen nur im Text der Datei, nicht in
+einem gelesenen Bild. Ein Platzhalter ist so gross, dass er in seinen Balken passt, notfalls sehr
+klein; liegt ein Balken zur Hälfte auf einem beschrifteten, bleibt er schwarz ohne Platzhalter
+(T-SCAN-PDF-24), geschrieben in der Folge des Textes. Bei einem PDF mit Passwort zum
+Öffnen meldet das Lesen `pdf_passwort`; die Oberfläche fragt seit 3.5.0 danach (verdecktes Feld),
+öffnet die Datei damit und arbeitet mit der offenen Fassung weiter, nach einem falschen Passwort
+fragt sie nochmals, «Abbrechen» lässt die Meldung stehen. Passwort und offene Fassung liegen nur
+im Speicher; die maskierte Datei hat kein Passwort (T-API-69, T-OBERFLAECHE-144). Eines, das nur gegen Ändern gesperrt ist, wird
+gelesen (T-SCAN-PDF-25). Eine erkannte Seite wird gemeldet (`pdf_erkannt`), weil falsch
 erkannte Zeichen dem Filter entgehen. Auf Textseiten mit Bildern liest die Erkennung nur
 die Bilder; ihr Text steht hinter dem Text der Seite, die Seite wird gemeldet
 (`pdf_bildtext`), und ein Wert darin wird wie auf einer Scanseite im Bild geschwärzt und
@@ -178,9 +261,11 @@ Datei: ein BMP ohne Angabe wurde vierfach vergrössert falsch gelesen. Der Knopf
 02 (`POST /api/dokument`) schwärzt über `pdf_maske.schwaerzen` samt Nachlese und gibt die
 Seite in der Grösse des Originals zurück; PNG und JPEG behalten ihr Format, BMP, TIFF
 und GIF kommen als PNG. Die Bildpunkte werden neu geschrieben, EXIF und andere Angaben
-fallen weg; ein gedrehtes Handyfoto steht aufrecht. Gesichter, Unterschriften und Fotos
+fallen weg; ein gedrehtes Handyfoto steht aufrecht. Ein TIFF mit mehreren Seiten (Scanner, Fax)
+wird ganz gelesen und kommt als PDF mit denselben Seiten zurück (seit 3.5.0). Gesichter, Unterschriften und Fotos
 werden nicht erkannt und nicht geschwärzt, das sagt der Hinweis. Abgewiesen mit Grund:
-mehrseitige Bilder (`bild_mehrseitig`), mehr als 60 Millionen Bildpunkte
+andere mehrseitige Bilder (`bild_mehrseitig`), TIFF mit 16 Bit je Farbe und Differenzen
+(`bild_format`, MuPDF entpackt sie verschmiert), mehr als 60 Millionen Bildpunkte
 (`bild_zu_gross`), WebP, HEIC und AVIF (`bild_format`, PyMuPDF öffnet sie nicht),
 fehlende Sprachdaten (`bild_ohne_ocr`). Lesen und Schwärzen laufen im eigenen
 Leseprozess mit Speichergrenze. Prüfung: T-API-54.
@@ -200,7 +285,11 @@ Excel-Blätter (ohne Steuercodes wie `&L`, `&P`) und die Kopf- und Fusszeilen sa
 Text der Masterfolien in OpenDocument (`styles.xml`); sie stehen am Ende, je unter dem Namen
 des Teils (`vorlagen_gelesen`, `kopf_fuss_gelesen`). Vorher wurden sie nur gemeldet, und ein
 Amtsname, der allein im Folienmaster stand, kam nie ins Wörterbuch und blieb in der
-maskierten Datei stehen (Meldung 17.12.2026). Beim Ersetzen in Excel-Kopfzeilen zählen die
+maskierten Datei stehen (Meldung 17.12.2026). Seit 3.5.0 gilt dasselbe für Kommentare, Fussnoten,
+gelöschten Text, Bildbeschreibungen, Auswahllisten, Diagramme, Pivot-Tabellen, Link-Adressen und Namen in
+Formeln und bedingten Formaten, in Excel wie in OpenDocument
+(`core/dokumente/nebentexte.py`, `nebentext_gelesen`, T-DOKUMENTE-BUERO-36, T-DOKUMENTE-BUERO-37): sie stehen am Ende unter
+`## comments`, `## footnotes`, `## links` und so weiter, sofern sie nicht schon im Text vorkommen. Beim Ersetzen in Excel-Kopfzeilen zählen die
 Steuercodes als Leerraum, auch die Farbe (`&KFF0000`, Thema `&K01+000`), sonst läge vor dem
 Wert keine Wortgrenze (T-DOKUMENTE-BUERO-19, -22). Die Gesamtnachlese liest Kopfzeilen ebenso
 und liest auch SVG-Bilder. Seit 3.1.0 wird ein Wert im Text eines SVG ersetzt wie im
@@ -287,7 +376,7 @@ OpenDocument verliert dazu das Vorschaubild und die Ersatzbilder eingebetteter O
 
 Gemessen mit Dateien aus LibreOffice (`.pptx`, `.xlsx`, `.ods`, `.odt`, `.odp`):
 maskiert, wieder geöffnet, kein Wert in einem Teil, Fettdruck erhalten, eine Formel auf
-das umbenannte Blatt rechnet weiter. Prüfung: T-DOKUMENTE-BUERO-11, T-DOKUMENTE-BUERO-12,
+das umbenannte Blatt rechnet weiter. Prüfung: T-RANDFAELLE-5, T-DOKUMENTE-BUERO-11, T-DOKUMENTE-BUERO-12,
 T-DOKUMENTE-BUERO-14,
 T-DOKUMENTE-BUERO-13, T-API-55, T-OBERFLAECHE-105.
 
@@ -320,7 +409,12 @@ und PowerPoint ganz weg, samt Beziehung und Inhaltstyp; nur ein Teil, den eine F
 Namen nennt, bleibt geleert stehen (T-DOKUMENTE-BUERO-29). Teile, die kein Leser kennt
 (`word/notiz.txt`, `extra/daten.json`), meldet das Einlesen in jedem Büroformat als nicht
 gelesen; nach dem Maskieren sucht die Nachlese auch darin nach jedem Wert, in Bytefolgen ab fünf
-Zeichen (T-DOKUMENTE-BUERO-32).
+Zeichen (T-DOKUMENTE-BUERO-32). Tabellen mit 10 000 Zeilen und 25 000 Werten gehen durch
+(T-DOKUMENTE-BUERO-33, T-API-68). In OpenDocument fällt auch die Vorschau einer Tabelle auf einer
+Folie weg (`Pictures/TablePreview…`), sie trägt den Text der Tabelle; Felder im Satz wie Titel und
+Autor werden gelesen und ersetzt wie jeder Text (T-DOKUMENTE-BUERO-34). Ausrichtungstabulator,
+verschobener Text und Lautschrift in Word trennen Wörter; die Formatierung eines Platzhalters in
+PowerPoint trägt keine QuickInfo des ersetzten Texts (T-DOKUMENTE-BUERO-35).
 Word wird seit 3.1.0 in einem Zug gelesen und geschrieben. Jedes Bild einer Büro-Datei liest die
 Texterkennung dabei einmal, bis zu vier zugleich in eigenen Prozessen; gemerkt wird das nur im
 Leseprozess, der mit der Anfrage endet (T-DOKUMENTE-BUERO-30). Was im selben Textlauf nach einem
@@ -360,6 +454,14 @@ ein zweiter jede Packart eines Objektstroms (seit 2.9.0, [EN-033](15_entscheide.
 Prüfung: T-SCAN-PDF-6, T-SCAN-PDF-7, T-SCAN-PDF-8,
 T-SCAN-PDF-9, T-SCAN-PDF-10, T-SCAN-PDF-11, T-SCAN-PDF-21, T-VARIANTEN-3, T-VARIANTEN-5.
 
+### FA-082 PDF/A bleibt PDF/A
+
+Gibt sich ein PDF als PDF/A-1, 2 oder 3 aus, ist es auch nach dem Schwärzen eines, immer in Stufe B
+(seit 3.5.0). `pdf_archiv.py` schreibt den Vermerk neu, behält vom Farbprofil nur die Farbwerte und
+bettet die Schrift der Platzhalter ein. Texte aus den Metadaten, der Farbabsicht und dem Profil kommen
+nicht mit, und die Nachlese erlaubt nur den eigenen Vermerk. Prüfung: T-PDF-ARCHIV-1, T-PDF-ARCHIV-2,
+T-PDF-ARCHIV-3.
+
 ### FA-008 Excel, PowerPoint und OpenDocument
 
 Seit 3.0.0 werden Excel (`.xlsx`, `.xlsm`), PowerPoint (`.pptx`) und OpenDocument
@@ -380,9 +482,10 @@ allen Formaten nur maskierter Text, keine bearbeitete Datei.
 - **Text** (`.odt`): je Absatz eine Zeile, Leerzeichen, Tabulatoren und Umbrüche wie
   sichtbar, Textfelder als eigene Zeile, Tabellen zeilenweise.
 - **Ausgeblendete** Blätter, Zeilen, Spalten und Folien werden mitgelesen und gezählt.
-- **Gemeldet, nicht gelesen:** Kommentare, Fussnoten, gelöschter Text, Kopf- und
-  Fusszeilen (in Excel nur mit eigenem Text, nicht aus Steuercodes), Einbettungen, Diagramme, Bilder, Link-Adressen, Pivot-Zwischenspeicher und Folienmaster
-  mit eigenem Text.
+- **Am Ende mitgelesen:** Kopf- und Fusszeilen, Folienmaster mit eigenem Text, seit 3.5.0 auch Kommentare,
+  Fussnoten, gelöschter Text, Bildbeschreibungen, Auswahllisten, Diagramme, Pivot-Tabellen und
+  Link-Adressen (FA-081).
+- **Gemeldet, nicht gelesen:** Einbettungen und Bilder ohne erkannten Text.
 - **Abgewiesen mit Grund in vier Sprachen:** `.xls` und `.ppt` (mit dem neuen Format als
   Ausweg), Passwortschutz, doppelte Teilnamen auch in anderer Schreibweise, ZIP-Bomben
   (je Teil und über das ganze Paket, auch mit gefälschter Grössenangabe), eine DTD auch in
@@ -416,7 +519,14 @@ Kennung, wird es auf die ganze Nummer ausgedehnt, und ein blosser Strich oder
 Schrägstrich fällt weg (seit 2.7.0). Prüfung: T-VARIANTEN-4, T-INFERENCE-Z8. Hinter ihrem
 Etikett werden auch Sendungsnummern und Mehrwertsteuernummern aus dem Ausland samt
 Länderkürzel ganz maskiert («Ust-Id Nr.: DE 129 735 021», «N° TVA : FR 40 303 265 045»),
-in vier Sprachen; ohne Etikett nicht (seit 3.0.0). Prüfung: T-INFERENCE-Z16. Ein Wochentag
+in vier Sprachen; ohne Etikett nicht (seit 3.0.0). Prüfung: T-INFERENCE-Z16. Seit 3.5.0 auch
+die Formen von Plakaten: Zeitraum («5. bis 8. MÄRZ 26»), Monat ohne Leerraum («7.MÄRZ»), Tag nach
+dem Wochentag («DO, 5. März») und der Anfang einer Zeitspanne («9 - 16 Uhr», `TIME`); ein Datum
+ohne Jahr mitten im Satz bleibt beim Modell. Prüfung: T-PATTERNS-17. In Tabellen
+reichen die Muster für Telefon und Autonummer seit 3.5.0 nie über einen Tabulator, und keine
+Telefonnummer oder PLZ beginnt mitten in einer Zahl (T-PATTERNS-18). Hinter dem Namen eines
+sozialen Netzes («Skype: renate.zumsteg») wird ein Wort mit Punkt, Unterstrich oder Ziffer als
+`USERNAME` maskiert (seit 3.5.0, T-PATTERNS-19). Ein Wochentag
 direkt vor einem Datum («Fri, 24 Jul 2026», «vendredi 24 juillet 2026») wird als eigenes
 Datum maskiert, allein stehend nicht (seit 3.0.0). Prüfung: T-INFERENCE-Z17.
 Monat und Jahr ohne Tag sind ein Datum: «12/2026» und «09.2026» mit vierstelligem Jahr
@@ -508,7 +618,8 @@ Prüfung: T-INFERENCE-Z14.
 
 Eine gültige Prüfsumme maskiert ohne Modell, eine ungültige verwirft auch einen
 Modelltreffer. Prüfung: T-CH-CHECKSUMS-1, T-CH-CHECKSUMS-2, T-CH-CHECKSUMS-3,
-T-CH-CHECKSUMS-4, T-INFERENCE-2.
+T-CH-CHECKSUMS-4, T-INFERENCE-2. Ausnahme: die amtliche, gruppierte Form gilt auch mit einer
+falschen Ziffer (T-PATTERNS-2A).
 
 ### FA-013 Schwelle je Fehlerbudget
 
@@ -520,12 +631,40 @@ T-INFERENCE-1, T-EVALUATE-7.
 Ein erkannter Name, eine Organisation oder eine Strasse (`FULLNAME`, `GIVENNAME`, `ORG`,
 `HEALTHCARE_ORG`, `STREET`) wird an jeder weiteren Stelle maskiert, in derselben
 Schreibweise. Andere Formen (Versalien, Genitiv) fängt das Modell. Prüfung: T-MASKING-2,
-T-MASKING-3.
+T-MASKING-3, T-RANDFAELLE-9.
+
+### FA-088 Beschriftete Felder und Spalten
+
+Steht die Beschriftung daneben, wird der Wert verdeckt, auch wenn das Modell ihn stehen liess
+(seit 3.5.0, `core/felder.py`): Alter, Jahrgang und Geburtsdatum, Geschlecht, Zivilstand, Konfession,
+Nationalität, Heimatort, Beruf, Postleitzahl, Adresse mit Nummer, Vor- und Nachname, Kinder, Ort, Wohn- und Geburtsort,
+Arbeitgeber, Krankenkasse, Lohn, Ausweisart, Benutzername sowie Personal-, Kunden-, Dossier-, Patienten- und
+Policennummer, in vier Sprachen (`felder` in `packs/ch/nachbearbeitung.yaml`). Erkannt werden «Alter: 45»,
+Beschriftung und Wert in zwei Zellen, der Wert auf der nächsten Zeile und Tabellen mit einer Kopfzeile. Bei zwei
+Spalten muss die zweite eine bekannte Beschriftung sein.
+
+- Der Wert muss zur Art passen: eine Zahl bis 120 für das Alter, höchstens vier Wörter und 40 Zeichen
+  für einen Eintrag aus Wörtern. Ein Satz bleibt stehen, ebenso «siehe Beilage» und «unbekannt».
+- Hinweise wie «bitte ankreuzen», «freiwillig» oder «required» bleiben stehen (`feldhinweise` im selben Pack).
+- Eine Kennung braucht mindestens drei Ziffern, ein Lohn ebenso oder zwei Stellen nach dem Komma («95.50»).
+- Der Name einer Firma darf mit einem Punkt enden («Krankenkasse: CSS Versicherung AG.»): dort ist jedes Wort
+  gross geschrieben, in einem Satz nicht.
+- In knappen Notizen gelten auch Angaben ohne Doppelpunkt: «Lohn 6200» (ab tausend, keine Jahreszahl) und, wenn
+  mindestens zwei Arten in der Zeile stehen, «verh.», «ref.» und «48 J.» zwischen Trennern (`kurzangaben` im Pack).
+- Die Krankenkasse zählt zu den Gesundheitseinrichtungen und bleibt verdeckt, auch wenn Firmen im Klartext stehen (EN-005).
+- Namen, Kennungen, Orte, Firmen und Beträge, die schon verdeckt sind, behalten ihre Art.
+- Muster und eigene Regeln gehen vor. Lässt der Anwender die Art im Klartext, ändert die Regel nichts.
+
+Gemessen am 26.12.2026 an erfundenen Tabellen und Formularen in vier Sprachen: vorher waren 15 von 20
+Konfessionen und 16 von 30 «Âge» in Tabellen lesbar, danach kein beschrifteter Wert mehr. Prüfung:
+T-FELDER-1, T-FELDER-2, T-FELDER-3, T-FELDER-4, T-FELDER-5.
 
 ### FA-015 Lange Dokumente
 
-Das Modell liest in überlappenden Fenstern und sieht das ganze Dokument. Prüfung:
-T-LANGES-DOKUMENT-1, T-LANGES-DOKUMENT-3.
+Das Modell liest in überlappenden Fenstern und sieht das ganze Dokument. In Tabellen endet ein
+Fenster zwischen zwei Zeilen, und das nächste beginnt mit der letzten Zeile davor (seit 3.5.0): kein
+Wert wird zerschnitten, und lange Listen brauchen rund ein Fünftel weniger Rechnung. Prüfung:
+T-LANGES-DOKUMENT-1, T-LANGES-DOKUMENT-3, T-INFERENCE-Z41.
 
 ### FA-016 Decoys bleiben stehen
 
@@ -544,7 +683,7 @@ T-USER-RULES-7, T-USER-RULES-8, T-USER-RULES-9, T-API-9. «Bis Zeilenende» reic
 zum Ende der Zeile. Zu einem Etikett gehört ein Wert, der erste danach. Ein Muster, das
 leeren Text trifft, wird abgewiesen, ebenso eines, das bei wiederholten Zeichen
 exponentiell rechnet, Platzhalter, die sich nur in der Schreibweise unterscheiden, und
-negative Abstände (seit 2.5.1, T-USER-RULES-10). Eigene Regeln laufen mit dem Paket
+negative Abstände (seit 2.5.1, T-USER-RULES-10). Ein Verdacht auf Langsamkeit wird nachgemessen (seit 3.5.0). Eigene Regeln laufen mit dem Paket
 `regex` und brechen je Regel und Text nach 2 s ab; die Anfrage bekommt dann 400 mit
 `regel_zu_langsam`, der Dienst läuft weiter. Die Vorprüfung beim Speichern wiederholt
 auch Stücke aus zwei bis vier Zeichen des Musters (seit 2.6.0, T-USER-RULES-11). Meldungen nennen nie den Text einer
@@ -559,7 +698,8 @@ Ausgeschaltet gelten sie nirgends, weder in der Oberfläche noch über `/v1` ode
 die Regeln der IT gelten weiter. Fehlt die Regeldatei, stehen zwei Beispiele im Feld
 (Dossier-Nr. und Personen-Nr., Etiketten in vier Sprachen), ausgeschaltet. Ein Wert der
 Form `alphanumeric` endet nie auf Punkt oder Strich, damit der Satzpunkt draussen
-bleibt. Unter dem Feld erklärt eine Anleitung die Felder (T-USER-RULES-12). Prüfung: T-API-48.
+bleibt. Unter dem Feld erklärt eine Anleitung die Felder (T-USER-RULES-12). Lässt
+sich die Datei nicht schreiben, kommt eine Meldung mit Grund. Prüfung: T-API-48, T-RANDFAELLE-8.
 
 ### FA-018 Klartext-Tags
 
@@ -582,7 +722,13 @@ maskiert, auch nach der Firma selbst («Helvetia Treuhand AG in Bern») und ohne
 («in Genf sucht»). Ein Ort im Firmennamen («Banque de Genève») bleibt mit ihm lesbar.
 7 statt 23 von 221 Orten bleiben offen (T-INFERENCE-Z31). Eine Person zwischen oder vor Firmen
 («Beat Lüthi und Muster Bau GmbH») wird einzeln verdeckt; in 120 neuen Sätzen mit 240 Namen
-blieb keiner offen (T-INFERENCE-Z32). Es bleiben weniger, aber nicht keine.
+blieb keiner offen (T-INFERENCE-Z32). Die Rechenzeit wächst mit der Länge des Textes, nicht mit
+ihrem Quadrat (T-INFERENCE-Z33). Seit 3.5.0 wird auch der Name in «Jean-Luc Rochat de Banque Cantonale SA»
+verdeckt, wenn der Treffer mitten im Vornamen beginnt, und ein Spital oder eine Klinik, die das Modell für
+eine Firma hält, bleibt als Gesundheitseinrichtung verdeckt (`gesundheitswoerter` im Pack, T-INFERENCE-Z42). «Rechnung von Muster Bau AG»
+ist eine Firma, «geboren 1946, von Baden AG» ein Heimatort: hinter einem Wort und «von» zählt «… AG» nur dann als Ort, wenn
+es die Aargauer Gemeinde gibt oder gab; «Aarau und Baden AG» sind zwei Orte. Beschriftungen («Cassa malati», «Stato civile»)
+bleiben lesbar, die Werte daneben nicht (T-INFERENCE-Z43). Es bleiben weniger, aber nicht keine.
 Ein Nein speichert
 nichts. Prüfung: T-OBERFLAECHE-12.
 
@@ -617,10 +763,17 @@ T-VERTRAUEN-9.
 
 Der Balken zeigt Gemessenes. Prüfung: T-API-15, T-OBERFLAECHE-36.
 
+Ist eine Datei ab 300 KB länger als einen Augenblick unterwegs, zeigt der Balken das Übertragen in Prozent, beim
+Hochladen und beim Abholen des Ergebnisses (seit 3.5.0, T-BROWSER-21). Die Prozente sind gezählte Bytes. So ist zu
+sehen, ob das Netz bremst oder der Server rechnet.
+
 ### FA-025 Vokabular sichern
 
 Das Wörterbuch lässt sich herunterladen und wieder einlesen. Eine fehlerhafte Datei
-wird ganz abgewiesen. Prüfung: T-OBERFLAECHE-20, T-OBERFLAECHE-21.
+wird ganz abgewiesen, eine gekürzte geschützte Datei vor der Frage nach dem Passwort. Seit 3.5.0 fragt MASCHERA beim Sichern nach einem freiwilligen Passwort (mindestens
+12 Zeichen, zweimal eingetippt) und verschlüsselt die Datei damit; leer gelassen, folgt die Warnung
+vor dem Klartext wie bisher. Beim Einlesen einer geschützten Datei fragt es, bis das Passwort stimmt
+oder jemand abbricht (EN-042). Prüfung: T-OBERFLAECHE-20, T-OBERFLAECHE-21, T-BEDIENUNG-3.
 
 ## Weitergeben
 
@@ -654,6 +807,29 @@ T-OBERFLAECHE-50, T-APP-16.
 ### FA-040 Antwort zurückwandeln
 
 Platzhalter in der Antwort werden zu Werten. Prüfung: T-API-4, T-OBERFLAECHE-70.
+
+### FA-083 Eine bearbeitete Datei zurückwandeln
+
+Hat ein KI-Werkzeug die maskierte Datei selbst bearbeitet, nimmt der Knopf «Datei» unter der Antwort
+sie wieder an (seit 3.5.0): Word, PowerPoint, Excel, OpenDocument und Textdateien (`.txt`, `.md`, `.log`, `.csv`,
+`.tsv`, `.json`, `.xml`, `.html`, `.htm`, `.yaml`, `.yml`, `.ini`, `.sql`, `.tex`, `.rst`, `.adoc`, `.srt`, `.vtt`). MASCHERA setzt die
+Werte aus dem Vokabular ein und lädt die Datei mit der Endung `_unmasked` herunter. Der Knopf ist nur
+mit einem Vokabular aktiv, auch mit einem geladenen. Der Text in 04 und 05 bleibt unberührt.
+Mehrere Dateien zusammen kommen in einem ZIP zurück (FA-084).
+
+- Ein Platzhalter wird auch gefunden, wenn das Programm ihn über mehrere Textstücke verteilt hat.
+- Die schwarze Hinterlegung fällt an diesen Stellen weg. Alles andere bleibt Byte für Byte gleich.
+- In Excel und `.ods` werden Beträge wieder Zahlen, in Excel auch Daten, Blattnamen und Bezüge
+  stimmen wieder, und die Formeln rechnen beim Öffnen neu.
+- Platzhalter, die das Vokabular nicht kennt, bleiben stehen und werden genannt.
+- Ein Wert mit Komma, Anführungszeichen oder Umbruch macht CSV, YAML, JSON und XML nicht ungültig: er kommt
+  in Anführungszeichen, auch in einer YAML-Sammlung (`{name: …}`), und in HTML bleibt in einem Link der
+  Platzhalter stehen, wenn der Wert ein Skript wäre, auch eines mit Leerraum darin.
+- Steht kein Platzhalter des Vokabulars darin, gibt es keine Datei, sondern den Grund. PDF und Bilder
+  werden abgelehnt.
+
+Prüfung: T-RUECKWEG-1, T-RUECKWEG-2, T-RUECKWEG-3, T-RUECKWEG-4, T-RUECKWEG-5, T-RUECKWEG-6, T-RUECKWEG-7, T-RUECKWEG-8, T-RUECKWEG-9, T-API-70,
+T-OBERFLAECHE-145, T-BROWSER-16, T-RANDFAELLE-2.
 
 ### FA-041 Nicht zugeordnete Platzhalter
 
@@ -692,6 +868,8 @@ letzten zeigt den Rest (T-OBERFLAECHE-143). Seit 3.0.0 sagt Seite 2
 OpenDocument, PDF und Bilder maskiert im eigenen Format zurückkommen (FA-077 bis
 FA-081). Seit 3.1.0 zeigt Seite 7 den Vergleich mit drei anderen Werkzeugen als Tabelle, mit
 denselben Zahlen wie maschera.ch und mit dem Hinweis, dass MASCHERA mehr verdeckt als nötig.
+Seit 3.5.0 blättert auf dem Handy auch ein waagrechter Zug mit dem Finger, hier und in der
+«Bedienung»; die Tabelle trennt keine Wörter und bricht nach dem Komma um (T-BROWSER-13).
 Prüfung: T-OBERFLAECHE-90, T-OBERFLAECHE-92.
 
 ### FA-053 Beispiel
@@ -706,7 +884,7 @@ Datenverlust gewarnt. Prüfung: T-OBERFLAECHE-41, T-APP-17.
 ### FA-055 Suchen und Vergrössern
 
 Rechtsklickmenü, Einstellungen und Vokabular sind durchsuchbar, jede Kachel lässt
-sich vergrössern. Prüfung: T-OBERFLAECHE-89.
+sich vergrössern. Prüfung: T-OBERFLAECHE-89, T-BEDIENUNG-1.
 
 ### FA-056 Einstellungen
 
@@ -735,7 +913,8 @@ T-OBERFLAECHE-101, T-OBERFLAECHE-102, T-SPECS-15, T-SPECS-16.
 
 ### FA-057 Eigene Dialoge
 
-Rückfragen laufen im eigenen Dialog. Prüfung: T-OBERFLAECHE-79.
+Rückfragen laufen im eigenen Dialog, fett ist die Frage, die Folge steht darunter. Prüfung:
+T-OBERFLAECHE-79, T-BROWSER-14.
 
 ### FA-058 Hilfe und Impressum im Paket
 
@@ -772,6 +951,10 @@ Fehlt das Modell, fragt der erste Start. Es wird vollständig und geprüft gehol
 Abbruch lässt nichts Halbes liegen. Prüfung: T-MODELL-1, T-MODELL-2, T-MODELL-3,
 T-MODELL-5, T-MODELL-6, T-MODELL-7, T-MODELL-12, T-MODELL-14. Ein Download, der grösser
 wird als angekündigt, bricht sofort ab.
+
+Reisst die Verbindung ab oder antwortet die Gegenstelle mit 429 oder 5xx, versucht MASCHERA es bis
+zu dreimal neu und lädt an derselben Stelle weiter (seit 3.5.0). Die Prüfsumme gilt für die ganze
+Datei. Ohne jede Verbindung kommt die Meldung sofort. Prüfung: T-MODELL-20.
 
 ### FA-064 Nach Updates suchen
 
@@ -811,7 +994,8 @@ weiterreicht. Drei Werkzeuge: `mask_file`, `mask_text`, `unmask_to_file`. **Zum
 Modell geht nur maskierter Text** (Entscheid 9.12.2026): das Wörterbuch bleibt im
 Speicher der Brücke, Zurückwandeln schreibt in eine neue Datei, die der Anwender nennt,
 und meldet nur, dass sie geschrieben wurde; eine bestehende Datei wird nie
-überschrieben. Prüfung: T-SCHNITTSTELLE-4.
+überschrieben. Antwortet unter der Adresse ein anderes Programm, kommt eine Absage, und die
+Brücke läuft weiter (seit 3.5.0). Prüfung: T-SCHNITTSTELLE-4, T-RANDFAELLE-7.
 
 ## Modellbau und Messung
 

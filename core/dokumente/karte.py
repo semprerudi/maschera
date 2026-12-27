@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from functools import lru_cache
 from typing import Any
 from urllib.parse import quote
 
@@ -17,6 +16,7 @@ from core.dokumente import schwarz
 from core.dokumente.paket import lokal as _lokal
 from core.hinweise import Abbruch
 from core.textform import wert_spannen
+from core.wortsuche import Werte, fest
 XML_SPACE = "{http://www.w3.org/XML/1998/namespace}space"
 
 
@@ -123,19 +123,21 @@ def _ohne_zahlen(wb: dict[str, str]) -> dict[str, str]:
 _KENNUNG = str.maketrans("_.", "  ")
 
 
-@lru_cache(maxsize=8)
-def _attr_werte(paare: tuple[tuple[str, str], ...]) -> tuple[dict[str, str], dict[str, str]]:
+def _attr_werte(wb: dict[str, str]) -> tuple[Werte, Werte]:
     """Die Werte fuer Attribute und ihre Schreibweise als Kennung, einmal je
-    Woerterbuch. Nur lesen, nie aendern: die zwei sind gemerkt."""
-    werte = _ohne_zahlen(dict(paare))
-    return werte, {ph: w.translate(_KENNUNG) for ph, w in werte.items()
-                   if len(w.translate(_KENNUNG).split()) > 1}
+    Woerterbuch (`Werte` aendert sich nicht und behaelt sie)."""
+    werte = fest(wb)
+    if werte.attribute is None:
+        ohne = _ohne_zahlen(werte)
+        werte.attribute = (Werte(ohne), Werte({
+            ph: k for ph, w in ohne.items() if len((k := w.translate(_KENNUNG)).split()) > 1}))
+    return werte.attribute
 
 
 def attr_spannen(text: str, wb: dict[str, str]) -> list[tuple[int, int, str]]:
     """Die Werte in einem Attribut, auch in der Schreibweise einer Kennung:
     `Rudolf_Zumsteg` als Textmarke, `Rudolf.Zumsteg` in einem Pfad."""
-    werte, kennungen = _attr_werte(tuple(wb.items()))
+    werte, kennungen = _attr_werte(wb)
     spannen = wert_spannen(text, werte, leerraum=True)
     if any(c in text for c in "_."):
         belegt = [(a, b) for a, b, _ in spannen]
@@ -234,10 +236,15 @@ def _anwenden(daten: bytes, aenderungen: list[tuple[int, int, bytes]]) -> bytes:
     Aenderungen, die sich ueberschneiden, sind ein Fehler der Karte."""
     reihe = sorted(aenderungen, key=lambda x: (x[0], x[1]), reverse=True)
     grenze = len(daten) + 1
-    for a, b, neu in reihe:
+    for a, b, _ in reihe:
         if b > grenze:
             raise Abbruch("Zwei Aenderungen ueberschneiden sich",
                           schluessel="docx_karte")
-        daten = daten[:a] + neu + daten[b:]
         grenze = a
-    return daten
+    # In einem Zug: je Aenderung neu zusammengesetzt, kopierte eine Tabelle mit
+    # 50 000 Zellen ihre Megabytes fuenfzigtausendmal.
+    stuecke, bis = [], 0
+    for a, b, neu in reversed(reihe):
+        stuecke += [daten[bis:a], neu]
+        bis = b
+    return b"".join(stuecke) + daten[bis:]

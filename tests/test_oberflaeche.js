@@ -1407,8 +1407,10 @@ console.log("1. Alle Knoepfe sind verdrahtet");
            "eine Datei geht anders als ueber maskiereWord (als=docx) an /api/anonymisieren");
     const formulare = (ohneKommentar.match(/new FormData\(\)/g) || []).length;
     // Vier seit 3.0.0-test.24: dazu die Fehlermeldung der Teststufe.
-    pruefe(formulare === 4,
-           formulare + " Stellen bauen ein FormData, vier erwartet (lesen, Word maskieren, Word holen, Meldung)");
+    // Fuenf seit 3.5.0: dazu das Oeffnen eines PDF mit Passwort.
+    // Sechs seit 3.5.0: dazu die bearbeitete Datei auf dem Rueckweg.
+    pruefe(formulare === 6,
+           formulare + " Stellen bauen ein FormData, sechs erwartet (lesen, entsperren, Word maskieren, Word holen, Rueckweg, Meldung)");
     const ablegenK = (ohneKommentar.match(/async function ablegen\([\s\S]*?\n\}/) || [""])[0];
     pruefe(ablegenK.length > 0 && !/maskiere/.test(ablegenK),
            "ablegen() maskiert");
@@ -2597,13 +2599,19 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     // Bildschirmleser (Gegenpruefung Gemini 20.12.2026, G34).
     for (const [feld, titel] of [["orig", "titel-01"], ["final", "titel-05"],
       ["maskiert", "titel-02"], ["maskiert-feld", "titel-02"],
-      ["prompt", "titel-prompt"], ["antwort04", "titel-04"]]) {
+      ["prompt", "titel-prompt"], ["antwort04", "titel-04"],
+      ["einst-regeln", "einst-regeln-titel"]]) {
       pruefe(new RegExp(`id="${feld}"[^>]*aria-labelledby="${titel}"`).test(html)
              && html.includes(`id="${titel}"`),
              `${feld} ohne Namen fuer Bildschirmleser (${titel})`);
     }
     pruefe(/\$\("vorlagen-filter"\)\.setAttribute\("aria-label"/.test(js),
            "Suchfeld der Vorlagen ohne Namen fuer Bildschirmleser");
+    // Seit 3.5.0: Name und Adresse jedes Dienstes, in der Sprache der Oberflaeche.
+    pruefe(/name\.setAttribute\("aria-label", t\(\)\.dienstFeldName\)/.test(js)
+           && /url\.setAttribute\("aria-label", d\.name \+ " · " \+ t\(\)\.dienstFeldAdresse\)/.test(js)
+           && !/placeholder = "Name"/.test(js),
+           "Dienste: Feld ohne Namen fuer Bildschirmleser oder fest deutsch");
     // Seit 3.1.0 (G34 Rest): Wertfeld und Kreuz jeder Vokabularzeile.
     pruefe(/feld\.setAttribute\("aria-label", ph \+ " · " \+ s\.spalteWert\)/.test(js)
            && /weg\.setAttribute\("aria-label", ph \+ " · " \+ s\.entfernen\)/.test(js),
@@ -4328,8 +4336,9 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     // Nein
     let p = M.frageZeigen("Vuoi davvero ricominciare?\nTutto via.", {});
     pruefe(!bl.hidden, "der Dialog geht nicht auf");
-    pruefe(document.getElementById("frage-text").textContent
-           .startsWith("Vuoi davvero"), "der Fragetext fehlt");
+    // Fett ist genau die Frage, die Folge steht normal darunter.
+    pruefe(document.getElementById("frage-text")._kinder[0].textContent
+           === "Vuoi davvero ricominciare?", "der Fragetext fehlt");
     pruefe(document.getElementById("frage-nein-text").textContent
            === M.I18N.it.frageNein, "«Abbrechen» nicht in der Sprache");
     pruefe(document.getElementById("frage-feld").hidden,
@@ -5012,14 +5021,15 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     pruefe(/<div class="promptknoepfe">/.test(html89),
            "Leeren und Kopieren stehen nicht mehr unter dem Promptfeld");
     // Teststufe: das Favicon mit «T» traegt DIESELBEN Pfade wie maske.svg
-    // (eine Kopie; sie darf nicht davonlaufen), und es erscheint nur bei
-    // einer Fassung mit `-test` (Feedback 21.10.2026).
+    // (eine Kopie; sie darf nicht davonlaufen), und es erscheint nur,
+    // wenn der Server `teststufe` meldet (23.12.2026: auch mit einem Release).
     const pfade = (f) => (fs.readFileSync(path.join(WURZEL, "app/static", f), "utf8")
       .match(/<path[^>]*d="[^"]+"/g) || []).join("\n");
     pruefe(pfade("maske.svg").length > 1000 && pfade("maske.svg") === pfade("maske-test.svg"),
            "maske-test.svg hat nicht mehr dieselben Pfade wie maske.svg");
-    pruefe(/if \(!\/-test\\b\/\.test\(String\(fassung/.test(ohneK89),
-           "die Teststufe haengt nicht mehr an der Fassung «-test»");
+    pruefe(/function teststufeZeigen\(ist\) \{\s*if \(ist !== true\) return;/.test(ohneK89) &&
+           /teststufeZeigen\(z\.zustand\.teststufe\)/.test(ohneK89),
+           "die Teststufe haengt nicht an `teststufe` aus /api/zustand");
     // In der roten Spalte kein Gruen im Vorlagenmenue.
     const css89b = fs.readFileSync(path.join(WURZEL, "app/static/maschera.css"), "utf8")
       .replace(/\/\*[\s\S]*?\*\//g, "");
@@ -5087,7 +5097,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
       // Seite 7 (seit 3.1.0): der Vergleich als Tabelle, dieselben Zahlen wie auf maschera.ch.
       const tab = (seiten[6] || [])[4] || [];
       // Das README liegt auch im oeffentlichen Paket, `site/` nicht.
-      const zahlen = (z) => (z.match(/\d+[.,]\d(?=\s*%)/g) || []).map((x) => x.replace(",", "."));
+      const zahlen = (z) => (z.match(/\d+(?:[.,]\d)?(?=\s*%)/g) || []).map((x) => x.replace(",", "."));
       const liesmich = fs.readFileSync(path.join(WURZEL, "README.md"), "utf8").split("\n");
       const soll = ["| 40 Wikipedia", "| 16 everyday"].map((k) =>
         zahlen(liesmich.find((z) => z.startsWith(k)) || ""));
@@ -5396,6 +5406,8 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     $("knopf-neu-unten").hidden = true;   // nur gestapelt sichtbar
     $("reiter-text").hidden = true;   // ebenso
     $("reiter-vok").hidden = true;
+    // Ein offener Dialog hielte den Fokus, auch «seite» und «anleitung» (seit 3.5.0).
+    for (const id of ["seite", "anleitung"]) $(id).hidden = true;
     // Die Schrittleiste oben steht vor 01 (Punkt 140), hier ohne sie.
     for (const id of ["knopf-neu-oben", "ansicht-maske", "ansicht-ki"]) $(id).hidden = true;
     const tab = (von, shift) => {
@@ -5689,8 +5701,8 @@ console.log("1. Alle Knoepfe sind verdrahtet");
            "kein Fokusrahmen fuer die randlosen Textfelder");
     // G23: Systeminfo nennt Fassung, Paket und System, aber keinen Pfad.
     const info = M.systeminfoText({ version: "2.6.0", paket: "AppImage", system: "Linux x86_64",
-      python: "3.13.9", modell: "/opt/erfunden/runs/ch-v74b", label_hash: "6abcddcc", tags: 47 });
-    pruefe(/MASCHERA 2\.6\.0/.test(info) && /AppImage/.test(info) && /ch-v74b/.test(info),
+      python: "3.13.9", modell: "/opt/erfunden/runs/ch-v83", label_hash: "6abcddcc", tags: 47 });
+    pruefe(/MASCHERA 2\.6\.0/.test(info) && /AppImage/.test(info) && /ch-v83/.test(info),
            "Systeminfo unvollstaendig: " + info);
     pruefe(!/opt|erfunden/.test(info), "Systeminfo traegt einen Pfad: " + info);
     // Ge24 (seit 2.8.0): die letzten Fehler stehen darin, ohne Liste keine Zeile.
@@ -6179,7 +6191,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
       for (const [art, tipp] of Object.entries(s105.tippDokument || {})) {
         pruefe(tipp.length <= 50, spr + "/" + art + ": Tooltip zu lang: " + tipp);
       }
-      pruefe(Object.keys(s105.tippDokument || {}).length === 6, spr + ": tippDokument unvollstaendig");
+      pruefe(Object.keys(s105.tippDokument || {}).length === 8, spr + ": tippDokument unvollstaendig");
     }
     global.fetch = echt105; URL.createObjectURL = echtUrl;
     document.getElementById("fehler").replaceChildren();
@@ -7346,6 +7358,200 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     pruefe($("willkommen-punkte")._kinder.length === 8, "im Menue nicht alle Seiten");
     willkommenSchliessen(false);
     if (fehler === vorher) console.log("   OK   Hinweis aus dem Lauf, Rueckgaengig, Kennung und Abbruch, vier Seiten");
+  }
+
+  {
+    console.log("144. Seit 3.5.0: ein PDF mit Passwort fragt danach und legt sich dann selbst ab");
+    const vorher = fehler;
+    const { ablegen, z, t, $, frageZeigen } = M;
+    const echt = global.fetch, alteWeiche = M.frageWeg, alteDatei = z.datei, alterText = z.orig;
+    const wege = [], fragen = [];
+    const antwort = (gut, d) => ({ ok: gut, status: gut ? 200 : 400, headers: { get: () => null },
+      json: async () => d, blob: async () => new Blob(["offen"]) });
+    global.fetch = async (u, o) => {
+      if (u === "/api/entsperren") {
+        wege.push("auf:" + o.body.get("passwort"));
+        return o.body.get("passwort") === "richtig" ? antwort(true, {})
+          : antwort(false, { fehler: "x", fehler_schluessel: "pdf_passwort_falsch" });
+      }
+      if (u !== "/api/lesen") return antwort(true, {});
+      const inhalt = await o.body.get("datei").text();
+      wege.push("lesen:" + inhalt);
+      return inhalt === "offen" ? antwort(true, { original: "Text aus dem PDF" })
+        : antwort(false, { fehler: "x", fehler_schluessel: "pdf_passwort" });
+    };
+    const eingaben = ["daneben", "richtig"];
+    M.frageWeg = async (m, opt) => { fragen.push([m, opt.geheim]); return eingaben.shift() ?? null; };
+    await ablegen(new File(["zu"], "Brief.pdf"));
+    pruefe(wege.join() === "lesen:zu,auf:daneben,auf:richtig,lesen:offen", "Folge: " + wege.join());
+    pruefe(fragen.length === 2 && fragen[0][0] === t().passwortFrage && fragen[1][0] === t().passwortFalsch
+      && fragen.every((f) => f[1] === true), "Fragen: " + JSON.stringify(fragen));
+    pruefe(z.orig === "Text aus dem PDF" && z.datei && z.datei.name === "Brief.pdf"
+      && await z.datei.text() === "offen", "die geoeffnete Fassung ist nicht die abgelegte Datei");
+    pruefe(!$("fehler")._kinder.length, "nach dem richtigen Passwort steht noch ein Fehler da");
+    // Abbrechen: keine zweite Frage, die Meldung bleibt.
+    fragen.length = 0;
+    await ablegen(new File(["zu"], "Brief.pdf"));
+    pruefe(fragen.length === 1 && $("fehler")._kinder.length > 0, "Abbrechen: " + fragen.length);
+    // Der Dialog selbst: verdeckt, und danach leer; die naechste Frage ist wieder lesbar.
+    let p = frageZeigen("x", { vorschlag: "", geheim: true });
+    pruefe($("frage-eingabe").type === "password", "das Passwort steht lesbar im Feld");
+    $("frage-eingabe").value = "richtig";
+    await feuer("frage-ja");
+    pruefe((await p) === "richtig" && $("frage-eingabe").value === "", "das Passwort bleibt im Feld liegen");
+    p = frageZeigen("x", { vorschlag: "Brief" });
+    pruefe($("frage-eingabe").type === "text", "ein Name wird verdeckt eingegeben");
+    await feuer("frage-nein"); await p;
+    global.fetch = echt; M.frageWeg = alteWeiche; z.datei = alteDatei; z.orig = alterText;
+    $("fehler").replaceChildren(); M.zeichne();
+    if (fehler === vorher) console.log("   OK   Frage, falsches Passwort, geoeffnete Fassung, Abbrechen, verdecktes Feld");
+  }
+
+  {
+    console.log("145. Seit 3.5.0: eine bearbeitete Datei kommt mit den echten Werten zurueck");
+    const vorher = fehler;
+    const { dateiZurueck, z, t, $ } = M;
+    const echt = global.fetch, alteAntwort = z.antwort, alt04 = z.antwort04;
+    const gesendet = [];
+    let fehlend = [], gut = true;
+    global.fetch = async (u, o) => {
+      if (u !== "/api/dokument-zurueck") return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({}) };
+      gesendet.push([o.body.get("datei").name, JSON.parse(o.body.get("woerterbuch"))]);
+      return { ok: gut, status: gut ? 200 : 400, blob: async () => new Blob(["neu"]),
+        json: async () => ({ fehler: "x", fehler_schluessel: "rueckweg_nichts" }),
+        headers: { get: (k) => k === "X-Maschera-Rueckweg" ? JSON.stringify({ ersetzt: 3, fehlend: fehlend })
+          : k === "Content-Disposition" ? "attachment; filename=Brief_unmasked.docx" : null } };
+    };
+    z.antwort = null; M.zeichne();
+    pruefe($("knopf-datei-antwort").disabled, "ohne Vokabular ist der Knopf frei");
+    await dateiZurueck(new File(["x"], "Brief.docx"));
+    pruefe(gesendet.length === 0, "ohne Vokabular geht eine Datei hinaus");
+    z.antwort = { maskiert: "[CITY_1]", woerterbuch: { "[CITY_1]": "Olten" }, spans: [], kennzahlen: {} };
+    z.antwort04 = "Text in 04"; M.zeichne();
+    pruefe(!$("knopf-datei-antwort").disabled, "mit Vokabular ist der Knopf grau");
+    await dateiZurueck(new File(["x"], "Brief.docx"));
+    pruefe(gesendet.length === 1 && gesendet[0][0] === "Brief.docx" && gesendet[0][1]["[CITY_1]"] === "Olten",
+           "gesendet: " + JSON.stringify(gesendet));
+    pruefe($("meldung-04").textContent.includes("3"), "keine Meldung: " + $("meldung-04").textContent);
+    pruefe(z.antwort04 === "Text in 04" && !z.laeuft && !$("fehler")._kinder.length, "der Text in 04 ist nicht mehr da");
+    fehlend = ["[CITY_9]"];
+    await dateiZurueck(new File(["x"], "Brief.docx"));
+    pruefe($("warten-text").textContent === t().rueckwegFehlend && $("warten-details-text").textContent.includes("[CITY_9]"),
+           "Unbekanntes nicht genannt: " + $("warten-text").textContent);
+    M.laufAus();
+    gut = false;
+    await dateiZurueck(new File(["x"], "Brief.docx"));
+    pruefe($("warten-text").textContent === M.fehlerText({ message: "x", schluessel: "rueckweg_nichts" }) && $("warten-text").textContent !== "x", "Grund: " + $("warten-text").textContent);
+    M.laufAus();
+    global.fetch = echt; z.antwort = alteAntwort; z.antwort04 = alt04;
+    $("fehler").replaceChildren(); M.zeichne();
+    if (fehler === vorher) console.log("   OK   Knopf nur mit Vokabular, Datei gesendet, Meldung, Unbekanntes, Absage");
+  }
+
+  {
+    console.log("146. Seit 3.5.0: mehrere Dateien auf einmal werden ein Text, keine geht wortlos verloren");
+    const vorher = fehler;
+    const { ablegenAlle, z, t, $ } = M;
+    const alleKinder = (k) => [k, ...(k._kinder || []).flatMap(alleKinder)];
+    const echt = global.fetch, altText = z.orig, altDatei = z.datei;
+    const gelesen = [];
+    global.fetch = async (u, o) => {
+      if (u !== "/api/lesen") return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({}) };
+      const d = o.body.get("datei"), inhalt = await d.text();
+      gelesen.push(d.name);
+      const gut = inhalt !== "kaputt";
+      return { ok: gut, status: gut ? 200 : 400, headers: { get: () => null }, json: async () => gut
+        ? { original: inhalt + "\n", hinweise: [] } : { fehler: "x", fehler_schluessel: "datei_binaer" } };
+    };
+    const f = (inhalt, name) => new File([inhalt], name);
+    await ablegenAlle([f("eins", "Zumsteg.txt"), f("kaputt", "Kern.bin"), f("zwei", "b.docx")]);
+    pruefe(gelesen.join() === "Zumsteg.txt,Kern.bin,b.docx", "gelesen: " + gelesen.join());
+    const kopf = (n) => "=== " + t().dateiKopf.replace("{}", n) + " ===";
+    pruefe(z.orig === kopf(1) + "\n\neins\n\n" + kopf(2) + "\n\nzwei\n", "Text: " + JSON.stringify(z.orig));
+    pruefe(!z.orig.includes("Zumsteg"), "der Dateiname steht im Text");
+    pruefe(z.datei === null && !z.laeuft, "eine einzelne Datei gilt als abgelegt");
+    pruefe(z.dateien.map((d) => d.name).join() === "Zumsteg.txt,b.docx", "gemerkt: " + z.dateien.map((d) => d.name).join());
+    const zeilen = $("fehler")._kinder.map((k) => alleKinder(k).map((x) => x.textContent).join(" ") + k.textContent).join("|");
+    pruefe(zeilen.includes(t().dateienGelesen.replace("{}", "2")) && zeilen.includes("Kern.bin: "), "Meldungen: " + zeilen);
+    // Eine einzelne geht den gewohnten Weg, zu viele gar keinen.
+    await ablegenAlle([f("allein", "c.docx")]);
+    pruefe(z.orig === "allein\n" && z.datei && z.datei.name === "c.docx" && !z.dateien.length, "eine Datei: " + z.orig);
+    gelesen.length = 0;
+    await ablegenAlle(Array.from({ length: 31 }, (_, i) => f("x", i + ".txt")));
+    pruefe(gelesen.length === 0 && z.orig === "allein\n" && $("fehler")._kinder.length === 1, "31 Dateien: " + gelesen.length);
+    global.fetch = echt; z.orig = altText; z.datei = altDatei;
+    $("fehler").replaceChildren(); M.zeichne();
+    z.dateien = [];
+    if (fehler === vorher) console.log("   OK   Reihenfolge, Kopf ohne Dateiname, Absage je Datei, eine allein, Obergrenze");
+  }
+
+  {
+    console.log("147. Seit 3.5.0: mehrere Dateien kommen maskiert in einem ZIP, und bearbeitet wieder zurueck");
+    const vorher = fehler;
+    const { dateienHerunter, dateiZurueck, eigenerName, zipBauen, z, t, $ } = M;
+    const echt = global.fetch, alt = { orig: z.orig, dateiText: z.dateiText, antwort: z.antwort, tags: z.dokumentTags };
+    const f = (name) => new File(["x"], name);
+    const gesendet = [], geladen = [];
+    let reste = [];
+    global.fetch = async (u, o) => {
+      if (!/^\/api\/dokument/.test(u)) return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({}) };
+      const name = o.body.get("datei").name, gut = name !== "kaputt.xlsx";
+      gesendet.push([u, name, o.body.get("woerterbuch"), o.body.get("tags")]);
+      return { ok: gut, status: gut ? 200 : 400, blob: async () => new Blob(["neu " + name]),
+        json: async () => ({ fehler: "x", fehler_schluessel: "datei_binaer" }),
+        headers: { get: (k) => k === "Content-Disposition" ? "attachment; filename=neu.txt"
+          : k === "X-Maschera-Rueckweg" ? JSON.stringify({ ersetzt: 2, fehlend: [] })
+          : k === "X-Maschera-Rest" ? JSON.stringify(reste) : null } };
+    };
+    const echtA = document.createElement;
+    document.createElement = (tag) => {
+      const e = echtA.call(document, tag);
+      if (tag === "a") e.click = () => { geladen.push(e.download); };
+      return e;
+    };
+    z.dateien = [f("a.docx"), f("b.html"), f("kaputt.xlsx")];
+    z.orig = z.dateiText = "Text"; z.dokumentTags = true;
+    z.antwort = { maskiert: "[CITY_1]", woerterbuch: { "[CITY_1]": "Olten" }, spans: [], kennzahlen: {} };
+    M.zeichne();
+    pruefe(!$("dokgruppe").hidden && $("herunter-dokument-text").textContent === t().dokMitTags.replace("{}", t().dateienKnopf.replace("{}", "3")),
+           "Knopf: " + $("herunter-dokument-text").textContent);
+    await dateienHerunter();
+    pruefe(gesendet.map((g) => g[1]).join() === "a.docx,b.html,kaputt.xlsx" && new Set(gesendet.map((g) => g[2])).size === 1
+           && gesendet.every((g) => g[0] === "/api/dokument" && g[3] === "1"), "gesendet: " + JSON.stringify(gesendet));
+    pruefe(geladen.length === 1 && /^maschera-maskiert-[\d-]+\.zip$/.test(geladen[0]), "geladen: " + geladen.join());
+    pruefe($("warten-text").textContent === t().zipTeilweise.replace("{n}", "2").replace("{von}", "3")
+           && $("warten-details-text").textContent.startsWith("kaputt.xlsx: "), "Meldung: " + $("warten-details-text").textContent);
+    M.laufAus();
+    z.dateien = [f("a.docx"), f("b.html")]; reste = [{ werte: { platzhalter: "CITY_1", ort: "text" } }];
+    await dateienHerunter();
+    pruefe($("warten-text").textContent === t().dokumentRest && /^a\.docx: CITY_1[^\n]*\nb\.html: CITY_1/.test($("warten-details-text").textContent),
+           "Reste: " + $("warten-details-text").textContent);
+    M.laufAus();
+    // Ein Wert im Dateinamen: als Stelle genannt, nie der Wert, und eine Zahl zaehlt nicht.
+    z.antwort.woerterbuch = { "[CITY_1]": "Olten", "[FULLNAME_1]": "Zoë Kern", "[DATE_1]": "2026", "[AGE_1]": "47" };
+    z.dateien = [f("Lohn_Kern-Zoë_2026_47.docx"), f("Oltener Kernzeiten 2026.html")]; reste = [];
+    await dateienHerunter();
+    pruefe($("warten-text").textContent === t().dokumentRest
+           && $("warten-details-text").textContent === "Lohn_Kern-Zoë_2026_47.docx: FULLNAME_1 (" + t().restOrtName + ")",
+           "Dateiname: " + $("warten-details-text").textContent);
+    M.laufAus();
+    z.antwort.woerterbuch = { "[CITY_1]": "Olten" };
+    // Wer 01 aendert, maskiert den Text; die Dateien passen nicht mehr dazu.
+    z.orig = "anders"; M.zeichne();
+    pruefe($("dokgruppe").hidden, "der Knopf bleibt nach einer Aenderung in 01");
+    geladen.length = gesendet.length = 0;
+    await dateiZurueck([f("a_masc_and_tags.docx"), f("b.html")]);
+    pruefe(gesendet.map((g) => g[0] + g[1]).join() === "/api/dokument-zuruecka_masc_and_tags.docx,/api/dokument-zurueckb.html"
+           && geladen.length === 1 && geladen[0].startsWith("maschera-unmasked-") && $("meldung-04").textContent.includes("4"),
+           "zurueck: " + JSON.stringify(gesendet) + geladen + $("meldung-04").textContent);
+    const belegt = new Set();
+    pruefe(["a.txt", "A.txt", "a.txt", "ohne", "ohne"].map((n) => eigenerName(n, belegt)).join() === "a.txt,A (2).txt,a (3).txt,ohne,ohne (2)", "gleiche Namen");
+    const zip = new DataView(await zipBauen([{ name: "ä.txt", daten: new TextEncoder().encode("123456789") }]).arrayBuffer());
+    pruefe(zip.getUint32(14, true) === 0xCBF43926 && zip.byteLength === 30 + 6 + 9 + 46 + 6 + 22, "ZIP: " + zip.byteLength);
+    document.createElement = echtA; global.fetch = echt;
+    z.dateien = []; z.orig = alt.orig; z.dateiText = alt.dateiText; z.antwort = alt.antwort; z.dokumentTags = alt.tags;
+    $("fehler").replaceChildren(); M.zeichne();
+    if (fehler === vorher) console.log("   OK   ein Woerterbuch fuer alle, Absage und Reste je Datei, gleiche Namen, Pruefsumme, Rueckweg");
   }
 
   console.log("");

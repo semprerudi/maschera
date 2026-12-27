@@ -61,8 +61,12 @@ bekommen Sie die Datei trotzdem, mit einer Warnung, wo er steht. MASCHERA
 übernimmt keine Haftung: prüfen Sie die Datei selbst und schwärzen Sie wenn
 nötig fertig.
 
+Bearbeitet der KI-Dienst eine solche Datei, nimmt MASCHERA auch die
+bearbeitete Word-, PowerPoint-, Excel-, OpenDocument- oder Textdatei zurück
+und setzt die echten Werte wieder ein (seit 3.5.0).
+
 <p align="center">
-  <img src="docs/bilder/demo-de.gif" width="960" alt="Ein erfundener Brief wird maskiert, in einen KI-Dienst eingefügt, und die Antwort kommt mit den echten Werten zurück">
+  <img src="docs/bilder/demo-de.gif" width="840" alt="Ein erfundener Brief als Word-Datei wird maskiert, als Word mit Platzhaltern geöffnet und in einen KI-Dienst eingefügt, und die Antwort kommt mit den echten Werten zurück">
   <br><sub>Schärfer, in vier Sprachen und im dunklen Modus: <a href="https://www.maschera.ch/#ablauf">www.maschera.ch</a></sub>
 </p>
 
@@ -79,7 +83,7 @@ Symbole, keine Statistik. Einen Endpunkt, der Text verschickt, gibt es
 nicht und wird es nicht geben; der Weg nach draussen führt immer über
 Ihre Zwischenablage.
 
-⚠️ **Das Modell ist 1,2 GB gross, und es gibt zwei Zuschnitte.** Die
+⚠️ **Das Modell ist 0,9 GB gross, und es gibt zwei Zuschnitte.** Die
 AppImage, der Windows-Installer, beide Mac-Pakete und das Docker-Abbild
 tragen es mit: herunterladen,
 starten, fertig. Das Flatpak holt es **einmal beim ersten
@@ -90,7 +94,7 @@ andermal. **Danach ist beides gleich offline.**
 *maschera* ist italienisch für **Maske** und trägt die Landeskennung
 **CH** in der Mitte.
 
-- Modell: [semprerudi/maschera-ch-v74b](https://huggingface.co/semprerudi/maschera-ch-v74b)
+- Modell: [semprerudi/maschera-ch-v83](https://huggingface.co/semprerudi/maschera-ch-v83)
 - Fehler melden: [neue Meldung](https://github.com/semprerudi/maschera/issues/new?template=fehler.yml) (in der App: Menü, «Fehler melden», kopiert vorher die Systeminfo); Sicherheitslücken [vertraulich](https://github.com/semprerudi/maschera/security/advisories/new)
 
 > ⚠️ **Pseudonymisierung, nicht Anonymisierung.** Solange das Wörterbuch
@@ -106,17 +110,62 @@ Markenrechte an "Rizzo AI Academy" beansprucht.
   <br><sub><a href="https://www.maschera.ch/so-arbeitet-maschera/">Jeden Schritt im Detail ansehen</a></sub>
 </p>
 
+### Was MASCHERA alles kann
+
+- **Sicher:** Läuft ganz auf Ihrem Gerät · Kein Konto, kein Abo, kein Netz · Verschickt nie Text · Speichert kein Dokument und kein Protokoll · Vokabular mit Passwort verschlüsselt sichern · Freie Software, Messungen offen
+- **Stark:** 47 Arten von Personendaten · Deutsch, Französisch, Italienisch, Englisch · AHV, IBAN und UID mit Prüfziffer · Nummern auch mit Tippfehler · Auch gesperrte Schrift wie «M u s t e r»
+- **Alle üblichen Dateien:** Word, Excel, PowerPoint, OpenDocument · PDF, auch mit Passwort · Mails aus Outlook und Thunderbird · HTML, CSV, JSON, RTF und weitere · Office und Text im selben Format zurück
+- **Mehrere Dateien:** Bis zu 30 Dateien auf einmal · Word, Excel, PDF und Bilder gemischt · Dieselbe Person, überall derselbe Platzhalter · Alle maskiert in einem ZIP zurück · Bearbeitete Dateien zusammen zurückwandeln
+- **Scans und Fotos:** Schräg, quer oder auf dem Kopf · Blass gedruckt oder im Schatten fotografiert · Tabellen mit Linien · Formulare mit einem Kästchen je Buchstabe · Bilder in Word, Excel, PowerPoint und PDF
+- **Praktisch:** Hineinziehen, maskiert zurückerhalten · Mit Platzhaltern oder geschwärzt · Korrigieren mit einem Rechtsklick · Auch Kommentare, Fusszeilen und Links · Wartet neben der Uhr, sofort bereit
+- **Mit KI weiterarbeiten:** ChatGPT, Claude, Copilot, Gemini, Mistral · Eigene Vorlagen für Prompts · KI-Antwort zurückwandeln · Auch ganze Dateien, die die KI bearbeitet hat · Veränderte Platzhalter werden gemeldet
+- **Für Organisationen:** Windows, macOS, Linux und Docker · Als Dienst im eigenen Netz · Vorgaben der IT für alle · Eigene Regeln für Ihre Nummern · Schnittstelle und MCP
+
+### Welche Dateien gehen, hin und zurück
+
+| Dateien | Maskiert zurück | Mit echten Daten zurück |
+|---|---|---|
+| Word, Excel, PowerPoint, OpenDocument, auch als Vorlage | im selben Format | ja |
+| Text, HTML, CSV, JSON, XML, Markdown, YAML, Untertitel und andere Textdateien | im selben Format | ja |
+| Mails (EML, MSG, MBOX), RTF, Kalender (ICS), Kontakte (VCF) | als Text (.txt) | ja, als Text |
+| PDF, auch gescannt | als geschwärztes PDF | nein |
+| Bilder: JPG, PNG, TIFF, GIF, BMP, WebP, AVIF, HEIC | als geschwärztes Bild, mehrseitige TIFF als PDF | nein |
+
+**Mehrere Dateien auf einmal (seit 3.5.0)**
+
+- Legen Sie bis zu 30 Dateien zusammen ab, auch verschiedene Arten, und
+  maskieren Sie einmal. Dieselbe Person bekommt in allen Dateien denselben
+  Platzhalter.
+- Danach lädt der Knopf «5 Dateien mit Tags» (auf dem Handy «ZIP mit Tags»)
+  alle maskiert in einem ZIP herunter, jede in ihrem Format.
+- Hat die KI sie bearbeitet, entpacken Sie das ZIP und wählen unter der
+  Antwort mit «Datei» alle zusammen. Zurück kommt ein ZIP mit den echten
+  Daten.
+- Lässt sich eine Datei nicht maskieren, nennt MASCHERA sie mit dem Grund. Die
+  anderen kommen trotzdem.
+- In den Prompt kommen alle Dateien als ein Text. Ändern Sie den Originaltext
+  von Hand, gibt es nur noch den Text und kein ZIP.
+
+**Was nicht geht**
+
+- Die alten Formate .doc, .xls und .ppt: bitte zuerst als .docx, .xlsx oder
+  .pptx speichern.
+- Office-Dateien mit Passwort. Bei einem PDF mit Passwort fragt MASCHERA
+  danach.
+- Fertige ZIP-Dateien: bitte zuerst entpacken.
+- HEIC-Fotos in Browsern, die das Format nicht kennen: als JPG speichern.
+
 ## Wie gut ist es?
 
-Das mitgelieferte Modell (`runs/ch-v74b`) wurde auf zwei Arten geprüft.
+Das mitgelieferte Modell (`runs/ch-v83`) wurde auf zwei Arten geprüft.
 **Beide Ergebnisse stehen hier, auch das weniger schöne.**
 
 | | Übungstexte (synthetisch) | echte Dokumente (Golddokumente) |
 |---|---|---|
 | Umfang | 2000 erzeugte Texte, 31 168 Personenangaben (Goldspannen) | 9 echte Dokumente, 280 Personenangaben (Goldspannen) |
-| **Sichtbar geblieben** (Leckrate) | **0,01 %**: 16 Angaben ganz oder teilweise übersehen | **0 %**: keine der 280 übersehen |
-| Gesamtnote (Micro-F1, 1 = perfekt) | 0,909 | 0,718 |
-| Zu viel verdeckt | 2531 Stellen | 154 Stellen |
+| **Sichtbar geblieben** (Leckrate) | **0,01 %** (aufgerundet): 13 Angaben ganz oder teilweise übersehen | **0 %**: keine der 280 übersehen |
+| Gesamtnote (Micro-F1, 1 = perfekt) | 0,936 | 0,769 |
+| Zu viel verdeckt | 1936 Stellen | 113 Stellen |
 | Kann jeder nachprüfen | **ja** | **nein** |
 
 Die **Leckrate** ist der Anteil der Buchstaben und Ziffern aus
@@ -131,7 +180,7 @@ jeder, der den Quellcode hat, genau dieselben Zahlen:
 
 ```sh
 python3 packs/ch/nomenclatures/build.py --fetch --build
-python3 tools/mess_synthetisch.py --model runs/ch-v74b --n 2000
+python3 tools/mess_synthetisch.py --model runs/ch-v83 --n 2000
 ```
 
 Die öffentlichen Quellen werden ab und zu nachgeführt. Ein frischer
@@ -139,7 +188,7 @@ Download kann die Zahlen deshalb leicht verschieben. Jede Messung nennt
 einen kurzen Fingerabdruck der verwendeten Listen; Zahlen sind nur zwischen
 Läufen mit demselben Fingerabdruck vergleichbar.
 
-Die Zahlen in der Tabelle sind so mit MASCHERA 3.1.0 gemessen. Die Texte
+Die Zahlen in der Tabelle sind so mit MASCHERA 3.5.0 gemessen. Die Texte
 hängen von den Vorlagen und vom Erzeuger ab: ändern sich diese, ändern sich
 die Zahlen mit, und die Tabelle muss neu gemessen werden.
 
@@ -151,10 +200,10 @@ Seit 2.7.0 bleibt der ganze Beruf maskiert, und zusammen mit
 angepassten Schwellen für Alter und Orte sanken die Lecks in den
 Übungstexten von 343 auf 35. Seit 3.0.0 wird ein einmal gefundener Name
 überall im Dokument verdeckt, und einige Regeln nach dem Modell verdecken
-Orte und zweite Vornamen, die das Modell nur halb trifft; mit 3.1.0 bleiben 16.
-Davon sind 6 Berufe und keine eine Familienrolle; alle übrigen
-Personenangaben zusammen lecken 10-mal bei 27 322, am häufigsten eine
-Organisation (6). Seit 2.7.0 zählen Satzzeichen
+Orte und zweite Vornamen, die das Modell nur halb trifft; mit 3.5.0 bleiben 13.
+Davon sind 8 Berufe und eine ist eine Familienrolle; alle übrigen
+Personenangaben zusammen lecken 4-mal bei 27 322, jedes Mal eine
+Organisation. Seit 2.7.0 zählen Satzzeichen
 neben einem Platzhalter nicht mehr als Leck, nur Buchstaben und Ziffern.
 Mit dem Modell vor 2.5.0 (0,02 %), das beide Arten nicht kannte, lassen
 sich die Zahlen nicht vergleichen.
@@ -173,13 +222,13 @@ anlegen: `specs/09_evaluation.md`.
 
 ⚠️ **Neun Dokumente sind wenig.** Unterscheiden sich zwei Modelle in der
 Gesamtnote um weniger als etwa 0,06, ist das bei so wenigen Dokumenten
-Zufall und keine Verbesserung. Mit MASCHERA 2.7.0 blieben mit demselben
-Modell 6 der 280 sichtbar (1,27 %); 3.0.0 verdeckt mehr, das zeigt sich
-auch in der tieferen Gesamtnote und in 156 statt 121 Stellen zu viel.
+Zufall und keine Verbesserung. Das gilt auch für den Schritt von 3.1.0
+(0,718) auf 3.5.0 (0,769). Mit MASCHERA 2.7.0 blieben 6 der 280 sichtbar
+(1,27 %), seit 3.0.0 keine.
 
 **Was das für Sie heisst:** Keine übersehen in neun Dokumenten heisst
 nicht keine übersehen in Ihren. Auf den Wikipedia-Texten im Vergleich
-unten blieben 0,8 % sichtbar. MASCHERA nimmt Ihnen die Arbeit
+unten blieben 0,4 % sichtbar. MASCHERA nimmt Ihnen die Arbeit
 ab, nicht die Verantwortung: **sehen Sie den maskierten Text an, bevor Sie ihn
 weitergeben.** Dafür zeigt Bereich 02 jede Fundstelle farbig, mit ihrer
 Herkunft.
@@ -198,9 +247,9 @@ und dem [OpenAI Privacy Filter](https://huggingface.co/openai/privacy-filter)
 
 | Personenangaben ganz oder teilweise lesbar | MASCHERA | GLiNER | Presidio | OpenAI |
 |---|---|---|---|---|
-| 40 Wikipedia-Biografien von Schweizer Persönlichkeiten, 533 Angaben | **0,8 %** | 11,8 % | 17,1 % | 82,6 % |
-| 16 Schweizer Alltagsdokumente, 201 Angaben | **0,5 %** | 21,4 % | 30,8 % | 12,9 % |
-| Zu viel verdeckt, Wikipedia (Anteil der verdeckten Zeichen) | 32,1 % | 6,2 % | 4,8 % | 1,2 % |
+| 40 Wikipedia-Biografien von Schweizer Persönlichkeiten, 533 Angaben | **0,4 %** | 11,8 % | 17,1 % | 82,6 % |
+| 16 Schweizer Alltagsdokumente, 201 Angaben | **0 %** | 21,4 % | 30,8 % | 12,9 % |
+| Zu viel verdeckt, Wikipedia (Anteil der verdeckten Zeichen) | 30,7 % | 6,2 % | 4,8 % | 1,2 % |
 
 Gezählt sind Namen, Adressen, Orte, Daten, E-Mail, Telefon, AHV-Nummer
 und IBAN, auf Deutsch, Französisch, Italienisch und Englisch. Eine Angabe
@@ -221,8 +270,9 @@ hat, nach Regeln, die vor dem Markieren festgelegt waren. Die
 Wikipedia-Texte selbst stammen von anderen Autorinnen und Autoren. Einige
 Regeln in MASCHERA 3.0.0 sind nach Fehlern auf den Wikipedia-Texten
 entstanden (ein Monat nach «seit» als Vorname, ein zweiter Vorname blieb
-lesbar); vorher blieben dort 1,5 % lesbar. Für MASCHERA ist dieser Satz
-deshalb kein unabhängiger Test mehr.
+lesbar); vorher blieben dort 1,5 % lesbar. Beim Modell von
+3.5.0 halfen beide Sätze zudem, zwischen mehreren Kandidaten zu wählen.
+Für MASCHERA sind sie deshalb keine unabhängigen Tests mehr.
 
 Die Tabelle lässt sich nachrechnen. Texte, Markierungen und Skripte
 liegen in [`tools/vergleich/`](tools/vergleich/), die Wikipedia-Texte mit
@@ -238,16 +288,19 @@ stehen in [`tools/vergleich/README.md`](tools/vergleich/README.md).
 
 ## Das Modell
 
-`ch-v74b`, ein feinjustiertes **ModernBERT** (`jhu-clsp/mmBERT-base`),
+`ch-v83`, ein feinjustiertes **ModernBERT** (`jhu-clsp/mmBERT-base`),
 22 Schichten, 308 Mio Parameter. Trainiert auf **synthetischen** Daten,
 die aus den Vorlagen und Nomenklaturen dieses Repositoriums erzeugt
-werden. Es hat nie ein echtes Dokument gesehen.
+werden, und seit 3.5.0 auch auf veröffentlichten Nachrichten von
+[Wikinews](https://www.wikinews.org/), in denen Namen, Firmen, Orte und
+Daten durch erfundene ersetzt sind. Es hat nie ein vertrauliches
+Dokument gesehen.
 
 Die Gewichte liegen auf Hugging Face unter **MIT**:
-[semprerudi/maschera-ch-v74b](https://huggingface.co/semprerudi/maschera-ch-v74b).
+[semprerudi/maschera-ch-v83](https://huggingface.co/semprerudi/maschera-ch-v83).
 Sie sind nicht Teil dieses Repositoriums, denn 1,2 GB gehören nicht in Git.
 
-**Der Trainingsweg ist offen.** Die Trainingsdaten liegen nicht als
+**Der Grundweg ist offen.** Diese Trainingsdaten liegen nicht als
 Datei bei, sie werden ERZEUGT. Vorlagen, Nomenklaturen und Erzeuger
 stehen in diesem Repositorium:
 
@@ -260,37 +313,31 @@ python3 train.py --data dataset.jsonl --eval-data eval.jsonl \
         --out runs/eigenes --max-length 512 --seed 4711
 ```
 
-### Womit `ch-v74b` trainiert wurde
+### Womit `ch-v83` trainiert wurde
 
-`ch-v74b` wurde nicht von vorn trainiert. Es setzt `ch-v71f` fort (das
-Modell von 2.5.0 bis 3.0.0), und dieses `ch-v63b`, das mit den Befehlen
-oben und dem Keim 4711 entstand. Alle drei liegen auf Hugging Face.
-Dazugelernt hat es aus 6000 zusätzlichen Beispielen für seine schwachen
-Stellen: Namen neben Firmen, Namen in Grossbuchstaben, Nachname zuerst,
-kleine Orte. Damit nichts verloren geht, wachte `ch-v71f` als Lehrer
-(Distillation); nur in den Zusatzbeispielen schwieg er bei Namen, Orten
-und Organisationen:
+`ch-v83` wurde nicht von vorn trainiert. Es setzt `ch-v74b` fort (das
+Modell von 3.1.0), dieses `ch-v71f` (2.5.0 bis 3.0.0) und dieses
+`ch-v63b`, das mit den Befehlen oben und dem Keim 4711 entstand.
+Dazugelernt hat es in mehreren kurzen Durchgängen aus erfundenen
+Tabellen, Listen, Aktennotizen und kurzen Aktennummern, aus Nachnamen,
+die auch gewöhnliche Wörter sind («Winter», «Koch»), und aus
+Wikinews-Texten mit ersetzten Namen. Damit nichts verloren geht, wachte
+jedes Mal das vorige Modell als Lehrer (Distillation). Zwei
+Zwischenstände sind gewichtete Mittel zweier Modelle.
 
-```sh
-python3 tools/generate_dataset.py --n 6000 --zusatz --rauschen 0.08 \
-        --zone training --seed 1291 --out zusatz.jsonl
-(cat dataset.jsonl; tail -n +2 zusatz.jsonl) > alles.jsonl
-python3 train.py --data alles.jsonl \
-        --out runs/eigenes --start-von runs/ch-v71f \
-        --lehrer runs/ch-v71f --lehrer-gewicht 4 --lehrer-frei _zusatz_ \
-        --lehrer-frei-tags GIVENNAME,FULLNAME,CITY,ORG \
-        --epochs 1 --lr 1.5e-5 --seed 4711
-```
+⚠️ Die Erzeuger dieser Zusatzbeispiele liegen dem Repositorium nicht bei.
+Nachbauen lässt sich `ch-v83` damit nicht; die Schritte stehen in
+`specs/08_synthese_training.md`. Lizenz der Wikinews-Texte: CC BY 2.5
+(deutsch, französisch) und CC BY 4.0 (italienisch, englisch).
 
-Gelesen aus `training_args.bin` und dem Protokoll des ausgelieferten
-Laufs, nicht aus den Vorgaben abgeschrieben:
+Der letzte Durchgang, gelesen aus `training_args.bin` und dem Protokoll:
 
 | | |
 |---|---|
-| Start und Lehrer | `ch-v71f`, Gewicht 4 |
-| Daten | 46 000 Beispiele, davon 6000 für die schwachen Stellen |
+| Start und Lehrer | `ch-v81` (Zwischenstand), Gewicht 4 |
+| Daten | 105 666 Beispiele, davon 17 000 knappe Notizen |
 | Epochen | 1 |
-| Lernrate | 1.5e-5, linear, warmup 0.1 |
+| Lernrate | 1.0e-5, linear, warmup 0.1 |
 | Stapel | 8 × 2 (Gradientensammlung) |
 | Gewichtszerfall | 0.01 |
 | Rechengenauigkeit | bf16 |
@@ -327,12 +374,12 @@ Start geholt?**
 
 | | Paket | Modell | Für wen |
 |---|---|---|---|
-| **AppImage** | rund 1,4 GB | fährt mit | eine einzige ausführbare Datei; keine Installation, keine Abhängigkeiten |
-| **Flatpak** | rund 0,2 GB, dazu die KDE-Laufzeit von Flathub | wird geholt, 1,2 GB | Debian, Ubuntu, Fedora, openSUSE, Arch, überall, wo Flatpak läuft |
-| **Windows-Installer** | rund 1,3 GB | fährt mit | Windows 11, 64 Bit; installiert ohne Administratorrechte |
-| **macOS-Abbild, Apple-Chip** | rund 1,2 GB | fährt mit | Macs mit Apple-Chip, ab macOS 14 Sonoma; nicht signiert |
-| **macOS-Abbild, Intel** | rund 1,2 GB | fährt mit | Intel-Macs ab macOS 13.4 Ventura; nicht signiert |
-| **Docker** | rund 3,1 GB | fährt mit | Betrieb als Dienst; Oberfläche im Browser |
+| **AppImage** | rund 1,1 GB | fährt mit | eine einzige ausführbare Datei; keine Installation, keine Abhängigkeiten |
+| **Flatpak** | rund 0,2 GB, dazu die KDE-Laufzeit von Flathub | wird geholt, 0,9 GB | Debian, Ubuntu, Fedora, openSUSE, Arch, überall, wo Flatpak läuft |
+| **Windows-Installer** | rund 0,9 GB | fährt mit | Windows 11, 64 Bit; installiert ohne Administratorrechte |
+| **macOS-Abbild, Apple-Chip** | rund 0,9 GB | fährt mit | Macs mit Apple-Chip, ab macOS 14 Sonoma; nicht signiert |
+| **macOS-Abbild, Intel** | rund 0,8 GB | fährt mit | Intel-Macs ab macOS 13.4 Ventura; nicht signiert |
+| **Docker** | rund 2,3 GB | fährt mit | Betrieb als Dienst; Oberfläche im Browser |
 
 Wird das Modell geholt, **fragt der erste Start vorher**: er nennt
 Quelle, Grösse und Ziel, und «Später» schliesst die Anwendung wieder,
@@ -403,11 +450,11 @@ Das Paket für Apple-Chips ist bisher auf einem Mac getestet, auch «Kopieren un
 
 ### Docker
 
-Ein fertiges Abbild, rund 3,1 GB, das Modell fährt mit:
+Ein fertiges Abbild, rund 2,3 GB, das Modell fährt mit:
 
 ```sh
 docker run -d --name maschera -p 127.0.0.1:4141:4141 \
-    ghcr.io/semprerudi/maschera:3.1.0
+    ghcr.io/semprerudi/maschera:3.5.0
 ```
 
 Danach im Browser `http://127.0.0.1:4141` öffnen. Der Server speichert
@@ -482,8 +529,8 @@ das Abbild, sobald eine Fassung getaggt wird, `:latest` eingeschlossen. Diese pr
 Sie mit dem Tag in der Identität:
 
 ```sh
-cosign verify ghcr.io/semprerudi/maschera:3.1.0 \
-    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v3.1.0 \
+cosign verify ghcr.io/semprerudi/maschera:3.5.0 \
+    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v3.5.0 \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
@@ -491,8 +538,8 @@ Ab 2.8.0 trägt das Abbild zusätzlich einen signierten Herkunftsnachweis (SLSA)
 welcher Workflow es aus welchem Commit gebaut hat. So prüfen Sie ihn:
 
 ```sh
-cosign verify-attestation --type slsaprovenance1 ghcr.io/semprerudi/maschera:3.1.0 \
-    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v3.1.0 \
+cosign verify-attestation --type slsaprovenance1 ghcr.io/semprerudi/maschera:3.5.0 \
+    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v3.5.0 \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
@@ -551,7 +598,9 @@ laufende MASCHERA weiterreicht. Eintrag für Claude Desktop (`claude_desktop_con
 
 Das KI-Modell bekommt **nur maskierten Text**. Das Wörterbuch bleibt auf Ihrem Gerät;
 `unmask_to_file` schreibt die zurückgewandelte Antwort in eine neue Datei und sagt dem
-Modell nur, dass sie geschrieben wurde. Geprüft unter Linux (AppImage und Quellcode:
+Modell nur, dass sie geschrieben wurde. Empfohlen: in `env` zusätzlich
+`"MASCHERA_MCP_ORDNER": "/Pfad/zu/Dokumente"` setzen, dann liest und schreibt die Anbindung nur
+dort; ohne Angabe gilt jeder nicht versteckte Ordner. Geprüft unter Linux (AppImage und Quellcode:
 `python -m app.mcp_bruecke`); Windows und Mac folgen. Einzelheiten in
 [`specs/07_api.md`](specs/07_api.md).
 
@@ -561,14 +610,14 @@ Modell nur, dass sie geschrieben wurde. Geprüft unter Linux (AppImage und Quell
 python3 tools/run_tests.py
 ```
 
-Vierundvierzig Prüfungen. Sie brauchen die Pakete aus `requirements.txt`
+Vierundfünfzig Prüfungen. Sie brauchen die Pakete aus `requirements.txt`
 und `requirements-dev.txt`, aber kein Modell, keine GPU und keine weiteren
-Downloads: **fünfunddreissig laufen in einem frischen Klon sofort durch.**
+Downloads: **siebenunddreissig laufen in einem frischen Klon sofort durch.**
 
 Zwei brauchen das Modell und sagen es; drei weitere lassen Punkte aus, solange
 die Nomenklatur nicht gebaut ist
 (`python3 packs/ch/nomenclatures/build.py`); die Fensterprüfung braucht
-pywebview, die zwei Browserprüfungen Chromium (`python -m playwright install
+pywebview, die drei Browserprüfungen Chromium (`python -m playwright install
 chromium`), und die JavaScript-Prüfung holt ESLint beim ersten Lauf über `npx`. Alles steht in der Ausgabe:
 **eine übersprungene Prüfung hat nichts geprüft**, und der Läufer
 zählt sie nicht als bestanden.
@@ -621,7 +670,7 @@ tools/             Werkzeuge
 
 
 train.py           Training (braucht torch + GPU)
-tests/             dreiundvierzig Prüfdateien
+tests/             dreiundfünfzig Prüfdateien
 specs/             vollständiger Anforderungskatalog
 ```
 

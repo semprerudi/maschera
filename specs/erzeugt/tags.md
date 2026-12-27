@@ -66,4 +66,5 @@ ORG: 0.4
 STREET: 0.1
 AGE: 0.3
 CITY: 0.4
+CASE_ID: 0.3
 ```

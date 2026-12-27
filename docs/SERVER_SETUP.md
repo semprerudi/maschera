@@ -2,7 +2,7 @@
 
 This guide sets MASCHERA up as a Docker service for several people: behind the
 organisation's login, with settings of their own for each person and with policies
-set by IT. As of release 3.1.0. German: [SERVERBETRIEB.md](SERVERBETRIEB.md),
+set by IT. As of release 3.5.0. German: [SERVERBETRIEB.md](SERVERBETRIEB.md),
 French: [GUIDE_SERVEUR.md](GUIDE_SERVEUR.md), Italian: [GUIDA_SERVER.md](GUIDA_SERVER.md).
 What the service stores and where it connects to is in the
 [IT security datasheet](DATASHEET.md).
@@ -22,14 +22,14 @@ The server needs no internet connection, except to fetch the image.
 ## 2. Fetch and verify the image
 
 ```sh
-docker pull ghcr.io/semprerudi/maschera:3.1.0
+docker pull ghcr.io/semprerudi/maschera:3.5.0
 ```
 
 The signature shows that the image comes from the repository's release workflow:
 
 ```sh
-cosign verify ghcr.io/semprerudi/maschera:3.1.0 \
-    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v3.1.0 \
+cosign verify ghcr.io/semprerudi/maschera:3.5.0 \
+    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v3.5.0 \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
@@ -57,7 +57,7 @@ forwarding `https://maschera.company.ch` to `127.0.0.1:4180`.
 ```yaml
 services:
   maschera:
-    image: ghcr.io/semprerudi/maschera:3.1.0
+    image: ghcr.io/semprerudi/maschera:3.5.0
     restart: unless-stopped
     environment:
       MASCHERA_WIRT: maschera.company.ch
@@ -87,7 +87,7 @@ services:
       OAUTH2_PROXY_REDIRECT_URL: https://maschera.company.ch/oauth2/callback
       OAUTH2_PROXY_EMAIL_DOMAINS: company.ch
       OAUTH2_PROXY_REVERSE_PROXY: "true"
-      OAUTH2_PROXY_UPSTREAM_TIMEOUT: 300s
+      OAUTH2_PROXY_UPSTREAM_TIMEOUT: 900s
 
 volumes:
   maschera-config:
@@ -238,7 +238,8 @@ docker compose up -d
 «Custom», «Releases», or subscribe to the feed
 `https://github.com/semprerudi/maschera/releases.atom`.
 
-Settings and policies stay. What is new is listed in the menu under «Release notes»
+**Going back to the previous version:** enter the old version in `compose.yaml` again and run
+the same two commands. Settings and policies stay in both directions. What is new is listed in the menu under «Release notes»
 and on the release page.
 
 **Backup:** the volume `maschera-config` (templates, rules and settings of every person)
@@ -268,7 +269,7 @@ To look at MASCHERA on your own machine first, you need neither proxy nor polici
 
 ```sh
 docker run -d --name maschera -p 127.0.0.1:4141:4141 \
-    ghcr.io/semprerudi/maschera:3.1.0
+    ghcr.io/semprerudi/maschera:3.5.0
 ```
 
 Then open `http://127.0.0.1:4141` in the browser. The service can only be reached

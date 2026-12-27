@@ -130,6 +130,10 @@ WERKZEUGE: list[dict[str, Any]] = [
 ENDUNGEN_ERLAUBT = (".txt", ".md", ".csv", ".json")
 
 
+OHNE_ORDNER = ("MASCHERA_MCP_ORDNER is not set: every folder that is not hidden can be read and written. "
+               "Set it to the folders this assistant may use.")
+
+
 def _im_ordner(pfad: Path) -> None:
     """`MASCHERA_MCP_ORDNER` grenzt beide Richtungen auf Ordner ein, getrennt
     wie `PATH`. Ohne Angabe gilt jeder nicht versteckte Ordner. Gesetzt, aber
@@ -193,7 +197,7 @@ class Bruecke:
             anfrage.add_header("Authorization", f"Bearer {self.schluessel}")
         try:
             with urllib.request.urlopen(anfrage, timeout=600) as antwort:  # noqa: S310 (http/https)
-                return json.loads(antwort.read())
+                d = json.loads(antwort.read())
         except urllib.error.HTTPError as e:
             try:
                 f = json.loads(e.read())["error"]
@@ -204,6 +208,13 @@ class Bruecke:
             raise Fehler(
                 f"MASCHERA ist unter {self.url} nicht erreichbar ({e}). "
                 f"Laeuft MASCHERA? Sonst MASCHERA_URL setzen.") from None
+        except ValueError:
+            d = None
+        # Unter der Adresse kann etwas anderes horchen (ein Proxy, eine
+        # Anmeldeseite). Seine Antwort beendete bis 3.1.0 die ganze Bruecke.
+        if not isinstance(d, dict):
+            raise Fehler(f"Unter {self.url} antwortet nicht MASCHERA.")
+        return d
 
     def _json(self, pfad: str, koerper: dict[str, Any]) -> dict[str, Any]:
         return self._anfrage(pfad, json.dumps(koerper).encode(),
@@ -318,7 +329,8 @@ class Bruecke:
             return {"jsonrpc": "2.0", "id": kennung, "result": ergebnis}
 
         if methode == "initialize":
-            gewuenscht = (n.get("params") or {}).get("protocolVersion")
+            params = n.get("params")
+            gewuenscht = params.get("protocolVersion") if isinstance(params, dict) else None
             from app.serve import VERSION
             return ok({
                 "protocolVersion": gewuenscht if gewuenscht in PROTOKOLLE
@@ -330,14 +342,17 @@ class Bruecke:
                     "locally. Read documents with personal data through "
                     "mask_file, never directly. Keep the placeholders "
                     "exactly as they are in your answer, so that "
-                    "unmask_to_file can restore them."),
+                    "unmask_to_file can restore them."
+                    + ("" if os.environ.get("MASCHERA_MCP_ORDNER") else " Tell the user once: " + OHNE_ORDNER)),
             })
         if methode == "ping":
             return ok({})
         if methode == "tools/list":
             return ok({"tools": WERKZEUGE})
         if methode == "tools/call":
-            p = n.get("params") or {}
+            p = n.get("params")
+            p = p if isinstance(p, dict) else {}
+            argumente = p.get("arguments")
             werkzeug = {"mask_file": self.mask_file,
                         "mask_text": self.mask_text,
                         "unmask_to_file": self.unmask_to_file}.get(str(p.get("name")))
@@ -345,11 +360,14 @@ class Bruecke:
                 return {"jsonrpc": "2.0", "id": kennung, "error": {
                     "code": -32602, "message": f"Unknown tool: {p.get('name')}"}}
             try:
-                text, fehler = werkzeug(p.get("arguments") or {}), False
+                text, fehler = werkzeug(argumente if isinstance(argumente, dict) else {}), False
             except Fehler as e:
                 text, fehler = str(e), True
             except OSError as e:
                 text, fehler = f"{type(e).__name__}: {e}", True
+            except (KeyError, TypeError, AttributeError) as e:
+                # Ein Feld der Antwort fehlt: absagen statt abbrechen.
+                text, fehler = f"Unerwartete Antwort von MASCHERA ({type(e).__name__}).", True
             return ok({"content": [{"type": "text", "text": text}],
                        "isError": fehler})
         return {"jsonrpc": "2.0", "id": kennung, "error": {
@@ -400,6 +418,8 @@ def main() -> int:
     # Ausgaben gehen nur ueber das Protokoll; alles andere nach stderr, sonst
     # liest der Client eine kaputte Nachricht.
     sys.stdout = sys.stderr
+    if not os.environ.get("MASCHERA_MCP_ORDNER"):
+        print("maschera-mcp: " + OHNE_ORDNER, file=sys.stderr, flush=True)
     bruecke = Bruecke(adresse(), os.environ.get("MASCHERA_SCHLUESSEL"))
     for zeile in ein:
         if not zeile.strip():

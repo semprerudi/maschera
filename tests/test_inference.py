@@ -80,8 +80,8 @@ print("   OK   Modell schweigt, Pruefsumme gueltig -> maskiert")
 
 # Ohne AHV-Etikett: die Pruefziffer entscheidet, auch gegen ein sicheres
 # Modell. «Referenz» ist kein AHV-Etikett.
-schlecht = "Referenz 756.9217.0769.86"
-spans, dropped = merge(schlecht, [Scored("AHVN13", 9, 25, 0.99)], PACK)
+schlecht = "Referenz 7569217076986"
+spans, dropped = merge(schlecht, [Scored("AHVN13", 9, 22, 0.99)], PACK)
 found = [s for s in spans if s.tag == "AHVN13"]
 check(not found, "ungueltige Pruefziffer ohne Etikett muss verworfen werden, trotz p=0.99")
 check(any("Pruefsumme" in d[2] for d in dropped), f"Grund nicht vermerkt: {dropped}")
@@ -271,31 +271,68 @@ if not _ueberspringen_6:
 # Ein Balken, der ueber 100 % hinauslaeuft, sagt dem Anwender genau eines:
 # dass hier niemand zaehlt. Und er ist die einzige Rueckmeldung waehrend
 # eines Laufs, der Minuten dauern kann.
-from core.laeufer import fensterzahl
+from core.laeufer import fensterplan, zeilenschnitte
 
 
-def _wirklich(token: int, nutz: int, step: int) -> int:
-    """Die Schleife aus beiden Laeufern, nachgebaut — nur gezaehlt."""
-    z = 0
+def _wirklich(token: int, nutz: int, step: int) -> list[tuple[int, int]]:
+    """Fliesstext: feste Schritte bis zu dem Fenster, das ans Ende reicht."""
+    plan = []
     for begin in range(0, max(1, token), step):
-        if token and begin >= token:
-            break
-        z += 1
+        plan.append((begin, min(begin + nutz, token)))
         if begin + nutz >= token:
             break
-    return z
+    return plan
 
 
 _daneben = []
 for _nutz, _step in ((510, 382), (510, 128), (254, 190), (126, 64)):
     for _n in list(range(0, 2500)) + [11701, 23401, 24000, 46801, 93601]:
-        if fensterzahl(_n, _nutz, _step) != _wirklich(_n, _nutz, _step):
+        if fensterplan(_n, _nutz, _step) != _wirklich(_n, _nutz, _step):
             _daneben.append((_n, _nutz, _step))
 check(not _daneben,
-      f"{len(_daneben)} Faelle, in denen die Ansage nicht der Schleife "
-      f"entspricht, z. B. {_daneben[:3]}")
-print(f"   {'OK  ' if not _daneben else 'FEHL'} Fensterzahl: Ansage == "
-      f"Schleife in 4 Zuschnitten")
+      f"{len(_daneben)} Faelle, in denen der Plan nicht der festen "
+      f"Ueberlappung entspricht, z. B. {_daneben[:3]}")
+print(f"   {'OK  ' if not _daneben else 'FEHL'} Fensterplan: Fliesstext in "
+      f"festen Schritten, 4 Zuschnitte")
+
+# T-INFERENCE-Z41 (seit 3.5.0): Tabellen werden zwischen zwei Zeilen geschnitten.
+# Ein Token je Wort, wie es der Tokenizer mit seinen Stellen liefert.
+import random as _random
+import re as _re
+print("\nZ41. Eine lange Tabelle wird zwischen zwei Zeilen geschnitten (seit 3.5.0)")
+_vor_z41 = len(failures)
+_w41 = _random.Random(3)
+
+
+def _stellen41(text: str) -> list[tuple[int, int]]:
+    return [m.span() for m in _re.finditer(r"\n|\s?[^\s]+", text)]
+
+
+for _breit in (4, 20, 90, 200):
+    _t41 = "Ein Absatz davor. " * 40 + "\n" + "\n".join(
+        "\t".join(f"w{i}" for i in range(_w41.randrange(2, _breit + 2))) for _ in range(400)) + "\nDanach ein Satz. " * 60
+    _o41 = _stellen41(_t41)
+    _plan = fensterplan(len(_o41), 510, 382, zeilenschnitte(_t41, _o41))
+    _fest = fensterplan(len(_o41), 510, 382)
+    check(_plan[0][0] == 0 and _plan[-1][1] == len(_o41)
+          and all(a < c <= b < d and b - a <= 510 for (a, b), (c, d) in zip(_plan, _plan[1:], strict=False)),
+          f"Z41: der Plan laesst Token aus oder sprengt das Fenster (Breite {_breit})")
+    check(len(_plan) <= len(_fest), f"Z41: mehr Fenster als vorher (Breite {_breit})")
+    # Jede Zeile bis zur Laenge der Ueberlappung steht in einem Fenster ganz.
+    _ort = 0
+    for _z in _t41.splitlines(keepends=True):
+        _von, _bis = _ort, _ort + len(_z.rstrip("\n"))
+        _ort += len(_z)
+        _tok = [i for i, (a, b) in enumerate(_o41) if a >= _von and b <= _bis]
+        if "\t" in _z and len(_tok) <= 128:
+            check(any(a <= _tok[0] and _tok[-1] < b for a, b in _plan),
+                  f"Z41: eine Zeile steht in keinem Fenster ganz (Breite {_breit})")
+    if _breit == 4:
+        check(len(_plan) < 0.85 * len(_fest), f"Z41: spart nichts, {len(_plan)} statt {len(_fest)}")
+check(not zeilenschnitte("Kein Tabulator.\nNoch eine Zeile.", _stellen41("Kein Tabulator.\nNoch eine Zeile.")),
+      "Z41: Fliesstext wird am Zeilenende geschnitten")
+print("   OK   Z41: Tabellen enden zwischen zwei Zeilen, kein Token fehlt, ein Fuenftel weniger Fenster"
+      if len(failures) == _vor_z41 else "   FEHL Z41")
 
 # --- Zwei Koepfe (seit 25.11.2026) --------------------------------------------
 # Ein Modell mit angehaengten Labels (`train.py --nur-kopf`) traegt `kopf_alt`.
@@ -1348,6 +1385,249 @@ for _w32, _p32, _weg32, _da32 in (
     check(all(w in _m32 for w in _da32), f"eine sichtbare Firma ging verloren: {_m32}")
 if len(failures) == _n32:
     print("   OK   elf Ketten geteilt, zwei reine Firmenketten bleiben")
+
+print("\nZ33. Grosse Tabellen: die Suche je Treffer geht nicht durch alle Token (seit 3.5.0)")
+# 3000 Zeilen brauchten 82 Sekunden, vier Fuenftel davon in dieser Suche.
+_n33 = len(failures)
+from time import process_time as _uhr33
+
+from core.laeufer import spannen_aus_paessen as _sap33
+_t33 = "Rita Olten " * 20000
+_p33 = {}
+for _i33 in range(20000):
+    _p33[_i33 * 11, _i33 * 11 + 4] = ("B-GIVENNAME", 0.5 + _i33 / 50000)
+    _p33[_i33 * 11 + 5, _i33 * 11 + 10] = ("O", 0.9)
+_a33 = _uhr33()
+_s33 = _sap33([_p33], _t33, _woerter(PACK), {(11, 15): 0.7})
+_d33 = _uhr33() - _a33
+check(len(_s33) == 20000, f"{len(_s33)} Treffer statt 20000")
+check(all(abs(s.score - (0.5 + i / 50000)) < 1e-9 for i, s in enumerate(_s33)), "falsches Vertrauen")
+check(_s33[1].person == 0.7 and _s33[0].person == 0.0, "Personengewicht am falschen Treffer")
+check(_d33 < 8, f"20000 Treffer brauchten {_d33:.0f} s")
+if len(failures) == _n33:
+    print("   OK   20000 Treffer, jeder mit seinem Vertrauen")
+
+print("\nZ34. Gesperrt geschriebene Namen liest das Modell am Stueck (seit 3.5.0)")
+# Briefkoepfe: «R e n a t e  Z u m s t e g» blieb bis zu vier von fuenf Mal offen.
+_n34 = len(failures)
+from core.textform import sperrung_fuegen as _sf34
+
+
+class _Zumsteg34:
+    """Kennt nur die ganzen Woerter, wie das Modell."""
+
+    def score(self, text: str) -> list[Scored]:
+        return [Scored(tag, m.start(), m.end(), 0.95)
+                for tag, w in (("GIVENNAME", "Renate"), ("FULLNAME", "Zumsteg"), ("FULLNAME", "ZUMSTEG"))
+                for m in re.finditer(w, text)]
+
+
+for _t34, _soll34 in (
+        ("R e n a t e  Z u m s t e g\nLindenweg 3", "Renate  Zumsteg\nLindenweg 3"),
+        ("R e n a t e Z u m s t e g, Thun", "Renate Zumsteg, Thun"),
+        ("Praxis\u00a0 Z\u00a0U\u00a0M\u00a0S\u00a0T\u00a0E\u00a0G", "Praxis\u00a0 ZUMSTEG"),
+        ("(Z u m s t e g)", "(Zumsteg)"),
+        # Aufzaehlungen, Kuerzel und Ziffern sind keine gesperrte Schrift.
+        ("Variante a b c gewaehlt", None), ("A B 1 2 3 4 5", None), ("Renate Zumsteg", None)):
+    _g34 = _sf34(_t34)
+    check((_g34[0] if _g34 else None) == _soll34, f"Sperrung in {_t34!r}: {_g34 and _g34[0]!r}")
+    if _g34:
+        check(all(_t34[i] == c for c, i in zip(*_g34, strict=True)), f"Karte falsch: {_t34!r}")
+        _m34 = filter_text(_t34, PACK, _Zumsteg34())
+        check("t e g" not in _m34.masked and "T\u00a0E" not in _m34.masked and "[FULLNAME_1]" in _m34.masked,
+              f"gesperrter Name offen: {_m34.masked!r}")
+        check(all(w in _t34 for w in _m34.dictionary.values()), "Wert steht so nicht im Text")
+check(filter_text("Vor Z u m s t e g, dann Renate.", PACK, _Zumsteg34()).masked.startswith("Vor [FULLNAME_1], dann "),
+      "Umgebung verschoben")
+if len(failures) == _n34:
+    print("   OK   gesperrt gelesen, an der richtigen Stelle ersetzt")
+
+print("\nZ35. Eine nackte Zahl bei einem Mengenwort ist keine Nummer (seit 3.5.0)")
+_n35 = len(failures)
+
+
+class _Zahl35:
+    def __init__(self, tag: str) -> None:
+        self.tag = tag
+
+    def score(self, text: str) -> list[Scored]:
+        return [Scored(self.tag, m.start(), m.end(), 0.99) for m in re.finditer(r"\d[\d.,]*", text)]
+
+
+for _t35, _tag35, _weg35 in (
+        ("Kilometerstand 49889", "CASE_ID", False), ("Rückstellung 23922, geprüft", "CASE_ID", False),
+        ("Bénéfice: 5289439 contre", "CASE_ID", False), ("Utile 7274", "ZIPCODE", False),
+        ("Produziert: 7069 Stück", "ZIPCODE", False),
+        # was eine Nummer sein kann, bleibt verdeckt
+        ("Zähler 49889", "CASE_ID", True), ("Rechnung 23922", "CASE_ID", True),
+        ("Umsatz 3600 Thun", "ZIPCODE", True), ("Schaden Thun 40718", "CASE_ID", True),
+        ("Umsatz\n40718 erledigt", "CASE_ID", True), ("Nettoumsatz-Akte 40718", "CASE_ID", True),
+        # nur die zwei Tags: eine Telefonnummer bleibt eine
+        ("Umsatz 40718", "PHONE", True)):
+    _m35 = filter_text(_t35, PACK, _Zahl35(_tag35)).masked
+    check((f"[{_tag35}_1]" in _m35) is _weg35, f"{_t35!r} als {_tag35}: {_m35!r}")
+# Ein Muster («Dossier-Nr.») geht vor, auch wenn eine Einheit folgt.
+check("40718" not in filter_text("Dossier-Nr. 40718 km", PACK, _Zahl35("CASE_ID")).masked,
+      "Aktennummer mit Etikett offen")
+if len(failures) == _n35:
+    print("   OK   Mengen bleiben lesbar, Nummern mit Etikett oder Ort verdeckt")
+
+print("\nZ36. Adressen mit der Hausnummer voran und mit Nummernwort sind ganz verdeckt (seit 3.5.0)")
+_n36 = len(failures)
+
+
+class _Strasse36:
+    """Findet wie das Modell nur ein Stueck: den Namen in den Klammern."""
+    def __init__(self, tag: str, wort: str) -> None:
+        self.tag, self.wort = tag, wort
+
+    def score(self, text: str) -> list[Scored]:
+        a = text.find(self.wort) if self.wort else -1
+        return [Scored(self.tag, a, a + len(self.wort), 0.99)] if a >= 0 else []
+
+
+for _t36, _tag36, _w36, _soll36 in (
+        ("au 3A, avenue de la Gare.", "STREET", "", "au [BUILDINGNUM_1], [STREET_1]."),
+        ("Marie, 8 bis, rue du Lac, 1009", "STREET", "Lac", "Marie, [BUILDINGNUM_1], [STREET_1], 1009"),
+        ("8 bis, rue du Lac", "ORG", "bis", "[BUILDINGNUM_1], [STREET_1]"),
+        ("12 rue de l’Hôpital", "STREET", "Hôpital", "[BUILDINGNUM_1] [STREET_1]"),
+        ("12 rue du Lac Vevey", "CITY", "Vevey", "[BUILDINGNUM_1] [STREET_1] [CITY_1]"),
+        ("5, Grand-Rue", "STREET", "", "[BUILDINGNUM_1], [STREET_1]"),
+        ("at 221B Park Avenue, now", "CITY", "Avenue", "at [BUILDINGNUM_1] [STREET_1], now"),
+        ("Bahnhofstr. Nr. 8, 2. Stock", "STREET", "Bahnhofstr", "[STREET_1]. Nr. [BUILDINGNUM_1], 2. Stock"),
+        ("Obere Gasse 16/3, da", "STREET", "Obere Gasse", "[STREET_1] [BUILDINGNUM_1], da"),
+        ("rue du Lac n° 8.", "STREET", "rue du Lac", "[STREET_1] n° [BUILDINGNUM_1]."),
+        # keine Adresse: Uhrzeit, Strecke, Grad, Betrag, Aufzaehlung
+        ("vers 23 h 20, rue du Lac", "STREET", "rue du Lac", "vers 23 h 20, [STREET_1]"),
+        ("Bahnhofstrasse 30 km lang", "STREET", "Bahnhofstrasse", "[STREET_1] 30 km lang"),
+        ("Bahnhofstrasse 12.50", "STREET", "Bahnhofstrasse", "[STREET_1] 12.50"),
+        ("3 places libres, 12 routes", "STREET", "", "3 places libres, 12 routes")):
+    _m36 = filter_text(_t36, PACK, _Strasse36(_tag36, _w36)).masked
+    check(_m36 == _soll36, f"{_t36!r}: {_m36!r} statt {_soll36!r}")
+if len(failures) == _n36:
+    print("   OK   Nummer und Strasse je ein Platzhalter, Uhrzeit und Strecke bleiben")
+
+print("\nZ37. Zeitmarken in Untertiteln bleiben, die Uhrzeit im Text nicht (seit 3.5.0)")
+_n37 = len(failures)
+for _t37, _w37, _soll37 in (
+        ("1\n00:01:02,500 --> 00:01:04,000\nIda", "00:01:02", "1\n00:01:02,500 --> 00:01:04,000\nIda"),
+        ("WEBVTT\n\n01:02.500 --> 01:04.000 line:0\nIda", "01:04.000", "WEBVTT\n\n01:02.500 --> 01:04.000 line:0\nIda"),
+        ("00:01:02,500 --> 00:01:04,000\num 14:32:10", "14:32:10", "00:01:02,500 --> 00:01:04,000\num [TIME_1]"),
+        ("von 01:02 --> 01:04 Uhr", "01:02", "von [TIME_1] --> 01:04 Uhr")):
+    _m37 = filter_text(_t37, PACK, _Strasse36("TIME", _w37), propagate=False).masked
+    check(_m37 == _soll37, f"{_t37!r}: {_m37!r} statt {_soll37!r}")
+if len(failures) == _n37:
+    print("   OK   SRT und VTT, mit und ohne Stunden")
+
+print("\nZ38. Feldnamen in JSON, XML, YAML und INI bleiben lesbar, ihre Werte nicht (seit 3.5.0)")
+_n38 = len(failures)
+for _t38, _tag38, _w38, _soll38 in (
+        ('{"kundin": "Beraterin"}', "JOBTITLE", "kundin", '{"kundin": "Beraterin"}'),
+        ('{"beruf": "Beraterin"}', "JOBTITLE", "Beraterin", '{"beruf": "[JOBTITLE_1]"}'),
+        ('{"Zumsteg": 5}', "FULLNAME", "Zumsteg", '{"[FULLNAME_1]": 5}'),
+        ("<arbeitgeber>Kern</arbeitgeber>", "ORG", "arbeitgeber", "<arbeitgeber>Kern</arbeitgeber>"),
+        ("<Kern AG>", "ORG", "Kern", "<[ORG_1] AG>"),
+        ("kunde:\n  mutter: Ida", "FAMILYROLE", "mutter", "kunde:\n  mutter: Ida"),
+        ("berater=Ida", "JOBTITLE", "berater", "berater=Ida"),
+        ("Berater: Ida", "JOBTITLE", "Berater", "[JOBTITLE_1]: Ida"),
+        ("Er ist berater: gut", "JOBTITLE", "berater", "Er ist [JOBTITLE_1]: gut"),
+        ('Sie sagte "Anwalt": gut', "ORG", "Anwalt", 'Sie sagte "[ORG_1]": gut')):
+    _m38 = filter_text(_t38, PACK, _Strasse36(_tag38, _w38), propagate=False).masked
+    check(_m38 == _soll38, f"{_t38!r}: {_m38!r} statt {_soll38!r}")
+if len(failures) == _n38:
+    print("   OK   vier Schreibweisen, Werte, Namen und gewoehnliche Saetze bleiben verdeckt")
+
+print("\nZ39. Der hintere Teil von «Odermatt-Knie» ist eine Sache, der von «Meier-Zumsteg» ein Name (seit 3.5.0)")
+_n39 = len(failures)
+
+
+class _Doppel39:
+    def __init__(self, muster: str) -> None:
+        self.muster = muster
+
+    def score(self, text: str) -> list[Scored]:
+        return [Scored("FULLNAME", m.start(), m.end(), score=0.99)
+                for m in re.finditer(self.muster, text)]
+
+
+for _t39, _w39, _offen39, _soll39 in (
+        ("Das Odermatt-Knie. Zwei Knie, ein linkes Knie.", "Odermatt-Knie", "Knie", True),
+        ("Das Odermatt-Knie. Zwei Knie. Odermatt kam.", "Odermatt-Knie", "Knie", False),     # nur ein Beleg
+        ("Frau Meier-Zumsteg. Zumsteg kam, das weiss Zumsteg.", "Meier-Zumsteg", "Zumsteg", False),
+        ("Das Odermatt-Knie. Zwei Knie, linkes Knie. Odermatt kam.", "Odermatt-Knie", "Odermatt", False),
+        ("Fredy Knie, Odermatt-Knie. Zwei Knie, linkes Knie.", "Fredy Knie|Odermatt-Knie", "Knie", False)):
+    _m39 = filter_text(_t39, PACK, _Doppel39(_w39)).masked
+    check((_offen39 in _m39) == _soll39, f"{_t39!r}: {_m39!r}")
+    check("-" not in _m39, f"das Doppelwort blieb offen: {_m39!r}")
+if len(failures) == _n39:
+    print("   OK   zwei Belege braucht es, und ein «Fredy Knie» hebt sie auf")
+
+print("\nZ40. Eine umgebrochene Nummer ist dieselbe Nummer (seit 3.5.0)")
+_n40 = len(failures)
+_t40 = "Tel. 031 309 37\n91 heute.\nTel. 031 309 37 91 morgen."
+_e40 = filter_text(_t40, PACK)
+check(_e40.masked == "Tel. [PHONE_1a] heute.\nTel. [PHONE_1] morgen.", f"zwei Nummern statt einer: {_e40.masked!r}")
+check(_re27(_e40.masked, _e40.dictionary) == _t40, "der Umbruch kommt nicht zurueck")
+from core.wortsuche import fest as _fest40
+
+check(_fest40({"[PHONE_1a]": "031 309 37\n91", "[PHONE_1]": "031 309 37 91"}).reihe[0][0] == "[PHONE_1]",
+      "in einer Datei gilt die umgebrochene Fassung")
+if len(failures) == _n40:
+    print("   OK   ein Platzhalter mit Variante, zeichengenau zurueck")
+
+print("\nZ42. Name vor «de Firma SA» und Spitaeler, wenn Firmen im Klartext bleiben (seit 3.5.0)")
+_n42 = len(failures)
+
+
+class _Teile42:
+    """Ein Modell mit festen Treffern."""
+
+    def __init__(self, *teile):
+        self.teile = teile
+
+    def score(self, text):
+        return [Scored(tag, text.index(w), text.index(w) + len(w), 0.9, 0.0, 0.0) for tag, w in self.teile]
+
+
+for _t42, _s42, _weg42, _da42 in (
+        ("Mit Jean-Luc Rochat de Banque Cantonale SA.", [("GIVENNAME", "Jean"), ("ORG", "-Luc Rochat de Banque Cantonale SA")],
+         ["Jean", "Luc", "Rochat"], "Banque Cantonale SA"),
+        ("Mit Jean-Luc Rochat de Banque Cantonale SA.", [("GIVENNAME", "Jean-Luc"), ("ORG", "Rochat de Banque Cantonale SA")],
+         ["Jean", "Luc", "Rochat"], "Banque Cantonale SA"),
+        ("Bei Studio Rossi di Lugano SA.", [("ORG", "Studio Rossi di Lugano SA")], [], "Studio Rossi di Lugano SA"),
+        ("Ärztin am Kantonsspital Aarau heute.", [("ORG", "Kantonsspital Aarau")], ["spital", "Aarau"], "Ärztin"),
+        ("Patient de l'Hôpital de Sion hier.", [("ORG", "Hôpital de Sion")], ["Hôpital", "Sion"], "Patient"),
+        ("Mitarbeiterin der Spitex Bern AG heute.", [("ORG", "Spitex Bern AG")], ["Spitex"], "Mitarbeiterin"),
+        ("Auftrag an Hospitality Partner AG heute.", [("ORG", "Hospitality Partner AG")], [], "Hospitality Partner AG")):
+    _m42 = filter_text(_t42, PACK, _Teile42(*_s42), excluded={"ORG"}).masked
+    check(not any(w in _m42 for w in _weg42) and _da42 in _m42, f"{_t42!r} wird {_m42!r}")
+if len(failures) == _n42:
+    print("   OK   Name bis zum Bindewort verdeckt, Spital bleibt verdeckt, Firmen lesbar")
+
+print("\nZ43. «von Muster Bau AG» ist eine Firma, «von Baden AG» ein Heimatort; Beschriftungen bleiben lesbar (seit 3.5.0)")
+_n43 = len(failures)
+for _t43, _tag43 in (("Rechnung von Muster Bau AG", "ORG"), ("Offerte von Keller AG", "ORG"),
+                     ("Hans, von Baden AG", "PLACE_OF_ORIGIN"), ("Hans, von Beinwil am See AG", "PLACE_OF_ORIGIN"),
+                     ("Hans, von Full-Reuenthal AG", "PLACE_OF_ORIGIN"), ("Hans, von Rüti bei Lyssach BE", "PLACE_OF_ORIGIN"),
+                     ("Hans, geb. 1946, von Zurazch AG", "PLACE_OF_ORIGIN"),
+                     ("Heimatort: Musterdorf AG", "PLACE_OF_ORIGIN"), ("Bürger von Aarau und Baden AG", "PLACE_OF_ORIGIN")):
+    _m43 = filter_text(_t43, PACK, None).masked
+    check(f"[{_tag43}_1]" in _m43, f"{_t43!r} wird {_m43!r}")
+check("Muster Bau AG" in filter_text("Rechnung von Muster Bau AG", PACK, None, excluded={"ORG"}).masked,
+      "Firmen im Klartext: «Muster Bau AG» trotzdem verdeckt")
+for _t43 in ("Heimatberechtigt in Aarau und Baden AG", "Bürger von Olten und Wettingen AG"):
+    _m43 = filter_text(_t43, PACK, None, excluded={"ORG"}).masked
+    check(not any(w in _m43 for w in ("Aarau", "Baden", "Olten", "Wettingen")), f"Firmen im Klartext: {_t43!r} wird {_m43!r}")
+for _t43, _wort43, _frei43 in (
+        ("Cassa malati: Helsana", "Cassa malati", True), ("Caisse-maladie\tHelsana", "Caisse", True),
+        ("Stato civile", "Stato civile", True), ("Assicurazione malattia: Helsana", "Assicurazione", True),
+        ("Nr.\tMedico curante\tOrt", "curante", True),
+        ("Arbeitgeber: Versicherung", "Versicherung", False), ("Firma\tVersicherung", "Versicherung", False),
+        ("Rechtsschutz\nCAP\nOlten", "CAP", False), ("Brief der Krankenkasse Muster", "Krankenkasse Muster", False)):
+    _m43 = filter_text(_t43, PACK, _Teile42(("ORG", _wort43))).masked
+    check((_wort43 in _m43) == _frei43, f"{_t43!r} wird {_m43!r}")
+if len(failures) == _n43:
+    print("   OK   neun Orte und Firmen, neun Beschriftungen und Werte")
 
 if failures:
     print(f"FEHLGESCHLAGEN — {len(failures)}:")

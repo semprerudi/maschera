@@ -65,7 +65,7 @@ deshalb in jeder Zeile.
 
 ### Vergleich mit anderen Werkzeugen (seit 3.0.0, S8)
 
-Dezember 2026, MASCHERA mit `ch-v74b` gegen Presidio (Standard, spaCy `*_lg`),
+Dezember 2026, MASCHERA mit `ch-v83` (gemessen am 24.12.2026, davor 0.8 und 0.5 % mit `ch-v74b`) gegen Presidio (Standard, spaCy `*_lg`),
 GLiNER `urchade/gliner_multi_pii-v1` (Schwelle 0.5) und den OpenAI Privacy Filter
 (Bibliothek `opf`, Viterbi-Decoder), alle lokal auf der CPU. Gezählt wird ohne Rücksicht
 auf die Bezeichnung: eine Angabe ist geschützt, wenn jedes Zeichen ausser Leerraum
@@ -73,10 +73,10 @@ verdeckt ist.
 
 | Angaben ganz oder teilweise lesbar | MASCHERA | GLiNER | Presidio | OpenAI |
 |---|---|---|---|---|
-| 40 Wikipedia-Biografien (533) | 0.8 % | 11.8 % | 17.1 % | 82.6 % |
-| 16 Alltagsdokumente (201) | 0.5 % | 21.4 % | 30.8 % | 12.9 % |
+| 40 Wikipedia-Biografien (533) | 0.4 % | 11.8 % | 17.1 % | 82.6 % |
+| 16 Alltagsdokumente (201) | 0 % | 21.4 % | 30.8 % | 12.9 % |
 | 300 synthetische Dokumente (2981) | 0.0 % | 6.8 % | 27.4 % | 14.8 % |
-| Zu viel verdeckt, Wikipedia | 32.1 % | 6.2 % | 4.8 % | 1.2 % |
+| Zu viel verdeckt, Wikipedia | 30.7 % | 6.2 % | 4.8 % | 1.2 % |
 
 Regeln, vor dem Markieren festgelegt. **Muss verdeckt sein:** Personennamen und Teile
 davon, Daten mit Tag oder Monat, Gemeinden und Städte, Strassen, E-Mail, Telefon, AHV,
@@ -89,7 +89,11 @@ einen Heimvorteil: die Satzvorlagen kennt das Modell aus dem Training. Der OpenA
 lässt Personen des öffentlichen Lebens nach seiner Modellkarte absichtlich stehen; das
 erklärt die 82.6 % im Wikipedia-Satz. Die Regeln `orte_und_vornamen` und «Monat nach
 Zeitwort» (Kapitel 04) sind nach Fehlern auf dem Wikipedia-Satz entstanden; vorher blieben
-dort 1.5 % lesbar. Für MASCHERA ist dieser Satz damit kein unabhängiger Test mehr.
+dort 1.5 % lesbar. Beide Sätze halfen bei der Auswahl von
+`ch-v83` unter mehreren Kandidaten. Für MASCHERA sind sie damit keine unabhängigen Tests mehr.
+Von allen 770 markierten Angaben des Wikipedia-Satzes, Organisationen eingeschlossen, sind 54 nicht
+ganz verdeckt; meist bleibt nur das Gattungswort stehen («Universität [CITY_1]»), sechs Wörter
+bleiben ganz lesbar (etwa «UNESCO»).
 
 Nachrechnen: Texte, Markierungen und Skripte liegen in `tools/vergleich/` (Wikipedia-Texte
 mit Quelle, Fassung und Lizenz CC BY-SA 4.0). `saetze.py <satz>` baut einen Satz samt
@@ -193,7 +197,7 @@ python3 tools/hole_musterbriefe.py --holen
 
 # Vormarkieren — die Kette schlägt vor
 python3 tools/gold_from_markup.py --vormarkieren <datei> \
-    --model runs/ch-v74b --out <datei>.markiert.txt
+    --model runs/ch-v83 --out <datei>.markiert.txt
 
 # Im Editor, in EINEM Durchgang:
 #    Tags korrigieren UND die Werte durch erfundene ersetzen
@@ -203,7 +207,7 @@ python3 tools/gold_from_markup.py --anlegen <datei>.markiert.txt \
     --id de-brief-001 --lang de --doctype mailverlauf
 
 # Messen
-python3 tools/eval_documents.py --model runs/ch-v74b
+python3 tools/eval_documents.py --model runs/ch-v83
 ```
 
 Vor dem Anlegen läuft `restverdacht()` über den unmarkierten Text. Findet es

@@ -916,6 +916,19 @@ def _anfaenge(sauber: bytes, inhalt: bytes, stelle: int) -> list[int]:
     return [a] if a >= 0 else []
 
 
+def pdf_entsperren(roh: bytes, passwort: str) -> bytes:
+    """Dasselbe PDF ohne Passwort (seit 3.5.0). Weiter gelesen und geschwaerzt
+    wird nur diese Fassung; das Passwort braucht danach niemand mehr."""
+    import pymupdf
+    if pdf_verdeckter_filter(roh):
+        raise _pdf_abweisen()
+    with pymupdf.open(stream=pdf_entschaerfen(roh), filetype="pdf") as dok:
+        if dok.needs_pass and not dok.authenticate(passwort):
+            raise Abbruch("Das Passwort stimmt nicht", schluessel="pdf_passwort_falsch")
+        offen: bytes = dok.tobytes(encryption=pymupdf.PDF_ENCRYPT_NONE)
+    return offen
+
+
 def pdf_oeffnen(roh: bytes) -> tuple[Any, bytes, bool]:
     """Der eine Weg zu MuPDF, fuer Lesen und Schwaerzen: das geprueft offene
     Dokument, seine Bytes fuer weitere Leser und ob es dem Original entspricht.
@@ -930,6 +943,10 @@ def pdf_oeffnen(roh: bytes) -> tuple[Any, bytes, bool]:
     dok = None
     try:
         dok = pymupdf.open(stream=sauber, filetype="pdf")
+        if dok.needs_pass:
+            # Hiess bis 3.1.0 «beschaedigt oder kein unterstuetztes Format».
+            raise Abbruch("Das PDF ist mit einem Passwort geschuetzt",
+                          schluessel="pdf_passwort")
         pdf_pruefen(dok)
         if sauber == roh:
             return dok, roh, True

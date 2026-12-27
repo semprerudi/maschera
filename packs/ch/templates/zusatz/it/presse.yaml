@@ -1,0 +1,100 @@
+# Zusatzvorlagen IT, seit 3.5.0: Zeitungs- und Magazintexte, in denen gewoehnliche
+# Woerter (Koerper, Sport, Essen, Richtungen) gewoehnlich bleiben. Nur mit `--zusatz`.
+# Meldung 23.12.2026; der gemeldete Artikel steht absichtlich NICHT hier.
+templates:
+  - id: it_zusatz_presse_01
+    text: |
+      «Il legno parla, basta ascoltarlo»
+
+      {GIVENNAME} {FULLNAME} apre la porta del laboratorio di {CITY}. Alle pareti pialle e scalpelli, sul banco una sedia senza gambe. Il profumo di resina arriva fino in strada.
+  - id: it_zusatz_presse_02
+    text: |
+      Il ginocchio è un’articolazione delicata. Legamenti, menischi e cartilagine sopportano ogni passo. Dopo una caduta bastano spesso riposo e ghiaccio. La gamba sinistra compensa, la destra si stanca, poi protesta la schiena.
+  - id: it_zusatz_presse_02_spalte
+    text: |
+      Il ginocchio è un’articolazione delicata.
+      Legamenti, menischi e cartilagine sopportano
+      ogni passo. Dopo una caduta bastano spesso
+      riposo e ghiaccio. La gamba sinistra compensa,
+      la destra si stanca, poi protesta la schiena.
+  - id: it_zusatz_presse_03
+    text: |
+      Gigante: {GIVENNAME} {FULLNAME} ha perso il ritmo sul muro e ha saltato la penultima porta. Vince {GIVENNAME} {FULLNAME}, davanti a {FULLNAME}. Al traguardo campanacci, bandiere e vin brulé.
+  - id: it_zusatz_presse_04
+    text: |
+      Ricetta: zuppa di zucca. Tagliare la polpa a dadi, rosolare la cipolla nel burro, aggiungere zenzero e brodo. Cuocere venti minuti, frullare, completare con panna, sale e pepe.
+  - id: it_zusatz_presse_04_spalte
+    text: |
+      Ricetta: zuppa di zucca. Tagliare la polpa a
+      dadi, rosolare la cipolla nel burro,
+      aggiungere zenzero e brodo. Cuocere venti
+      minuti, frullare, completare con panna, sale e
+      pepe.
+  - id: it_zusatz_presse_05
+    text: |
+      Satira. La macchina del caffè si è dimessa. Vuole più tempo per sé e meno pressione. Il bollitore prende il suo posto, la stampante tace, il divano non commenta.
+  - id: it_zusatz_presse_06
+    text: |
+      Lettere dei lettori
+
+      L’articolo del {DATE} mi ha fatto sorridere. Un’altra rotonda, altro cemento. E se piantassimo semplicemente tre alberi e una panchina?
+
+      {GIVENNAME} {FULLNAME}, {CITY}
+  - id: it_zusatz_presse_06_spalte
+    text: |
+      Lettere dei lettori
+
+      L’articolo del {DATE} mi ha fatto sorridere.
+      Un’altra rotonda, altro cemento. E se
+      piantassimo semplicemente tre alberi e una
+      panchina?
+
+      {GIVENNAME} {FULLNAME}, {CITY}
+  - id: it_zusatz_presse_07
+    text: |
+      Un buon piano sta in una pagina: obiettivi, tappe, margine. Il metodo agile procede a piccoli passi, quello classico per grandi fasi. Tutti e due falliscono se nessuno ascolta.
+  - id: it_zusatz_presse_08
+    text: |
+      A sinistra il lago, a destra il bosco, sempre dritto il villaggio. Il sentiero sale a tornanti, attraversa un ruscello e poi una radura. In cima una panchina, vento e una vista immensa.
+  - id: it_zusatz_presse_08_spalte
+    text: |
+      A sinistra il lago, a destra il bosco, sempre
+      dritto il villaggio. Il sentiero sale a
+      tornanti, attraversa un ruscello e poi una
+      radura. In cima una panchina, vento e una
+      vista immensa.
+  - id: it_zusatz_presse_09
+    text: |
+      Il romanzo di {GIVENNAME} {FULLNAME} racconta un’estate, una colpa e un lungo silenzio. La lingua è asciutta, le immagini forti. Il finale resta aperto come una finestra.
+  - id: it_zusatz_presse_10
+    text: |
+      Tre domande a {GIVENNAME} {FULLNAME}
+
+      L’attrezzo preferito?
+      La pialla. Non perdona niente.
+      L’errore più grande?
+      Un armadio troppo largo per la porta.
+      Un consiglio?
+      Cominciare piano.
+  - id: it_zusatz_presse_11
+    text: |
+      Meteo: nebbia in pianura al mattino, sole in montagna. In serata neve fino a basse quote. Il vento cala, aumenta il pericolo di valanghe.
+  - id: it_zusatz_presse_12
+    text: |
+      Programma
+
+      Ve — ore {TIME}: corteo con le lanterne
+      Sa — dalle {TIME} alle {TIME}: mercato, banda, capannone
+      Do — dalle {TIME} alle {TIME}: colazione, giochi, falò
+  - id: it_zusatz_presse_12_spalte
+    text: |
+      Programma
+
+      Ve — ore {TIME}: corteo con le lanterne
+      Sa — dalle {TIME} alle {TIME}: mercato, banda,
+      capannone
+      Do — dalle {TIME} alle {TIME}: colazione,
+      giochi, falò
+  - id: it_zusatz_presse_13
+    text: |
+      Testa alta, pancia tesa, spalle basse: l’esercizio comincia sempre così. Dieci ripetizioni, una pausa, poi l’altro lato. Se fa male, ci si ferma.

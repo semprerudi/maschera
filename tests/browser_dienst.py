@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -32,6 +33,16 @@ def mit_namen(ziel: Any) -> Any:
     """Eine neue Seite oder ein neuer Kontext, vor dem ersten `goto`."""
     ziel.add_init_script(_NAMEN)
     return ziel
+
+
+def chromium(pw: Any) -> Any:
+    """Der Browser von Playwright, sonst das Chromium des Systems."""
+    try:
+        return pw.chromium.launch()
+    except Exception:
+        if ort := shutil.which("chromium") or shutil.which("google-chrome"):
+            return pw.chromium.launch(executable_path=ort)
+        raise
 
 
 def _freier_port() -> int:

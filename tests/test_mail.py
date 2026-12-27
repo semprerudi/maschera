@@ -641,6 +641,19 @@ check(_t_zy.perf_counter() - _a_zy < 2, "200 000 Kommentaranfaenge brauchen uebe
 if len(failures) == _n_zy:
     print("   OK   sieben Faelle richtig, 200 000 Kommentare unter 2 s")
 
+print("\n16. UTF-8 mit falscher Angabe des Zeichensatzes (seit 3.5.0)")
+_n16 = len(failures)
+from email import message_from_bytes as _mb16
+
+from core.dokumente.mail import mail_zu_text as _mt16
+for _angabe16, _echt16 in (("us-ascii", "utf-8"), ("iso-8859-1", "utf-8"), ("windows-1252", "utf-8"),
+                           ("iso-8859-1", "latin-1"), ("windows-1252", "cp1252"), ("us-ascii", "cp1252")):
+    _roh16 = (f"Subject: x\nMIME-Version: 1.0\nContent-Type: text/plain; charset={_angabe16}\n"
+              "Content-Transfer-Encoding: 8bit\n\n").encode() + "Von Zoë Zumsteg aus Zürich".encode(_echt16)
+    check("Von Zoë Zumsteg aus Zürich" in _mt16(_mb16(_roh16))[0], f"{_echt16} als {_angabe16} falsch gelesen")
+if len(failures) == _n16:
+    print("   OK   sechs Paare richtig gelesen")
+
 if failures:
     print(f"{len(failures)} Pruefung(en) fehlgeschlagen.")
     raise SystemExit(1)

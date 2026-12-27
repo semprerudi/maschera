@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Ein kurzes Demo-GIF fuer das README: Beispiel, Maskieren, Antwort, Ruecktausch.
+"""Ein kurzes Demo-GIF fuer das README: Word-Datei hinein, Maskieren, Vokabular
+aendern, Word heraus, dann mit KI weiter und zurueck; am Ende steht das Bild
+wieder am Anfang (Ansage 26.12.2026).
 
     python3 tools/demo_gif.py                 # de und en nach docs/bilder/
     python3 tools/demo_gif.py --sprachen en
@@ -15,17 +17,19 @@ der App, die erfundene Vorlage und Antwort von dort. Kein Name, keine Regel
 und kein Dienst des Entwicklers kommt ins Bild.
 
 Playwright nimmt ein Video auf, ffmpeg macht daraus ein GIF mit eigener
-Palette. Ergebnis: `docs/bilder/demo-<sprache>.gif`, etwa 960 Pixel breit.
-Braucht Playwright mit Chromium, ffmpeg und das Modell.
+Palette. Ergebnis: `docs/bilder/demo-<sprache>.gif`, 840 Pixel breit.
+Braucht Playwright mit Chromium, ffmpeg, LibreOffice, pdftoppm und das Modell.
 """
 from __future__ import annotations
 
 import argparse
+import base64
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 WURZEL = Path(__file__).resolve().parent.parent
@@ -34,7 +38,7 @@ sys.path.insert(0, str(WURZEL / "tools"))
 import schirmbilder as sb  # noqa: E402
 
 FENSTER = {"width": 1440, "height": 850}
-BREITE_GIF = 960
+BREITE_GIF = 840
 BILDER_JE_SEKUNDE = 8  # bei 5 springt der Mauszeiger sichtbar
 BREITE_VIDEO = 1440
 
@@ -43,18 +47,118 @@ def pause(seite, ms: int) -> None:
     seite.wait_for_timeout(ms)
 
 
-def vorfuehren(seite, sprache: str) -> None:
-    """Der Ablauf, mit Pausen, damit man ihm folgen kann."""
-    sb.sprache_waehlen(seite, sprache)
-    seite.wait_for_selector("#knopf-beispiel:not([disabled])")
-    pause(seite, 900)
-    klick(seite, "#knopf-beispiel")
-    pause(seite, 1500)
-    klick(seite, "#knopf-maskieren")
-    seite.wait_for_selector("#knopf-uebernahme:not([disabled])",
-                            timeout=180_000)
+NAME = {"de": "Brief.docx", "fr": "Lettre.docx", "it": "Lettera.docx", "en": "Letter.docx"}
+ORDNER = {"de": "Dokumente", "fr": "Documents", "it": "Documenti", "en": "Documents"}
+ODER = {"de": "Oder direkt mit KI fortfahren", "fr": "Ou continuer directement avec l’IA",
+        "it": "Oppure continuare direttamente con l’IA", "en": "Or continue directly with AI"}
+RUHE = (1100, 620)                      # hier beginnt und endet der Zeiger
+
+
+def word_datei(text: str) -> bytes:
+    """Der Beispielbrief der App als Word-Datei."""
+    from html import escape
+    from io import BytesIO
+    from zipfile import ZIP_DEFLATED, ZipFile
+    w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument"
+    absaetze = "".join(
+        '<w:p><w:pPr><w:spacing w:after="0" w:line="300" w:lineRule="auto"/></w:pPr><w:r><w:rPr>'
+        '<w:rFonts w:ascii="Liberation Sans" w:hAnsi="Liberation Sans"/><w:sz w:val="24"/></w:rPr>'
+        f'<w:t xml:space="preserve">{escape(z)}</w:t></w:r></w:p>' for z in text.split("\n"))
+    teile = {
+        "[Content_Types].xml": '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+        '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument'
+        '.wordprocessingml.document.main+xml"/></Types>',
+        "_rels/.rels": '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        f'<Relationship Id="r1" Type="{rel}" Target="word/document.xml"/></Relationships>',
+        "word/document.xml": f'<w:document xmlns:w="{w}"><w:body>{absaetze}<w:sectPr>'
+        '<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1300" w:right="1300" w:bottom="1300" w:left="1300"/>'
+        "</w:sectPr></w:body></w:document>"}
+    puffer = BytesIO()
+    with ZipFile(puffer, "w", ZIP_DEFLATED) as z:
+        for name, inhalt in teile.items():
+            z.writestr(name, inhalt)
+    return puffer.getvalue()
+
+
+def seite_als_bild(datei: Path, ordner: Path) -> str:
+    """Die erste Seite der heruntergeladenen Datei, von LibreOffice gezeichnet:
+    im Film steht das echte Ergebnis, kein nachgebautes."""
+    subprocess.run(["soffice", f"-env:UserInstallation=file://{ordner}/lo", "--headless",
+                    "--convert-to", "pdf", "--outdir", str(ordner), str(datei)],
+                   check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120)
+    subprocess.run(["pdftoppm", "-png", "-r", "130", "-f", "1", "-l", "1", "-singlefile",
+                    str(datei.with_suffix(".pdf")), str(ordner / "seite")], check=True)
+    return base64.b64encode((ordner / "seite.png").read_bytes()).decode()
+
+
+def vok_zeile(ph: str) -> str:
+    return f"#bvok table.vokabular tbody tr:has(span.ph:text-is('[{ph}]'))"
+
+
+def maskiert_warten(seite) -> None:
+    seite.wait_for_selector("#knopf-uebernahme:not([disabled])", timeout=180_000)
     seite.wait_for_selector("#legende > *", state="attached")
-    pause(seite, 2600)
+
+
+def vorbereiten(seite, sprache: str, ordner: Path) -> dict:
+    """Derselbe Weg ohne Aufnahme: waermt das Modell an, holt den Beispieltext
+    und das Bild der maskierten Word-Datei."""
+    sb.sprache_waehlen(seite, sprache)
+    seite.click("#knopf-beispiel")
+    text = seite.input_value("#orig")
+    datei = word_datei(text)
+    seite.reload()
+    sb.sprache_waehlen(seite, sprache)
+    # Aus dem Speicher: eine Datei auf der Platte kommt beim zweiten Versand
+    # leer an, sobald Playwright Anfragen abfaengt (`kontext_neu`).
+    seite.set_input_files("#datei", {"name": NAME[sprache], "buffer": datei, "mimeType":
+                          "application/vnd.openxmlformats-officedocument.wordprocessingml.document"})
+    seite.wait_for_selector("#knopf-maskieren:not([disabled])")
+    seite.click("#knopf-maskieren")
+    maskiert_warten(seite)
+    frist = seite.locator(f"{vok_zeile('DATE_2')} input").first.input_value()
+    seite.locator(f"{vok_zeile('DATE_2')} button.vok-weg").first.click()
+    with seite.expect_download(timeout=60_000) as lad:
+        seite.locator("#knopf-dok-tags").click()
+    name = lad.value.suggested_filename
+    heraus = ordner / name
+    lad.value.save_as(heraus)
+    return {"datei": base64.b64encode(datei).decode(), "maskiert": name,
+            "bild": seite_als_bild(heraus, ordner),
+            # Die Frist ist nicht mehr maskiert; die Antwort nennt sie im Klartext.
+            "antwort": sb.ANTWORT[sprache].replace("[DATE_2]", frist)}
+
+
+def vorfuehren(seite, sprache: str, vorrat: dict) -> None:
+    """Der Ablauf, mit Pausen, damit man ihm folgen kann. Erstes und letztes
+    Bild sind gleich: die leere Ansicht, der Zeiger an `RUHE`."""
+    pause(seite, 700)
+    # 1. Eine Word-Datei hineinziehen
+    seite.evaluate(ZIEH_SKRIPT, [vorrat["datei"], NAME[sprache], ORDNER[sprache]])
+    seite.wait_for_selector("#knopf-maskieren:not([disabled])")
+    pause(seite, 1300)
+    # 2. Maskieren
+    klick(seite, "#knopf-maskieren")
+    maskiert_warten(seite)
+    pause(seite, 2200)
+    # 3. Im Vokabular die Antwortfrist streichen: kein Personendatum
+    zeile = vok_zeile("DATE_2")
+    seite.locator(zeile).first.scroll_into_view_if_needed()
+    klick(seite, f"{zeile} button.vok-weg")
+    # Weg vom naechsten Loeschknopf: sonst steht er rot unter dem Zeiger.
+    x, y = mitte(seite, "#maskiert")
+    seite.mouse.move(x, y)
+    seite.evaluate("([x, y]) => window.__zeiger.bewege(x, y)", [x, y])
+    pause(seite, 1500)
+    # 4. Als Word mit Platzhaltern herunterladen, ansehen, schliessen
+    with seite.expect_download(timeout=60_000):
+        klick(seite, "#knopf-dok-tags")
+    pause(seite, 700)
+    seite.evaluate(WORD_SKRIPT, [vorrat["bild"], vorrat["maskiert"]])
+    # 5. und 6. Oder direkt mit KI weiter
+    seite.evaluate(ODER_SKRIPT, ODER[sprache])
     klick(seite, "#knopf-uebernahme")
     seite.wait_for_selector("#prompt", state="visible")
     pause(seite, 700)
@@ -62,51 +166,150 @@ def vorfuehren(seite, sprache: str) -> None:
     pause(seite, 600)
     klick(seite, "#vorlagen-liste button.waehlen")
     seite.wait_for_selector("#knopf-senden:not([disabled])")
-    pause(seite, 1400)
-    ki_fenster(seite, sprache)
-    # Zurueck in MASCHERA: die Antwort per Rechtsklick einfuegen.
+    pause(seite, 1200)
+    ki_fenster(seite, sprache, vorrat["antwort"])
     zeige_klick(seite, "#antwort04", rechts=True)
     seite.evaluate("(m) => window.__zeiger.menue(m, 2)", MENUE[sprache])
-    seite.fill("#antwort04", sb.ANTWORT[sprache])
+    seite.fill("#antwort04", vorrat["antwort"])
     seite.wait_for_selector("#knopf-einpflegen04:not([disabled])")
     pause(seite, 1300)
     klick(seite, "#knopf-einpflegen04")
-    seite.wait_for_selector("#knopf-final-kopieren:not([disabled])",
-                            timeout=60_000)
+    seite.wait_for_selector("#knopf-final-kopieren:not([disabled])", timeout=60_000)
     seite.wait_for_selector(".blitz", state="detached")
-    pause(seite, 3000)
-    vokabular_zeigen(seite)
-
-
-# Zum Schluss das Vokabular (Meldung 21.12.2026): zurueck zu «Maskieren»,
-# Rechtsklick auf einen Eintrag, anderen Typ waehlen, dann einen Eintrag
-# loeschen. Gezeigt an der Unterschrift (Vorname als ganzer Name) und an der
-# Antwortfrist (kein Personendatum).
-def vok_zeile(ph: str) -> str:
-    return f"#bvok table.vokabular tbody tr:has(span.ph:text-is('[{ph}]'))"
-
-
-def vokabular_zeigen(seite) -> None:
-    klick(seite, "#ansicht-maske")
-    seite.wait_for_selector("#bvok table.vokabular tbody tr", state="visible")
+    pause(seite, 2600)
+    # 7. Den fertigen Text kopieren, dann «Neu»: der Film beginnt von vorn
+    klick(seite, "#knopf-final-kopieren")
     pause(seite, 1500)
-    zeile = vok_zeile("GIVENNAME_2")
-    seite.locator(zeile).first.scroll_into_view_if_needed()
-    zeige_klick(seite, f"{zeile} td:first-child span.ph", rechts=True)
-    seite.locator(f"{zeile} td:first-child span.ph").first.click(button="right")
-    seite.wait_for_selector("#kontext button.tagwahl", state="visible")
-    pause(seite, 1200)
-    klick(seite, "#kontext button.tagwahl:has-text('FULLNAME')")
-    pause(seite, 2200)
-    zeile = vok_zeile("DATE_2")
-    seite.locator(zeile).first.scroll_into_view_if_needed()
-    pause(seite, 600)
-    klick(seite, f"{zeile} button.vok-weg")
-    # Weg vom naechsten Loeschknopf: sonst steht er rot unter dem Zeiger.
-    x, y = mitte(seite, "#b02")
-    seite.mouse.move(x, y)
-    seite.evaluate("([x, y]) => window.__zeiger.bewege(x, y)", [x, y])
-    pause(seite, 3500)
+    klick(seite, "#knopf-neu-oben" if seite.locator("#knopf-neu-oben").is_visible() else "#knopf-neu")
+    ja = seite.locator("#frage-ja")
+    if ja.is_visible():
+        pause(seite, 700)
+        klick(seite, "#frage-ja")
+    seite.wait_for_selector("#knopf-maskieren[disabled]", state="visible")
+    seite.evaluate("() => document.activeElement.blur()")
+    seite.mouse.move(*RUHE)
+    seite.evaluate("([x, y]) => window.__zeiger.bewege(x, y)", list(RUHE))
+    pause(seite, 900)
+
+
+# Gemeinsames der drei Einblendungen: Farben, Bauhelfer, ein schlichtes Fenster.
+# Bewusst keine Nachbildung von Word oder einem Dateimanager.
+FENSTER_JS = r"""
+  const zg = window.__zeiger;
+  const warte = (ms) => new Promise((r) => setTimeout(r, ms));
+  const dunkel = matchMedia("(prefers-color-scheme: dark)").matches;
+  const f = dunkel
+    ? {grund: "#1f1f1d", leiste: "#2b2b28", rand: "#44443f", text: "#ecebe6", blass: "#9a9890", tisch: "#161615"}
+    : {grund: "#ffffff", leiste: "#efefec", rand: "#d6d5cf", text: "#1d1d1b", blass: "#76746c", tisch: "#dddcd6"};
+  const el = (tag, stil, text) => {
+    const e = document.createElement(tag);
+    Object.assign(e.style, stil);
+    if (text !== undefined) e.textContent = text;
+    return e;
+  };
+  const kreuz = (farbe) => {
+    const ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns, "svg"), p = document.createElementNS(ns, "path");
+    s.setAttribute("viewBox", "0 0 12 12"); s.setAttribute("width", "13"); s.setAttribute("height", "13");
+    p.setAttribute("d", "M2 2l8 8M10 2l-8 8"); p.setAttribute("stroke", farbe); p.setAttribute("stroke-width", "1.6");
+    s.append(p);
+    return s;
+  };
+  const fenster = (titel, stil) => {
+    const w = el("div", {position: "fixed", zIndex: "99999", background: f.grund, color: f.text,
+      border: `1px solid ${f.rand}`, borderRadius: "10px", boxShadow: "0 24px 70px rgba(0,0,0,.35)",
+      overflow: "hidden", display: "flex", flexDirection: "column", opacity: "0", transform: "scale(.96)",
+      transition: "opacity .3s, transform .3s", font: "14px/1.4 'IBM Plex Sans', system-ui, sans-serif", ...stil});
+    const l = el("div", {display: "flex", alignItems: "center", justifyContent: "space-between",
+      padding: "9px 10px 9px 16px", background: f.leiste, borderBottom: `1px solid ${f.rand}`});
+    const zu = el("span", {padding: "5px 9px", borderRadius: "6px", display: "flex"});
+    zu.append(kreuz(f.text));
+    l.append(el("span", {fontWeight: "600"}, titel), zu);
+    w.append(l);
+    document.body.append(w);
+    return {w, zu, auf: async () => { await warte(40); w.style.opacity = "1"; w.style.transform = "none"; await warte(350); },
+      ab: async () => { w.style.opacity = "0"; w.style.transform = "scale(.96)"; await warte(330); w.remove(); }};
+  };
+  const symbol = (name) => {
+    const b = el("div", {width: "104px", display: "flex", flexDirection: "column", alignItems: "center", gap: "6px"});
+    const blatt = el("div", {width: "46px", height: "58px", background: "#fff", border: "1px solid #b9c6da",
+      borderRadius: "4px", boxShadow: "0 1px 4px rgba(0,0,0,.2)", display: "flex", alignItems: "center",
+      justifyContent: "center", color: "#fff"});
+    blatt.append(el("span", {background: "#2b5797", borderRadius: "3px", padding: "3px 6px", font: "700 12px/1 'IBM Plex Sans', sans-serif"}, "DOCX"));
+    b.append(blatt, el("span", {font: "13px/1.2 'IBM Plex Sans', sans-serif", color: f.text}, name));
+    return b;
+  };
+  const zu = async (e) => { const r = e.getBoundingClientRect(); await zg.bewege(r.left + r.width / 2, r.top + r.height / 2); };
+"""
+
+ZIEH_SKRIPT = "async ([daten, name, ordner]) => {" + FENSTER_JS + r"""
+  const d = fenster(ordner, {left: "700px", top: "300px", width: "430px", height: "250px"});
+  const s = symbol(name);
+  Object.assign(s.style, {margin: "26px"});
+  d.w.append(s);
+  await d.auf();
+  await warte(350);
+  await zu(s.firstChild);
+  await zg.klick(false);
+  // Ein Abbild der Datei haengt am Zeiger.
+  const zug = symbol(name);
+  Object.assign(zug.style, {position: "fixed", left: "0", top: "0", zIndex: "2147483640", pointerEvents: "none", opacity: ".9",
+    transform: `translate(${zg.x - 52}px,${zg.y - 29}px)`});
+  document.body.append(zug);
+  const dt = new DataTransfer();
+  dt.items.add(new File([Uint8Array.from(atob(daten), (c) => c.charCodeAt(0))], name,
+    {type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document"}));
+  const los = (ziel, art) => ziel.dispatchEvent(new DragEvent(art, {bubbles: true, cancelable: true, dataTransfer: dt,
+    clientX: zg.x, clientY: zg.y}));
+  const nach = async (x, y) => {
+    const ms = Math.round(Math.min(950, Math.max(380, Math.hypot(x - zg.x, y - zg.y) * 0.9)));
+    zug.style.transition = `transform ${ms}ms cubic-bezier(.45,.05,.25,1)`;
+    zug.style.transform = `translate(${x - 52}px,${y - 29}px)`;
+    await zg.bewege(x, y);
+  };
+  los(document.getElementById("b02"), "dragover");
+  const feld = document.getElementById("b01").getBoundingClientRect();
+  await nach(feld.left + feld.width / 2, feld.top + feld.height / 2);
+  const gross = document.getElementById("ablage-gross");
+  const ziel = gross.hidden || !gross.offsetParent ? document.getElementById("ablage") : gross;
+  los(ziel, "dragover");
+  await warte(650);
+  zug.remove();
+  los(ziel, "drop");
+  await d.ab();
+}"""
+
+WORD_SKRIPT = "async ([bild, name]) => {" + FENSTER_JS + r"""
+  const d = fenster(name, {left: "20%", top: "6%", width: "60%", height: "88%"});
+  const tisch = el("div", {flex: "1", overflow: "hidden", background: f.tisch, display: "flex", justifyContent: "center", paddingTop: "18px"});
+  // Als Zeichenflaeche: Bilder aus `data:` verbietet die Seite sich selbst.
+  const punkte = await createImageBitmap(new Blob([Uint8Array.from(atob(bild), (c) => c.charCodeAt(0))]));
+  const i = el("canvas", {width: "760px", height: "fit-content", boxShadow: "0 2px 12px rgba(0,0,0,.3)"});
+  i.width = punkte.width;
+  i.height = punkte.height;
+  i.getContext("2d").drawImage(punkte, 0, 0);
+  tisch.append(i);
+  d.w.append(tisch);
+  await d.auf();
+  await warte(3200);
+  await zu(d.zu);
+  d.zu.style.background = "#d64541";
+  await zg.klick(false);
+  await d.ab();
+}"""
+
+ODER_SKRIPT = "async (text) => {" + FENSTER_JS + r"""
+  const r = document.getElementById("knopf-uebernahme").getBoundingClientRect();
+  const b = el("div", {position: "fixed", right: (innerWidth - r.right) + "px", bottom: (innerHeight - r.top + 14) + "px", zIndex: "99999",
+    background: f.text, color: f.grund, padding: "14px 20px", borderRadius: "10px", boxShadow: "0 12px 34px rgba(0,0,0,.35)",
+    font: "600 19px/1.3 'IBM Plex Sans', system-ui, sans-serif", opacity: "0", transition: "opacity .3s"}, text);
+  document.body.append(b);
+  await warte(40);
+  b.style.opacity = "1";
+  await warte(1900);
+  b.style.opacity = "0";
+  await warte(320);
+  b.remove();
+}"""
 
 
 # Ein sichtbarer Mauszeiger: die Aufnahme von Playwright zeigt keinen. Er
@@ -123,6 +326,9 @@ MENUE = {
 ZEIGER_SKRIPT = r"""
 (() => {
   if (window.__zeiger) return;
+  // Was die App kopiert, fuegt der Film im KI-Fenster ein: Prompt und Text.
+  Object.defineProperty(navigator, "clipboard", {value: {
+    writeText: async (text) => { window.__kopiert = text; }}});
   const warte = (ms) => new Promise((r) => setTimeout(r, ms));
   const dunkel = () => matchMedia("(prefers-color-scheme: dark)").matches;
   let z = null;
@@ -295,7 +501,7 @@ async ([gesendet, antwort, texte, menue]) => {
     display: "flex", flexDirection: "column", gap: "16px"});
   const unten = el("div", {padding: "14px 22px 20px"});
   const eingabe = el("div", {border: `1px solid ${f.rand}`, borderRadius: "10px",
-    padding: "12px 14px", minHeight: "54px", maxHeight: "120px",
+    padding: "12px 14px", minHeight: "54px", maxHeight: "270px",
     overflow: "hidden", whiteSpace: "pre-wrap", color: f.blass,
     fontSize: "14px", position: "relative"}, platzhalter);
   const senden = el("span", {position: "absolute", right: "10px", bottom: "10px",
@@ -318,7 +524,7 @@ async ([gesendet, antwort, texte, menue]) => {
   eingabe.firstChild.textContent = gesendet;
   eingabe.style.color = f.text;
   senden.style.opacity = "1";
-  await warte(900);
+  await warte(1500);
   await zuElement(senden);
   await zg.klick(false);
   senden.style.transform = "scale(.88)";
@@ -328,7 +534,7 @@ async ([gesendet, antwort, texte, menue]) => {
   senden.style.opacity = ".35";
   senden.style.transform = "none";
   const frage = el("div", {alignSelf: "flex-end", maxWidth: "75%",
-    maxHeight: "150px", overflow: "hidden", background: f.blase,
+    maxHeight: "190px", flexShrink: "0", overflow: "hidden", background: f.blase,
     borderRadius: "12px", padding: "10px 14px", whiteSpace: "pre-wrap",
     fontSize: "13px", maskImage: "linear-gradient(#000 70%, transparent)",
     WebkitMaskImage: "linear-gradient(#000 70%, transparent)"}, gesendet);
@@ -367,15 +573,13 @@ async ([gesendet, antwort, texte, menue]) => {
 """
 
 
-def ki_fenster(seite, sprache: str) -> None:
+def ki_fenster(seite, sprache: str, antwort: str) -> None:
     """Kopieren und Dienst oeffnen, im Dienst einfuegen, Antwort kopieren."""
     seite.evaluate("window.open = () => null")
     klick(seite, "#knopf-senden")
     pause(seite, 900)
-    gesendet = seite.evaluate(
-        "typeof ausgehend === 'function' ? ausgehend() : "
-        "document.querySelector('#prompt').value")
-    seite.evaluate(KI_SKRIPT, [gesendet, sb.ANTWORT[sprache],
+    gesendet = seite.evaluate("window.__kopiert")
+    seite.evaluate(KI_SKRIPT, [gesendet, antwort,
                                list(KI_TEXTE[sprache]), MENUE[sprache]])
     pause(seite, 400)
 
@@ -388,9 +592,10 @@ def zu_gif(video: Path, ziel: Path) -> None:
                     "-vf", filter_, "-loop", "0", str(ziel)], check=True)
 
 
-def zu_mp4(video: Path, ziel: Path) -> None:
+def zu_mp4(video: Path, ziel: Path, ab: float) -> None:
+    """Ohne den Start der App (`ab` Sekunden): sonst springt der Film am Anfang."""
     filter_ = f"fps=25,scale={BREITE_VIDEO}:-2:flags=lanczos,format=yuv420p"
-    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(video),
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(video), "-ss", f"{ab:.2f}",
                     "-vf", filter_, "-c:v", "libx264", "-preset", "slow",
                     "-crf", "26", "-movflags", "+faststart", "-an",
                     str(ziel)], check=True)
@@ -398,7 +603,7 @@ def zu_mp4(video: Path, ziel: Path) -> None:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--model", default="runs/ch-v74b")
+    ap.add_argument("--model", default="runs/ch-v83")
     ap.add_argument("--port", type=int, default=4198)
     ap.add_argument("--sprachen", default="de,en")
     ap.add_argument("--nach", default=None)
@@ -436,12 +641,12 @@ def main() -> int:
                 browser = pw.chromium.launch()
                 for sprache in [s for s in args.sprachen.split(",") if s]:
                     sb.vorlage_setzen(adresse, sprache)
-                    # Ein Durchgang ohne Aufnahme waermt das Modell an, sonst
-                    # steht das GIF beim ersten Maskieren sekundenlang still.
                     warm = sb.kontext_neu(browser, viewport=FENSTER)
                     w = warm.new_page()
                     w.goto(adresse)
-                    sb.ablauf(w, sprache, "maskiert")
+                    lager = Path(filme) / f"vorrat-{sprache}"
+                    lager.mkdir()
+                    vorrat = vorbereiten(w, sprache, lager)
                     warm.close()
                     for zusatz, schema in themen:
                         ordner = Path(filme) / f"{sprache}{zusatz}"
@@ -450,20 +655,29 @@ def main() -> int:
                             record_video_dir=str(ordner),
                             record_video_size=FENSTER)
                         kontext.add_init_script(ZEIGER_SKRIPT)
+                        beginn = time.monotonic()
                         seite = kontext.new_page()
                         seite.goto(adresse)
-                        vorfuehren(seite, sprache)
+                        sb.sprache_waehlen(seite, sprache)
+                        seite.wait_for_selector("#knopf-beispiel:not([disabled])")
+                        seite.wait_for_selector("#startbild", state="hidden")
+                        seite.evaluate("() => document.activeElement.blur()")
+                        seite.mouse.move(*RUHE)
+                        seite.evaluate("([x, y]) => window.__zeiger.bewege(x, y)", list(RUHE))
+                        pause(seite, 900)
+                        ab = time.monotonic() - beginn
+                        vorfuehren(seite, sprache, vorrat)
                         video = Path(seite.video.path())
                         kontext.close()
                         if args.webseite:
                             aus = ziel / sprache / f"ablauf{zusatz}.mp4"
                             aus.parent.mkdir(parents=True, exist_ok=True)
-                            zu_mp4(video, aus)
+                            zu_mp4(video, aus, ab)
                         else:
                             # Ueber das MP4: die rohe Aufnahme rauscht, das
                             # GIF wurde daraus fast doppelt so gross.
                             zwischen = Path(filme) / f"{sprache}.mp4"
-                            zu_mp4(video, zwischen)
+                            zu_mp4(video, zwischen, ab)
                             aus = ziel / f"demo-{sprache}.gif"
                             zu_gif(zwischen, aus)
                         print(f"   {aus}: {aus.stat().st_size // 1024} KB")

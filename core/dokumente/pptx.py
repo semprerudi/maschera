@@ -13,13 +13,15 @@ Teil von `core/dokumente/`. Gelesen mit dem gehaerteten Paketleser
   Musterzeilen «Mastertitelformat bearbeiten», die in jeder Datei stehen.
   Vorher wurden sie nur gemeldet, und ein Amtsname, der nur im Master stand,
   kam nie ins Woerterbuch und blieb in der maskierten Datei stehen.
+- Kommentare, Links, Bildbeschreibungen und Diagramme kommen ans Ende
+  (`nebentexte.py`).
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-from core.dokumente import ocr
+from core.dokumente import nebentexte, ocr
 from core.dokumente.gemeinsam import GELEERT, TEIL_NAMEN
 from core.dokumente.paket import (HOECHSTENS, Paket, attr, lokal, ooxml_text,
                                   rid, unten, zu_gross)
@@ -52,7 +54,7 @@ def _platzhalter(sp: Any) -> str | None:
     return None
 
 
-def _baum(w: Any, gesehen: set[str]) -> list[str]:
+def _baum(w: Any, gesehen: nebentexte.Gesehen) -> list[str]:
     """Textfelder und Tabellen eines Folienbaums, in Reihenfolge."""
     zeilen: list[str] = []
     for k, _t in unten(w, {"txBody", "tbl"}):
@@ -63,8 +65,8 @@ def _baum(w: Any, gesehen: set[str]) -> list[str]:
                 zeilen.append(text)
         elif n == "tbl":
             zeilen.extend(_tabelle(k))
-        elif n == "cNvPr" and (attr(k, "descr") or "").strip():
-            gesehen.add("t_alttexte")
+        elif n == "cNvPr":
+            nebentexte.alttext(k, gesehen)
     return zeilen
 
 
@@ -94,7 +96,7 @@ def _master_teile(p: Paket) -> list[str]:
                   key=lambda n: ("slidelayouts" in n.lower(), n))
 
 
-def _vorlagen_text(p: Paket) -> list[str]:
+def _vorlagen_text(p: Paket, gesehen: nebentexte.Gesehen) -> list[str]:
     """Der eigene Text der Folienmaster und Layouts:
     Textfelder ausserhalb der Platzhalter (Briefkopf, Amtsname) und die
     Platzhalter fuer Kopf- und Fusszeile. Je Teil eine Ueberschrift mit dem
@@ -104,7 +106,11 @@ def _vorlagen_text(p: Paket) -> list[str]:
     schon: set[str] = set()
     for name in _master_teile(p):
         teil: list[str] = []
-        for sp, _t in unten(p.xml(name), {"sp"}):
+        w = p.xml(name)
+        for k, _t in unten(w):
+            if lokal(k.tag) == "cNvPr":
+                nebentexte.alttext(k, gesehen, p.anzeige)
+        for sp, _t in unten(w, {"sp"}):
             if lokal(sp.tag) != "sp":
                 continue
             art = _platzhalter(sp)
@@ -133,7 +139,7 @@ def pptx_zu_text(roh: bytes, name: str = "eingabe.pptx"
                       schluessel="buero_ohne_inhalt", format="PowerPoint")
     rels = p.beziehungen(haupt)
     zeilen: list[str] = []
-    gesehen: set[str] = set()
+    gesehen = nebentexte.Gesehen()
     folien = versteckt = inhalt = 0
     for sld, _t in unten(p.xml(haupt), {"sldId"}):
         if lokal(sld.tag) != "sldId":
@@ -150,9 +156,7 @@ def pptx_zu_text(roh: bytes, name: str = "eingabe.pptx"
         zeilen.append(f"## {folien}")
         text = _baum(w, gesehen)
         for typ2, ziel2, extern2 in p.beziehungen(ziel).values():
-            if extern2:
-                gesehen.add("t_links")
-            elif typ2 == "notesSlide" and p.hat(ziel2):
+            if typ2 == "notesSlide" and not extern2 and p.hat(ziel2):
                 notizen = _notizen(p, ziel2)
                 if notizen:
                     text += [""] + notizen
@@ -161,24 +165,24 @@ def pptx_zu_text(roh: bytes, name: str = "eingabe.pptx"
         if sum(len(z) for z in zeilen) > HOECHSTENS:
             raise zu_gross(name)
 
-    if p.da("ppt/comments/", "ppt/commentauthors.xml", "ppt/authors.xml"):
-        gesehen.add("t_kommentare")
     if p.da("docprops/", "customxml/"):
         gesehen.add("t_metadaten")
     if p.da("ppt/embeddings/", "ppt/activex/") or p.fremde():
         gesehen.add("t_einbettungen")
-    if p.da("ppt/charts/", "ppt/diagrams/"):
-        gesehen.add("t_diagramme")
     bildzeilen, bilder_gelesen, uebrig = ocr.bildtexte(p, "ppt/media/")
     if uebrig:
         gesehen.add("t_fotos")
     if bildzeilen:
         zeilen += bildzeilen
         inhalt += len(bildzeilen)
-    vorlagen = _vorlagen_text(p)
+    vorlagen = _vorlagen_text(p, gesehen)
     if vorlagen:
         zeilen += vorlagen
         inhalt += len(vorlagen)
+    nebentexte.ooxml(p, "ppt/", gesehen)
+    anhang = gesehen.anhang(zeilen)
+    zeilen += anhang
+    inhalt += len(anhang)
 
     hinweise: list[Hinweis] = []
     if folien:
@@ -199,6 +203,7 @@ def pptx_zu_text(roh: bytes, name: str = "eingabe.pptx"
             "bilder_gelesen",
             f"Text in {bilder_gelesen} Bild(ern) mit Texterkennung gelesen; er "
             f"steht am Ende, je unter dem Namen des Bilds.", anzahl=bilder_gelesen))
+    hinweise += gesehen.hinweis()
     teile = [k for k in TEIL_NAMEN if k in gesehen and k not in GELEERT]
     if teile:
         hinweise.append(hinweis(

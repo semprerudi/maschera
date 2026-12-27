@@ -1,0 +1,66 @@
+# Zusatzvorlagen IT, seit 3.5.0: Plakate und Programme (Anlaesse bleiben stehen, Datum
+# und Zeit nicht), nackte Fallnummern, kleine Orte im Satz. Nur mit `--zusatz`. Alles erfunden.
+templates:
+  - id: it_zusatz_presse_anlass_01
+    text: |
+      FESTA D’INVERNO
+      {CITY}
+
+      {ANLASSTAG}
+
+      {DATE=VE} — {ANLASSTAG}
+      Corteo con le lanterne
+      Piazza del paese
+      dalle {TIME=18}
+
+      {DATE=SA} — {ANLASSTAG}
+      Corsa con le racchette
+      {TIME=10} - {TIME=21}
+
+      Con il sostegno di
+      {ORG}
+      {ORG}
+  - id: it_zusatz_presse_anlass_02
+    text: |
+      Il pupazzo di neve arriva in carrozza il {ANLASSTAG}. Ritrovo alla fontana, vin brulé alla bancarella.
+  - id: it_zusatz_presse_anlass_03
+    text: |
+      MERCATO DI PRIMAVERA
+      {ANLASSTAG}, ore {TIME=8} - {TIME=17}
+      Formaggio, fiori, miele, artigianato
+      Entrata libera
+  - id: it_zusatz_presse_anlass_04
+    text: |
+      MEZZA MARATONA
+      Partenza in paese, arrivo sul lungolago
+      {DATE=DO} — {ANLASSTAG}
+      Pettorali dalle {TIME=7}
+      Sponsor principale: {ORG}
+  - id: it_zusatz_presse_anlass_05
+    text: |
+      CONCERTO
+      Coro e organo
+      {DATE=SA}, {ANLASSTAG}, ore {TIME=19}
+      Direzione: {GIVENNAME} {FULLNAME}
+      Colletta
+  - id: it_zusatz_akte_01
+    text: |
+      Ciao {GIVENNAME},
+
+      per {AKTE} manca ancora la firma. Riesci a mandarla domani?
+  - id: it_zusatz_akte_02
+    text: |
+      Oggetto: {AKTE} / {ORG}
+
+      I documenti sono arrivati. Ci faremo vivi noi.
+  - id: it_zusatz_akte_03
+    text: |
+      Restano aperti {AKTE}, {AKTE} e {AKTE}. Se ne occupa {GIVENNAME} {FULLNAME}.
+  - id: it_zusatz_akte_04
+    text: |
+      Seduta {AKTE} del {DATE}, {TIME}
+      Luogo: {CITY}
+      Presenti: {GIVENNAME} {FULLNAME}
+  - id: it_zusatz_akte_05
+    text: |
+      La frazione appartiene a {CITY}. Da {CITY} sale soltanto un sentiero.

@@ -16,6 +16,8 @@ Was hier entschieden ist:
 - Gelesen wird der gespeicherte Wert, nicht die Formel. Er ist, was Excel
   anzeigt.
 - Textfelder und Formen auf einem Blatt kommen nach dessen Zellen.
+- Kommentare, Links, Diagramme und Pivot-Tabellen kommen ans Ende
+  (`nebentexte.py`).
 """
 
 from __future__ import annotations
@@ -24,7 +26,7 @@ import re
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from core.dokumente import ocr
+from core.dokumente import nebentexte, ocr
 from core.dokumente.gemeinsam import GELEERT, TEIL_NAMEN
 from core.dokumente.paket import (HOECHSTENS, KOPFCODE, Paket, Tabellenform, attr, lokal,
                                   ooxml_text, rid, unten, vml_texte, zu_gross)
@@ -227,16 +229,18 @@ class _Mappe:
 
 
 def _blatt(m: _Mappe, teil: str, zeilen: list[str],
-           aussen: set[str]) -> tuple[int, int]:
+           aussen: nebentexte.Gesehen) -> tuple[int, int]:
     """Ein Blatt zeilenweise. Gibt (ausgeblendete Zeilen, Spalten) zurueck."""
     w = m.p.xml(teil)
     versteckt_z = versteckt_s = 0
     zeichen = 0
     form = Tabellenform()
     for k, _t in unten(w, {"row", "col", "sheetPr", "extLst",
-                           "conditionalFormatting", "dataValidations"}):
+                           "conditionalFormatting", "dataValidations", "hyperlinks"}):
         n = lokal(k.tag)
-        if n == "col" and (attr(k, "hidden") or "") in ("1", "true"):
+        if n in ("dataValidations", "hyperlinks", "extLst", "conditionalFormatting"):
+            nebentexte.blattrand(k, aussen, m.p.anzeige)
+        elif n == "col" and (attr(k, "hidden") or "") in ("1", "true"):
             # Je Bereich einmal: ein ausgeblendeter Bereich bis Spalte XFD
             # sind keine 16 000 Teile.
             versteckt_s += 1
@@ -253,6 +257,10 @@ def _blatt(m: _Mappe, teil: str, zeilen: list[str],
             for c in k:
                 if lokal(c.tag) != "c":
                     continue
+                if len(c) > 1:
+                    for f in c:
+                        if lokal(f.tag) == "f":
+                            aussen.formel(f.text, m.p.anzeige)
                 spalte = _spalte(attr(c, "r"))
                 spalte = naechste if spalte is None else spalte
                 naechste = spalte + 1
@@ -272,34 +280,26 @@ def _blatt(m: _Mappe, teil: str, zeilen: list[str],
     # Textfelder und Formen auf dem Blatt (Zeichnungsteil).
     for typ, ziel, extern in m.p.beziehungen(teil).values():
         if extern:
-            aussen.add("t_links")
-        elif typ == "drawing" and m.p.hat(ziel):
+            continue
+        if typ == "drawing" and m.p.hat(ziel):
             for sp, _t in unten(m.p.xml(ziel)):
-                if lokal(sp.tag) == "txBody":
+                if lokal(sp.tag) == "cNvPr":
+                    nebentexte.alttext(sp, aussen, m.p.anzeige)
+                elif lokal(sp.tag) == "txBody":
                     text = ooxml_text(sp).strip()
                     if text:
                         zeilen.append(text)
         elif typ == "vmlDrawing" and m.p.hat(ziel):
             # Alte Formularfelder und Beschriftungen tragen eigenen Text.
             zeilen += vml_texte(m.p.xml(ziel, vml=True))
-        elif typ in ("comments", "threadedComment"):
-            aussen.add("t_kommentare")
     return versteckt_z, versteckt_s
 
 
 def _nicht_gelesen(p: Paket, aussen: set[str]) -> list[str]:
-    if p.da("xl/comments", "xl/threadedcomments/", "xl/persons/"):
-        aussen.add("t_kommentare")
     if p.da("docprops/", "customxml/"):
         aussen.add("t_metadaten")
     if p.da("xl/embeddings/", "xl/activex/") or p.fremde():
         aussen.add("t_einbettungen")
-    if p.da("xl/charts/", "xl/chartsheets/"):
-        aussen.add("t_diagramme")
-    if p.da("xl/externallinks/"):
-        aussen.add("t_links")
-    if p.da("xl/pivotcache/"):
-        aussen.add("t_pivot")
     return [k for k in TEIL_NAMEN if k in aussen]
 
 
@@ -310,15 +310,13 @@ def xlsx_zu_text(roh: bytes, name: str = "eingabe.xlsx"
     p = Paket(roh, name, "Excel")
     m = _Mappe(p)
     zeilen: list[str] = []
-    aussen: set[str] = set()
+    aussen = nebentexte.Gesehen()
     blaetter = versteckt = 0
     for blatt, _t in unten(m.wurzel, {"sheet"}):
         if lokal(blatt.tag) != "sheet":
             continue
         typ, ziel, extern = m.rels.get(rid(blatt), ("", "", True))
         if extern or typ != "worksheet" or not p.hat(ziel):
-            if typ == "chartsheet":
-                aussen.add("t_diagramme")
             continue
         blaetter += 1
         if (attr(blatt, "state") or "visible") != "visible":
@@ -336,6 +334,8 @@ def xlsx_zu_text(roh: bytes, name: str = "eingabe.xlsx"
     if uebrig:
         aussen.add("t_fotos")
     zeilen += bildzeilen
+    nebentexte.ooxml(p, "xl/", aussen)
+    zeilen += aussen.anhang(zeilen)
 
     hinweise: list[Hinweis] = []
     if blaetter:
@@ -356,6 +356,7 @@ def xlsx_zu_text(roh: bytes, name: str = "eingabe.xlsx"
             "bilder_gelesen",
             f"Text in {bilder_gelesen} Bild(ern) mit Texterkennung gelesen; er "
             f"steht am Ende, je unter dem Namen des Bilds.", anzahl=bilder_gelesen))
+    hinweise += aussen.hinweis()
     teile = [k for k in _nicht_gelesen(p, aussen) if k not in GELEERT]
     if teile:
         hinweise.append(hinweis(

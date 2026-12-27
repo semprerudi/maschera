@@ -25,7 +25,6 @@
 import { $, el, fehlerText, serverFehler, t, z } from "./grund.js";
 import { zeichenSinnbild } from "./sinnbilder.js";
 import { dialogVonOben } from "./einstellungen.js";
-import { seitenKopf } from "./menue.js";
 import { gestapelt } from "./ansicht.js";
 
 const PROTOKOLL = [];
@@ -121,7 +120,8 @@ function protokollStand() {
     gestapelt: typeof gestapelt === "function" ? gestapelt() : null,
     sprache: z.sprache,
     thema: document.documentElement.getAttribute("data-thema") || "",
-    datei: z.datei ? ((/\.([a-z0-9]{1,6})$/i.exec(z.datei.name || "") || [])[1] || "") : "",
+    datei: z.dateien.length ? z.dateien.length + " Dateien"
+      : z.datei ? ((/\.([a-z0-9]{1,6})$/i.exec(z.datei.name || "") || [])[1] || "") : "",
     tags: z.dokumentTags,
     maskiert: !!z.antwort,
     eintraege: PROTOKOLL.slice(),
@@ -146,11 +146,10 @@ function testMeldungZeigen() {
   $("seite-titel").textContent = st.mFehler;
   const rumpf = $("seite-rumpf");
   rumpf.replaceChildren();
-  rumpf.append(seitenKopf(st));
   rumpf.append(el("p", "seite-p", st.meldungEinleitung));
   const feld = el("textarea", "meldung-text");
   feld.id = "meldung-text";
-  feld.rows = 6;
+  feld.rows = 4;
   feld.placeholder = st.meldungPlatzhalter;
   feld.setAttribute("aria-label", st.meldungPlatzhalter);
   rumpf.append(feld);

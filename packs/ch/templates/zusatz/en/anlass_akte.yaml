@@ -1,0 +1,65 @@
+# Zusatzvorlagen EN, seit 3.5.0: Plakate und Programme (Anlaesse bleiben stehen, Datum
+# und Zeit nicht), nackte Fallnummern, kleine Orte im Satz. Nur mit `--zusatz`. Alles erfunden.
+templates:
+  - id: en_zusatz_presse_anlass_01
+    text: |
+      WINTER FESTIVAL
+      {CITY}
+
+      {ANLASSTAG}
+
+      {DATE=FRI} — {ANLASSTAG}
+      Lantern parade
+      Village square
+      from {TIME=18}
+
+      {DATE=SAT} — {ANLASSTAG}
+      Snowshoe run
+      {TIME=10} - {TIME=21}
+
+      Supported by
+      {ORG}
+      {ORG}
+  - id: en_zusatz_presse_anlass_02
+    text: |
+      The snowman arrives by carriage on {ANLASSTAG}. Meet at the fountain, mulled wine at the stall.
+  - id: en_zusatz_presse_anlass_03
+    text: |
+      SPRING MARKET
+      {ANLASSTAG}, {TIME=8} - {TIME=17}
+      Cheese, flowers, honey, crafts
+      Free entry
+  - id: en_zusatz_presse_anlass_04
+    text: |
+      HALF MARATHON
+      Start in the village, finish at the lake
+      {DATE=SUN} — {ANLASSTAG}
+      Bibs from {TIME=7}
+      Main sponsor: {ORG}
+  - id: en_zusatz_presse_anlass_05
+    text: |
+      CONCERT
+      Choir and organ
+      {DATE=SAT}, {ANLASSTAG}, {TIME=19}
+      Conductor: {GIVENNAME} {FULLNAME}
+  - id: en_zusatz_akte_01
+    text: |
+      Hi {GIVENNAME},
+
+      the signature for {AKTE} is still missing. Can you send it tomorrow?
+  - id: en_zusatz_akte_02
+    text: |
+      Subject: {AKTE} / {ORG}
+
+      The documents have arrived. We will be in touch.
+  - id: en_zusatz_akte_03
+    text: |
+      Still open: {AKTE}, {AKTE} and {AKTE}. {GIVENNAME} {FULLNAME} is looking into them.
+  - id: en_zusatz_akte_04
+    text: |
+      Meeting {AKTE} of {DATE}, {TIME}
+      Place: {CITY}
+      Present: {GIVENNAME} {FULLNAME}
+  - id: en_zusatz_akte_05
+    text: |
+      The hamlet belongs to {CITY}. From {CITY} only a footpath leads up.

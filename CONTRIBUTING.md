@@ -32,7 +32,7 @@ pip install --no-deps -r requirements-pdf.txt
 
 The model is not in the repository. «The model» in the README says where it
 lives; its checksums are in `packs/ch/modell.json`. Start the service with
-`python3 app/serve.py --model runs/ch-v74b`.
+`python3 app/serve.py --model runs/ch-v83`.
 
 ## Where things are
 
@@ -53,7 +53,7 @@ lives; its checksums are in `packs/ch/modell.json`. Start the service with
 
 ```sh
 python3 tools/run_tests.py
-uvx ruff==0.17.1 check .
+uvx ruff==0.17.8 check .
 ```
 
 ruff runs in the version the workflow pins. Beyond plain errors it checks

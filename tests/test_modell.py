@@ -19,6 +19,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 import threading
 from pathlib import Path
 
@@ -182,6 +183,13 @@ check("{datei}" in _m8["quelle"],
 import re as _re8
 check(_re8.search(r"/resolve/[0-9a-f]{40}/\{datei\}$", _m8["quelle"]) is not None,
       f"die Quelle zeigt nicht auf einen festen Commit: {_m8['quelle']}")
+# Eine Teststufe darf ein Modell tragen, das noch nicht hochgeladen ist (der
+# Server baut aus `runs/`); ihr Commit steht dann auf lauter Nullen. Ein
+# Release nicht: Flatpak, Arch und der Bau auf GitHub holten sonst nichts.
+_fassung8 = _re8.search(r'^VERSION = "([^"]+)"', (WURZEL / "app" / "serve.py").read_text(encoding="utf-8"), _re8.M)[1]
+_offen8 = [q for q in (_m8["quelle"], _m8["onnx"]["quelle"]) if "/resolve/" + "0" * 40 + "/" in q]
+check(not _offen8 or "-test." in _fassung8,
+      f"{_fassung8}: das Modell {_m8['name']} liegt noch nicht auf Hugging Face (Commit aus Nullen)")
 check(modell.groesse(_m8) > 1_000_000_000,
       f"das Manifest meldet {modell.groesse(_m8)} Bytes — das ist kein "
       f"Modell dieser Bauart")
@@ -631,6 +639,133 @@ check(_q18.count("zum_holen(") >= 2 and _q18.count("gefunden(") >= 2,
       "app/fenster.py sucht ohne den ONNX-Weg")
 if len(failures) == _n18:
     print("   OK   ONNX gewaehlt nur ohne torch, geholt, neben die Gewichte, Summen geschrieben")
+
+print("\n19. Die Wortschatz-Tabelle wird halb so gross und rechnet dasselbe (seit 3.5.0)")
+# Zwei Drittel des Modells sind eine Nachschlagetabelle. Als fp16 abgelegt
+# wird das Paket rund 390 MB kleiner. Nur verlustfrei: sonst rechnete das
+# Ausgelieferte etwas anderes als das Gemessene.
+_n19 = len(failures)
+import numpy as _np19
+import onnx as _onnx19
+import onnxruntime as _ort19
+from onnx import TensorProto as _T19
+from onnx import helper as _h19
+from onnx import numpy_helper as _nh19
+
+from tools.build_release import tabelle_halbieren
+
+
+def _graph19(ziel: Path, tabelle: _np19.ndarray) -> None:
+    knoten = [_h19.make_node("Gather", ["tabelle", "ids"], ["h"]),
+              _h19.make_node("MatMul", ["h", "kopf"], ["logits"])]
+    g = _h19.make_graph(knoten, "probe", [_h19.make_tensor_value_info("ids", _T19.INT64, ["n"])],
+                        [_h19.make_tensor_value_info("logits", _T19.FLOAT, ["n", 3])],
+                        [_nh19.from_array(tabelle, "tabelle"),
+                         _nh19.from_array(_np19.full((8, 3), 0.1, _np19.float32), "kopf")],
+                        value_info=[_h19.make_tensor_value_info("h", _T19.FLOAT, ["n", 8])])
+    _onnx19.save(_h19.make_model(g, opset_imports=[_h19.make_opsetid("", 18)], ir_version=10), str(ziel),
+                 save_as_external_data=True, location=ziel.name + ".data", size_threshold=0)
+
+
+def _rechne19(datei: Path) -> _np19.ndarray:
+    return _ort19.InferenceSession(str(datei), providers=["CPUExecutionProvider"]).run(
+        None, {"ids": _np19.arange(500)})[0]
+
+
+with tempfile.TemporaryDirectory() as _t19:
+    _d19 = Path(_t19) / "model.onnx"
+    _roh19 = _np19.random.default_rng(19).normal(size=(500, 8)).astype(_np19.float32)
+    _graph19(_d19, _roh19)
+    _summe19 = _d19.with_name("model.onnx.data").read_bytes()
+    try:
+        tabelle_halbieren(_d19)
+        check(False, "eine nicht gerundete Tabelle wurde mit Verlust halbiert")
+    except SystemExit as _e19:
+        check("tabelle_runden" in str(_e19), f"Abbruch ohne Weg: {_e19}")
+    check(_d19.with_name("model.onnx.data").read_bytes() == _summe19, "Abbruch liess eine andere Datei zurueck")
+    _graph19(_d19, _roh19.astype(_np19.float16).astype(_np19.float32))
+    _vor19 = _rechne19(_d19)
+    _gross19, _klein19 = tabelle_halbieren(_d19)
+    check(_np19.array_equal(_vor19, _rechne19(_d19)), "nach dem Halbieren andere Ergebnisse")
+    check(_gross19 - _klein19 > 500 * 8 * 2 * 0.9, f"nicht kleiner: {_gross19} -> {_klein19}")
+    check(sorted(x.name for x in Path(_t19).iterdir()) == ["model.onnx", "model.onnx.data"],
+          "Dateien heissen anders als im Manifest")
+if len(failures) == _n19:
+    print("   OK   gleich gerechnet, kleiner, und ohne Rundung davor abgelehnt")
+
+print("\n20. Reisst die Verbindung ab, geht der Download an derselben Stelle weiter (seit 3.5.0)")
+_n20 = len(failures)
+_inhalt20 = bytes(range(256)) * 12_000                       # 3 MB, mehr als ein Stueck
+_summe20 = hashlib.sha256(_inhalt20).hexdigest()
+_lage20: dict = {}
+
+
+class _Wackel20(http.server.BaseHTTPRequestHandler):
+    """Antwortet nach `plan`: eine Zahl ist ein HTTP-Fehler, «ab» reisst nach der
+    Haelfte ab, «ja» liefert ganz. `bereich`: ob `Range` beachtet wird."""
+    def log_message(self, *a):
+        pass
+
+    def do_GET(self):
+        ab = self.headers.get("Range")
+        _lage20["bitten"].append(ab)
+        tat = _lage20["plan"].pop(0) if len(_lage20["plan"]) > 1 else _lage20["plan"][0]
+        if isinstance(tat, int):
+            self.send_error(tat)
+            return
+        von = int(ab[6:-1]) if ab and _lage20["bereich"] else 0
+        rest = _inhalt20[von:]
+        self.send_response(206 if von else 200)
+        self.send_header("Content-Length", str(len(rest)))
+        self.end_headers()
+        self.wfile.write(rest if tat == "ja" else rest[:len(rest) // 2])
+        self.close_connection = True
+
+
+_srv20 = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Wackel20)
+threading.Thread(target=_srv20.serve_forever, daemon=True).start()
+_url20 = f"http://127.0.0.1:{_srv20.server_address[1]}/x"
+_pausen20 = modell.PAUSEN
+modell.PAUSEN = (0.01, 0.01, 0.01)
+
+
+def _hole20(plan, bereich=True, url=_url20, abbruch=None):
+    """Gibt (Schluessel oder None, Bitten, Reste) zurueck."""
+    _lage20.update(plan=list(plan), bereich=bereich, bitten=[])
+    with tempfile.TemporaryDirectory() as o:
+        try:
+            modell._hole_datei(url, Path(o) / "x.bin", _summe20, len(_inhalt20), abbruch=abbruch)
+            grund = None if (Path(o) / "x.bin").read_bytes() == _inhalt20 else "falscher Inhalt"
+        except modell.Abgelehnt as e:
+            grund = e.schluessel
+        return grund, _lage20["bitten"], sorted(x.name for x in Path(o).iterdir())
+
+
+try:
+    _g, _b, _r = _hole20([503, 429, "ja"])
+    check(_g is None and len(_b) == 3, f"503 und 429: {_g}, {_b}")
+    _g, _b, _r = _hole20(["ab", "ja"])
+    check(_g is None and len(_b) == 2 and _b[1] == f"bytes={len(_inhalt20) // 2}-",
+          f"Abriss: {_g}, {_b}")
+    _g, _b, _r = _hole20(["ab", "ja"], bereich=False)
+    check(_g is None and len(_b) == 2, f"Abriss ohne Range: {_g}, {_b}")
+    _g, _b, _r = _hole20(["ab"], bereich=False)
+    check(_g == "m_f_keine_verbindung" and len(_b) == 4 and not _r, f"immer Abriss: {_g}, {_b}, {_r}")
+    _g, _b, _r = _hole20([404, "ja"])
+    check(_g == "m_f_nicht_gefunden" and len(_b) == 1 and not _r, f"404 nochmals versucht: {_g}, {_b}")
+    # Ganz ohne Verbindung und beim Abbrechen in der Pause: sofort, nicht nach 30 Sekunden.
+    modell.PAUSEN = (30.0,)
+    _t20 = time.monotonic()
+    _g, _b, _r = _hole20(["ja"], url="http://127.0.0.1:9/x")
+    check(_g == "m_f_keine_verbindung", f"ohne Verbindung: {_g}")
+    _g, _b, _r = _hole20([503], abbruch=lambda: True)
+    check(_g == "m_f_abgebrochen" and not _r, f"Abbruch in der Pause: {_g}, {_r}")
+    check(time.monotonic() - _t20 < 10, "wartet, obwohl es nichts zu warten gibt")
+finally:
+    modell.PAUSEN = _pausen20
+    _srv20.shutdown()
+if len(failures) == _n20:
+    print("   OK   503, 429 und Abriss werden wiederholt, 404 und Abbruch nicht, kein Rest")
 
 print()
 if failures:

@@ -87,6 +87,8 @@ def _docx_suche(e: Any, ziele: set[str], w: str = W) -> Iterator[Any]:
 
 
 _ABSATZ_ENDE = object()
+# Hinter verschobenem Text und einer Lautschrift: was folgt, ist ein neues Wort.
+_WORT_ENDE = object()
 
 # Absaetze und Umbrueche, die keine von WordprocessingML sind: DrawingML in
 # Formen (beide Namensraeume) und Formeln. Sie klebten sonst ohne Trennzeichen
@@ -117,6 +119,7 @@ def _docx_absatz(p: Any, w: str = W, gesehen: set[str] | None = None,
     Geloeschter Text und Feldbefehle werden in `gesehen` vermerkt.
     """
     stueck: list[str] = []
+    grenze = -1
     stapel = [(p, 0)]
     while stapel:
         k, tiefe = stapel.pop()
@@ -125,9 +128,14 @@ def _docx_absatz(p: Any, w: str = W, gesehen: set[str] | None = None,
             # klebte der Text danach am letzten Wort des Textfelds.
             stueck.append("\n")
             continue
+        if k is _WORT_ENDE:
+            grenze = len(stueck)
+            continue
         if tiefe > DOCX_TIEFE:
             raise _docx_zu_tief()
         tag = k.tag
+        if tag in (w + "moveFrom", w + "rt"):
+            stapel.append((_WORT_ENDE, tiefe))
         if tag == MC + "Fallback":
             continue
         if (tag == w + "p" or tag in _ABSATZ_ANDERS) and k is not p:
@@ -143,12 +151,16 @@ def _docx_absatz(p: Any, w: str = W, gesehen: set[str] | None = None,
             continue
         if tag == w + "t" or tag in TEXT_ANDERS:
             if k.text:
+                # Word zeigt verschobenen Text an beiden Orten, die Lautschrift
+                # ueber dem Wort. «ZumstegZumsteg» hat keine Wortgrenze.
+                if 0 < grenze == len(stueck) and (stueck[-1][-1:] + k.text[:1]).isalnum():
+                    stueck.append(" ")
                 stueck.append(k.text)
                 if spur is not None:
                     spur.append(k)
         elif tag in (w + "br", w + "cr") or tag in _UMBRUCH_ANDERS:
             stueck.append("\n")
-        elif tag == w + "tab":
+        elif tag in (w + "tab", w + "ptab"):
             stueck.append("\t")
         elif tag == w + "noBreakHyphen":
             stueck.append("-")

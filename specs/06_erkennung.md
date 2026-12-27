@@ -18,8 +18,14 @@ Ungültige → verwerfen, auch wenn das Modell anschlägt.
 Ausnahme seit 2.6.0: eine AHV-Nummer mit falscher Prüfziffer, die ein AHV-Etikett auf
 derselben Zeile trägt («AHV-Nr.», «N° AVS», «Sozialversicherungsnummer»), wird als
 Stufe-2-Treffer maskiert. Ein Tippfehler macht sie nicht zu etwas anderem, und ein Leck
-wiegt schwerer als eine Übermaskierung. Ohne Etikett entscheidet weiter die Prüfziffer
-(T-VARIANTEN-1).
+wiegt schwerer als eine Übermaskierung (T-VARIANTEN-1).
+
+Zweite Ausnahme seit 3.5.0: die amtliche, gruppierte Schreibweise gilt auch ohne Etikett und
+mit einer falschen Ziffer (756.1234.5678.90, CHE-123.456.789, IBAN der Schweiz, Liechtensteins
+und der Nachbarländer in Viererblöcken, QR-Referenz in Fünferblöcken, Kartennummer in
+Viererblöcken). Ein Tippfehler oder eine im Scan falsch gelesene Ziffer liess in einer
+Tabellenspalte sonst die ganze Nummer stehen. In 30 Millionen Zeichen gewöhnlichem Text gab es
+keinen Fehlalarm. Lose Ziffernfolgen entscheidet weiter die Prüfziffer allein (T-PATTERNS-2A).
 
 | Tag | Prüfung | Aktion |
 |---|---|---|

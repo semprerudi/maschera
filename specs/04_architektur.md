@@ -58,7 +58,11 @@ und das Wörterbuch, wie es in 02 steht. Gelesen und geschrieben wird im eigenen
 Leseprozess (`leser.py`): Word über `docx_maske`, Excel, PowerPoint und
 OpenDocument über `buero_maske`, PDF über `pdf_maske`, Bilder über `bild`; Text
 in Bildern liest `ocr`, die schwarze Hervorhebung oder der Block ohne Tags kommt
-aus `schwarz`. Jede fertige Datei wird nachgelesen, bevor sie hinausgeht.
+aus `schwarz`. Textdateien ersetzt `text_maske` ohne eigenen Prozess (FA-085). Jede fertige Datei wird nachgelesen, bevor sie hinausgeht.
+
+**Bearbeitete Datei mit den echten Werten (seit 3.5.0).** `POST /api/dokument-zurueck` ist der Gegenweg:
+`rueckweg.py` ersetzt die Platzhalter in den Originalbytes, im selben eigenen Leseprozess und mit
+denselben Grenzen für Grösse und Auspacken (FA-083).
 
 ## Exakte Regeln der Kette
 
@@ -68,6 +72,10 @@ Die Reihenfolge in `filter_text`: Regeln erkennen, Modell, `merge`, `mask`.
 Schritt 382. Die Abschneidung des Tokenizers ist aus. Liegt ein Token in zwei Fenstern,
 gewinnt die Vorhersage mit der höheren Sicherheit. Das Vertrauen einer Spanne ist das
 Minimum über alle Token, die sie überschneiden, nicht nur die enthaltenen.
+
+Gesperrt geschriebene Wörter («Z u m s t e g», mindestens vier einzelne Buchstaben mit je einem
+Leerzeichen) liest das Modell am Stück; die Spannen zeigen auf den unveränderten Text (seit
+3.5.0, T-INFERENCE-Z34).
 
 **`merge`, in dieser Folge:**
 
@@ -90,9 +98,20 @@ Minimum über alle Token, die sie überschneiden, nicht nur die enthaltenen.
    Stans»), zwei Orte mit Ortsteilen dazwischen werden einer («Büren an der Aare»), ein
    grosses Wort zwischen Vor- und Nachname wird ein Vorname (seit 3.0.0, T-INFERENCE-Z20).
    Ein Bindewort («and», «et») als Firma, Funktion oder Rolle fällt auch zwischen zwei
-   Namen weg, eine Zahl vor einem Zimmerwort («3½-Zimmer») ist kein Alter (seit 3.0.0,
+   Namen weg, eine nackte Zahl hinter einem Mengenwort oder vor einer Einheit («Kilometerstand 49889»,
+   «7069 Stück») ist keine Akten- oder Postleitzahl (seit 3.5.0, T-INFERENCE-Z35,
+   T-PATTERNS-14), eine Zahl vor einem Zimmerwort («3½-Zimmer») ist kein Alter (seit 3.0.0,
    T-INFERENCE-Z21). Nach dem Zusammenführen gleicht `namen_angleichen` Vor- und Nachnamen
    im ganzen Text an, damit eine Person einen Platzhalter hat (seit 3.1.0, T-INFERENCE-Z27).
+   Eine Nummer, die am Zeilenende umbricht, bekommt denselben Platzhalter mit Variante (seit 3.5.0, T-INFERENCE-Z40).
+   `strassen_ganz` macht Adressen vollständig (seit 3.5.0, T-INFERENCE-Z36): eine Hausnummer
+   vor der Strasse («8 bis, rue du Lac», «12 High Street») und hinter einer erkannten Strasse
+   das Fehlende («Nr. 8», «16/3», «12-14»). `zeitmarken_frei` lässt die Zeitmarken von
+   Untertiteln stehen (seit 3.5.0, T-INFERENCE-Z37). `beschriftete_felder` (`core/felder.py`) verdeckt, was
+   neben einer bekannten Beschriftung oder in einer solchen Spalte steht (seit 3.5.0, FA-088). `feldnamen_frei` lässt einen Beruf oder eine
+   Verwandtschaft stehen, wenn es der Name eines Feldes ist (`"kundin": …`, seit 3.5.0, T-INFERENCE-Z38).
+   `sachwoerter` lässt den hinteren Teil eines Doppelworts lesbar, wenn er im Text eine Sache ist: neben «zwei Knie»
+   und «linkes Knie» verdeckt «Odermatt-Knie» nur sich selbst (seit 3.5.0, T-INFERENCE-Z39).
    Die Wortlisten stehen in `packs/ch/nachbearbeitung.yaml`.
 3. Muster laufen, eigene Regeln kommen dazu. Bei gleicher Länge gewinnt die eigene Regel
    vor dem Packmuster (seit 2.7.0), sonst die längere Spanne.
@@ -148,13 +167,15 @@ von Platzhaltern. Das ist Dekodieren, nicht Raten. Ein fett gesetzter Platzhalte
 |---|---|
 | `core/recognizers.py`, `core/detectors.py` | Stufe 1 und 2: Muster, Anker, Prüfsummen, Erkenner ohne Regex |
 | `core/laeufer.py` | das Modell laufen lassen: Fenster über lange Texte, beide Läufer (ONNX, torch) |
-| `core/nachbearbeitung.py`, `core/woerter.py` | die Regeln nach dem Modell; die Wortlisten dazu aus `packs/<pack>/nachbearbeitung.yaml`, als Argument übergeben, nicht beim Import geladen (seit 3.1.0, T-PACK-4) |
+| `core/rechenwerk.py` | womit das ONNX-Modell rechnet: Grafikkarte, wenn sie da ist und taugt, sonst Prozessor |
+| `core/nachbearbeitung.py`, `core/felder.py`, `core/woerter.py` | die Regeln nach dem Modell; die Wortlisten dazu aus `packs/<pack>/nachbearbeitung.yaml`, als Argument übergeben, nicht beim Import geladen (seit 3.1.0, T-PACK-4) |
 | `core/inference.py` | die drei Stufen zusammenführen: Schwellen, Vorrang (`merge`), der ganze Durchlauf (`filter_text`) |
 | `core/kette.py` | die Kette, wie das Produkt sie laufen lässt: Leerzeilen straffen, Aktionen (Pack, dann eigene Regeln, dann `ohne`), `filter_text` mit den Schwellen des Packs. Dienst, `filter_document.py` und `mess_nfa.py` rufen nur sie (seit 3.0.0, Prüfung T-INFERENCE-Z15). Die Messung (`eval_documents.py`, `mess_synthetisch.py`) läuft seit 3.0.0 über `vorhersage()`: derselbe Weg mit Propagation, nur ohne Straffung, weil die Goldspannen auf den Originaltext zeigen; `--nur-merge` rechnet den alten Weg ohne Propagation |
 | `core/dokumente/` | Dateien lesen: `gemeinsam`, `mail`, `pdf` (Wache), `leser` (eigener Prozess mit Zeitgrenze), `docx`, `paket` (gehärteter Leser für Büropakete: ZIP, Grössengrenzen, keine DTD, Tiefengrenze), `xlsx`, `pptx`, `odf` (seit 3.0.0), Einstieg `lies()` in `__init__`. Dateien maskiert zurück (seit 3.0.0): `docx_maske`, `buero_maske`, `pdf_maske`, `bild`, `ocr` (Texterkennung), `aufrecht` (Seite dafür drehen und aufhellen, seit 3.1.0), `schwarz` (Hervorhebung, Block ohne Tags), `formel` (Werte in Formeln, Zahlenformaten und Diagrammen, seit 3.1.0), `xmlbaum` (Stellen im XML) |
 | `core/dokumente/karte.py`, `paketmaske.py`, `bildangaben.py` | Gemeinsam für alle Büroformate (seit 3.1.0): welches Zeichen aus welchem Element stammt und die Regeln für Attribute; das Paket maskiert neu schreiben samt Nachlese; Angaben aus Bildern nehmen |
 | `core/dokumente/pdf_zeichen.py`, `nachlese.py` | Zeilen eines PDF aus den einzelnen Zeichen, bevor geschwärzt wird; was nach dem Maskieren einer Datei noch lesbar blieb, gesammelt für die Meldung (`X-Maschera-Rest`) |
 | `core/fortschritt.py` | der Stand je Seite und Bild, je Anfrage eine Kennung, und das Beenden des Leseprozesses bei «Abbrechen» (seit 3.1.0) |
+| `core/wortsuche.py` | viele Werte in einem Lauf finden (Wortbaum), seit 3.5.0: der Aufwand wächst mit dem Text, nicht mit Text mal Werten (T-MASKING-9) |
 | `core/textform.py` | Leerzeilen straffen und Werte im Text finden (`wert_spannen`), für Kette und Dateien gleich |
 | `core/vorgaben.py`, `core/umgebung.py` | zentrale Vorgaben der IT; Schalter vor jedem fremden Import |
 | `core/mitschreiber.py` | behält die Vertrauenswerte des Modells für die Anzeige |
@@ -180,6 +201,30 @@ von Platzhaltern. Das ist Dekodieren, nicht Raten. Ein fett gesetzter Platzhalte
 | `app/static/` | Oberfläche, Schriften, Willkommensbilder |
 | `packs/ch/` | Alles Länderspezifische als Daten |
 | `tools/` | Trainingsdaten, Messung, Gold, Pakete, Release |
+
+Die Module in `core/dokumente/` einzeln:
+
+| Modul | Aufgabe |
+|---|---|
+| `gemeinsam.py`, `paket.py`, `leser.py` | Endungen und Kodierung; gehärteter ZIP-Leser; eigener Leseprozess mit Grenzen |
+| `docx.py`, `xlsx.py`, `pptx.py`, `odf.py`, `mail.py`, `textarten.py` | je Format zu Text |
+| `nebentexte.py` | Kommentare, Fussnoten, Links, Bildbeschreibungen und Diagramme ans Ende des Texts |
+| `pdf.py`, `pdf_maske.py`, `pdf_zeichen.py`, `pdf_archiv.py` | PDF prüfen, schwärzen, Zeichen kürzen, PDF/A erhalten |
+| `ocr.py`, `aufrecht.py`, `bildflaechen.py`, `kaestchen.py`, `luecken.py`, `bild.py`, `bildangaben.py` | Texterkennung: gerade stellen, Bildflächen, Kästchenformulare, übergangene Schrift; Bilddateien und ihre Angaben |
+| `docx_maske.py`, `buero_maske.py`, `paketmaske.py`, `karte.py`, `formel.py`, `schwarz.py`, `text_maske.py` | maskiert im eigenen Format schreiben |
+| `rueckweg.py` | Platzhalter in einer bearbeiteten Datei durch die Werte ersetzen |
+| `xmlbaum.py`, `nachlese.py` | Stellen im XML; was nach dem Maskieren noch lesbar blieb |
+
+Die Oberfläche in `app/static/js/`:
+
+| Modul | Aufgabe |
+|---|---|
+| `haupt.js`, `start.js` | Einstieg; Start, Willkommen, Anleitung |
+| `grund.js`, `ansicht.js` | Zustand, Anfragen und Lesen der Dateien; Zeichnen, Maskieren, Ablage |
+| `kontext.js`, `vokabular.js` | maskierter Text, Kontextmenü, Hinweise; Vokabular sichern und einlesen |
+| `dateien.js` | mehrere Dateien, bearbeitete Dateien, Bilder, die nur der Browser kennt |
+| `verbinde.js`, `menue.js`, `einstellungen.js`, `meldung.js` | Ereignisse; Menü und Seiten; Einstellungen; Fehler melden auf der Teststufe |
+| `texte.js`, `sinnbilder.js`, `feldschiene.js` | Beschriftungen in vier Sprachen; Symbole; Rollbalken |
 
 ## Architekturprinzipien
 
@@ -229,6 +274,21 @@ Anrede einmal.
 Alternative, müssen die Abschneidung des Tokenizers abschalten, sonst sieht
 das Modell nur den Kopf. `tests/test_langes_dokument.py` baut dafür ein
 Dokument, das lang genug ist.
+
+### Grafikkarte oder Prozessor (Pakete mit Grafikkarte in Arbeit)
+
+Beim Laden rechnet eine vorhandene Grafikkarte (CUDA, DirectML, Core ML) zwei feste Proben, ein
+volles und ein kurzes Fenster, gegen den Prozessor. Sie übernimmt nur, wenn keine Wahrscheinlichkeit
+mehr als 0.005 abweicht und das volle Fenster mindestens 1.5-mal schneller geht. Sonst, und bei
+jedem Fehler des Treibers, bleibt es beim Prozessor, ohne Rückfrage (T-RECHENWERK-1). Fällt sie
+während der Arbeit aus, rechnet der Prozessor dasselbe Fenster nach und bleibt zuständig
+(T-RECHENWERK-2). `MASCHERA_RECHENWERK=cpu` schaltet sie ab; der Azure-Anbieter von onnxruntime
+wird nie benutzt, er rechnet im Netz (T-RECHENWERK-3). Unter Linux rechnet der Prozessor mit einem Faden je
+physischem Kern, der dem Dienst zusteht (T-RECHENWERK-4). Überlässt man die Zahl onnxruntime, bindet es seine
+Hilfsfäden an Kerne, den Hauptfaden aber nicht: in 4 von 11 Starts blieb die Erkennung dauerhaft rund 50 % langsamer,
+mit fester Zahl in keinem. Noch offen: Pakete mit passendem
+onnxruntime, Messung auf echten Geräten unter Windows und macOS, und ein Treiber, der den ganzen
+Prozess abstürzen lässt statt einen Fehler zu melden.
 
 ## Country Pack
 

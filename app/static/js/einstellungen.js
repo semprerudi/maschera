@@ -10,7 +10,7 @@ import { I18N } from "./texte.js";
 import { $, DIENSTE, eingabe, el, entwerteteReste, farbe, fehlerText, frage, holeEinstellungen,
   holeRegeln, holeVorlagen, holeVorlieben, markdownZurueck, meldungText, serverFehler,
   setzeEinstellungen, setzeVorlagen, setzeVorlieben, t, TAG_GRUPPEN, themaAnwenden, vorgaben,
-  warnungText, z, zerschlageneErgaenzen } from "./grund.js";
+  warnungText, z, zerschlageneErgaenzen, fokusMerken, fokusZurueck } from "./grund.js";
 import { KNOPFBILDER, zeichenSinnbild } from "./sinnbilder.js";
 import { imEigenenFenster, zeichneDienstmenu } from "./menue.js";
 import { fokusOhneSprung, spracheMarkieren, zeichne } from "./ansicht.js";
@@ -80,12 +80,14 @@ function zeichneDienstliste() {
     const zeile = el("div", "dienstzeile");
     const name = document.createElement("input");
     name.disabled = fest;
-    name.value = d.name; name.placeholder = "Name";
+    name.value = d.name; name.placeholder = t().dienstFeldName;
+    name.setAttribute("aria-label", t().dienstFeldName);
     name.addEventListener("change", (e) => {
       d.name = e.target.value; zeichne();
     });
     const url = document.createElement("input");
     url.value = d.url; url.placeholder = "https://…"; url.spellcheck = false;
+    url.setAttribute("aria-label", d.name + " · " + t().dienstFeldAdresse);
     url.disabled = fest;
     if (d.falsch === "name") name.classList.add("falsch");
     if (d.falsch === "url") url.classList.add("falsch");
@@ -287,6 +289,7 @@ async function einstellungenSchliessen() {
   z.einstMeldung = "";
   z.einstVorher = null;
   $("einst").hidden = true;
+  fokusZurueck($("einst"));
   zeichne();
 }
 
@@ -341,6 +344,7 @@ function einstellungenAbbrechen() {
   z.einstMeldung = "";
   z.einstVorher = null;
   $("einst").hidden = true;
+  fokusZurueck($("einst"));
   zeichne();
 }
 
@@ -361,9 +365,13 @@ function einstellungenAbbrechen() {
  * Huelle.
  */
 function dialogVonOben(huelle, rumpf) {
+  fokusMerken(huelle);
   huelle.hidden = false;
   huelle.scrollTop = 0;
   rumpf.scrollTop = 0;
+  // Auf den Kasten, nicht auf ein Feld: ein Feld oeffnete am Handy die Tastatur.
+  const kasten = huelle.querySelector("[role=dialog]");
+  if (kasten && !huelle.contains(document.activeElement)) kasten.focus({ preventScroll: true });
 }
 
 /* Eigene Regeln ein und aus. Aus heisst:

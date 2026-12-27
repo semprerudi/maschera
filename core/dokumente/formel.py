@@ -20,6 +20,10 @@ from core.textform import wert_spannen
 ELEMENTE = {"f", "definedName", "formula", "formula1", "formula2",
             "calculatedColumnFormula", "totalsRowFormula", "sqref"}
 FEHLER = "#REF!"
+# Was vor einem Blattnamen ohne Anfuehrungszeichen stehen darf. OpenDocument
+# schreibt im selben Bezug noch einen Punkt davor: `[.Lohn.A1:.Lohn.A9]`.
+VOR_BLATT = r"(?<![\w.'])"
+VOR_BLATT_ODF = rf"(?:{VOR_BLATT}|(?<=[\[:]\.))"
 _LITERAL = re.compile(r'("(?:[^"]|"")*")')
 # Zellbezuege, ganze Zeilen und Spalten: `$A$12`, `1:1`, `$A:$B`.
 _BEZUG = re.compile(r"(?<![\w$])(?:\$?[A-Z]{1,3}\$?\d{1,7}(?![\w(])"

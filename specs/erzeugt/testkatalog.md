@@ -7,49 +7,59 @@ Jede Prüfung mit ihren Punkten. Die Kennung `T-<DATEI>-<PUNKT>` ist stabil, sol
 | Prüfung | Punkte | Meldungen |
 |---|---:|---:|
 | `tests/test_alignment.py` | 9 | 21 |
-| `tests/test_api.py` | 73 | 534 |
+| `tests/test_api.py` | 77 | 562 |
 | `tests/test_app.py` | 28 | 128 |
+| `tests/test_bedienung.py` | 4 | 23 |
 | `tests/test_befunde.py` | 7 | 8 |
-| `tests/test_browser.py` | 12 | 32 |
+| `tests/test_browser.py` | 21 | 71 |
 | `tests/test_bruecke.py` | 1 | 8 |
 | `tests/test_ch_checksums.py` | 4 | 10 |
 | `tests/test_dist_frisch.py` | 4 | 4 |
-| `tests/test_dokumente_buero.py` | 32 | 200 |
+| `tests/test_dokumente_buero.py` | 37 | 227 |
 | `tests/test_dokumente_docx.py` | 21 | 98 |
 | `tests/test_evaluate.py` | 9 | 27 |
+| `tests/test_felder.py` | 5 | 12 |
 | `tests/test_fenster.py` | 21 | 171 |
 | `tests/test_gold_berufe.py` | 3 | 14 |
 | `tests/test_gold_ersetzen.py` | 7 | 17 |
 | `tests/test_gold_markup.py` | 7 | 15 |
 | `tests/test_goldpfad.py` | 7 | 10 |
-| `tests/test_groessen.py` | 3 | 9 |
-| `tests/test_inference.py` | 38 | 151 |
+| `tests/test_groessen.py` | 3 | 11 |
+| `tests/test_inference.py` | 49 | 179 |
 | `tests/test_injector.py` | 10 | 18 |
 | `tests/test_jslint.py` | 2 | 3 |
 | `tests/test_labelvertrag_eingefroren.py` | 5 | 8 |
 | `tests/test_langes_dokument.py` | 4 | 8 |
-| `tests/test_mail.py` | 15 | 90 |
-| `tests/test_masking.py` | 12 | 18 |
-| `tests/test_modell.py` | 20 | 90 |
-| `tests/test_oberflaeche.js` | 145 | 872 |
+| `tests/test_mail.py` | 16 | 91 |
+| `tests/test_masking.py` | 12 | 21 |
+| `tests/test_mischdateien.py` | 4 | 15 |
+| `tests/test_modell.py` | 22 | 105 |
+| `tests/test_oberflaeche.js` | 149 | 886 |
 | `tests/test_pack.py` | 4 | 17 |
-| `tests/test_patterns.py` | 13 | 26 |
+| `tests/test_patterns.py` | 17 | 31 |
+| `tests/test_pdf_archiv.py` | 3 | 12 |
+| `tests/test_randfaelle.py` | 11 | 35 |
 | `tests/test_rauschen.py` | 7 | 15 |
+| `tests/test_rechenwerk.py` | 4 | 14 |
 | `tests/test_regressionen.py` | 1 | 14 |
 | `tests/test_release.py` | 6 | 43 |
-| `tests/test_scan_pdf.py` | 21 | 102 |
-| `tests/test_schnittstelle.py` | 5 | 58 |
+| `tests/test_rueckweg.py` | 9 | 38 |
+| `tests/test_scan_lagen.py` | 4 | 19 |
+| `tests/test_scan_pdf.py` | 26 | 140 |
+| `tests/test_scan_tabellen.py` | 2 | 17 |
+| `tests/test_schnittstelle.py` | 5 | 59 |
 | `tests/test_schreibweisen.py` | 1 | 0 |
 | `tests/test_schriften.py` | 6 | 15 |
 | `tests/test_specs.py` | 16 | 55 |
 | `tests/test_streuung.py` | 4 | 12 |
+| `tests/test_textarten.py` | 8 | 11 |
 | `tests/test_typen.py` | 0 | 0 |
-| `tests/test_user_rules.py` | 14 | 60 |
+| `tests/test_user_rules.py` | 14 | 61 |
 | `tests/test_varianten.py` | 7 | 28 |
-| `tests/test_verpackung.py` | 24 | 167 |
+| `tests/test_verpackung.py` | 25 | 173 |
 | `tests/test_vertrauen.py` | 9 | 17 |
 | `tests/test_vorlieben.py` | 7 | 18 |
-| **Summe** | **644** | **3211** |
+| **Summe** | **744** | **3615** |
 
 ## `tests/test_alignment.py`
 
@@ -392,6 +402,7 @@ Die Endpunkte aus `specs/07_api.md`.
 - … Formatzeilen in seiten.js, genau vier erwartet, eine Sprache nennt andere Formate oder gar keine
 - die Hilfe nennt …, der Server weist sie ab, und der Anwender sucht den Fehler bei sich
 - die Hilfe verschweigt den Leseweg «…» ganz
+- Hilfe … nennt nicht: …
 - die Sprachfassungen nennen verschiedene Formate: …
 
 ### T-API-23: Nach Updates suchen: eine feste Adresse, nur die Nummer, nur auf POST
@@ -687,7 +698,7 @@ Die Endpunkte aus `specs/07_api.md`.
 - Platzhalter nicht auf beiden Seiten: …
 - Nachbartext beschaedigt: …
 - das PDF folgt den Aenderungen von Hand nicht: …
-- Text als Dokument angenommen: …
+- ZIP als Dokument angenommen: …
 
 ### T-API-51: Gescannte Seite: Texterkennung beim Lesen, Balken im Bild beim Schwaerzen
 
@@ -734,6 +745,11 @@ Die Endpunkte aus `specs/07_api.md`.
 - …: Nachbarwort beschaedigt: …
 - …: Angaben der Datei kommen mit
 - Bild ohne Text nicht als leerer Befund gemeldet: … …
+- TIFF mit zwei Seiten: … …
+- TIFF nicht als PDF zurueck: … … …
+- TIFF: … Seiten zurueck
+- TIFF Seite …: …
+- TIFF mit 16 Bit nicht abgewiesen: … …
 - WebP nicht mit bild_format abgewiesen: … …
 
 ### T-API-55: PowerPoint, Excel, OpenDocument maskiert als Datei (FA-081)
@@ -775,6 +791,10 @@ Die Endpunkte aus `specs/07_api.md`.
 - zustand meldet ein Formular ohne Meldefach
 - eine Release-Fassung nimmt Meldungen an
 - Teststufe mit Fach nimmt nichts an
+- zustand: `teststufe` ohne Testumgebung folgt nicht der Fassung
+- Testumgebung mit Release: Melden ist aus
+- Testumgebung: zustand meldet Teststufe oder Meldefach nicht
+- MASCHERA_TESTSTUFE=0 macht eine Teststufe
 - Release-Fassung: /api/meldung ist nicht 404
 - Nichtbild: … …
 - nach Abweisung liegt etwas im Fach
@@ -859,6 +879,36 @@ Die Endpunkte aus `specs/07_api.md`.
 - PDF: Text …, Bilder …: …
 - Bild …: …
 - Bild …: erst ausgepackt, dann abgewiesen
+
+### T-API-68: Ein grosses Woerterbuch geht mit der Datei durch (seit 3.5.0)
+
+- Woerterbuch zu klein fuer die Probe
+- 25 000 Werte: … …
+
+### T-API-69: Ein PDF mit Passwort laesst sich oeffnen (seit 3.5.0)
+
+- …: …
+- …: nach dem Oeffnen nicht lesbar: …
+- …: nicht geschwaerzt
+- falsches Passwort: … …
+- Word nimmt ein Passwort an
+- Unsinn als PDF
+- Passwort in der Befehlszeile: …
+
+### T-API-70: Eine bearbeitete Datei zurueckwandeln (seit 3.5.0)
+
+- … …
+- Kopf: …
+- Name: …
+- …: … …
+
+### T-API-71: Textdateien maskiert im eigenen Format, Word ganz gelesen (seit 3.5.0)
+
+- …: … …
+- …: …
+- Bild als HTML: …
+- ganz: …
+- kaputtes Word: anderer Grund
 
 ## `tests/test_app.py`
 
@@ -1076,6 +1126,45 @@ Auslieferung der Oberflaeche, C1.
 - Ladekreis: die Pruefung sieht kaum Importe
 - Ladekreis in core/: …
 
+## `tests/test_bedienung.py`
+
+Mit der Maus und fuer Vorleseprogramme (seit 3.5.0), in einem echten Browser.
+
+### T-BEDIENUNG-1: Mit der Maus: Datei hineinziehen, Rechtsklick korrigiert (seit 3.5.0)
+
+- …: «…» steht nicht in 02
+- …: das Menue ragt hinaus: …
+- …: nachmaskieren: …
+- …: die leere Suche sagt nichts
+- …: die Rubrik klappt nicht
+- …: Typ wechseln: …
+- …: entfernen: …
+- …: das Menue bleibt offen
+
+### T-BEDIENUNG-2: Fuer Vorleseprogramme und schwache Augen: Namen, Alternativtexte, Kontrast (seit 3.5.0)
+
+- … …, …: …
+- nur … Texte gemessen
+
+### T-BEDIENUNG-3: Das Vokabular mit Passwort sichern und wieder oeffnen (seit 3.5.0)
+
+- …: das Passwort steht lesbar da
+- Dateiname: …
+- die Datei verraet etwas ueber den Inhalt
+- kaputte Vokabulardatei: …
+- ohne Passwort fehlt der Klartext
+- nach dem Abbrechen steht noch eine Frage da
+- eine veraenderte Datei wurde eingelesen
+- …: nicht abgewiesen
+
+### T-BEDIENUNG-4: Ueberschriften und der Sprung zum Text, ohne Maus (seit 3.5.0)
+
+- Ueberschriften der Hauptansicht: …
+- der Sprunglink steht dauernd da
+- der Zeiger steht beim Oeffnen nicht im Textfeld
+- der Sprunglink erscheint nicht
+- der Sprunglink fuehrt nicht ins Textfeld
+
 ## `tests/test_befunde.py`
 
 Zwei gemessene Befunde: Gesetzesdatum und die `&`-Spanne.
@@ -1128,9 +1217,10 @@ Die Oberflaeche in einem echten Browser (seit 2.7.0, Gesamtanalyse G17).
 - Fokus verliess den Dialog: …
 - mit Shift+Tab verliess der Fokus den Dialog
 
-### T-BROWSER-4: Mit der Tastatur traegt der fokussierte Knopf einen Rahmen
+### T-BROWSER-4: Mit der Tastatur traegt jedes Element im Dialog einen Rahmen
 
 - kein sichtbarer Fokusrahmen an …
+- kein Adressfeld erreicht, die Probe prueft nichts
 - nach dem Schliessen sichtbar trotz hidden: …
 
 ### T-BROWSER-5: Beispiel maskieren, auch ohne Modell bleibt keine Pruefziffer offen
@@ -1180,6 +1270,71 @@ Die Oberflaeche in einem echten Browser (seit 2.7.0, Gesamtanalyse G17).
 
 - …: erreichbar sind …
 - …: der Eintrag kam nicht zurueck
+
+### T-BROWSER-13: Handy: wischen, Tabelle ohne Worttrennung, Meldeformular, Video sofort abgewiesen (seit 3.5.0)
+
+- …: Seiten nach dem Wischen …
+- …: die Tabelle ist breiter als ihr Feld
+- …: getrenntes Wort in …
+- …: Umbruch nicht nach dem Komma: …
+- …: Meldeformular passt nicht auf den Schirm: …
+- …: Meldung …
+- die Datei ging trotzdem an den Server
+- alt.doc: kein Ausweg genannt: …
+
+### T-BROWSER-14: Handy: Passwortfrage fuer ein PDF, fett ist der ganze erste Satz (seit 3.5.0)
+
+- …: fett ist nur …
+- …: … px Leere unter dem Feld
+- …: kein Fokus im verdeckten Feld
+- …: das Passwort bleibt im Feld liegen
+
+### T-BROWSER-15: Mit der Tastatur in jeden Dialog und zurueck (seit 3.5.0)
+
+- nur … Punkte im Menue
+- …: der Fokus steht nicht im Dialog
+- …: Tab verlaesst den Dialog
+- …: nach Escape offen: …
+- …: der Fokus steht danach auf … statt …
+
+### T-BROWSER-16: Eine bearbeitete Datei kommt mit den echten Werten zurueck (seit 3.5.0)
+
+- … …: Knopf …
+- … …: der Fuss von 04 laeuft … px ueber
+- … …: …
+
+### T-BROWSER-17: WebP wird im Browser zu PNG, mehrere Dateien werden ein Text (seit 3.5.0)
+
+- …
+- drei Dateien: …
+
+### T-BROWSER-18: Sehr schmale Handys: nichts ragt hinaus, in vier Sprachen (seit 3.5.0)
+
+- … …: …
+- … …: der Schritt 2 endet bei …
+
+### T-BROWSER-19: Fuenf Formate zusammen: maskiert im ZIP und wieder zurueck (seit 3.5.0)
+
+- nicht genau ein Eintrag fuer dieselbe Adresse
+- das ZIP ist kaputt
+- im ZIP: …
+- …: …
+- zurueck: …
+- HTML oder Text nicht Byte fuer Byte wie vorher
+
+### T-BROWSER-20: PDF, gesperrtes PDF, Bild, Mail und Text in einem ZIP (seit 3.5.0)
+
+- im ZIP: …
+- …: …
+- die Meldung nennt das gesperrte PDF nicht
+
+### T-BROWSER-21: Langsames Netz: der Balken zeigt das Uebertragen, hin und zurueck (seit 3.5.0)
+
+- Hochladen nicht gezeigt: …
+- die Datei kam nicht heil zurueck: …
+- Abholen nicht gezeigt: …
+- nach dem Uebertragen nicht neu gezeichnet: …
+- nach dem Abbruch: …
 
 ## `tests/test_bruecke.py`
 
@@ -1273,7 +1428,8 @@ Excel, PowerPoint und OpenDocument einlesen (seit 2.10.0, S14).
 - ausgeblendetes Blatt ohne Ueberschrift
 - Textfeld auf dem Blatt fehlt: …
 - Blatt, Zeile und Spaltenbereich nicht je einmal gezaehlt: …
-- … nicht gemeldet: …
+- gemeldet: …
+- nicht als gelesen genannt: …
 - Eigenschaften gemeldet, werden aber geleert: …
 - Kopf- und Fusszeile nicht gelesen: … …
 - Steuercodes nicht entfernt: …
@@ -1284,7 +1440,7 @@ Excel, PowerPoint und OpenDocument einlesen (seit 2.10.0, S14).
 - Folientext weicht ab: … statt …
 - Folien nicht gezaehlt: …
 - ausgeblendete Folie nicht gezaehlt: …
-- … nicht gemeldet: …
+- gelesen und trotzdem gemeldet: …
 - Master gelesen und trotzdem gemeldet: …
 - Hinweis vorlagen_gelesen fehlt: …
 - Folienmaster nur mit Platzhaltern gelesen: … …
@@ -1293,9 +1449,8 @@ Excel, PowerPoint und OpenDocument einlesen (seit 2.10.0, S14).
 
 - Text weicht ab: …
 - Kopfzeile nicht als gelesen gemeldet: …
-- … steht im Text
 - gelesene Kopfzeile noch gemeldet: …
-- … nicht gemeldet: …
+- Nebenstellen: …
 - Eigenschaften gemeldet, werden aber geleert: …
 - Tabelle nicht gezaehlt: …
 
@@ -1305,7 +1460,7 @@ Excel, PowerPoint und OpenDocument einlesen (seit 2.10.0, S14).
 - Tabelle weicht ab: …
 - eine Million leerer Zeilen ausgerollt: … s
 - ausgeblendetes Blatt und Zeile nicht gezaehlt: …
-- Kommentar an der Zelle nicht gemeldet
+- Kommentar an der Zelle nicht genannt
 - Praesentation weicht ab: …
 - ausgeblendete Folie nicht gezaehlt: …
 
@@ -1542,6 +1697,48 @@ Excel, PowerPoint und OpenDocument einlesen (seit 2.10.0, S14).
 - …: … nach dem Maskieren nicht gemeldet: …
 - …: Fehlalarm
 
+### T-DOKUMENTE-BUERO-33: Grosse Excel-Tabellen: gleichzeitig ersetzt, und Zellnummern sind keine Werte (seit 3.5.0)
+
+- Fehlalarm der Kontrolle: …
+- 12 000 Zellen brauchten … s
+- ein Wert blieb in der Tabelle
+- die letzte Zeile fehlt
+- .ods: … s, …
+- Stelle …: falsch beurteilt
+- Zelle …: falsch beurteilt
+- je Zelle die ganze Liste durchgegangen (…-mal)
+- .ods: ein Wert blieb im Text oder im Attribut
+- die Nummer eines eigenen Platzhalters gilt als Wert
+
+### T-DOKUMENTE-BUERO-34: OpenDocument: Tabellenvorschau, doppelter Alternativtext, Jahr im Zeitstempel (seit 3.5.0)
+
+- …: brach ab: …
+- …: Rest gemeldet: …
+- …: ein Wert blieb
+- Vorschau oder Verweis blieb
+- Alternativtext, Zeitstempel oder Postleitzahl falsch
+- Feld … nicht gelesen
+- Feld … falsch ersetzt
+- Feld …: brach ab: …
+
+### T-DOKUMENTE-BUERO-35: Word und PowerPoint: geklebte Woerter und die QuickInfo eines Links (seit 3.5.0)
+
+- …: gelesen …
+- …: der Name blieb
+- QuickInfo blieb: …
+
+### T-DOKUMENTE-BUERO-36: Ein Name, der nur in einer Nebenstelle steht, kommt in den Text und ist danach weg (seit 3.5.0)
+
+- …: nicht gelesen …
+- …: Zahlenreihe oder Autor im Text
+- …: … blieb in …
+
+### T-DOKUMENTE-BUERO-37: Namen in Formeln, Bedingungen, Auswahllisten und Pivot-Tabellen (seit 3.5.0)
+
+- …: nicht gelesen …
+- …: ein Zahlenformat steht im Text
+- …: … blieb in …
+
 ## `tests/test_dokumente_docx.py`
 
 DOCX einlesen, ohne neue Abhaengigkeit, ohne Word, ohne Beispieldatei.
@@ -1764,6 +1961,37 @@ Test der Auswertung (SPEC §4, §11).
 - waehlt nach Leckzahl statt Gewicht: …
 - bei Gleichstand gewinnt nicht die niedrigere Schwelle
 - bei gleichem Gewicht entscheidet nicht die Uebermaskierung
+
+## `tests/test_felder.py`
+
+Beschriftete Felder und Tabellenspalten (`core/felder.py`), ohne Modell.
+
+### T-FELDER-1: Beschriftung und Wert, in vier Sprachen und allen Lagen (seit 3.5.0)
+
+- …: …
+
+### T-FELDER-2: Spalten einer Tabelle ohne Beschriftung je Wert (seit 3.5.0)
+
+- Trenner …: …
+- zwei Spalten: …
+
+### T-FELDER-3: Was keine Angabe ist, bleibt stehen (seit 3.5.0)
+
+- …: …
+
+### T-FELDER-4: Vorrang: Muster und eigene Regeln bleiben, das Modell weicht (seit 3.5.0)
+
+- ohne Modell: …
+- eine falsche Art des Modells bleibt stehen
+- eigene Regel verdraengt: …
+- Beruf im Klartext deckt auf, was das Modell als Namen sah
+- ein schon verdeckter Name wechselt die Art
+- Firmen im Klartext: …
+- die Kette laesst Werte stehen: …
+
+### T-FELDER-5: Ganze Firmennamen mit Punkt, und Angaben ohne Doppelpunkt (seit 3.5.0)
+
+- …: …
 
 ## `tests/test_fenster.py`
 
@@ -2151,11 +2379,13 @@ Wo die Golddokumente liegen, eine Stelle, allgemein, und laut, wenn leer.
 
 Die Oberflaeche in zwoelf Bildschirmgroessen (seit 3.0.0-test.48).
 
-### T-GROESSEN-1: Zwoelf Bildschirmgroessen, je beide Ansichten und vier Sprachen
+### T-GROESSEN-1: Fuenfzehn Bildschirmgroessen, je beide Ansichten und vier Sprachen
 
 - …: Beispiel oder Maskieren nicht klickbar (…)
 - …, …, …: Abstand Karte zu Hauptknopf, …
 - …, …, …: …
+- …: kein Knopf fuer 30 Dateien
+- …, 30 Dateien, …: …
 - …, …, …: Karten oder Knoepfe nicht auf einer Linie: …
 - …, …: Karten enden je Ansicht anders: …
 
@@ -2206,7 +2436,15 @@ Test der Stufenzusammenfuehrung (SPEC §3, §4).
 
 - Zusammenfuehrung verliert Spannen, der Wert steht unmaskiert da: …
 - Zusammenfuehrung weitet Spannen aus, kein Leck, der Wert bleibt maskiert, aber die Grenzen wandern und der Platzhalter frisst Nachbartext: …
-- … Faelle, in denen die Ansage nicht der Schleife entspricht, z. B. …
+- … Faelle, in denen der Plan nicht der festen Ueberlappung entspricht, z. B. …
+
+### T-INFERENCE-Z41: Eine lange Tabelle wird zwischen zwei Zeilen geschnitten (seit 3.5.0)
+
+- Z41: der Plan laesst Token aus oder sprengt das Fenster (Breite …)
+- Z41: mehr Fenster als vorher (Breite …)
+- Z41: eine Zeile steht in keinem Fenster ganz (Breite …)
+- Z41: spart nichts, … statt …
+- Z41: Fliesstext wird am Zeilenende geschnitten
 
 ### T-INFERENCE-Z: Zwei Koepfe: alte Labels wie das Ausgangsmodell, neue nur dazu
 
@@ -2437,6 +2675,59 @@ Test der Stufenzusammenfuehrung (SPEC §3, §4).
 
 - Person in der Firmenkette offen: …
 - eine sichtbare Firma ging verloren: …
+
+### T-INFERENCE-Z33: Grosse Tabellen: die Suche je Treffer geht nicht durch alle Token (seit 3.5.0)
+
+- … Treffer statt 20000
+- falsches Vertrauen
+- Personengewicht am falschen Treffer
+- 20000 Treffer brauchten … s
+
+### T-INFERENCE-Z34: Gesperrt geschriebene Namen liest das Modell am Stueck (seit 3.5.0)
+
+- Sperrung in …: …
+- Karte falsch: …
+- gesperrter Name offen: …
+- Wert steht so nicht im Text
+- Umgebung verschoben
+
+### T-INFERENCE-Z35: Eine nackte Zahl bei einem Mengenwort ist keine Nummer (seit 3.5.0)
+
+- … als …: …
+- Aktennummer mit Etikett offen
+
+### T-INFERENCE-Z36: Adressen mit der Hausnummer voran und mit Nummernwort sind ganz verdeckt (seit 3.5.0)
+
+- …: … statt …
+
+### T-INFERENCE-Z37: Zeitmarken in Untertiteln bleiben, die Uhrzeit im Text nicht (seit 3.5.0)
+
+- …: … statt …
+
+### T-INFERENCE-Z38: Feldnamen in JSON, XML, YAML und INI bleiben lesbar, ihre Werte nicht (seit 3.5.0)
+
+- …: … statt …
+
+### T-INFERENCE-Z39: Der hintere Teil von «Odermatt-Knie» ist eine Sache, der von «Meier-Zumsteg» ein Name (seit 3.5.0)
+
+- …: …
+- das Doppelwort blieb offen: …
+
+### T-INFERENCE-Z40: Eine umgebrochene Nummer ist dieselbe Nummer (seit 3.5.0)
+
+- zwei Nummern statt einer: …
+- der Umbruch kommt nicht zurueck
+- in einer Datei gilt die umgebrochene Fassung
+
+### T-INFERENCE-Z42: Name vor «de Firma SA» und Spitaeler, wenn Firmen im Klartext bleiben (seit 3.5.0)
+
+- … wird …
+
+### T-INFERENCE-Z43: «von Muster Bau AG» ist eine Firma, «von Baden AG» ein Heimatort; Beschriftungen bleiben lesbar (seit 3.5.0)
+
+- … wird …
+- Firmen im Klartext: «Muster Bau AG» trotzdem verdeckt
+- Firmen im Klartext: … wird …
 
 ## `tests/test_injector.py`
 
@@ -2693,6 +2984,10 @@ Der Mail-Einleser: nur der Textinhalt, und nichts, was nur so aussieht.
 - sieht_aus_wie_html(…) nicht …
 - 200 000 Kommentaranfaenge brauchen ueber 2 s
 
+### T-MAIL-16: UTF-8 mit falscher Angabe des Zeichensatzes (seit 3.5.0)
+
+- … als … falsch gelesen
+
 ## `tests/test_masking.py`
 
 Test von Maskierung, Propagation und Rückführung.
@@ -2741,15 +3036,49 @@ Test von Maskierung, Propagation und Rückführung.
 
 ### T-MASKING-8: Belegung: bisect == Durchlauf in 1200 Faellen: …
 
-- propagate hat gar nicht gesucht
-- … Suchlaeufe fuer … verschiedene Nadeln, dieselbe Nadel wird mehrfach durch den ganzen Text gejagt
+- Wortsuche findet anderes: … …
+- nur … Funde verglichen
+- … Muster gebaut statt nur der vorkommenden
+- Werte laesst sich aendern, der gemerkte Suchplan waere falsch
+- Weiterverfolgen: …
 
-### T-MASKING-9: Jede Nadel einmal gesucht: … Laeufe, … Nadeln: …
+### T-MASKING-9: Viele Werte in einem Lauf, … Funde wie bisher: …
 
 
 ### T-MASKING-12: Belegung.luecken: die freien Stuecke einer Spanne
 
 - …
+
+## `tests/test_mischdateien.py`
+
+Gemischte Dateien ganz durch den Dienst: Text, Bilder und Tabellen (seit 3.5.0).
+
+### T-MISCHDATEIEN-1: Lesen, maskieren, bauen und zurueck: kein Name offen, Bilder und Tabellen heil
+
+- … …: …
+- …: kein Name im Woerterbuch
+
+### T-MISCHDATEIEN-2: Die Probedateien sind jedes Mal dieselben
+
+- zwei Laeufe, zwei Dateien: Messungen nicht vergleichbar
+
+### T-MISCHDATEIEN-3: Die Pruefung selbst schlaegt an
+
+- ein unmaskiertes PDF faellt nicht auf
+- ein schwarzes Foto faellt nicht auf
+- ein unmaskiertes Word faellt nicht auf
+- ein halbes Word faellt nicht auf
+- ein anderer Text faellt nicht auf
+- die Zeile eines Bilds gilt als stehen gebliebener Wert
+
+### T-MISCHDATEIEN-4: Langsamer oder nicht
+
+- …: nicht … Befund(e)
+- verglichen wird nicht mit der letzten gruenen Fassung
+- verglichen wird nicht mit der letzten Fassung
+- die Grenze fuer geschwaerzte Fotos stimmt nicht
+- ein offener Name gilt als Fleck
+- der Nachweis gilt fuer einen roten oder fremden Stand
 
 ## `tests/test_modell.py`
 
@@ -2803,6 +3132,7 @@ Das Nachladen des Modells, ohne Netz, ohne Fenster, ohne 1,2 GB.
 - das Manifest kennt nicht alle Pflichtdateien: …
 - die Quelle hat keine Stelle fuer den Dateinamen: …
 - die Quelle zeigt nicht auf einen festen Commit: …
+- …: das Modell … liegt noch nicht auf Hugging Face (Commit aus Nullen)
 - das Manifest meldet … Bytes, das ist kein Modell dieser Bauart
 
 ### T-MODELL-9: Der Ort ist NICHT ~/.config/
@@ -2904,6 +3234,26 @@ Das Nachladen des Modells, ohne Netz, ohne Fenster, ohne 1,2 GB.
 - mit torch das nachgeholte ONNX genommen
 - halber ONNX-Teil angenommen
 - app/fenster.py sucht ohne den ONNX-Weg
+
+### T-MODELL-19: Die Wortschatz-Tabelle wird halb so gross und rechnet dasselbe (seit 3.5.0)
+
+- eine nicht gerundete Tabelle wurde mit Verlust halbiert
+- Abbruch ohne Weg: …
+- Abbruch liess eine andere Datei zurueck
+- nach dem Halbieren andere Ergebnisse
+- nicht kleiner: … -> …
+- Dateien heissen anders als im Manifest
+
+### T-MODELL-20: Reisst die Verbindung ab, geht der Download an derselben Stelle weiter (seit 3.5.0)
+
+- 503 und 429: …, …
+- Abriss: …, …
+- Abriss ohne Range: …, …
+- immer Abriss: …, …, …
+- 404 nochmals versucht: …, …
+- ohne Verbindung: …
+- Abbruch in der Pause: …, …
+- wartet, obwohl es nichts zu warten gibt
 
 ## `tests/test_oberflaeche.js`
 
@@ -3116,7 +3466,7 @@ Die Oberflaechenlogik gegen eine strenge DOM-Attrappe.
 ### T-OBERFLAECHE-31: Die Oberflaeche schickt keine Datei mehr an die Kette
 
 - eine Datei geht anders als ueber maskiereWord (als=docx) an /api/anonymisieren
-- Stellen bauen ein FormData, vier erwartet (lesen, Word maskieren, Word holen, Meldung)
+- Stellen bauen ein FormData, sechs erwartet (lesen, entsperren, Word maskieren, Word holen, Rueckweg, Meldung)
 - ablegen() maskiert
 
 ### T-OBERFLAECHE-32: Die Fassung bleibt sichtbar, und ohne Attrappe
@@ -3333,6 +3683,7 @@ Die Oberflaechenlogik gegen eine strenge DOM-Attrappe.
 - Bereich 05 ist kein Textfeld
 - Bereich 02 ist nicht anwaehlbar
 - … ohne Namen fuer Bildschirmleser (…)
+- Dienste: Feld ohne Namen fuer Bildschirmleser oder fest deutsch
 - Vokabular: Wertfeld oder Kreuz ohne Namen fuer Bildschirmleser
 - `finalText()` fehlt
 - Herunterladen nimmt nicht den Feldinhalt
@@ -4216,6 +4567,31 @@ Die Oberflaechenlogik gegen eine strenge DOM-Attrappe.
 - kein Weg zu allen Seiten
 - im Menue nicht alle Seiten
 
+### T-OBERFLAECHE-144: Seit 3.5.0: ein PDF mit Passwort fragt danach und legt sich dann selbst ab
+
+- die geoeffnete Fassung ist nicht die abgelegte Datei
+- nach dem richtigen Passwort steht noch ein Fehler da
+- das Passwort steht lesbar im Feld
+- das Passwort bleibt im Feld liegen
+- ein Name wird verdeckt eingegeben
+
+### T-OBERFLAECHE-145: Seit 3.5.0: eine bearbeitete Datei kommt mit den echten Werten zurueck
+
+- ohne Vokabular ist der Knopf frei
+- ohne Vokabular geht eine Datei hinaus
+- mit Vokabular ist der Knopf grau
+- der Text in 04 ist nicht mehr da
+
+### T-OBERFLAECHE-146: Seit 3.5.0: mehrere Dateien auf einmal werden ein Text, keine geht wortlos verloren
+
+- der Dateiname steht im Text
+- eine einzelne Datei gilt als abgelegt
+
+### T-OBERFLAECHE-147: Seit 3.5.0: mehrere Dateien kommen maskiert in einem ZIP, und bearbeitet wieder zurueck
+
+- der Knopf bleibt nach einer Aenderung in 01
+- gleiche Namen
+
 ## `tests/test_pack.py`
 
 Der Pack ist ein Parameter, kein fester Name (seit 2.8.0, Gemini Ge4, Opus G2).
@@ -4256,6 +4632,10 @@ Test der Regex-Recognizer (SPEC §3 Stufe 1 und 2).
 ### T-PATTERNS-1: Treffer in vier Sprachen
 
 - … Positivfaelle nicht erkannt: …
+
+### T-PATTERNS-2A: Amtliche Form mit einer falschen Ziffer, ohne Etikett (seit 3.5.0)
+
+- …: … bleibt offen
 
 ### T-PATTERNS-2: Decoys und Negativanker
 
@@ -4301,6 +4681,7 @@ Test der Regex-Recognizer (SPEC §3 Stufe 1 und 2).
 
 - … nicht erkannt: … -> …
 - …: Rest … im Klartext -> …
+- Menge oder Ort: … -> …
 - zu viel maskiert: … -> …
 
 ### T-PATTERNS-15: Letzte Gegenpruefung 28.11.2026: typografische Striche, GLN gruppiert, IBAN mit / und drei Zeilen
@@ -4317,6 +4698,115 @@ Test der Regex-Recognizer (SPEC §3 Stufe 1 und 2).
 - Adapter ohne NAME/PACK_DIR
 - Adapter liefert die Pruefsummen nicht
 - IBAN-Pruefung im Kern falsch
+
+### T-PATTERNS-17: Datum und Zeit auf Plakaten (seit 3.5.0)
+
+- …: …
+
+### T-PATTERNS-18: Tabellen: keine Nummer ueber zwei Spalten, keine mitten in einer Zahl (seit 3.5.0)
+
+- … …: …
+
+### T-PATTERNS-19: Name in einem sozialen Netz (seit 3.5.0)
+
+- …: …
+
+## `tests/test_pdf_archiv.py`
+
+PDF/A bleibt PDF/A, und keine Angabe des Originals kommt dabei mit.
+
+### T-PDF-ARCHIV-1: Vermerk, Farbprofil und eingebettete Schrift bleiben
+
+- Teil …: Vermerk fehlt
+- Teil …: Farbprofil fehlt
+- Teil …: Schrift nicht eingebettet
+- Teil …: Platzhalter fehlt
+
+### T-PDF-ARCHIV-2: Kein Text aus Metadaten, Farbabsicht oder Profil kommt mit
+
+- Teil …: der Name steht noch in der Datei
+- Profil nicht geleert
+- abgeschnittenes Profil angenommen
+- beliebige Daten als Profil angenommen
+- fremde Metadaten gelten als eigener Vermerk
+- Nachlese laesst fremde Metadaten durch
+- ein gewoehnliches PDF gibt sich als PDF/A aus
+
+### T-PDF-ARCHIV-3: veraPDF
+
+- PDF/A-…b: …
+
+## `tests/test_randfaelle.py`
+
+Seltene Wege, die bis 3.5.0 keine Pruefung ging.
+
+### T-RANDFAELLE-1: PDF: Zeichenketten mit Escapes, Klammern und ungeraden Hexziffern
+
+- …: … bis …
+- … wird …
+- unlesbarer Strom geht durch: …
+
+### T-RANDFAELLE-2: OpenDocument: Betraege rechnen nach dem Rueckweg wieder
+
+- Betrag: …
+- Text oder Telefonnummer wurde zur Zahl
+- die Formel behaelt ihr altes Ergebnis: …
+- 12000 Betraege dauern … s
+
+### T-RANDFAELLE-3: Der angegebene Zeichensatz: HTML, Mail und Kontakte
+
+- iso-8859-15: …
+- Kopf: …
+- Name nur mit dem richtigen Zeichensatz lesbar: …
+- JSON in cp1252: …
+- … mit …: …
+- … mit …: … s
+
+### T-RANDFAELLE-4: Mail: eine weitergeleitete Nachricht in base64
+
+- innere Mail fehlt: …
+
+### T-RANDFAELLE-5: Schwarze Hinterlegung: an der richtigen Stelle zwischen den Eigenschaften
+
+- offenes Element angenommen
+
+### T-RANDFAELLE-6: Der Dienst: Rueckfall bei Word, Absagen je Art, `ohne` als Text, Mailbox
+
+- …: …
+- …: kein Hinweis
+- …: … …
+- …: die Absage nennt den Wert
+- `ohne` als Text: …
+- Mailbox: …
+
+### T-RANDFAELLE-7: MCP: eine falsche Gegenseite beendet die Bruecke nicht
+
+- … …: …
+- Dienst weg
+- Argumente … gehen durch
+- params als Liste
+- initialize mit Liste
+- unbekannte Methode
+
+### T-RANDFAELLE-8: Eigene Regeln lassen sich nicht speichern (Platte voll, Ordner gesperrt)
+
+- … …
+
+### T-RANDFAELLE-9: Maskieren: Ueberlappung, Namensteile, dieselbe Angabe in zwei Schreibweisen
+
+- Pruefziffer vor Laenge: …
+- die laengere Stelle gilt: …
+- Teile: …
+
+### T-RANDFAELLE-10: Lange Kopfzeilen einer Mail: schnell, vollstaendig, entschluesselt (seit 3.5.0)
+
+- ……: … s, …
+- lange Empfaengerliste: …
+
+### T-RANDFAELLE-11: Erkennungsmuster: lange Woerter und Zahlenreihen kosten keine Minuten (seit 3.5.0)
+
+- … mal viele: … s
+- …: …
 
 ## `tests/test_rauschen.py`
 
@@ -4358,6 +4848,36 @@ Rauschen und Haltezone, zwei Lehren aus der Auswertung.
 
 - andere Reihenfolge ergibt eine andere Halterzone
 
+## `tests/test_rechenwerk.py`
+
+Das Rechenwerk: Grafikkarte nur, wenn sie dasselbe rechnet und schneller ist. Ohne Karte pruefbar: eine Attrappe steht fuer onnxruntime.
+
+### T-RECHENWERK-1: Die Grafikkarte rechnet nur, wenn sie taugt
+
+- gute Karte nicht genommen: …
+- DirectML ohne die verlangten Einstellungen
+- Karte «…» wird genommen
+- «…» ohne Grund: …
+
+### T-RECHENWERK-2: Faellt die Karte aus, rechnet der Prozessor dasselbe Fenster nach
+
+- die Karte taugte beim Start
+- ein Fenster ging verloren oder ist anders
+- kein Wechsel: … …
+
+### T-RECHENWERK-3: Abschalten, kein Netz, kein Pack ohne Karte
+
+- MASCHERA_RECHENWERK=cpu gilt nicht
+- ein Anbieter im Netz wird gebraucht
+- Azure steht in der Liste
+
+### T-RECHENWERK-4: Der Prozessor rechnet mit fester Fadenzahl (seit 3.5.0)
+
+- vier Faeden auf zwei Kernen: …
+- ein zugeteilter Kern zaehlt als mehrere
+- ohne /sys keine Null
+- Fadenzahl … nicht gesetzt
+
 ## `tests/test_regressionen.py`
 
 Regressionen: bekannte Fehlerklassen von PII-Erkennern.
@@ -4398,14 +4918,14 @@ Der Weg vom Commit zum Release: Pruefungen, Signatur, Uebergabe der Bauten.
 
 ### T-RELEASE-45: Die Pruefungen laufen auf den Fassungen, die ausgeliefert werden
 
-- tests.yml: Jobs … statt tests, ruff, neueste
+- tests.yml: Jobs … statt tests, ruff, neueste, firefox
 - tests.yml, Job tests: sperre/….txt nicht mit --require-hashes
 - tests.yml, Job tests: torch nicht ohne Index aus dem geprueften Download
 - tests.yml, Job tests: installiert noch aus einer offenen Liste
 - tests.yml, Job tests: Fassungsabgleich nicht direkt vor den Pruefungen (…)
 - tests.yml: der Fassungsabgleich liest nicht alle drei Sperrlisten oder haelt nicht an
-- tests.yml, Job neueste: haelt den Lauf an (continue-on-error fehlt)
-- tests.yml, Job neueste: laeuft auch im Release
+- tests.yml, Job …: haelt den Lauf an (continue-on-error fehlt)
+- tests.yml, Job …: laeuft auch im Release
 - tests.yml, Job neueste: installiert nicht die neuesten Fassungen
 - …: pip install ohne Pruefsumme: …
 
@@ -4443,6 +4963,110 @@ Der Weg vom Commit zum Release: Pruefungen, Signatur, Uebergabe der Bauten.
 
 - Rechte des Installers: …
 - WINDOWS.md nennt den Befehl fuer Organisationen nicht
+
+## `tests/test_rueckweg.py`
+
+Eine bearbeitete Datei zurueckwandeln (seit 3.5.0, `core/dokumente/rueckweg.py`).
+
+### T-RUECKWEG-1: Word: ueber Laeufe verteilt, ohne schwarzen Grund, der Rest Byte fuer Byte
+
+- ein unberuehrter Absatz ist veraendert
+- verteilter Platzhalter: …
+- Sonderzeichen oder Umbruch im Wert
+- Hinterlegung: …
+- gezaehlt …, unbekannt …
+- Kopfzeile
+
+### T-RUECKWEG-2: Word: hin und zurueck ergibt denselben Text
+
+- nicht maskiert, die Probe taugt nichts
+- anders: …
+- schwarzer Grund bleibt
+
+### T-RUECKWEG-3: Excel: Betrag und Datum rechnen wieder, Blattname und Bezug, Text bleibt Text
+
+- fehlt: …
+- Mappe: …
+- Telefon
+- 1904: …
+
+### T-RUECKWEG-4: OpenDocument und PowerPoint
+
+- Text: …
+- Link: …
+
+### T-RUECKWEG-5: Text, falsche Datei, kaputte Datei
+
+- …
+- cp1252
+- …: keine Absage
+- …: …
+
+### T-RUECKWEG-6: OpenDocument und Excel: hin und zurueck ergibt denselben Text
+
+- …: nicht maskiert
+- …: … statt …
+- schwarzer Grund in OpenDocument
+
+### T-RUECKWEG-7: Formeln neben einem Blattnamen, Platzhalter nur in Attributen (seit 3.5.0)
+
+- …: Formel …
+- …: …
+- nur im Blattnamen: nicht gezaehlt
+- nur im Alternativtext: nicht gezaehlt
+
+### T-RUECKWEG-8: Ein Wert mit Sonderzeichen macht CSV, YAML, XML und HTML nicht kaputt (seit 3.5.0)
+
+- CSV mit Strichpunkt: …
+- CSV mit Komma
+- TSV
+- YAML: gewoehnlicher Wert unveraendert
+- YAML
+- XML mit Steuerzeichen
+- HTML-Link: …
+
+### T-RUECKWEG-9: Sammlungen in YAML, Skript mit Leerraum, Blattnamen in OpenDocument und Pivot (seit 3.5.0)
+
+- YAML …: …
+- HTML …: …
+- ODS …: …
+- ODS zurueck …: …
+- Excel …: …
+
+## `tests/test_scan_lagen.py`
+
+Scans in jeder Lage: schief, quer, auf dem Kopf, blass.
+
+### T-SCAN-LAGEN-1: Schief, quer, auf dem Kopf, im Schatten, blass (seit 3.1.0)
+
+- Texterkennung fehlt, Punkt 15 nicht pruefbar
+- …: nicht gelesen …
+- …: Drehvermerk der Seite geaendert
+- …: Wert blieb lesbar
+- …: neben den Balken verschwand …
+
+### T-SCAN-LAGEN-2: Scan und Bild in einem Zug, Seiten zugleich gelesen, gleiches Ergebnis (seit 3.1.0)
+
+- zugleich gelesen steht ein anderer Text da
+- der Prueftext enthaelt die Werte nicht
+- PDF: in einem Zug entsteht etwas anderes als in zwei Schritten
+- Bild: in einem Zug entsteht etwas anderes als in zwei Schritten
+- ein gescheiterter Teilprozess laesst Seiten aus
+- Fortschritt zaehlt … statt 5 Seiten
+- verteilt wurden die Seiten …
+
+### T-SCAN-LAGEN-3: Quer eingefuegte Bilder in einer Textseite, auch mit Drehvermerk (seit 3.1.0)
+
+- Bild …, Vermerk …: nicht gelesen
+- Drehvermerk geaendert
+- Bild …, Vermerk …: Balken im Text falsch
+- Bild …, Vermerk …: … der Seite geaendert
+- eine der zwei Stellen fehlt
+
+### T-SCAN-LAGEN-4: Ein einzelner Name im Bild, in jeder Lage (seit 3.1.0)
+
+- …, … Grad: nicht gelesen
+- eine Buchstabenfolge auf dem Kopf gilt als Name
 
 ## `tests/test_scan_pdf.py`
 
@@ -4551,32 +5175,6 @@ Ein gescanntes PDF ohne Textebene, der stille Nullbefund.
 - Leserbefehl nimmt … …
 - stdin-Lauf geht nicht mehr
 
-### T-SCAN-PDF-15: Schief, quer, auf dem Kopf, im Schatten, blass (seit 3.1.0)
-
-- Texterkennung fehlt, Punkt 15 nicht pruefbar
-- …: nicht gelesen …
-- …: Drehvermerk der Seite geaendert
-- …: Wert blieb lesbar
-- …: neben den Balken verschwand …
-
-### T-SCAN-PDF-16: Scan und Bild in einem Zug, Seiten zugleich gelesen, gleiches Ergebnis (seit 3.1.0)
-
-- zugleich gelesen steht ein anderer Text da
-- der Prueftext enthaelt die Werte nicht
-- PDF: in einem Zug entsteht etwas anderes als in zwei Schritten
-- Bild: in einem Zug entsteht etwas anderes als in zwei Schritten
-- ein gescheiterter Teilprozess laesst Seiten aus
-- Fortschritt zaehlt … statt 5 Seiten
-- verteilt wurden die Seiten …
-
-### T-SCAN-PDF-17: Quer eingefuegte Bilder in einer Textseite, auch mit Drehvermerk (seit 3.1.0)
-
-- Bild …, Vermerk …: nicht gelesen
-- Drehvermerk geaendert
-- Bild …, Vermerk …: Balken im Text falsch
-- Bild …, Vermerk …: … der Seite geaendert
-- eine der zwei Stellen fehlt
-
 ### T-SCAN-PDF-18: Die Gliederung fuer Vorleseprogramme bleibt, ihre Texte nicht (seit 3.1.0)
 
 - Gliederung falsch: …
@@ -4584,11 +5182,6 @@ Ein gescanntes PDF ohne Textebene, der stille Nullbefund.
 - Texte stehen noch im Strukturbaum
 - Lage oder Sprache fehlen
 - Verbindung zur Seite fehlt: …
-
-### T-SCAN-PDF-19: Ein einzelner Name im Bild, in jeder Lage (seit 3.1.0)
-
-- …, … Grad: nicht gelesen
-- eine Buchstabenfolge auf dem Kopf gilt als Name
 
 ### T-SCAN-PDF-20: Kein Name in versteckten Angaben eines PDF (seit 3.1.0)
 
@@ -4612,6 +5205,117 @@ Ein gescanntes PDF ohne Textebene, der stille Nullbefund.
 - …: geschwaerzt statt abgewiesen
 - der Koeder: Seite nicht gelesen
 - der Koeder bringt einen Brotli-Filter zu MuPDF
+
+### T-SCAN-PDF-22: Woerter ueber zwei Zeilen werden im PDF wieder ganz, auch fuer Balken und Nachlese (seit 3.5.0)
+
+- … wird …
+- …: Stellen passen nicht
+- gelesen: …
+- nach dem Schwaerzen: …
+- Nachlese meldet …
+- Fehlalarm an der Trennstelle: …
+
+### T-SCAN-PDF-23: Die Schlusskontrolle liest jedes Bild einmal, auch schmale Streifen (seit 3.5.0)
+
+- Streifen in Lage …: der Name wird nicht gelesen
+- falsche Lagen fuer einen Streifen
+- dasselbe Bild … mal gelesen
+- der Name im Streifen bleibt unbemerkt: …
+- gelesene Lagen: …
+- Streifen auf einer Scanseite: nicht gelesen
+
+### T-SCAN-PDF-24: Platzhalter bleiben in ihrem Balken und liegen nicht aufeinander (seit 3.5.0)
+
+- Platzhalter: …
+- … laeuft aus dem Balken
+- aufeinander liegende Balken falsch beurteilt
+
+### T-SCAN-PDF-25: PDF mit Passwort sagt es, und Platzhalter stehen in der Folge des Textes (seit 3.5.0)
+
+- PDF mit Passwort wurde gelesen
+- Passwort: …
+- nur gegen Aendern gesperrtes PDF: nicht gelesen
+- Folge: …
+
+### T-SCAN-PDF-26: Hinter einem Link bleibt nichts, auch wenn die Gliederung ihn nennt (seit 3.5.0)
+
+- Rest gemeldet: …
+- ein Link steht noch in der Datei
+- die Gliederung ging verloren
+
+### T-SCAN-PDF-29: Formulare mit einem Kaestchen je Buchstabe (seit 3.5.0)
+
+- Kaestchen …: … nicht gelesen: …
+- Kaestchen …: … liegt falsch: … …
+- Kaestchen …: Raender als Schrift gelesen: …
+- Reihe nicht erkannt: …
+- zweistellige Zahlen im Kalender zusammengerueckt
+- drei Kaestchen sind noch keine Reihe
+
+### T-SCAN-PDF-30: Auf einer Textseite liest die Texterkennung nur, wo etwas steht (seit 3.5.0)
+
+- … steht … mal im gelesenen Text
+- der Name liegt falsch: …
+- nicht nur die Flaechen gelesen: …
+- eine leere Seite hat Flaechen
+- ein stehendes Rechteck («I») gilt als Balken
+- ein Balken gilt als Schrift
+- helle Schrift in einem Balken faellt weg
+- Bilder falsch zusammengefasst
+
+### T-SCAN-PDF-31: Zeichensalat aus einem Foto kommt nicht in den Text, Listen und Kuerzel schon (seit 3.5.0)
+
+- eine Namensliste gilt als verstreut
+- Kuerzel gelten als verstreut
+- Schnipsel kreuz und quer gelten als Text
+- … im Foto faellt mit dem Rauschen weg
+- drei Schnipsel gelten als Text
+- … faellt weg
+- ein leeres Bild ist kein Rauschen
+- zwei Stuecke, beide so gross wie das Bild, gelten als Text
+- ein Stueck so gross wie das Bild liegt ueber anderen und gilt als Text
+- ein kleiner Name unter einem Riesenstueck faellt weg
+- zwei schraege kurze Woerter fallen weg
+- ein Name zwischen Schnipseln faellt weg (…)
+- ein erfundenes Wort haelt den Zeichensalat fest
+- bei wenigen Stuecken entscheidet der zweite Blick
+- der Salat aus dem Portraet gilt als Text
+- Salat faellt nicht je Flaeche weg
+- ein Foto ohne Schrift hat Text
+
+### T-SCAN-PDF-32: Die Suche nach Linien rechnet am Stueck dasselbe wie Punkt fuer Punkt (seit 3.5.0)
+
+- Laeufe in …x… falsch
+- Maske aus Laeufen in …x… falsch
+- um … Punkte verbreitert: falsch
+- Linie bleibt, oder Balken und Streifen fallen weg
+
+## `tests/test_scan_tabellen.py`
+
+Schiefe Scans in jedem Winkel und gescannte Tabellen.
+
+### T-SCAN-TABELLEN-1: Schiefe Scans in jedem Winkel, Schraffuren stoeren nicht (seit 3.5.0)
+
+- … Grad, Schraffur …: …
+- … Grad: Balken an der falschen Stelle
+- Foto mit 18 Grad: …
+- 45 Grad sieht ohne Zeilen scharf aus: …
+- 45 Grad: Balken … Punkt hoch statt rund 12
+- Zeichensalat: …
+
+### T-SCAN-TABELLEN-2: Gescannte Tabellen mit Linien und kleine Logos werden gelesen (seit 3.5.0)
+
+- Tabelle …: … von 20 Namen, …
+- Tabellenbild im Text: …
+- Tabellenbild geschwaerzt: …, …
+- Gestreifte Tabelle: … von 24 Namen
+- Titel oder Unterstrichenes: …
+- Formular …: …
+- Schrift fuer eine Linie gehalten
+- Logos: …
+- Logos: Name noch lesbar oder Text weg
+- Zeichensalat noch einmal gelesen
+- Franzoesisch nicht mit seiner Sprache zuerst gelesen
 
 ## `tests/test_schnittstelle.py`
 
@@ -4679,6 +5383,7 @@ Die Schnittstelle fuer andere Programme: `/v1` und die MCP-Bruecke (seit 2.10.0,
 - mask_file las … aus einem versteckten Ordner
 - MASCHERA_MCP_ORDNER: … … …
 - MASCHERA_MCP_ORDNER=… gibt jeden Ordner frei
+- ohne freigegebene Ordner kein Hinweis
 - die Bruecke kennt eine andere Uploadgrenze
 - eine zu grosse Datei wird gelesen
 - zu grosse Datei: …
@@ -4869,6 +5574,45 @@ Was `tools/streuung.py` zusagt, als Pruefung statt als Kommentar.
 - streuung.py entscheidet selbst ueber `geprueft`, diese Regel gehoert in lade_gold() und nur dorthin
 - streuung.py sucht die Golddateien selbst zusammen statt ueber lade_gold()
 
+## `tests/test_textarten.py`
+
+Dateien, die Umlaute und Umbrueche als Zeichenfolgen schreiben (seit 3.5.0, `core/dokumente/textarten.py`).
+
+### T-TEXTARTEN-1: RTF: Umlaute, Tabellen, Kopfzeile, Fussnote, Textfeld, Kommentar
+
+- ein .doc ohne RTF wird gelesen
+- Grund: …
+
+### T-TEXTARTEN-2: Ein kaputtes oder boesartiges RTF haelt nichts auf
+
+- …
+- dauert … s
+
+### T-TEXTARTEN-3: JSON, XML, HTML
+
+- JSON: …
+
+### T-TEXTARTEN-4: Kalender und Kontakt: umbrochene Zeilen, =C3=BC
+
+
+### T-TEXTARTEN-5: Outlook ohne Textrumpf: HTML, dann gepacktes RTF
+
+- …
+
+### T-TEXTARTEN-6: Zurueck in JSON, HTML und CSV: das Format bleibt gueltig
+
+- JSON
+
+### T-TEXTARTEN-7: Die Dateiwahl bietet an, was gelesen wird
+
+
+### T-TEXTARTEN-8: Maskiert im eigenen Format: HTML, JSON, XML, CSV und Text (`text_maske.py`)
+
+- ein Bild als .txt geht ungeprueft hinaus
+- Grund: …
+- eine lange Kontaktdatei haelt auf: … s
+- kaputte Dateien halten auf: … s
+
 ## `tests/test_typen.py`
 
 Die Typangaben in core/, app/ und packs/ passen zueinander (seit 2.7.0).
@@ -4960,6 +5704,7 @@ Eigene Regeln des Anwenders, Schritt 11.
 - Pruefung von … dauerte … s
 - gewoehnliches Muster … abgelehnt: …
 - Pruefung gewoehnlicher Muster zu langsam
+- Rechner stockt einmal (Ablesung …), Regel abgelehnt: …
 - Fall/fall angenommen: …
 - … angenommen: …
 - leerer Regelsatz veraendert Text
@@ -5181,6 +5926,7 @@ Die Pakete: was hineinkommt, was draussen bleibt, welche Fassungen.
 - pakete.yml: ONNX-Export ohne strengen Vergleich mit torch
 - pakete.yml: Export prueft nicht mit derselben onnxruntime wie das Paket
 - pakete.yml: Intel-Modell nicht als unbeschnittenes FP32 exportiert
+- …: Export ohne --tabelle-halb
 - release.yml: das Intel-DMG kommt nicht ins Release
 - fenster.py: suche_onnx steht nicht vor der Suche nach runs/
 - macho_pruefen weist ein passendes Buendel zurueck: …
@@ -5274,6 +6020,14 @@ Die Pakete: was hineinkommt, was draussen bleibt, welche Fassungen.
 
 - sperre/…: anders als geprueft (Paket, Fassung, geprueft): …
 - sperren.fish: die ausgelieferten Listen sind nicht gegen die gepruefte gesperrt
+
+### T-VERPACKUNG-50: Kein Dienst davor bricht einen grossen Scan ab; was beim Bau mitlaeuft, ist aktuell (seit 3.5.0)
+
+- Dockerfile: …
+- Dockerfile: gunicorn oeffnet eine Steuerschnittstelle, die niemand braucht
+- docs/….md: …
+- release.yml: cosign ohne feste Fassung nimmt die Vorgabe der Aktion
+- …: die Uebungstexte von Wikinews verlangen eine Quellenangabe
 
 ## `tests/test_vertrauen.py`
 

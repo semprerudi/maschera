@@ -168,10 +168,10 @@ von Platzhaltern. Das ist Dekodieren, nicht Raten. Ein fett gesetzter Platzhalte
 | `core/recognizers.py`, `core/detectors.py` | Stufe 1 und 2: Muster, Anker, Prüfsummen, Erkenner ohne Regex |
 | `core/laeufer.py` | das Modell laufen lassen: Fenster über lange Texte, beide Läufer (ONNX, torch) |
 | `core/rechenwerk.py` | womit das ONNX-Modell rechnet: Grafikkarte, wenn sie da ist und taugt, sonst Prozessor |
-| `core/nachbearbeitung.py`, `core/felder.py`, `core/woerter.py` | die Regeln nach dem Modell; die Wortlisten dazu aus `packs/<pack>/nachbearbeitung.yaml`, als Argument übergeben, nicht beim Import geladen (seit 3.1.0, T-PACK-4) |
+| `core/nachbearbeitung/`, `core/felder.py`, `core/woerter.py` | die Regeln nach dem Modell, nach Thema geteilt (seit 4.0.0): `grenzen` (ganze Wörter und Kennungen), `wortarten` (Titel, Anrede, Firma, Menge), `formen` (Ränder, leere Funde, Ketten), `angleichen` (über den ganzen Text), `klartext` (Namen und Orte in Arten, die lesbar bleiben); die Wortlisten dazu aus `packs/<pack>/nachbearbeitung.yaml`, als Argument übergeben, nicht beim Import geladen (seit 3.1.0, T-PACK-4) |
 | `core/inference.py` | die drei Stufen zusammenführen: Schwellen, Vorrang (`merge`), der ganze Durchlauf (`filter_text`) |
 | `core/kette.py` | die Kette, wie das Produkt sie laufen lässt: Leerzeilen straffen, Aktionen (Pack, dann eigene Regeln, dann `ohne`), `filter_text` mit den Schwellen des Packs. Dienst, `filter_document.py` und `mess_nfa.py` rufen nur sie (seit 3.0.0, Prüfung T-INFERENCE-Z15). Die Messung (`eval_documents.py`, `mess_synthetisch.py`) läuft seit 3.0.0 über `vorhersage()`: derselbe Weg mit Propagation, nur ohne Straffung, weil die Goldspannen auf den Originaltext zeigen; `--nur-merge` rechnet den alten Weg ohne Propagation |
-| `core/dokumente/` | Dateien lesen: `gemeinsam`, `mail`, `pdf` (Wache), `leser` (eigener Prozess mit Zeitgrenze), `docx`, `paket` (gehärteter Leser für Büropakete: ZIP, Grössengrenzen, keine DTD, Tiefengrenze), `xlsx`, `pptx`, `odf` (seit 3.0.0), Einstieg `lies()` in `__init__`. Dateien maskiert zurück (seit 3.0.0): `docx_maske`, `buero_maske`, `pdf_maske`, `bild`, `ocr` (Texterkennung), `aufrecht` (Seite dafür drehen und aufhellen, seit 3.1.0), `schwarz` (Hervorhebung, Block ohne Tags), `formel` (Werte in Formeln, Zahlenformaten und Diagrammen, seit 3.1.0), `xmlbaum` (Stellen im XML) |
+| `core/dokumente/` | Dateien lesen: `gemeinsam`, `mail`, `pdf` (Wache, mit `pdf_strom`), `leser` (eigener Prozess mit Zeitgrenze), `docx`, `paket` (gehärteter Leser für Büropakete: ZIP, Grössengrenzen, keine DTD, Tiefengrenze), `xlsx`, `pptx`, `odf` (seit 3.0.0), Einstieg `lies()` in `__init__`. Dateien maskiert zurück (seit 3.0.0): `docx_maske`, `buero_maske`, `pdf_maske`, `bild`, `ocr` (Texterkennung), `aufrecht` (Seite dafür drehen und aufhellen, seit 3.1.0), `schwarz` (Hervorhebung, Block ohne Tags), `formel` (Werte in Formeln, Zahlenformaten und Diagrammen, seit 3.1.0), `xmlbaum` (Stellen im XML) |
 | `core/dokumente/karte.py`, `paketmaske.py`, `bildangaben.py` | Gemeinsam für alle Büroformate (seit 3.1.0): welches Zeichen aus welchem Element stammt und die Regeln für Attribute; das Paket maskiert neu schreiben samt Nachlese; Angaben aus Bildern nehmen |
 | `core/dokumente/pdf_zeichen.py`, `nachlese.py` | Zeilen eines PDF aus den einzelnen Zeichen, bevor geschwärzt wird; was nach dem Maskieren einer Datei noch lesbar blieb, gesammelt für die Meldung (`X-Maschera-Rest`) |
 | `core/fortschritt.py` | der Stand je Seite und Bild, je Anfrage eine Kennung, und das Beenden des Leseprozesses bei «Abbrechen» (seit 3.1.0) |
@@ -209,6 +209,7 @@ Die Module in `core/dokumente/` einzeln:
 | `gemeinsam.py`, `paket.py`, `leser.py` | Endungen und Kodierung; gehärteter ZIP-Leser; eigener Leseprozess mit Grenzen |
 | `docx.py`, `xlsx.py`, `pptx.py`, `odf.py`, `mail.py`, `textarten.py` | je Format zu Text |
 | `nebentexte.py` | Kommentare, Fussnoten, Links, Bildbeschreibungen und Diagramme ans Ende des Texts |
+| `pdf_strom.py` | Ströme und Objekte eines PDF ohne MuPDF lesen, für die Wache in `pdf.py` (seit 4.0.0) |
 | `pdf.py`, `pdf_maske.py`, `pdf_zeichen.py`, `pdf_archiv.py` | PDF prüfen, schwärzen, Zeichen kürzen, PDF/A erhalten |
 | `ocr.py`, `aufrecht.py`, `bildflaechen.py`, `kaestchen.py`, `luecken.py`, `bild.py`, `bildangaben.py` | Texterkennung: gerade stellen, Bildflächen, Kästchenformulare, übergangene Schrift; Bilddateien und ihre Angaben |
 | `docx_maske.py`, `buero_maske.py`, `paketmaske.py`, `karte.py`, `formel.py`, `schwarz.py`, `text_maske.py` | maskiert im eigenen Format schreiben |
@@ -220,11 +221,16 @@ Die Oberfläche in `app/static/js/`:
 | Modul | Aufgabe |
 |---|---|
 | `haupt.js`, `start.js` | Einstieg; Start, Willkommen, Anleitung |
-| `grund.js`, `ansicht.js` | Zustand, Anfragen und Lesen der Dateien; Zeichnen, Maskieren, Ablage |
-| `kontext.js`, `vokabular.js` | maskierter Text, Kontextmenü, Hinweise; Vokabular sichern und einlesen |
+| `grund.js`, `ansicht.js` | Zustand, Anfragen und Lesen der Dateien; Zeichnen, Schritte, Springen, Sprache |
+| `lauf.js`, `warten.js` | vom Ablegen über das Maskieren bis zur Datei; Balken, Restzeit, Abbrechen (seit 4.0.0) |
+| `rollbalken.js`, `tastenweg.js`, `grosskachel.js` | Rollbalken der Seite; Tab und Pfeile; eine Kachel gross zeigen (seit 4.0.0) |
+| `maskentext.js`, `karten.js`, `kontext.js` | maskierter Text und Tipps; Vokabular, Hinweise und Beschriftung zeichnen; Kontextmenü (geteilt seit 4.0.0) |
+| `vokabular.js`, `leeren.js` | Vokabular sichern und einlesen; einpflegen, verwerfen, neu beginnen |
 | `dateien.js` | mehrere Dateien, bearbeitete Dateien, Bilder, die nur der Browser kennt |
-| `verbinde.js`, `menue.js`, `einstellungen.js`, `meldung.js` | Ereignisse; Menü und Seiten; Einstellungen; Fehler melden auf der Teststufe |
-| `texte.js`, `sinnbilder.js`, `feldschiene.js` | Beschriftungen in vier Sprachen; Symbole; Rollbalken |
+| `verbinde.js`, `ablage.js`, `verbinde_dialoge.js`, `verbinde_senden.js` | Ereignisse: ein Abschnitt je Thema, angemeldet in fester Folge (geteilt seit 4.0.0) |
+| `menue.js`, `einstellungen.js`, `meldung.js` | Menü und Seiten; Einstellungen; Fehler melden auf der Teststufe |
+| `texte_de.js`, `texte_fr.js`, `texte_it.js`, `texte_en.js`, `texte.js` | Beschriftungen, eine Datei je Sprache (seit 4.0.0); `texte.js` führt sie zusammen |
+| `sinnbilder.js`, `feldschiene.js` | Symbole; Rollbalken der Felder |
 
 ## Architekturprinzipien
 
@@ -286,9 +292,12 @@ während der Arbeit aus, rechnet der Prozessor dasselbe Fenster nach und bleibt 
 wird nie benutzt, er rechnet im Netz (T-RECHENWERK-3). Unter Linux rechnet der Prozessor mit einem Faden je
 physischem Kern, der dem Dienst zusteht (T-RECHENWERK-4). Überlässt man die Zahl onnxruntime, bindet es seine
 Hilfsfäden an Kerne, den Hauptfaden aber nicht: in 4 von 11 Starts blieb die Erkennung dauerhaft rund 50 % langsamer,
-mit fester Zahl in keinem. Noch offen: Pakete mit passendem
-onnxruntime, Messung auf echten Geräten unter Windows und macOS, und ein Treiber, der den ganzen
-Prozess abstürzen lässt statt einen Fehler zu melden.
+mit fester Zahl in keinem.
+
+Wer rechnet und warum, steht seit 4.0.0 in der Systeminfo unter «Fehler melden» (`rechnet` in
+`GET /api/zustand`, T-RECHENWERK-5). Für Windows ist ein Testpaket mit DirectML vorbereitet
+([12](12_pakete_release.md)). Noch offen: Messung auf echten Geräten unter Windows und macOS, und ein
+Treiber, der den ganzen Prozess abstürzen lässt statt einen Fehler zu melden.
 
 ## Country Pack
 

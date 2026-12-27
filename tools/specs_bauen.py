@@ -329,10 +329,10 @@ def _i18n() -> dict:
     """Die Beschriftungen, von node gelesen: sie sind JavaScript."""
     from oberflaeche_quelle import js_text
     quelle = js_text()
-    t = re.search(r"^const I18N = \{.*?^\};", quelle, re.S | re.M)
-    if not t:
-        raise SystemExit("I18N nicht gefunden in app/static/js/")
-    skript = (t.group(0) + "\nprocess.stdout.write(JSON.stringify(I18N, "
+    t = re.findall(r"^const I18N(?:_[A-Z]{2} = \{.*?^\}| = \{[^\n]*\});$", quelle, re.S | re.M)
+    if len(t) != 5:
+        raise SystemExit(f"I18N: {len(t)} statt 5 Tabellen in app/static/js/texte*.js")
+    skript = ("\n".join(t) + "\nprocess.stdout.write(JSON.stringify(I18N, "
               "(k, v) => typeof v === 'function' ? String(v) : v));")
     # Ueber stdin, nicht als `-e`: ein einzelnes Argument darf unter Linux
     # hoechstens 128 KB lang sein, und die Beschriftungen sind seit 2.10.0
@@ -363,7 +363,7 @@ def texte() -> str:
     for s in sprachen:
         schluessel += [k for k in i18n[s] if k not in schluessel]
     zeilen = [KOPF, "# Beschriftungen\n\n",
-              "Quelle: `I18N` in `app/static/js/texte.js`. Hilfe und Impressum "
+              "Quelle: `I18N` in `app/static/js/texte_*.js`. Hilfe und Impressum "
               "stehen in `app/static/seiten.js`.\n\n",
               f"{len(schluessel)} Schlüssel in {len(sprachen)} Sprachen.\n\n",
               "| Schlüssel | " + " | ".join(sprachen) + " |\n",

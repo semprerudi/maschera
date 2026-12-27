@@ -9,7 +9,7 @@
  * Firefox laesst die Breite des eingebauten Balkens von einer Seite aus nicht
  * aendern, es kennt nur `auto`, `thin` und `none`. Deshalb zeichnet MASCHERA
  * in jedem rollenden Feld der Karten einen eigenen, in jedem Browser gleich,
- * wie die Schiene der Seite (`ansicht.js`). Der eingebaute ist dort aus
+ * wie die Schiene der Seite (`rollbalken.js`). Der eingebaute ist dort aus
  * (`html[data-feldschiene]`), der Text haelt rechts Abstand, der Griff ist
  * 0.75rem breit. Rad, Tastatur und Finger rollen das Feld wie vorher; die
  * Schiene liest nur den Stand, ein Klick springt, Ziehen rollt. Fuer Vorleser

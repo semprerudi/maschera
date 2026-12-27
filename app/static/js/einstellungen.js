@@ -7,10 +7,11 @@
 "use strict";
 
 import { I18N } from "./texte.js";
-import { $, DIENSTE, eingabe, el, entwerteteReste, farbe, fehlerText, frage, holeEinstellungen,
-  holeRegeln, holeVorlagen, holeVorlieben, markdownZurueck, meldungText, serverFehler,
-  setzeEinstellungen, setzeVorlagen, setzeVorlieben, t, TAG_GRUPPEN, themaAnwenden, vorgaben,
-  warnungText, z, zerschlageneErgaenzen, fokusMerken, fokusZurueck } from "./grund.js";
+import { $, DIENSTE, eingabe, el, entwerteteReste, farbe, fehlerText, fokusMerken, fokusZurueck,
+        frage, holeEinstellungen, holeRegeln, holeVorlagen, holeVorlieben, markdownZurueck,
+        meldungText, serverFehler, setzeEinstellungen, setzeVorlagen, setzeVorlieben, t,
+        TAG_GRUPPEN, themaAnwenden, vorgaben, warnungText, z,
+        zerschlageneErgaenzen } from "./grund.js";
 import { KNOPFBILDER, zeichenSinnbild } from "./sinnbilder.js";
 import { imEigenenFenster, zeichneDienstmenu } from "./menue.js";
 import { fokusOhneSprung, spracheMarkieren, zeichne } from "./ansicht.js";
@@ -22,7 +23,7 @@ import { suchStand } from "./start.js";
  * ==================================================================== */
 
 /* Die Beschriftungen von Klartext und Regeln, bei jedem Sprachwechsel aus
- * `zeichneBeschriftung`. Seit 2.10.0 hier und nicht mehr in `kontext.js`:
+ * `zeichneBeschriftung`. Seit 2.10.0 hier und nicht mehr in `karten.js`:
  * dort waere die Datei mit dem Titel der Regeln der IT ueber die Grenze der
  * Wache gegen den Monolithen gewachsen (test_oberflaeche 64).
  */

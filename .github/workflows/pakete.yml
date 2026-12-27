@@ -41,6 +41,12 @@ on:
       signieren:
         type: boolean
         default: false
+      # Testpaket fuer Windows mit Grafikkarte (DirectML), zusaetzlich zu den
+      # anderen. Nur hier und nicht unter `workflow_call`: im Release-Lauf
+      # gibt es den Schalter nicht, das Testpaket kann nie hinausgehen.
+      grafikkarte:
+        type: boolean
+        default: false
   # `release.yml` ruft ihn auf; die Artefakte landen dann im selben Lauf.
   workflow_call:
     inputs:
@@ -467,5 +473,78 @@ jobs:
         with:
           name: MASCHERA-Windows-setup
           path: dist/MASCHERA-*-x64-setup.exe
+          retention-days: 7
+          compression-level: 0
+
+  # Testpaket mit Grafikkarte (fuer 4.0.0): `onnxruntime-directml` statt
+  # `onnxruntime`, eigener Name und eigene Kennung, unsigniert. Ein eigener
+  # Job, damit der normale Bau unberuehrt bleibt. GitHub hat hier keine
+  # Grafikkarte: der Rauchtest zeigt, dass das Paket startet, den Anbieter
+  # mitbringt und ohne Karte still auf dem Prozessor rechnet. Mit Karte prueft
+  # ein Mensch (`tools/paket/GRAFIKKARTE-TESTLISTE.md`).
+  windows-grafikkarte:
+    if: ${{ inputs.grafikkarte }}
+    needs: onnx-export
+    runs-on: windows-2025   # x64
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Abhaengigkeiten (DirectML, ohne torch)
+        run: |
+          pip install --require-hashes --no-deps -r tools/paket/sperre/windows-grafikkarte.txt
+          pip install --require-hashes --no-deps -r tools/paket/sperre/pdf.txt
+          python -c "import onnxruntime as o; a = o.get_available_providers(); print(o.__version__, a); assert 'DmlExecutionProvider' in a"
+      - name: Inno Setup
+        shell: pwsh
+        run: tools/paket/inno_setup.ps1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: onnx-fp32
+          path: onnx-fp32
+      - name: Bauen
+        env:
+          MASCHERA_ONNX: onnx-fp32
+        run: python tools/paket/windows_bauen.py --grafikkarte
+      - name: Paketfassungen fuer die SBOM
+        run: |
+          python tools/paket/sbom_liste.py --arbeit dist/windows-bau/arbeit --aus pakete-windows-grafikkarte.txt
+          grep -q '^onnxruntime-directml==' pakete-windows-grafikkarte.txt
+          ! grep -q '^onnxruntime==' pakete-windows-grafikkarte.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: paketfassungen-windows-grafikkarte
+          path: pakete-windows-grafikkarte.txt
+          retention-days: 7
+      - name: Rauchtest und Referenz (ohne Karte)
+        run: |
+          EXE="dist/windows-bau/dist/MASCHERA/MASCHERA.exe"
+          "$EXE" --im-browser > rauchtest.log 2>&1 &
+          PID=$!
+          ok=0
+          for i in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:4141/api/zustand > zustand.json; then ok=1; break; fi
+            if ! kill -0 "$PID" 2>/dev/null; then echo "Der Prozess ist beendet."; break; fi
+            sleep 2
+          done
+          tail -80 rauchtest.log || true
+          ref=0
+          if [ "$ok" = 1 ]; then
+            # `keine_im_paket` hiesse: DirectML ist nicht mitgekommen.
+            python -c "import json; r = json.load(open('zustand.json', encoding='utf-8'))['rechnet']; print(r); assert r['anbieter'] == 'DirectML' and r['grund'] != 'keine_im_paket'" || ref=1
+            python tools/paket/referenz_pruefen.py http://127.0.0.1:4141 || ref=1
+          fi
+          taskkill //F //T //IM MASCHERA.exe 2>/dev/null || true
+          [ "$ok" = 1 ] || { echo "::error title=Rauchtest Grafikkarte::Port 4141 antwortet nicht"; exit 1; }
+          [ "$ref" = 0 ] || { echo "::error title=Rauchtest Grafikkarte::DirectML fehlt oder die Maskierung weicht ab"; exit 1; }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: MASCHERA-Windows-grafikkarte-test
+          path: dist/MASCHERA-*-x64-grafikkarte-test-setup.exe
           retention-days: 7
           compression-level: 0

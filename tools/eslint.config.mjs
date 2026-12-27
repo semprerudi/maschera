@@ -80,6 +80,8 @@ REGELN["no-redeclare"] = "error";
 // `_` am Anfang heisst «absichtlich ungenutzt».
 REGELN["no-unused-vars"] = ["error", { vars: "all", args: "after-used",
   argsIgnorePattern: "^_", caughtErrors: "none", varsIgnorePattern: "^_" }];
+// `verbinde()` war auf 1050 Zeilen gewachsen, und niemand ueberblickte sie mehr.
+REGELN["max-lines-per-function"] = ["error", { max: 170, skipComments: true, skipBlankLines: true }];
 
 export default [{
   files: TEILE,

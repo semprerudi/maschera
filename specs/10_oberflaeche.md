@@ -422,7 +422,8 @@ Herunterladen, Versionshinweise, Nach Updates suchen, Quellcode auf GitHub, Impr
 
 **Fehler melden** (seit 2.7.0) öffnet einen Dialog statt GitHub: was in eine Meldung gehört,
 die Warnung, nie echte Personendaten einzufügen, und die Systeminfo (Fassung, Paketart,
-Betriebssystem mit Prozessorart, Python, Modellname, Labelvertrag, Sprache der Oberfläche, aus
+Betriebssystem mit Prozessorart, Python, Modellname, Labelvertrag, seit 4.0.0 Grafikkarte oder Prozessor
+samt Grund, Sprache der Oberfläche, aus
 `GET /api/zustand`; kein Text, kein Pfad, kein Rechnername). «Kopieren und GitHub öffnen»
 kopiert sie und öffnet die Vorlage `.github/ISSUE_TEMPLATE/fehler.yml`; die Systeminfo geht nicht
 in der Adresse mit, nichts verlässt den Rechner vor dem Absenden. Darunter der private Weg für
@@ -449,7 +450,7 @@ keinen Entwurf mehr; `ausliefern.fish` hält sonst an (`T-OBERFLAECHE-96`).
 
 ## Tastatur
 
-- **Tab** folgt dem Arbeitsweg `ARBEITSWEG` in `app/static/js/ansicht.js`, in der Folge, in
+- **Tab** folgt dem Arbeitsweg `ARBEITSWEG` in `app/static/js/tastenweg.js`, in der Folge, in
   der man die Seite sieht (seit 3.0.0-test.61): `knopf-neu-oben`, die Schritte `ansicht-maske`
   und `ansicht-ki`, dann `orig`, `knopf-maskieren`, gestapelt die Reiter `reiter-text` und `reiter-vok`,
   `maskiert` oder im Bearbeiten `maskiert-feld`, `knopf-uebernahme` `knopf-vorlagen`, `prompt`, `knopf-senden`, `antwort04`,

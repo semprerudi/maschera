@@ -37,6 +37,9 @@ const path = require("path");
 
 const WURZEL = path.resolve(__dirname, "..");
 const OQ = require("./oberflaeche_quelle.js");
+// Die Beschriftungen aller vier Sprachen hintereinander, als Quelltext.
+const TEXTE = () => ["de", "fr", "it", "en"].map((s) => fs.readFileSync(
+  path.join(WURZEL, `app/static/js/texte_${s}.js`), "utf8")).join("\n");
 // Die Gruppen des Schweizer Packs, wie `/api/tags` sie liefert. Gelesen aus
 // taxonomy.yaml (Abschnitt `gruppen:`, Fluss-Listen), nicht abgeschrieben.
 const ATTRAPPE_GRUPPEN = (() => {
@@ -1106,30 +1109,17 @@ console.log("1. Alle Knoepfe sind verdrahtet");
   // geprueft und nicht das Objekt: zur Laufzeit ist der doppelte Schluessel
   // schon verschwunden.
   {
-    const JS = OQ.text(WURZEL);
-    const anfang = JS.indexOf("const I18N = {");
-    pruefe(anfang > 0, "I18N nicht gefunden");
-    const ohneText = JS.slice(anfang)
-      .replace(/"(\\.|[^"\\])*"/g, '""')
-      .replace(/'(\\.|[^'\\])*'/g, "''");
-    let tiefe = 0, ende = 0;
-    for (let i = 0; i < ohneText.length; i++) {
-      if (ohneText[i] === "{") tiefe++;
-      else if (ohneText[i] === "}") { tiefe--; if (!tiefe) { ende = i; break; } }
-    }
-    const block = ohneText.slice(0, ende);
-    const marken = [...block.matchAll(/\n {2,4}(de|fr|it|en):\s*\{/g)];
-    pruefe(marken.length === 4, `${marken.length} Sprachen gefunden, 4 erwartet`);
-    for (let i = 0; i < marken.length; i++) {
-      const von = marken[i].index;
-      const bis = i + 1 < marken.length ? marken[i + 1].index : block.length;
-      const teil = block.slice(von, bis);
-      const namen = [...teil.matchAll(/[{,]\s*([A-Za-z_]\w*)\s*:/g)]
-        .map((m) => m[1]);
+    for (const s of ["de", "fr", "it", "en"]) {
+      const roh = fs.readFileSync(path.join(WURZEL, `app/static/js/texte_${s}.js`), "utf8");
+      const anfang = roh.indexOf(`const I18N_${s.toUpperCase()} = {`);
+      pruefe(anfang > 0, `${s}: I18N nicht gefunden`);
+      const teil = roh.slice(anfang).replace(/"(\\.|[^"\\])*"/g, '""')
+        .replace(/'(\\.|[^'\\])*'/g, "''");
+      const namen = [...teil.matchAll(/[{,]\s*([A-Za-z_]\w*)\s*:/g)].map((m) => m[1]);
+      pruefe(namen.length > 300, `${s}: nur ${namen.length} Schluessel gefunden`);
       const doppelt = [...new Set(namen.filter(
         (k) => namen.indexOf(k) !== namen.lastIndexOf(k)))];
-      pruefe(doppelt.length === 0,
-             `${marken[i][1]}: doppelter Schluessel ${doppelt.join(", ")}`);
+      pruefe(doppelt.length === 0, `${s}: doppelter Schluessel ${doppelt.join(", ")}`);
     }
   }
   if (!fehler) console.log("   OK   vier Sprachen, keine Kollision");
@@ -4595,7 +4585,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     // Seit 3.0.0-test.26 (Meldung 15.12.2026): die Typen ins Protokoll, nicht
     // in die Meldung; die Meldung nennt, welche Dateien gehen.
     pruefe(!z83.includes("text/uri-list"), "die Meldung zeigt wieder die technischen Typen");
-    const quelle83 = fs.readFileSync(path.join(WURZEL, "app/static/js/verbinde.js"), "utf8");
+    const quelle83 = OQ.text(WURZEL);
     pruefe(/protokoll\("ablage_ohne_datei", \{ typen \}\)/.test(quelle83),
            "die Typen der Quelle stehen nicht im Protokoll");
     for (const sp of ["de", "fr", "it", "en"]) {
@@ -4905,8 +4895,8 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     // Meldung 18.12.2026: «Zurueck» im Browser fuehrt aus der KI-Ansicht in
     // die Maskierung, und ein Wechsel in der App baut den Eintrag wieder ab.
     {
-      const a88 = fs.readFileSync(path.join(WURZEL, "app/static/js/ansicht.js"), "utf8");
-      const v88 = fs.readFileSync(path.join(WURZEL, "app/static/js/verbinde.js"), "utf8");
+      const a88 = OQ.text(WURZEL);
+      const v88 = OQ.text(WURZEL);
       pruefe(/z\.ansicht === "ki" && !dort\) history\.pushState\(\{ ansicht: "ki" \}/.test(a88)
              && /z\.ansicht !== "ki" && dort\) \{ verlaufZurueck = true; history\.back\(\); \}/.test(a88)
              && /addEventListener\("popstate", verlaufGefolgt\)/.test(v88)
@@ -5710,6 +5700,17 @@ console.log("1. Alle Knoepfe sind verdrahtet");
       { zeit: "14:02:11", schluessel: "datei_unlesbar", art: "ValueError" }] });
     pruefe(/Letzte Fehler:\n  14:02:11 datei_unlesbar \(ValueError\)/.test(infoE),
            "Systeminfo nennt die letzten Fehler nicht: " + infoE);
+    // Seit 4.0.0: wer rechnet und warum; ohne Angabe keine Zeile.
+    const infoG = M.systeminfoText({ version: "4.0.0", rechnet: { grafikkarte: true, anbieter: "DirectML",
+      grund: "uebernommen", fehlerart: null, ms_grafikkarte: 21.4, ms_prozessor: 310, abweichung: 0.00012 } });
+    pruefe(infoG.includes("Rechnet mit: Grafikkarte (DirectML): gleich genau und schneller\n"
+             + "  Probe beim Start: Grafikkarte 21.4 ms, Prozessor 310 ms, Abweichung 0.000120"),
+           "Systeminfo nennt die Grafikkarte nicht: " + infoG);
+    const infoP = M.systeminfoText({ version: "4.0.0", rechnet: { grafikkarte: false, anbieter: "DirectML",
+      grund: "kein_treiber", fehlerart: "Fail" } });
+    pruefe(/Rechnet mit: Prozessor: keine nutzbare Grafikkarte [^\n]*, Fail\n(?!  Probe)/.test(infoP),
+           "Systeminfo nennt den Grund fuer den Prozessor nicht: " + infoP);
+    pruefe(!/Rechnet mit/.test(info), "Systeminfo nennt ein Rechenwerk ohne Angabe");
     pruefe(!/Letzte Fehler/.test(info), "Systeminfo nennt Fehler, obwohl keine gemeldet sind");
     const adr = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "app", "static", "adressen.json"), "utf8"));
     // Seit 2.7.0 im Dialog «Fehler melden». Die Systeminfo geht NICHT in die
@@ -5764,10 +5765,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
       const q = fs.readFileSync(p, "utf8");
       pruefe(/^\/\*[\s\S]*?\*\/\s*"use strict";/.test(q),
              `${path.basename(p)} beginnt nicht mit Kopf und "use strict"`);
-      // Eine benannte Ausnahme (Entscheid 12.12.2026): texte.js traegt nur
-      // die Beschriftungen in vier Sprachen, keine Logik, und waechst mit
-      // jedem Format um vier Saetze. Fuer Logik bleibt es bei 1600.
-      const grenze = path.basename(p) === "texte.js" ? 2000 : 1600;
+      const grenze = 1200;
       pruefe(q.split("\n").length <= grenze,
              `${path.basename(p)} hat ${q.split("\n").length} Zeilen; ueber ${grenze} ist es wieder ein Monolith`);
     }
@@ -6487,7 +6485,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     pruefe(/const ort = w\.teil \? teilName\(teil\) : teil;/.test(teil),
            "die Stellen nennen den Pfad statt des Namens");
     pruefe(/headers\.get\("X-Maschera-Rest"\)/.test(grund), "holeDokument liest den Kopf nicht");
-    const ans = fs.readFileSync(path.join(WURZEL, "app/static/js/ansicht.js"), "utf8");
+    const ans = OQ.text(WURZEL);
     pruefe(/melde = \(\) => t\(\)\.dokumentRest;\s*stellen = \(\) => restStellen\(antwort\.rest\);/.test(ans)
            && /if \(melde\) warteMeldet\(melde, stellen\);/.test(ans),
            "nach dem Herunterladen erscheint keine Warnung mit Stellen");
@@ -6525,7 +6523,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
            "keine Regel, die die kleine Ablage unter dem Schleier haelt");
     pruefe(/\.rollschiene \{[^}]*bottom: calc\(var\(--fusshoehe, 0px\) \+ 0\.75rem\)/.test(CSS),
            "die Rollschiene endet nicht ueber der Fusszeile");
-    const ans = fs.readFileSync(path.join(WURZEL, "app/static/js/ansicht.js"), "utf8");
+    const ans = OQ.text(WURZEL);
     pruefe(/const fussH = \(\(fuss && fuss\.offsetHeight\) \|\| 0\) \+ "px"/.test(ans),
            "die Hoehe der Fusszeile wird nicht gemessen");
     if (fehler === vorher) console.log("   OK   eine Ablage, Schiene endet ueber der Fusszeile");
@@ -6584,7 +6582,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     // sie stehen unter beiden Karten in `#weiterleiste`.
     const weiter = $("weiterleiste");
     const dok = $("dokgruppe"), ueb = $("knopf-uebernahme");
-    const ans = fs.readFileSync(path.join(WURZEL, "app/static/js/ansicht.js"), "utf8");
+    const ans = OQ.text(WURZEL);
     pruefe(!/insertBefore\(vok|b02\.after\(vok/.test(ans), "das Vokabular wandert wieder in 02");
     for (const f of $("reiter-vok")._h.click || []) f();
     pruefe(raster.getAttribute("data-reiter") === "vok"
@@ -6757,7 +6755,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     const PFEILE = /[←→↑↓↗↘▸▾▴◂►▼▲◄⟶⟵]/;
     const sichtbar = { "index.html": fs.readFileSync(path.join(WURZEL, "app/static/index.html"), "utf8")
                          .replace(/<!--[\s\S]*?-->/g, ""),
-                       "texte.js": fs.readFileSync(path.join(WURZEL, "app/static/js/texte.js"), "utf8")
+                       "texte_*.js": TEXTE()
                          .split("\n").filter((z) => !/^\s*(\/\/|\*|\/\*)/.test(z)).join("\n") };
     for (const [datei, text] of Object.entries(sichtbar)) {
       const m = PFEILE.exec(text);
@@ -6815,7 +6813,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     // Meldung 19.12.2026 (Video, Firefox auf dem Handy): den Griff unten
     // gehalten, sprang die Seite von selbst auf und ab. Die Adressleiste
     // verschob das Fenster unter dem ruhenden Finger, `clientY` aenderte sich.
-    const ans = fs.readFileSync(path.join(WURZEL, "app/static/js/ansicht.js"), "utf8");
+    const ans = OQ.text(WURZEL);
     const zug = ans.slice(ans.indexOf('griff.addEventListener("pointerdown"'),
                           ans.indexOf("const los = () =>"));
     pruefe(zug.length > 0 && !/e\.clientY/.test(zug) && /e\.screenY - start\.y/.test(zug),
@@ -6851,7 +6849,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     // Meldung 19.12.2026 (Firefox auf dem Handy): mit eingeblendeter Leiste
     // lagen Fusszeile und «In Prompt uebernehmen» unter ihr, die Seite
     // rollte nicht weiter.
-    const ans = fs.readFileSync(path.join(WURZEL, "app/static/js/ansicht.js"), "utf8");
+    const ans = OQ.text(WURZEL);
     const CSS = fs.readFileSync(path.join(WURZEL, "app/static/maschera.css"), "utf8");
     // Ein in JavaScript gemessener Rand (test.50) machte es schlimmer: er
     // blieb auch bei ausgeblendeter Leiste stehen. Seit test.53 rechnet ihn
@@ -6873,7 +6871,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     // mit Leiste, 864 ohne. Firefox laesst die Seite immer bei
     // `scrollHeight - 864` enden. Wer bis `scrollHeight - 760` rollte, bekam
     // oben 104 Punkte leere Flaeche ueber Kopfzeile und Schrittleiste.
-    const ans = fs.readFileSync(path.join(WURZEL, "app/static/js/ansicht.js"), "utf8");
+    const ans = OQ.text(WURZEL);
     const CSS = fs.readFileSync(path.join(WURZEL, "app/static/maschera.css"), "utf8");
     pruefe(typeof seitenEnde === "function" && typeof grosseHoehe === "function",
            "`seitenEnde` oder `grosseHoehe` fehlt");
@@ -6978,7 +6976,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     pruefe(/\n\.dokpaar \{ display: none; \}/.test(CSS)
            && /@media \(min-width: 48em\) \{\s*\.dokgruppe > \.dokpaar \{ display: flex;[^}]*\}\s*\.dokgruppe > button\.tat\.dokument, \.dokgruppe > \.dokumentmenu \{ display: none; \}/.test(CSS),
            "breit stehen nicht die zwei Knoepfe statt des Splitknopfs");
-    const v = fs.readFileSync(path.join(WURZEL, "app/static/js/verbinde.js"), "utf8");
+    const v = OQ.text(WURZEL);
     pruefe(/\[\["knopf-dok-tags", true\], \["knopf-dok-schwarz", false\]\]/.test(v) && /tagsMerken\(mitTags\);\s*zeichne\(\);\s*dokumentHerunter\(\);/.test(v),
            "die zwei Knoepfe merken die Wahl nicht oder laden nichts herunter");
     pruefe($("dok-tags-text").textContent.length > 0 && $("dok-schwarz-text").textContent.length > 0
@@ -7094,7 +7092,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
   {
     console.log("128. Seit 3.0.0-test.57: Text/Vokabular wechseln springt ans Ende wie das Maskieren");
     const vorher = fehler;
-    const an = fs.readFileSync(path.join(WURZEL, "app/static/js/ansicht.js"), "utf8");
+    const an = OQ.text(WURZEL);
     pruefe(/springeZu\(z\.reiter === "vok" \? "bvok" : "b02", true\)/.test(an),
            "der Reiterwechsel springt auf den Reiter statt ans Ende");
     pruefe(/handlungSprung\("b02", true\)/.test(an), "das Maskieren springt nicht mehr ans Ende");
@@ -7119,7 +7117,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     console.log("130. Seit 3.0.0-test.57: untereinander der Rollschatten unter der Schrittleiste");
     const vorher = fehler;
     const CSSs = fs.readFileSync(path.join(WURZEL, "app/static/maschera.css"), "utf8");
-    const vb = fs.readFileSync(path.join(WURZEL, "app/static/js/verbinde.js"), "utf8");
+    const vb = OQ.text(WURZEL);
     const gest = CSSs.split("@media (max-width: 81.24em), (max-height: 44em)").slice(1).join("");
     pruefe(/\.kopfzeile\.gerollt \{ box-shadow: none; \}/.test(gest) && /\.schritte\.gerollt \{\s*box-shadow: 0/.test(gest),
            "der Schatten steht untereinander nicht unter der Schrittleiste");
@@ -7131,7 +7129,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     console.log("131. Seit 3.0.0-test.57: die grosse Ablage nie ueber Kopfzeile und Schrittleiste");
     const vorher = fehler;
     const me = fs.readFileSync(path.join(WURZEL, "app/static/js/menue.js"), "utf8");
-    const vb = fs.readFileSync(path.join(WURZEL, "app/static/js/verbinde.js"), "utf8");
+    const vb = OQ.text(WURZEL);
     pruefe(/const top = Math\.max\(start\.top, ablageOben\(\) \+ 8 - kachel\.top\);/.test(me),
            "die grosse Ablage waechst ueber die Kopfzeile hinaus");
     pruefe(/function erstesImBild\(\) \{[\s\S]{0,400}ablageOben\(\)[\s\S]{0,120}>= 160;/.test(vb),
@@ -7156,7 +7154,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
       const w = M.I18N[sp].tplWarnung || "";
       pruefe(w.length <= 80 && !/Platte|disque|disco|disk/.test(w), `tplWarnung (${sp}) nennt eine Platte oder ist zu lang`);
     }
-    const ko = fs.readFileSync(path.join(WURZEL, "app/static/js/kontext.js"), "utf8");
+    const ko = OQ.text(WURZEL);
     pruefe(/\$\("knopf-vorlage-sichern"\)\.title = s\.tplWarnung;/.test(ko), "der Tooltip setzt «Speichern» noch davor");
     if (fehler === vorher) console.log("   OK   «Speichert die Vorlage. Bitte hier keine Personendaten speichern.»");
   }
@@ -7183,7 +7181,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
   {
     console.log("135. Seit 3.0.0-test.58: Einpflegen springt sofort ans Ende, die Zeile passt mit 05 ins Bild");
     const vorher = fehler;
-    const vb = fs.readFileSync(path.join(WURZEL, "app/static/js/verbinde.js"), "utf8");
+    const vb = OQ.text(WURZEL);
     const CSSe = fs.readFileSync(path.join(WURZEL, "app/static/maschera.css"), "utf8");
     pruefe(/schrittMitteMarkieren\(\);\n[^\n]*\n[^\n]*\n  springeZu\("version"\);\n  blitzen\("bvok", EINPFLEGEN_VOK\);/.test(vb),
            "das Einpflegen springt erst am Schluss ans Ende, die Animation laeuft ungesehen");
@@ -7224,7 +7222,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
   {
     console.log("139. Seit 3.0.0-test.61: «Prompt & maskierter Text» auch nebeneinander offen im Fluss");
     const vorher = fehler;
-    const an = fs.readFileSync(path.join(WURZEL, "app/static/js/ansicht.js"), "utf8");
+    const an = OQ.text(WURZEL);
     const cs = fs.readFileSync(path.join(WURZEL, "app/static/maschera.css"), "utf8");
     pruefe(/function vorschauVorgabe\(\) \{\s*return !window\.matchMedia\("\(max-height: 30em\)"\)\.matches;/.test(an),
            "nebeneinander ist der Kasten anfangs zu");
@@ -7236,7 +7234,7 @@ console.log("1. Alle Knoepfe sind verdrahtet");
   {
     console.log("140. Seit 3.0.0-test.61: Tab in der sichtbaren Reihenfolge, Hauptknoepfe unter der Karte inbegriffen");
     const vorher = fehler;
-    const an = fs.readFileSync(path.join(WURZEL, "app/static/js/ansicht.js"), "utf8");
+    const an = OQ.text(WURZEL);
     pruefe(/const ARBEITSWEG = \[\s*"knopf-neu-oben", "ansicht-maske", "ansicht-ki",\s*"orig"/.test(an),
            "oben «Neu» und die Schritte stehen nicht am Anfang des Tab-Wegs");
     pruefe(/"final", "knopf-neu-unten", "knopf-final-kopieren"/.test(an),
@@ -7268,7 +7266,8 @@ console.log("1. Alle Knoepfe sind verdrahtet");
     pruefe(!/\b(Schritt|étape|passo|step) 0[1-5]\b|\b(aus|in) 0[1-5]\b/.test(hilfe),
            "die Hilfe verweist auf einen nummerierten Schritt");
     pruefe(!/rote Punkt|point rouge|punto rosso|red dot/.test(hilfe), "die Hilfe beschreibt einen Hinweis, den es am Knopf nicht mehr gibt");
-    const tx = fs.readFileSync(path.join(WURZEL, "app/static/js/texte.js"), "utf8");
+    const tx = TEXTE();
+    pruefe(/hinausFolgt/.test(tx), "die Beschriftungen fehlen in texte_*.js");
     pruefe(!/hinausFolgt(Kurz|Knapp)?: "[^"]*\b02\b/.test(tx), "«Prompt & maskierter Text» verweist auf «02»");
     const cs = fs.readFileSync(path.join(WURZEL, "app/static/maschera.css"), "utf8");
     const a = cs.match(/@keyframes anl-reiter-a \{[\s\S]*?\n\}/);

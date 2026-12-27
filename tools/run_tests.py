@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Alle Pruefungen nacheinander.
+"""Alle Pruefungen, nacheinander oder nebeneinander.
 
     python3 tools/run_tests.py                  alle
     python3 tools/run_tests.py --nur fenster    nur, wessen Name oder Pfad passt
     python3 tools/run_tests.py --streng         Uebersprungenes ist ein Fehler
+    python3 tools/run_tests.py --neben 5        fuenf zugleich, Zeitmessungen danach allein
     python3 tools/run_tests.py --abdeckung      dazu die Abdeckung (coverage)
 
 Seit 2.7.0 mit Schaltern (Gesamtanalyse G18). Ein eigener Laeufer statt
@@ -15,6 +16,7 @@ import os
 import shutil
 import subprocess, sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -62,6 +64,7 @@ SUITE = [
     ("Randfaelle",      "tests/test_randfaelle.py"),
     ("Gemischte Dateien", "tests/test_mischdateien.py"),
     ("Rechenwerk",      "tests/test_rechenwerk.py"),
+    ("Paket mit Grafikkarte", "tests/test_grafikpaket.py"),
     ("Fenster",         "tests/test_fenster.py"),
     ("Bruecke",         "tests/test_bruecke.py"),
     ("Verpackung",      "tests/test_verpackung.py"),
@@ -111,14 +114,18 @@ BREITE = max(len(n) for n, _ in SUITE)
 # wurde, steht ohnehin nochmals ausgeschrieben unter der Liste.
 MARKE = 5
 
-ap = argparse.ArgumentParser(description="Alle Pruefungen nacheinander")
+ap = argparse.ArgumentParser(description="Alle Pruefungen")
 ap.add_argument("--nur", metavar="MUSTER",
                 help="nur Pruefungen, deren Name oder Pfad MUSTER enthaelt")
 ap.add_argument("--streng", action="store_true",
                 help="eine uebersprungene Pruefung zaehlt als Fehler")
 ap.add_argument("--abdeckung", action="store_true",
                 help="Python-Pruefungen unter coverage, Bericht am Ende")
+ap.add_argument("--neben", type=int, default=1, metavar="N",
+                help="so viele Pruefungen zugleich (Vorgabe 1)")
 ARGS = ap.parse_args()
+if ARGS.neben < 1:
+    ap.error("--neben braucht mindestens 1")
 if ARGS.nur:
     _m = ARGS.nur.lower()
     SUITE = [(n, p) for n, p in SUITE if _m in n.lower() or _m in p.lower()]
@@ -138,16 +145,23 @@ if ARGS.abdeckung:
                          "(requirements-dev.txt): pip install coverage")
     ABDECKUNG = tempfile.mkdtemp(prefix="maschera-abdeckung-")
 
+# Diese messen Zeit oder bedienen einen Browser mit Zeitgrenzen: sie laufen auch
+# mit `--neben` allein, nach allen anderen.
+ALLEIN = {"tests/test_browser.py", "tests/test_bedienung.py", "tests/test_groessen.py",
+          "tests/test_rechenwerk.py", "tests/test_randfaelle.py"}
+
 fails = []
 sprung = []
-for name, path in SUITE:
+
+
+def lauf(eintrag: tuple[str, str]) -> tuple[str, str, str, str]:
+    """Eine Pruefung starten: Marke, Name, Pfad und Grund oder Ausgabe."""
+    name, path = eintrag
     # ⚠️ `.js` braucht node. Fehlt es, wird die Pruefung UEBERSPRUNGEN
     # gemeldet und nicht stillschweigend als OK gezaehlt.
     if path.endswith(".js"):
         if shutil.which("node") is None:
-            print(f"  {'UEBER':<{MARKE}} {name:<{BREITE}} {path}")
-            sprung.append((name, "node nicht installiert"))
-            continue
+            return "UEBER", name, path, "node nicht installiert"
         befehl = ["node", path]
     elif ABDECKUNG and not path.endswith("test_typen.py"):
         # Quelle, Teildaten und Unterprozesse stehen in pyproject.toml.
@@ -162,31 +176,42 @@ for name, path in SUITE:
         umgebung["COVERAGE_FILE"] = os.path.join(ABDECKUNG, ".coverage")
     r = subprocess.run(befehl, cwd=ROOT, capture_output=True, text=True,
                        env=umgebung)
-    ok = r.returncode == 0
-    weg = ok and uebersprungen(r.stdout)
-    marke = "UEBER" if weg else ("OK" if ok else "FEHL")
-    print(f"  {marke:<{MARKE}} {name:<{BREITE}} {path}")
-    if weg:
-        # Der Grund steht in der Zeile mit der Marke, nicht in der ersten
-        # (Gegenpruefung 27.11.2026: dort stand die Ueberschrift von Punkt 1).
-        # Und die eingerueckten Zeilen DARUNTER: endet die Marke mit einem
-        # Doppelpunkt, steht der Grund dort, und die Zusammenfassung zeigte
-        # bis 2.7.0 nur «NICHT VOLLSTAENDIG GELAUFEN:» und nichts danach
-        # (Gegenpruefung 5.12.2026, G15).
-        _zeilen = r.stdout.splitlines()
-        _i = next((i for i, z in enumerate(_zeilen)
-                   if z.lstrip().startswith("UEBERSPRUNGEN")), None)
-        if _i is None:
-            grund = r.stdout.strip().splitlines()[0]
-        else:
-            grund = _zeilen[_i].strip()
-            for _z in _zeilen[_i + 1:]:
-                if not _z.startswith((" ", "\t")) or not _z.strip():
-                    break
-                grund += "\n      " + _z.strip()
-        sprung.append((name, grund))
-    elif not ok:
-        fails.append((name, r.stdout[-1500:] + r.stderr[-800:]))
+    if r.returncode != 0:
+        return "FEHL", name, path, r.stdout[-1500:] + r.stderr[-800:]
+    if not uebersprungen(r.stdout):
+        return "OK", name, path, ""
+    # Der Grund steht in der Zeile mit der Marke, nicht in der ersten
+    # (Gegenpruefung 27.11.2026: dort stand die Ueberschrift von Punkt 1).
+    # Und die eingerueckten Zeilen DARUNTER: endet die Marke mit einem
+    # Doppelpunkt, steht der Grund dort, und die Zusammenfassung zeigte
+    # bis 2.7.0 nur «NICHT VOLLSTAENDIG GELAUFEN:» und nichts danach
+    # (Gegenpruefung 5.12.2026, G15).
+    zeilen = r.stdout.splitlines()
+    i = next(i for i, z in enumerate(zeilen) if z.lstrip().startswith(MARKER))
+    grund = zeilen[i].strip()
+    for z in zeilen[i + 1:]:
+        if not z.startswith((" ", "\t")) or not z.strip():
+            break
+        grund += "\n      " + z.strip()
+    return "UEBER", name, path, grund
+
+
+def melde(ergebnis: tuple[str, str, str, str]) -> None:
+    marke, name, path, text = ergebnis
+    print(f"  {marke:<{MARKE}} {name:<{BREITE}} {path}", flush=True)
+    if marke == "UEBER":
+        sprung.append((name, text))
+    elif marke == "FEHL":
+        fails.append((name, text))
+
+
+_neben = [e for e in SUITE if ARGS.neben > 1 and e[1] not in ALLEIN]
+with ThreadPoolExecutor(ARGS.neben) as _pool:
+    for _f in as_completed([_pool.submit(lauf, e) for e in _neben]):
+        melde(_f.result())
+for _e in SUITE:
+    if _e not in _neben:
+        melde(lauf(_e))
 
 if ABDECKUNG:
     _cf = {**os.environ, "COVERAGE_FILE": os.path.join(ABDECKUNG, ".coverage")}

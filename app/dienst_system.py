@@ -60,6 +60,9 @@ def registriere(app: Flask, z: Zustand, VERSION: str) -> None:
             "paket": paketart(),
             "system": f"{platform.system()} {platform.machine()}",
             "python": platform.python_version(),
+            # Rechnet die Grafikkarte oder der Prozessor, und warum (seit
+            # 4.0.0, `core/rechenwerk.py`): Schluessel und Messwerte.
+            "rechnet": z.rechenwerk.auskunft() if z.rechenwerk else None,
             # Die letzten technischen Fehler (seit 2.8.0, Ge24), ohne Text.
             # Nur unter einem lokalen Namen: auf einem geteilten Server
             # gehoeren die Fehler anderer nicht in die eigene Systeminfo.

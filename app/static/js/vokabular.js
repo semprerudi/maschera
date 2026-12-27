@@ -9,7 +9,7 @@
 import { $, el, frage, passwortFrage, t, z } from "./grund.js";
 import { KNOPFBILDER, zeichenSinnbild } from "./sinnbilder.js";
 import { zeichne } from "./ansicht.js";
-import { hatWoerterbuch, verwerfenOk } from "./verbinde.js";
+import { hatWoerterbuch, verwerfenOk } from "./leeren.js";
 
 /* ========================================================================
  * Vokabular sichern und einlesen

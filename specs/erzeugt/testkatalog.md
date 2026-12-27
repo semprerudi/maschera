@@ -7,7 +7,7 @@ Jede Prüfung mit ihren Punkten. Die Kennung `T-<DATEI>-<PUNKT>` ist stabil, sol
 | Prüfung | Punkte | Meldungen |
 |---|---:|---:|
 | `tests/test_alignment.py` | 9 | 21 |
-| `tests/test_api.py` | 77 | 562 |
+| `tests/test_api.py` | 77 | 564 |
 | `tests/test_app.py` | 28 | 128 |
 | `tests/test_bedienung.py` | 4 | 23 |
 | `tests/test_befunde.py` | 7 | 8 |
@@ -24,6 +24,7 @@ Jede Prüfung mit ihren Punkten. Die Kennung `T-<DATEI>-<PUNKT>` ist stabil, sol
 | `tests/test_gold_ersetzen.py` | 7 | 17 |
 | `tests/test_gold_markup.py` | 7 | 15 |
 | `tests/test_goldpfad.py` | 7 | 10 |
+| `tests/test_grafikpaket.py` | 6 | 26 |
 | `tests/test_groessen.py` | 3 | 11 |
 | `tests/test_inference.py` | 49 | 179 |
 | `tests/test_injector.py` | 10 | 18 |
@@ -34,15 +35,15 @@ Jede Prüfung mit ihren Punkten. Die Kennung `T-<DATEI>-<PUNKT>` ist stabil, sol
 | `tests/test_masking.py` | 12 | 21 |
 | `tests/test_mischdateien.py` | 4 | 15 |
 | `tests/test_modell.py` | 22 | 105 |
-| `tests/test_oberflaeche.js` | 149 | 886 |
-| `tests/test_pack.py` | 4 | 17 |
+| `tests/test_oberflaeche.js` | 149 | 888 |
+| `tests/test_pack.py` | 4 | 18 |
 | `tests/test_patterns.py` | 17 | 31 |
 | `tests/test_pdf_archiv.py` | 3 | 12 |
 | `tests/test_randfaelle.py` | 11 | 35 |
 | `tests/test_rauschen.py` | 7 | 15 |
-| `tests/test_rechenwerk.py` | 4 | 14 |
+| `tests/test_rechenwerk.py` | 5 | 22 |
 | `tests/test_regressionen.py` | 1 | 14 |
-| `tests/test_release.py` | 6 | 43 |
+| `tests/test_release.py` | 6 | 48 |
 | `tests/test_rueckweg.py` | 9 | 38 |
 | `tests/test_scan_lagen.py` | 4 | 19 |
 | `tests/test_scan_pdf.py` | 26 | 140 |
@@ -59,7 +60,7 @@ Jede Prüfung mit ihren Punkten. Die Kennung `T-<DATEI>-<PUNKT>` ist stabil, sol
 | `tests/test_verpackung.py` | 25 | 173 |
 | `tests/test_vertrauen.py` | 9 | 17 |
 | `tests/test_vorlieben.py` | 7 | 18 |
-| **Summe** | **744** | **3615** |
+| **Summe** | **751** | **3659** |
 
 ## `tests/test_alignment.py`
 
@@ -531,6 +532,8 @@ Die Endpunkte aus `specs/07_api.md`.
 - fremder Origin nicht abgewiesen: …
 - paket unbekannt: …
 - system zu genau oder mit Pfad: …
+- rechnet ohne Modell: …
+- serve.py reicht das Rechenwerk nicht weiter
 - straffen: …
 - ein Text ohne Leerzeilen wurde veraendert
 - ein Absatz wurde angetastet
@@ -2375,6 +2378,54 @@ Wo die Golddokumente liegen, eine Stelle, allgemein, und laut, wenn leer.
 
 - core/pfade.py enthaelt …, ein Ort, den es nur auf einer bestimmten Maschine gibt
 
+## `tests/test_grafikpaket.py`
+
+Das Windows-Testpaket mit Grafikkarte: DirectML drin, das normale Paket unveraendert.
+
+### T-GRAFIKPAKET-1: Die Sperrliste ist die normale, nur mit DirectML statt onnxruntime
+
+- windows.txt: das normale Paket traegt nicht genau onnxruntime
+- windows-grafikkarte.txt: nicht genau onnxruntime-directml
+- die Listen unterscheiden sich auch in …
+
+### T-GRAFIKPAKET-2: Der Bau nimmt genau das onnxruntime seiner Variante
+
+- laufzeit_pruefen(grafikkarte=…) bei …: …
+- Testpaket ohne DirectML.dll geht durch
+- DirectML.dll am falschen Ort geht durch
+- DirectML.dll neben onnxruntime wird abgewiesen
+- das normale Paket nimmt DirectML.dll mit
+- main() prueft die Laufzeit oder DirectML.dll nicht
+- ein Testpaket liesse sich als normales signieren
+
+### T-GRAFIKPAKET-3: Eigener Installer neben dem normalen
+
+- normaler Installer: … ist … statt …
+- Testpaket: … wie im normalen Installer (…)
+- die Installer unterscheiden sich in mehr als Name, Ordner und Kennung
+- windows_bauen.py sucht …, Inno schreibt ….exe
+- windows_bauen.py sagt Inno die Variante nicht
+
+### T-GRAFIKPAKET-4: Auf GitHub nur auf Knopfdruck, nie im Release
+
+- der Schalter ist nicht aus als Vorgabe
+- der Release-Lauf koennte das Testpaket bauen
+- release.yml kennt das Testpaket
+- der Job laeuft ohne den Schalter
+- der Job sieht Geheimnisse
+- Job windows-grafikkarte: es fehlt «…»
+- der normale Windows-Job kennt die Variante
+
+### T-GRAFIKPAKET-5: Lizenzen: MIT-Text aus dem Modulordner und die Bedingungen von DirectML
+
+- drittlizenzen bei …: Lizenztext oder Bedingungen von DirectML stimmen nicht
+
+### T-GRAFIKPAKET-6: Die Testanleitung erklaert jeden Grund, den das Programm nennen kann
+
+- Gruende ohne Satz oder Satz ohne Grund: …
+- GRAFIKKARTE-TESTLISTE.md erklaert «…» nicht
+- die Anleitung nennt das Programm oder den Notweg nicht
+
 ## `tests/test_groessen.py`
 
 Die Oberflaeche in zwoelf Bildschirmgroessen (seit 3.0.0-test.48).
@@ -3406,8 +3457,8 @@ Die Oberflaechenlogik gegen eine strenge DOM-Attrappe.
 
 ### T-OBERFLAECHE-22: Kein Beschriftungsschluessel doppelt
 
-- I18N nicht gefunden
-- … Sprachen gefunden, 4 erwartet
+- …: I18N nicht gefunden
+- …: nur … Schluessel gefunden
 - …: doppelter Schluessel …
 
 ### T-OBERFLAECHE-23: Vorlagen: filtern, waehlen, loeschen
@@ -4200,6 +4251,7 @@ Die Oberflaechenlogik gegen eine strenge DOM-Attrappe.
 - Tab aus der Seite hinter dem Dialog landet nicht im Dialog
 - Tab setzt data-tastatur nicht
 - kein Fokusrahmen fuer die randlosen Textfelder
+- Systeminfo nennt ein Rechenwerk ohne Angabe
 - Systeminfo nennt Fehler, obwohl keine gemeldet sind
 - «Fehler melden» oeffnet keinen Dialog oder hat keine Vorlage und keinen Sicherheitsweg
 - «Systeminfo» steht noch als eigener Eintrag im Menue
@@ -4541,6 +4593,7 @@ Die Oberflaechenlogik gegen eine strenge DOM-Attrappe.
 - die Hilfe beschreibt noch die orange gestrichelte Zone
 - die Hilfe verweist auf einen nummerierten Schritt
 - die Hilfe beschreibt einen Hinweis, den es am Knopf nicht mehr gibt
+- die Beschriftungen fehlen in texte_*.js
 - [^
 - die Reiter der Bedienung sind keine Laschen wie in der App
 
@@ -4622,6 +4675,7 @@ Der Pack ist ein Parameter, kein fester Name (seit 2.8.0, Gemini Ge4, Opus G2).
 - der zweite Pack bekommt die Leerwoerter des ersten
 - die Webendungen kommen nicht aus dem Pack
 - ein Tippfehler im Namen einer Liste faellt nicht auf
+- core/nachbearbeitung/ nicht gefunden, die Pruefung liefe ueber nichts
 - core/….py laedt den Pack beim Import
 - core/….py traegt wieder eine Wortliste (Zeile …)
 
@@ -4878,6 +4932,17 @@ Das Rechenwerk: Grafikkarte nur, wenn sie dasselbe rechnet und schneller ist. Oh
 - ohne /sys keine Null
 - Fadenzahl … nicht gesetzt
 
+### T-RECHENWERK-5: Die Auskunft nennt, wer rechnet und warum (seit 4.0.0)
+
+- Karte «…»: …
+- «…»: Zeiten …
+- «…»: kein gueltiges JSON: …
+- der Text des Treibers steht in der Auskunft: …
+- die Art des Fehlers fehlt
+- Ausfall: …
+- Paket ohne Karte: …
+- der Schalter steht nicht in der Auskunft
+
 ## `tests/test_regressionen.py`
 
 Regressionen: bekannte Fehlerklassen von PII-Erkennern.
@@ -4915,6 +4980,10 @@ Der Weg vom Commit zum Release: Pruefungen, Signatur, Uebergabe der Bauten.
 - ohne --streng: rc=…, …
 - mit --streng: rc=… statt 1
 - --nur waehlte nicht genau eine Pruefung
+- --neben verschluckt ein Ergebnis: rc=…
+- --neben liess Pruefungen aus: …
+- run_tests.py: ALLEIN fehlt
+- ALLEIN nennt …, die es nicht gibt
 
 ### T-RELEASE-45: Die Pruefungen laufen auf den Fassungen, die ausgeliefert werden
 
@@ -4937,6 +5006,7 @@ Der Weg vom Commit zum Release: Pruefungen, Signatur, Uebergabe der Bauten.
 - release.yml signieren: …, Kapitel 12 sagt …
 - certum_anmelden.ps1: Installer ohne Pruefsumme oder Signaturpruefung
 - certum_anmelden.ps1: Geheimnis oder Code in der Ausgabe
+- certum_anmelden.ps1: tippt, ohne zu pruefen, ob SimplySign vorne ist
 - Workflow: Inno Setup ohne feste Fassung
 - pakete.yml: ein Windows-Job holt Inno Setup nicht ueber inno_setup.ps1
 - inno_setup.ps1: ohne feste Fassung, Fassungspruefung oder Signaturpruefung

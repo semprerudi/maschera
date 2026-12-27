@@ -66,8 +66,8 @@ Spitze unter 2 GB im Lauf über 25 000 Zeichen. Gemessen 1.65 GB. Status `gemess
 
 ### NFA-011 Paket mit Modell
 
-AppImage, Windows und macOS unter 2 GB. Die AppImage hat gemessen rund 1.1 GB. Windows rund 0.9 GB,
-macOS rund 0.9 GB und das Intel-Paket rund 0.8 GB sind aus der Vorgängerin und dem kleineren Modell gerechnet. Status
+AppImage, Windows und macOS unter 2 GB. Gemessen am 27.12.2026: AppImage rund 1.1 GB,
+Windows und macOS rund 0.9 GB, das Intel-Paket rund 0.8 GB. Status
 `gemessen`, `ohne Prüfung`. Die Aufteilung steht in
 [12 Pakete](12_pakete_release.md).
 
@@ -440,7 +440,7 @@ Seit 2.8.0, Module seit 3.1.0. Status `verbindlich`. Prüfung: T-JSLINT-1, T-JSL
 Die Oberfläche liegt in Teilen unter `app/static/js/`: native ES-Module ohne Bündler, jeder
 nennt seine Importe und Exporte. Die Liste steht nur in `index.html`; Prüfungen und Werkzeuge
 lesen sie dort (`tools/oberflaeche_quelle.py`, `tests/oberflaeche_quelle.js`). Jeder Teil wird
-geladen, keiner hat mehr als 1600 Zeilen (`texte.js` 2000). `start()` ruft allein der Einstieg
+geladen, keiner hat mehr als 1200 Zeilen (bis 3.5.0: 1600), keine Funktion mehr als 170 ohne Kommentare (seit 4.0.0, `tools/eslint.config.mjs`). `start()` ruft allein der Einstieg
 `haupt.js`, den kein anderer Teil importiert (seit 2.7.0, Module seit 3.1.0). Der Dienst liefert
 `.js` immer als `text/javascript`, auch wenn Windows es anders eingetragen hat (T-APP-10). Status `verbindlich`. Prüfung: T-OBERFLAECHE-100.
 
@@ -474,7 +474,8 @@ Status `verbindlich`. Prüfung: T-PATTERNS-16, T-PACK-1, T-PACK-2, T-PACK-3, T-P
 `tools/run_tests.py` startet jede Prüfdatei als eigenes Programm. `--nur MUSTER` wählt
 aus, `--abdeckung` misst die Abdeckung von `app`, `core` und `packs` mit `coverage`,
 auch in Unterprozessen (Einstellungen in `pyproject.toml`), `--streng` macht eine
-übersprungene Prüfung zum Fehler. Ohne `--streng` bleibt Überspringen erlaubt, weil
+übersprungene Prüfung zum Fehler. `--neben N` startet N Prüfungen zugleich; was Zeit misst oder
+einen Browser bedient (`ALLEIN`), läuft danach allein (seit 4.0.0). Ohne `--streng` bleibt Überspringen erlaubt, weil
 der CI Modell und Namenslisten fehlen; `ausliefern.fish` ruft ihn mit `--streng`
 (seit 2.7.0). Status `verbindlich`. Prüfung: T-RELEASE-40.
 

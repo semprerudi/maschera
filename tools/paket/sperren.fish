@@ -28,6 +28,7 @@
 #   linux-onnx.txt        requirements-onnx-export.txt    pakete.yml onnx-export
 #   linux-torch.txt       torch aus requirements-onnx-export  ONNX-Export
 #   windows.txt           requirements-windows.txt        pakete.yml windows
+#   windows-grafikkarte.txt  requirements-windows-grafikkarte  pakete.yml windows-grafikkarte
 #   macos.txt             requirements-macos.txt          pakete.yml macos
 #   macos-intel.txt       requirements-macos-intel-bau    pakete.yml macos-intel
 #   macos-intel-numpy.txt numpy aus macos-intel.txt       pakete.yml macos-intel
@@ -108,6 +109,9 @@ set -l GEPRUEFT -c $ZIEL/linux-onnx.txt
 sperre linux-paket.txt tools/paket/requirements-paket.txt $GRUND $LINUX $OHNE_TORCH $GEPRUEFT
 sperre linux-appimage.txt tools/paket/requirements-appimage.txt $GRUND $LINUX $OHNE_TORCH $GEPRUEFT
 sperre windows.txt tools/paket/requirements-windows.txt $GRUND $WINDOWS $GEPRUEFT
+# Das Testpaket mit Grafikkarte: jede andere Fassung wie im normalen Paket.
+sperre windows-grafikkarte.txt tools/paket/requirements-windows-grafikkarte.txt \
+    $GRUND $WINDOWS --no-emit-package onnxruntime -c $ZIEL/windows.txt
 MACOSX_DEPLOYMENT_TARGET=14.0 sperre macos.txt tools/paket/requirements-macos.txt \
     $GRUND $MAC $GEPRUEFT
 MACOSX_DEPLOYMENT_TARGET=13.4 sperre macos-intel.txt \

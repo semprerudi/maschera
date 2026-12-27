@@ -8,11 +8,13 @@
 
 import "../seiten.js";
 import { I18N } from "./texte.js";
-import { $, el, fehlerText, maskeAdresse, serverFehler, t, vorgaben, z, fokusZurueck } from "./grund.js";
+import { $, el, fehlerText, fokusZurueck, maskeAdresse, serverFehler, t, vorgaben,
+        z } from "./grund.js";
 import { MENUEBILDER, zeichenSinnbild } from "./sinnbilder.js";
 import { meldungMoeglich, testMeldungZeigen } from "./meldung.js";
 import { dialogVonOben, dienstAlphabetisch, sichereEinstellungen } from "./einstellungen.js";
-import { dokumentHerunter, zeichne } from "./ansicht.js";
+import { zeichne } from "./ansicht.js";
+import { dokumentHerunter } from "./lauf.js";
 import { anleitungZeigen, tagsMerken, willkommenZeigen } from "./start.js";
 
 /* ========================================================================
@@ -450,6 +452,31 @@ async function neuesteZeigen(seite) {
   if (seite) rumpf.append(verweis);
 }
 
+const RECHNET_GRUND = {
+  keine_im_paket: "dieses Paket nutzt keine Grafikkarte",
+  abgeschaltet: "die Grafikkarte ist mit MASCHERA_RECHENWERK=cpu abgeschaltet",
+  kein_treiber: "keine nutzbare Grafikkarte oder kein passender Treiber gefunden",
+  rechnet_anders: "die Grafikkarte rechnete nicht genau gleich",
+  nicht_schneller: "die Grafikkarte war nicht deutlich schneller",
+  ausgefallen: "die Grafikkarte ist während der Arbeit ausgefallen",
+  uebernommen: "gleich genau und schneller",
+};
+
+/* Grafikkarte oder Prozessor, und warum (seit 4.0.0, `core/rechenwerk.py`). */
+function rechnetText(r) {
+  if (!r) return [];
+  const wer = r.grafikkarte ? `Grafikkarte (${r.anbieter || "?"})` : "Prozessor";
+  const art = r.fehlerart ? `, ${r.fehlerart}` : "";
+  const zeilen = [`Rechnet mit: ${wer}: ${RECHNET_GRUND[r.grund] || r.grund || "?"}${art}`];
+  const werte = [];
+  if (Number.isFinite(r.ms_grafikkarte) && Number.isFinite(r.ms_prozessor)) {
+    werte.push(`Grafikkarte ${r.ms_grafikkarte} ms, Prozessor ${r.ms_prozessor} ms`);
+  }
+  if (Number.isFinite(r.abweichung)) werte.push(`Abweichung ${r.abweichung.toFixed(6)}`);
+  if (werte.length) zeilen.push(`  Probe beim Start: ${werte.join(", ")}`);
+  return zeilen;
+}
+
 /* «Fehler melden»: ein Dialog statt
  * eines Verweises. Er sagt, was in eine Meldung gehoert, warnt vor echten
  * Personendaten und zeigt die Systeminfo (Gesamtanalyse G23), bevor sie
@@ -465,6 +492,7 @@ function systeminfoText(d) {
     `Paket: ${d.paket || "?"}`,
     `System: ${d.system || "?"}, Python ${d.python || "?"}`,
     `Modell: ${modell}, Labelvertrag ${String(d.label_hash || "?").slice(0, 8)}, ${d.tags || "?"} Tags`,
+    ...rechnetText(d.rechnet),
     `Oberfläche: ${z.sprache}`,
     // Die letzten technischen Fehler (seit 2.8.0, Ge24): Zeit, Schluessel,
     // Art. Der Server schickt nie den Text einer Ausnahme mit.

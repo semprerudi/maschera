@@ -1213,7 +1213,7 @@ button.tat.neben:is(#knopf-neu, #knopf-neu-oben):hover:not(:disabled) {
 /* Einspaltig wachsen die Hauptknoepfe: MASKIEREN bis zum Beispielknopf,
  * «Uebernahme in Prompt» bis zu «Weg zurueck».
  *
- * Ab 39.99em, der Grenze, die `einspaltig()` schon kennt — keine vierte
+ * Ab 39.99em, der Grenze fuer eine Spalte; keine vierte
  * Zahl. Ein halber FullHD-Bildschirm (960 px = 60em) liegt darueber.
  *
  * Nicht ueber eine Behaelterabfrage: dreispaltig ist jede Leiste ebenfalls
@@ -5135,7 +5135,7 @@ html[data-ansicht="ki"] main.raster > .spalte-03 > #unter04 { grid-area: 2 / 2; 
 }
 
 /* Misst die grosse Fensterhoehe ohne die Leiste des Browsers (`grosseHoehe()`
-   in `js/ansicht.js`, Messung 19.12.2026 Firefox auf Android). */
+   in `js/rollbalken.js`, Messung 19.12.2026 Firefox auf Android). */
 .lvh-mass {
   position: fixed; top: 0; left: 0; width: 0; height: 100vh; height: 100lvh;
   visibility: hidden; pointer-events: none;

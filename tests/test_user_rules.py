@@ -422,7 +422,8 @@ print("\n12. Beispiel und Anleitung in der Oberflaeche (seit 2.10.0)")
 # auf und nicht erst einer Anwenderin.
 _bsp = user_rules.lade_text(user_rules.BEISPIEL, pack)
 check([r.id for r in _bsp] == ["dossier", "personen_nr"], f"Beispiel: {[r.id for r in _bsp]}")
-_txt = (Path(__file__).resolve().parent.parent / "app/static/js/texte.js").read_text(encoding="utf-8")
+_txt = "\n".join((Path(__file__).resolve().parent.parent / f"app/static/js/texte_{_s}.js").read_text(encoding="utf-8")
+                 for _s in ("de", "fr", "it", "en"))
 _felder = [z for z in _txt.splitlines() if z.strip().startswith("regelnFelder:")]
 check(len(_felder) == 4, f"Anleitung in {len(_felder)} statt 4 Sprachen")
 for _z in _felder:

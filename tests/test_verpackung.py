@@ -284,7 +284,7 @@ def _eigener_rumpf(knoten):
 
 _zu_frueh = []
 for _d in sorted(list((WURZEL / "app").glob("*.py"))
-                 + list((WURZEL / "core").glob("*.py"))):
+                 + list((WURZEL / "core").rglob("*.py"))):
     _baum = _ast.parse(_d.read_text(encoding="utf-8"))
     for _f in [n for n in _ast.walk(_baum)
                if isinstance(n, (_ast.FunctionDef, _ast.AsyncFunctionDef))]:
@@ -1112,7 +1112,7 @@ _wbo34 = ohne_kommentare(_wb34)
 _mbo34 = ohne_kommentare(_mb34)
 check(re.search(r'for fremd in \("torch", "transformers"\):\s*if importlib\.util\.find_spec\(fremd\) is not None:\s*raise SystemExit', _wbo34) is not None,
       "windows_bauen.onnx_quelle bricht bei torch oder transformers nicht ab")
-check(re.search(r"def main\(\).*?quelle = onnx_quelle\(\)", _wbo34, re.S) is not None
+check(re.search(r"def main\(\).*?quelle = onnx_quelle\(grafikkarte\)", _wbo34, re.S) is not None
       and "onnx_quelle = wb.onnx_quelle()" in _mbo34,
       "windows_bauen.py oder macos_bauen.py ruft onnx_quelle nicht auf")
 for _n34, _q34 in (("windows_bauen.py", _wbo34), ("macos_bauen.py", _mbo34)):
@@ -1300,6 +1300,9 @@ _plan44 = (
     ("linux-appimage.txt", "tools/paket/requirements-appimage.txt", "", ("torch", "transformers", "pymupdf")),
     ("linux-onnx.txt", "tools/paket/requirements-onnx-export.txt", "linux-torch.txt", ("torch", "pymupdf")),
     ("windows.txt", "tools/paket/requirements-windows.txt", "", ("torch", "transformers", "pymupdf")),
+    # Fuer 4.0.0: `onnxruntime-directml` ersetzt dort `onnxruntime`.
+    ("windows-grafikkarte.txt", "tools/paket/requirements-windows-grafikkarte.txt", "",
+     ("torch", "transformers", "pymupdf", "onnxruntime")),
     ("macos.txt", "tools/paket/requirements-macos.txt", "", ("torch", "transformers", "pymupdf")),
     ("macos-intel.txt", "tools/paket/requirements-macos-intel-bau.txt", "", ("torch", "pymupdf")),
     ("pdf.txt", "requirements-pdf.txt", "", ()),
@@ -1328,6 +1331,8 @@ for _n44, _q44, _tq44, _fremde44 in _plan44:
     for _fremd44 in ("kernels", *_fremde44):
         check(_fremd44 not in _s44, f"sperre/{_n44}: {_fremd44} gehoert nicht hinein")
     for _r44 in _quelle44(WURZEL / _q44):
+        if _r44.name == "onnxruntime" and "onnxruntime" in _fremde44:
+            continue                    # mit Absicht ersetzt, siehe oben
         if _kn44(_r44.name) == "torch" and _tq44:
             _fass44 = _alle44.get(_tq44, {}).get("torch", "").split("+")[0] or None
         else:
@@ -1348,7 +1353,7 @@ for _f44, _soll44, _mind44 in (
                       (".github/workflows/pakete.yml",
                        ("macos.txt", "linux-onnx.txt", "linux-torch.txt", "macos-intel.txt",
                         "macos-intel-numpy.txt", "pdf-macos-intel.txt", "windows.txt",
-                        "pdf.txt"), 3)):
+                        "windows-grafikkarte.txt", "pdf.txt"), 3)):
     _q44 = re.sub(r"(^|\s)#.*$", "", (WURZEL / _f44).read_text(encoding="utf-8"), flags=re.M)
     _q44 = re.sub(r"\\\n\s*", " ", _q44)
     for _sp in _soll44:
@@ -1436,7 +1441,7 @@ print("\n49. Ausgeliefert wird, was geprueft ist: gemeinsame Pakete mit gleicher
 _vor49 = len(failures)
 _geprueft49 = _sperre44("linux-onnx.txt")
 for _n49 in ("linux-paket.txt", "linux-appimage.txt", "windows.txt",
-             "macos.txt", "macos-intel.txt"):
+             "windows-grafikkarte.txt", "macos.txt", "macos-intel.txt"):
     _p49 = _sperre44(_n49)
     _ab49 = {k: (v, _geprueft49[k]) for k, v in _p49.items()
              if k in _geprueft49 and _geprueft49[k] != v}
@@ -1446,7 +1451,7 @@ check("set -l GEPRUEFT -c $ZIEL/linux-onnx.txt" in _sf49
       and _sf49.index("sperre linux-onnx.txt") < _sf49.index("sperre linux-paket.txt"),
       "sperren.fish: die ausgelieferten Listen sind nicht gegen die gepruefte gesperrt")
 if len(failures) == _vor49:
-    print("   OK   fuenf ausgelieferte Sperrlisten mit den Fassungen der Pruefungen")
+    print("   OK   sechs Sperrlisten der Pakete mit den Fassungen der Pruefungen")
 
 print("\n50. Kein Dienst davor bricht einen grossen Scan ab; was beim Bau mitlaeuft, ist aktuell (seit 3.5.0)")
 # gunicorn und der Proxy gaben nach 300 s auf, der Leser darf 840 s rechnen

@@ -85,6 +85,7 @@ class ZustandAntwort(TypedDict):
     paket: str
     system: str
     python: str
+    rechnet: dict[str, Any] | None
     ereignisse: list[Any]
     vorgaben: dict[str, Any]
     schnittstelle_schalter: bool

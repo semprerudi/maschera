@@ -597,7 +597,7 @@ Windows and Mac will follow. Details in [`specs/07_api.md`](specs/07_api.md) (Ge
 python3 tools/run_tests.py
 ```
 
-54 checks. They need the packages from `requirements.txt` and
+55 checks. They need the packages from `requirements.txt` and
 `requirements-dev.txt`, but no model, no GPU and no other downloads:
 **37 pass straight away in a fresh clone.**
 
@@ -662,7 +662,7 @@ tools/             tools
 
 
 train.py           training (needs torch + GPU)
-tests/             53 test files
+tests/             54 test files
 specs/             full requirements catalog (German)
 ```
 

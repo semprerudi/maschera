@@ -155,7 +155,10 @@ try:
     check(False, "ein Tippfehler im Namen einer Liste faellt nicht auf")
 except ValueError:
     pass
-for _d in ("inference", "nachbearbeitung", "laeufer", "woerter"):
+_teile = sorted(p.relative_to(WURZEL / "core").with_suffix("").as_posix()
+                for p in (WURZEL / "core/nachbearbeitung").glob("[!_]*.py"))
+check(len(_teile) >= 5, "core/nachbearbeitung/ nicht gefunden, die Pruefung liefe ueber nichts")
+for _d in ("inference", *_teile, "laeufer", "woerter"):
     _baum = ast.parse((WURZEL / f"core/{_d}.py").read_text(encoding="utf-8"))
     check(not [k for k in _baum.body if isinstance(k, ast.Assign)
                and any(isinstance(x, ast.Name) and x.id == "load_pack" for x in ast.walk(k))],

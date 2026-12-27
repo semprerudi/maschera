@@ -185,6 +185,26 @@ for ($versuch = 1; $versuch -le 3 -and $gefunden.Count -eq 0; $versuch++) {
 # Werte ueber die Zwischenablage, damit keine Sonderzeichen als Tasten
 # gelesen werden; danach wird die Zwischenablage geleert.
 Add-Type -AssemblyName System.Windows.Forms
+Add-Type -Namespace Maschera -Name Fenster -MemberDefinition @'
+[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
+'@
+# Getippt wird nur, wenn das Fenster von SimplySign wirklich vorne ist. Auf dem
+# Laeufer startet manchmal Edge von selbst; liegt es davor, gehen Mail und Code
+# ins Leere, und die Anmeldung scheitert ohne Fehlermeldung.
+function Ist-Vorne([int]$id) {
+    for ($i = 0; $i -lt 10; $i++) {
+        Get-Process -Name msedge -ErrorAction SilentlyContinue |
+            Stop-Process -Force -ErrorAction SilentlyContinue
+        $null = $shell.AppActivate($id)
+        Start-Sleep -Milliseconds 500
+        [uint32]$vorne = 0
+        $null = [Maschera.Fenster]::GetWindowThreadProcessId([Maschera.Fenster]::GetForegroundWindow(), [ref]$vorne)
+        if ($vorne -eq $id) { return $true }
+    }
+    Write-Host "  SimplySign kommt nicht nach vorne, dort steht Prozess $vorne"
+    return $false
+}
 for ($versuch = 1; $versuch -le 2 -and $gefunden.Count -eq 0; $versuch++) {
     Write-Host "Anmeldung ueber das Fenster, Versuch $versuch"
     & $exe.FullName /close 2>$null
@@ -204,14 +224,13 @@ for ($versuch = 1; $versuch -le 2 -and $gefunden.Count -eq 0; $versuch++) {
     Zeige-Fenster
     if (-not $fenster) { continue }
     $shell = New-Object -ComObject WScript.Shell
-    $null = $shell.AppActivate($fenster.Id)
-    Start-Sleep -Milliseconds 500
+    if (-not (Ist-Vorne $fenster.Id)) { continue }
     Set-Clipboard -Value $Email
     [System.Windows.Forms.SendKeys]::SendWait('^a{DEL}^v')
     Start-Sleep -Milliseconds 300
     [System.Windows.Forms.SendKeys]::SendWait('{TAB}')
     $code = Naechster-Code
-    $null = $shell.AppActivate($fenster.Id)
+    if (-not (Ist-Vorne $fenster.Id)) { continue }
     Set-Clipboard -Value $code
     [System.Windows.Forms.SendKeys]::SendWait('^a{DEL}^v')
     Start-Sleep -Milliseconds 300

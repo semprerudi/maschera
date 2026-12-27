@@ -5,12 +5,15 @@
 
 "use strict";
 
-import { $, entsperre, fehlerText, hinweisSchluessel, holeDokument, holeRueckweg, leseHinweiseZeigen,
-  liesDatei, meldungsZeile, passwortFrage, restStellen, t, z } from "./grund.js";
+import { $, entsperre, fehlerText, hinweisSchluessel, holeDokument, holeRueckweg,
+        leseHinweiseZeigen, liesDatei, meldungsZeile, passwortFrage, restStellen, t,
+        z } from "./grund.js";
 import { protokoll } from "./meldung.js";
-import { abbruchSatz, ablegen, fortschrittHolen, istAbbruch, laufAus, warteAuf, warteMeldet,
-  zeichne } from "./ansicht.js";
-import { hatWoerterbuch } from "./verbinde.js";
+import { zeichne } from "./ansicht.js";
+import { abbruchSatz, fortschrittHolen, istAbbruch, laufAus, warteAuf,
+        warteMeldet } from "./warten.js";
+import { ablegen } from "./lauf.js";
+import { hatWoerterbuch } from "./leeren.js";
 import { blobSichern, meldeKopf, zeitstempel } from "./vokabular.js";
 
 /* WebP, AVIF und auf dem Mac HEIC kennt der Browser, der Leser nicht: hier wird

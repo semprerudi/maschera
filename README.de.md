@@ -610,7 +610,7 @@ dort; ohne Angabe gilt jeder nicht versteckte Ordner. Geprüft unter Linux (AppI
 python3 tools/run_tests.py
 ```
 
-Vierundfünfzig Prüfungen. Sie brauchen die Pakete aus `requirements.txt`
+Fünfundfünfzig Prüfungen. Sie brauchen die Pakete aus `requirements.txt`
 und `requirements-dev.txt`, aber kein Modell, keine GPU und keine weiteren
 Downloads: **siebenunddreissig laufen in einem frischen Klon sofort durch.**
 
@@ -670,7 +670,7 @@ tools/             Werkzeuge
 
 
 train.py           Training (braucht torch + GPU)
-tests/             dreiundfünfzig Prüfdateien
+tests/             vierundfünfzig Prüfdateien
 specs/             vollständiger Anforderungskatalog
 ```
 

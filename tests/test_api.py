@@ -855,7 +855,7 @@ benutzt |= set(re.findall(r'"(t_[a-z]+)":',
 check(len(benutzt) >= 15, f"zu wenige Schluessel gefunden: {sorted(benutzt)}")
 
 js = js_text()
-bloecke = re.findall(r"hinweise: \{(.*?)\n        \},", js, re.S)
+bloecke = re.findall(r"hinweise: \{(.*?)\n  \},", js, re.S)
 check(len(bloecke) == 4, f"{len(bloecke)} Hinweistabellen statt vier")
 for nr, block in enumerate(bloecke):
     da = set(re.findall(r"^\s+([a-z_]+):", block, re.M))
@@ -901,7 +901,7 @@ for datei in MELDEQUELLEN:
     gesetzt |= set(re.findall(r'"fehler_schluessel": "([a-z_]+)"', roh))
 check(len(gesetzt) >= 40, f"zu wenige Schluessel gefunden: {len(gesetzt)}")
 
-bloecke = re.findall(r"meldungen: \{(.*?)\n        \},", js, re.S)
+bloecke = re.findall(r"meldungen: \{(.*?)\n  \},", js, re.S)
 check(len(bloecke) == 4, f"{len(bloecke)} Meldungstabellen statt vier")
 for nr, block in enumerate(bloecke):
     da = set(re.findall(r"^\s+([a-z_]+):", block, re.M))
@@ -1224,7 +1224,7 @@ _DUFORM = {
     # der App «i vostri documenti … spetta a voi», unbemerkt.
     "it-voi": _r5.compile(r"\b(voi|vostr[aeio])\b", _r5.I),
     # Die Hoeflichkeitsform mit grossem Anfangsbuchstaben und die
-    # Befehlsformen, die bis test.46 in texte.js, seiten.js und im
+    # Befehlsformen, die bis test.46 in den Beschriftungen, seiten.js und im
     # Startfenster standen. Kleingeschrieben «sua» (ihr/sein) bleibt frei.
     "it-lei": _r5.compile(
         r"\b(Lei|Suo|Sua|Suoi|Sue)\b|\b(?:[Ii]ncolli|[Tt]rascini|[Ss]celga|[Cc]licchi|"
@@ -1255,7 +1255,7 @@ def _nur_saetze(text: str) -> str:
 
 
 # ⚠️ Die Muster gelten je SPRACHBLOCK: das franzoesische «du» (de + le)
-# ist kein deutsches. Ein Block beginnt mit `de: {` (texte.js),
+# ist kein deutsches. Ein Block beginnt mit `const I18N_DE` (texte_de.js),
 # `"de": {` (fenster_start.py) oder `const HILFE_DE` (seiten.js);
 # index.html traegt die deutsche Grundfassung. Ausserhalb eines Blocks
 # gelten alle Muster.
@@ -1301,14 +1301,14 @@ _IMPERATIV_IT = _r5.compile(
     r'Verifica|Maschera|Riprova|Riavvia|Scegli|Usa|Trascina|Attiva|Disattiva)\b')
 # Seit 2.10.0 auch mitten im Satz: nach «e» («Salvare e chiudi») und mit
 # angehaengtem Pronomen («Aprilo … salvalo»). Beide standen unbemerkt in
-# texte.js, weil das Muster oben nur den Anfang einer Zeichenkette sah.
+# den Beschriftungen, weil das Muster oben nur den Anfang einer Zeichenkette sah.
 _STAMM_IT = (r'(?:aggiungi|annulla|applica|apri|attiva|carica|cerca|chiudi|conferma|'
              r'controlla|copia|disattiva|elimina|incolla|modifica|prova|rimuovi|'
              r'riprova|riavvia|salva|scarica|scegli|svuota|togli|usa|trascina)')
 _IMPERATIV_IT_INNEN = _r5.compile(
     rf'\b(?:e|poi|quindi) {_STAMM_IT}\b(?! con nome)|\b{_STAMM_IT}(?:lo|la|li|le|ne)\b',
     _r5.IGNORECASE)
-for _d in ("app/static/js/texte.js", "app/fenster_start.py"):
+for _d in ("app/static/js/texte_it.js", "app/fenster_start.py"):
     _roh = (WURZEL / _d).read_text(encoding="utf-8")
     _sprache = None
     for _nr, _z in enumerate(_roh.splitlines(), 1):
@@ -1907,6 +1907,10 @@ check(_z38.get("paket") in ("AppImage", "Flatpak", "Windows", "macOS", "Docker",
       f"paket unbekannt: {_z38.get('paket')!r}")
 check(isinstance(_z38.get("system"), str) and "/" not in _z38["system"] and len(_z38["system"]) < 40,
       f"system zu genau oder mit Pfad: {_z38.get('system')!r}")
+# Seit 4.0.0: wer rechnet. Ohne Modell nichts, mit Modell die Auskunft des Rechenwerks.
+check("rechnet" in _z38 and _z38["rechnet"] is None, f"rechnet ohne Modell: {_z38.get('rechnet')!r}")
+check("self.rechenwerk = roh.session\n" in (WURZEL / "app/serve.py").read_text(encoding="utf-8"),
+      "serve.py reicht das Rechenwerk nicht weiter")
 # Leerzeilen (seit 2.7.0, Rueckmeldung 2.12.2026): hoechstens eine am Stueck,
 # auch aus Leerzeichen, geschuetzten Leerzeichen und \r\n. Die Antwort traegt
 # den gestrafften Text als `original`, und die Spannen zeigen in ihn.
@@ -3786,7 +3790,7 @@ _traefik67 = WURZEL / "tools/paket/compose.traefik.yaml"
 if _traefik67.is_file() or (WURZEL / "tools/intern.txt").is_file():
     _proxy67 = re.search(r"maxRequestBodyBytes=(\d+)", _traefik67.read_text())
     check(_proxy67 is not None and int(_proxy67[1]) > _max, "der Proxy schneidet vor MASCHERA ab")
-_warten67 = re.search(r"WARTEN_HOECHSTENS = (\d+) \* 60", (WURZEL / "app/static/js/ansicht.js").read_text())
+_warten67 = re.search(r"WARTEN_HOECHSTENS = (\d+) \* 60", (WURZEL / "app/static/js/warten.js").read_text())
 check(_ls66._zeitlimit(b"x") == _ls66.PDF_ZEITLIMIT < _ls66._zeitlimit(bytes(_max)) < int(_warten67[1]) * 60,  # type: ignore[index]
       "Zeitgrenze des Lesers passt nicht zwischen Vorgabe und Oberflaeche")
 check(_pk67.BILDER_HOECHSTENS > _max, "ein Buero-Paket voller Bilder passt nicht")

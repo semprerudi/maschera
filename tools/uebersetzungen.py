@@ -5,7 +5,7 @@
 
 Die Saetze stehen in drei Dateien, und jede hat ihren Grund:
 
-    app/static/js/texte.js   `I18N` — Beschriftung, Meldungen, Hinweise
+    app/static/js/texte_*.js `I18N` — Beschriftung, Meldungen, Hinweise
     app/fenster.py           `START_SAETZE` — der Startbildschirm, der steht,
                              bevor die Oberflaeche geladen ist; dazu
                              `TRAY_WORTE` und `SPEICHERN_UNTER`
@@ -31,17 +31,21 @@ from pathlib import Path
 WURZEL = Path(__file__).resolve().parent.parent
 SPRACHEN = ("de", "fr", "it", "en")
 
-# Holt `I18N` aus `app/static/js/texte.js`, ohne die Datei auszufuehren — sie braucht
-# einen Browser. Ausgeschnitten wird der Block von `const I18N = {` bis zur
+# Holt die Beschriftungen aus `app/static/js/texte_*.js`, ohne sie als Modul zu laden.
+# Ausgeschnitten wird je Datei der Block von `const I18N_DE = {` bis zur
 # ersten Zeile `};` und als Ausdruck ausgewertet.
 _NODE = r"""
 const fs = require("fs"), vm = require("vm"), path = require("path");
 const w = process.argv[1];
-const js = fs.readFileSync(path.join(w, "app/static/js/texte.js"), "utf8");
-const a = js.indexOf("const I18N = {");
-const b = js.indexOf("\n};", a);
-if (a < 0 || b < 0) { console.error("I18N nicht gefunden"); process.exit(1); }
-const i18n = vm.runInNewContext("(" + js.slice(a + "const I18N = ".length, b + 2) + ")");
+const i18n = {};
+for (const s of ["de", "fr", "it", "en"]) {
+  const js = fs.readFileSync(path.join(w, `app/static/js/texte_${s}.js`), "utf8");
+  const kopf = `const I18N_${s.toUpperCase()} = `;
+  const a = js.indexOf(kopf + "{");
+  const b = js.indexOf("\n};", a);
+  if (a < 0 || b < 0) { console.error(`I18N ${s} nicht gefunden`); process.exit(1); }
+  i18n[s] = vm.runInNewContext("(" + js.slice(a + kopf.length, b + 2) + ")");
+}
 require(path.join(w, "app/static/seiten.js"));
 process.stdout.write(JSON.stringify({ i18n, seiten: globalThis.MASCHERA_SEITEN }));
 """

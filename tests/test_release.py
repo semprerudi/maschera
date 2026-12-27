@@ -72,13 +72,25 @@ with _tf40.TemporaryDirectory() as _leer40:
         [sys.executable, str(WURZEL / "tools/run_tests.py"), "--nur", "Oberflaechenlogik", *a],
         cwd=WURZEL, env=_env40, capture_output=True, text=True)
     _mild40, _streng40 = _lauf40(), _lauf40("--streng")
+    _neben40 = _lauf40("--streng", "--neben", "3")
 check(_mild40.returncode == 0 and "uebersprungen" in _mild40.stdout,
       f"ohne --streng: rc={_mild40.returncode}, {_mild40.stdout[-200:]!r}")
 check(_streng40.returncode == 1, f"mit --streng: rc={_streng40.returncode} statt 1")
 check("Alle 1 Pruefungen" not in _mild40.stdout and "1 uebersprungen" in _mild40.stdout,
       "--nur waehlte nicht genau eine Pruefung")
+# Nebeneinander darf nichts verloren gehen: weder ein roter Lauf noch eine Pruefung.
+check(_neben40.returncode == 1 and "1 uebersprungen" in _neben40.stdout,
+      f"--neben verschluckt ein Ergebnis: rc={_neben40.returncode}")
+_viele40 = _sp40.run([sys.executable, str(WURZEL / "tools/run_tests.py"), "--nur", "test_gold", "--neben", "3"],
+                     cwd=WURZEL, capture_output=True, text=True).stdout
+_da40 = sorted(p.name for p in (WURZEL / "tests").glob("test_gold*.py"))
+check(sorted(re.findall(r"tests/(test_gold\w*\.py)", _viele40)) == _da40, f"--neben liess Pruefungen aus: {_viele40}")
+_allein40 = re.search(r"ALLEIN = \{(.*?)\}", (WURZEL / "tools/run_tests.py").read_text(encoding="utf-8"), re.S)
+check(_allein40 is not None, "run_tests.py: ALLEIN fehlt")
+for _p40 in re.findall(r'"([^"]+)"', _allein40[1] if _allein40 else ""):
+    check((WURZEL / _p40).is_file(), f"ALLEIN nennt {_p40}, die es nicht gibt")
 if len(failures) == _vor40:
-    print("   OK   --nur waehlt aus, Ueberspringen ist mit --streng ein Fehler")
+    print("   OK   --nur waehlt aus, Ueberspringen ist mit --streng ein Fehler, --neben verliert nichts")
 
 print("\n45. Die Pruefungen laufen auf den Fassungen, die ausgeliefert werden")
 # Bis 2.8 installierte der Testjob die Untergrenzen, also das Neueste von PyPI:
@@ -152,7 +164,8 @@ _rel48 = (WURZEL / ".github/workflows/release.yml").read_text(encoding="utf-8")
 _k12_48 = (WURZEL / "specs/12_pakete_release.md").read_text(encoding="utf-8")
 _soll48 = "true" if re.search(r"seit \d+\.\d+\.\d+ signiert", _k12_48) else "false"
 _ist48 = (_yaml37.safe_load(_rel48)["jobs"]["pakete"].get("with") or {}).get("signieren")
-check(str(_ist48).lower() == _soll48,
+# Mit Nummer signiert, in der Probe nicht: dort gibt es keine Zugangsdaten.
+check(_ist48 == ("${{ github.event_name == 'push' }}" if _soll48 == "true" else False),
       f"release.yml signieren: {_ist48}, Kapitel 12 sagt {_soll48}")
 _ps48 = (WURZEL / "tools/paket/certum_anmelden.ps1").read_text(encoding="utf-8")
 check("Get-FileHash" in _ps48 and "Get-AuthenticodeSignature" in _ps48
@@ -161,6 +174,10 @@ check("Get-FileHash" in _ps48 and "Get-AuthenticodeSignature" in _ps48
 check(not re.search(r"Write-(Host|Output)[^\n]*\$(Otpauth|Email|schluessel|teile\['secret'\])", _ps48)
       and not re.search(r"Write-(Host|Output)[^\n]*\(Code ", _ps48),
       "certum_anmelden.ps1: Geheimnis oder Code in der Ausgabe")
+# Vor jedem Tippen: ist das Anmeldefenster vorne? (Edge lag am 27.12.2026 davor.)
+check(re.findall(r"Ist-Vorne \$fenster\.Id\)\) \{ continue \}\n\s+Set-Clipboard -Value \$(\w+)", _ps48)
+      == ["Email", "code"],
+      "certum_anmelden.ps1: tippt, ohne zu pruefen, ob SimplySign vorne ist")
 # G7 (12.12.2026): Inno Setup nur in fester Fassung, nirgends ungepinnt.
 check(not re.search(r"choco install innosetup(?![^\n]*--version)", _pk48 + _rel48),
       "Workflow: Inno Setup ohne feste Fassung")
@@ -263,8 +280,9 @@ print("\n51. Windows: ohne Zutun ohne Administratorrechte, fuer den ganzen Rechn
 # Organisationen verteilen den Installer mit `/ALLUSERS /VERYSILENT` (seit
 # 3.1.0). Ohne die zweite Zeile uebergeht Inno den Schalter wortlos und legt
 # MASCHERA in das Profil des Dienstkontos.
+# `Name` ist im normalen Paket «MASCHERA» (test_grafikpaket, Punkt 3).
 _iss51 = dict(re.findall(r"^(PrivilegesRequired\w*|DefaultDirName)=(\S+)", _iss50, re.M))
-check(_iss51 == {"DefaultDirName": "{autopf}\\MASCHERA", "PrivilegesRequired": "lowest",
+check(_iss51 == {"DefaultDirName": "{autopf}\\{#Name}", "PrivilegesRequired": "lowest",
                  "PrivilegesRequiredOverridesAllowed": "commandline"},
       f"Rechte des Installers: {_iss51}")
 check("/ALLUSERS" in (WURZEL / "tools/paket/WINDOWS.md").read_text(encoding="utf-8"),

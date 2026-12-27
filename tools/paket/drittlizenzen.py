@@ -32,6 +32,15 @@ NUR_BAU = {"pip", "altgraph", "pefile", "macholib", "pywin32-ctypes",
            "pyinstaller-hooks-contrib"}
 
 
+# Diese bringen ihren Text nicht in `*.dist-info` mit, sondern im Modulordner.
+IM_ORDNER = {"onnxruntime": "onnxruntime/", "onnxruntime-directml": "onnxruntime/"}
+# Was ein Rad an Fremdem mitbringt, ohne es in den Metadaten zu nennen.
+BEIGELEGT = {"onnxruntime-directml": (
+    "DirectML.dll (Microsoft.AI.DirectML 1.15.4) ist nicht quelloffen. Es gelten die\n"
+    "Microsoft Software License Terms, nur fuer Windows und Xbox:\n"
+    "https://www.nuget.org/packages/Microsoft.AI.DirectML/1.15.4/License")}
+
+
 def _name(dist: md.Distribution) -> str:
     return (dist.metadata["Name"] or "").strip()
 
@@ -58,8 +67,10 @@ def lizenztexte(dist: md.Distribution) -> list[tuple[str, str]]:
     gesehen: set[str] = set()
     # Was in `*.dist-info` nach Lizenz aussieht; `License-File` nennt nicht
     # jedes Paket, und manche legen den Text nur unter `licenses/` ab.
+    ordner = IM_ORDNER.get(_name(dist).lower())
     kandidaten = [f for f in (dist.files or [])
-                  if ".dist-info/" in str(f).replace("\\", "/")
+                  if (".dist-info/" in str(f).replace("\\", "/")
+                      or (ordner and str(f.parent).replace("\\", "/") + "/" == ordner))
                   and any(w in f.name.upper() for w in ("LICEN", "COPYING", "NOTICE"))]
     for f in kandidaten:
         pfad = Path(str(dist.locate_file(f)))
@@ -83,6 +94,8 @@ def schreiben(dists: list[md.Distribution], aus: Path) -> tuple[int, list[str]]:
     for dist in dists:
         teile += ["=" * 72, f"{_name(dist)} {dist.version}",
                   f"Lizenz: {lizenzangabe(dist)}", "=" * 72, ""]
+        if dazu := BEIGELEGT.get(_name(dist).lower()):
+            teile += [dazu, ""]
         texte = lizenztexte(dist)
         if not texte:
             ohne_text.append(_name(dist))

@@ -50,7 +50,7 @@ Drei grosse Umbauten sollten innen aufräumen und aussen nichts ändern:
 
 | Umbau | Wo |
 |---|---|
-| Erkennung in vier Dateien, Wortlisten aus dem Länderpaket | `core/inference.py`, `laeufer.py`, `nachbearbeitung.py`, `woerter.py`, `packs/ch/nachbearbeitung.yaml` |
+| Erkennung in vier Dateien, Wortlisten aus dem Länderpaket | `core/inference.py`, `laeufer.py`, `nachbearbeitung/`, `woerter.py`, `packs/ch/nachbearbeitung.yaml` |
 | Dateien: gemeinsame Bausteine in eigenen Modulen, keine Ladekreise | `core/dokumente/` (`karte.py`, `paketmaske.py`, `bildangaben.py`, `ocr.py`, `leser.py`, `schwarz.py`) |
 | Oberfläche aus nativen Modulen, ein Einstieg | `app/static/js/` (`haupt.js`), `index.html` |
 
@@ -71,7 +71,7 @@ Drei grosse Umbauten sollten innen aufräumen und aussen nichts ändern:
 
 | Neu | Wo | Was zu prüfen ist |
 |---|---|---|
-| Orte bei Firmen im Klartext | `core/nachbearbeitung.py` (`orte_im_klartext`), Liste `vor_ort` | ORG im Klartext lassen: Welche Orte bleiben lesbar? Welche Firmen werden zu Unrecht verdeckt? |
+| Orte bei Firmen im Klartext | `core/nachbearbeitung/klartext.py` (`orte_im_klartext`), Liste `vor_ort` | ORG im Klartext lassen: Welche Orte bleiben lesbar? Welche Firmen werden zu Unrecht verdeckt? |
 | Dateien bis 80 MB | `app/dienst_hilfen.py`, `core/dokumente/paket.py`, `pdf.py` | Füllt ein präpariertes PDF oder ZIP Speicher oder Platte? |
 | Ein Öffnen für Lesen und Schwärzen, Brotli-Wache gelockert | `core/dokumente/pdf.py` (`pdf_oeffnen`, `_nur_in_stromdaten`), EN-033 | **Wichtig:** Erreicht ein Brotli-Filter MuPDF, wenn der Name so versteckt ist, dass er als Bilddaten gilt? Nur harmlose, kaputte Proben, je Fall ein eigener Prozess mit Zeitgrenze |
 | Abbrechen beendet die Arbeit auf dem Server | `core/fortschritt.py`, `/api/abbruch` | Kann jemand fremde Arbeit sehen oder abbrechen? Bleibt ein Prozess übrig? |

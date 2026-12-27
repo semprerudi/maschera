@@ -103,7 +103,7 @@ prüfe das Neue seit 3.1.0 noch einmal, mit anderen Proben als beim letzten Mal.
 | Texterkennung nur auf Bildflächen, Fotokörnung | `bildflaechen.py`, `ocr.py` (T-SCAN-PDF-30, T-SCAN-PDF-31) | Beides spart Zeit. Bleibt dadurch Text in Bildern ungelesen, der vorher gefunden wurde? |
 | Schlusskontrolle und Links im PDF | `pdf_maske.py`, `nachlese.py`, `pdf_archiv.py` | Werte in Linkzielen, Metadaten, PDF/A-Vermerk; meldet die Kontrolle echte Reste noch? |
 | Lange Texte und grosse Tabellen schneller | `core/inference.py` (T-INFERENCE-Z41) | Gleiches Ergebnis an den Nahtstellen der Stücke? Eigene Probe: derselbe Name am Anfang, in der Mitte und am Ende |
-| Mehr Kennungen und Adressformen | `packs/ch/patterns.yaml`, `core/nachbearbeitung.py` | Hausnummer voran, gesperrte Schrift, Nummern mit falscher Prüfziffer; zu Unrecht maskierte Mengen und Beträge |
+| Mehr Kennungen und Adressformen | `packs/ch/patterns.yaml`, `core/nachbearbeitung/` | Hausnummer voran, gesperrte Schrift, Nummern mit falscher Prüfziffer; zu Unrecht maskierte Mengen und Beträge |
 | Präparierte Dateien | T-RANDFAELLE-2, T-RANDFAELLE-3 | Weitere Eingaben, die den Dienst minutenlang rechnen lassen oder den Speicher füllen, bei allen neuen Dateiarten |
 | Grafikkarte | `core/rechenwerk.py` | Nur vorbereitet, die Pakete bringen sie nicht mit. Gibt es einen Weg, auf dem sie falsch rechnet und trotzdem genutzt wird? |
 | Übertragen mit Fortschritt | `app/static/js/grund.js` (`sende`) | Abbruch beim Hochladen und beim Abholen, Netz bricht weg, zwei Dateien nacheinander |

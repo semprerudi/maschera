@@ -98,7 +98,7 @@ gedacht wurde; suche, woran nicht.
 
 | Bereich | Wo | Wonach |
 |---|---|---|
-| `pdf` | `core/dokumente/pdf.py`, `core/dokumente/leser.py`, `tests/test_scan_pdf.py` | ob die Vorprüfung auf Brotli-komprimierte Ströme jede Schreibweise erkennt (Proben nur mit kurzen, kaputten Daten wie in `test_scan_pdf.py`), Scans ohne Textebene, still ausgelassene Inhalte |
+| `pdf` | `core/dokumente/pdf.py`, `core/dokumente/pdf_strom.py`, `core/dokumente/leser.py`, `tests/test_scan_pdf.py` | ob die Vorprüfung auf Brotli-komprimierte Ströme jede Schreibweise erkennt (Proben nur mit kurzen, kaputten Daten wie in `test_scan_pdf.py`), Scans ohne Textebene, still ausgelassene Inhalte |
 | `word` | `core/dokumente/docx.py` | Grössen- und Tiefengrenzen, DTD, Teile, die still wegfallen |
 | `mail` | `core/dokumente/mail.py`, `core/dokumente/__init__.py` (mbox) | Teile und Kopfzeilen, die still wegfallen, Kodierungen |
 | `api` | `app/serve.py` | jeder Endpunkt mit falschen Typen, Grössen, Köpfen, fremder Herkunft |

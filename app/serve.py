@@ -105,6 +105,7 @@ from typing import TYPE_CHECKING, Any  # noqa: E402
 if TYPE_CHECKING:
     from core.inference import FilterResult
     from core.masking import Span
+    from core.rechenwerk import Rechenwerk
 
 # Die Versionsnummer der Anwendung, unabhaengig von der Modellfassung.
 #
@@ -113,7 +114,7 @@ if TYPE_CHECKING:
 # hier heraus. `tests/test_verpackung.py` Punkt 7 prueft, dass es bei dieser
 # einen Stelle bleibt. In einem Fehlerbericht sagt sie, welcher Stand
 # gemeint ist.
-VERSION = "3.5.0"
+VERSION = "4.0.0-grafik.1"
 
 
 class Zustand:
@@ -147,6 +148,8 @@ class Zustand:
         self.sperre = threading.Lock()
         self.modellname: str | None = None
         self.scorer: Mitschreiber | None = None
+        # Grafikkarte oder Prozessor (seit 4.0.0): nur beim ONNX-Modell.
+        self.rechenwerk: Rechenwerk | None = None
 
         # Eigene Sperre, nicht `self.sperre`. Der Lauf haelt jene die ganze Zeit;
         # wer den Stand abfragt, wuerde bis zum Ende warten — und genau waehrend
@@ -191,6 +194,7 @@ class Zustand:
                     "modell_weicht_ab", teile="; ".join(_schaeden))
             roh.check_contract(self.pack)
             self.scorer = Mitschreiber(roh)
+            self.rechenwerk = roh.session
             self.modellname = onnx
         elif model:
             from core.laeufer import TorchScorer

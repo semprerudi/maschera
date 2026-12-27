@@ -3,6 +3,7 @@
 Ohne Karte pruefbar: eine Attrappe steht fuer onnxruntime."""
 from __future__ import annotations
 
+import json
 import os
 import sys
 import tempfile
@@ -139,6 +140,31 @@ for _soll in (6, 0):
 rechenwerk._kerne = _kerne
 if len(failures) == vor:
     print("   OK   ein Faden je zugeteiltem Kern, sonst entscheidet onnxruntime")
+
+print("5. Die Auskunft nennt, wer rechnet und warum (seit 4.0.0)")
+vor = len(failures)
+for art, grund in (("gut", "uebernommen"), ("langsam", "nicht_schneller"), ("falsch", "rechnet_anders"),
+                   ("nan", "rechnet_anders"), ("laedt_nicht", "kein_treiber"), ("still_cpu", "kein_treiber")):
+    a = bau(welt(art)[0]).auskunft()
+    check(a["grund"] == grund and a["grafikkarte"] == (art == "gut") and a["anbieter"] == "DirectML",
+          f"Karte «{art}»: {a}")
+    check(("ms_grafikkarte" in a and "ms_prozessor" in a) == (art in ("gut", "langsam")), f"«{art}»: Zeiten {a}")
+    # Unendlich und NaN gibt es in JSON nicht, der Browser wiese die ganze Antwort ab.
+    check("Infinity" not in json.dumps(a) and "NaN" not in json.dumps(a), f"«{art}»: kein gueltiges JSON: {a}")
+    check("Treiber" not in str(a), f"der Text des Treibers steht in der Auskunft: {a}")
+check(bau(welt("laedt_nicht")[0]).auskunft()["fehlerart"] == "RuntimeError", "die Art des Fehlers fehlt")
+w = bau(welt("stirbt")[0])
+for _ in range(6):
+    w.run(None, E1)
+a = w.auskunft()
+check(a["grund"] == "ausgefallen" and not a["grafikkarte"] and a["fehlerart"] == "RuntimeError", f"Ausfall: {a}")
+a = bau(welt(da=(CPU,))[0]).auskunft()
+check(a["grund"] == "keine_im_paket" and a["anbieter"] is None and not a["grafikkarte"], f"Paket ohne Karte: {a}")
+os.environ[SCHALTER] = "cpu"
+check(bau(welt()[0]).auskunft()["grund"] == "abgeschaltet", "der Schalter steht nicht in der Auskunft")
+del os.environ[SCHALTER]
+if len(failures) == vor:
+    print("   OK   sieben Gruende, Messwerte, kein Text eines Treibers")
 
 print()
 if failures:

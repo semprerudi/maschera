@@ -1288,7 +1288,7 @@ check(len(re.findall(r"pip install --require-hashes --no-deps --only-binary=:all
       and "pdf-macos-intel" not in _pk31.split("  macos-intel:", 1)[0]
       and "pdf-macos-intel" not in _pk31.split("  macos-intel-rosetta:", 1)[1],
       "die Intel-Liste fuer PyMuPDF steht nicht genau einmal, nur im Intel-Job, mit --no-deps --only-binary")
-for _f31, _soll31 in ((".github/workflows/pakete.yml", 3), (".github/workflows/tests.yml", 2),
+for _f31, _soll31 in ((".github/workflows/pakete.yml", 4), (".github/workflows/tests.yml", 2),
                       ("tools/paket/Dockerfile", 2), ("tools/paket/appimage_bauen.fish", 1)):
     # Fortgesetzte Zeilen zusammengezogen; seit 2.8.0 lesen Docker und
     # AppImage die Sperrliste `sperre/pdf.txt` (Punkt 44).

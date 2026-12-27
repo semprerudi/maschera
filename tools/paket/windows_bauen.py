@@ -36,10 +36,20 @@ und `MASCHERA_SIGNATUR` (Fingerabdruck), die `certum_anmelden.ps1` setzt.
 Seit 2.10.0 (S12 Schritt 3) ohne torch und ohne transformers, wie AppImage,
 Docker und beide Macs: das Modell rechnet mit onnxruntime. Liegt torch in
 der Bauumgebung, bricht das Skript ab, sonst naehme PyInstaller es mit.
+
+**Testpaket mit Grafikkarte** (fuer 4.0.0), nur auf Ansage:
+
+    python tools/paket/windows_bauen.py --grafikkarte
+
+baut in einer Umgebung aus `sperre/windows-grafikkarte.txt`, also mit
+`onnxruntime-directml` statt `onnxruntime`. Eigener Name, eigene Kennung,
+eigener Ordner: es steht neben einem normalen MASCHERA und ersetzt es nicht.
+Ohne den Schalter entsteht das normale Paket.
 """
 from __future__ import annotations
 
 import ast
+import importlib.metadata
 import importlib.util
 import os
 import re
@@ -113,7 +123,41 @@ TORCH_FREMD = ("{0} liegt in der Bauumgebung. Seit 2.10.0 rechnet das Paket mit 
                "onnxruntime;\n  eine frische Umgebung aus den Sperrlisten nehmen.")
 
 
-def onnx_quelle() -> Path:
+# Beide Pakete fuellen denselben Ordner `onnxruntime`: liegen zwei in der
+# Umgebung, gewinnt das zuletzt installierte, und niemand sieht welches.
+LAUFZEIT = "onnxruntime"
+LAUFZEIT_GRAFIK = "onnxruntime-directml"
+ONNX_FREMD = ("In der Bauumgebung liegt {0} statt genau {1}.\n"
+              "  Eine frische Umgebung aus sperre/{2} nehmen.")
+# Ohne diese Datei naehme Windows eine aeltere aus System32 oder keine.
+DIRECTML = "DirectML.dll"
+
+
+def laufzeit_pruefen(grafikkarte: bool, namen: list[str] | None = None) -> None:
+    """Genau das eine onnxruntime, das zur Variante gehoert."""
+    if namen is None:
+        namen = [d.metadata["Name"] or "" for d in importlib.metadata.distributions()]
+    da = sorted({n.lower().replace("_", "-") for n in namen
+                 if n.lower().startswith("onnxruntime")})
+    soll = LAUFZEIT_GRAFIK if grafikkarte else LAUFZEIT
+    if da != [soll]:
+        raise SystemExit(ONNX_FREMD.format(
+            ", ".join(da) or "kein onnxruntime", soll,
+            "windows-grafikkarte.txt" if grafikkarte else "windows.txt"))
+
+
+def directml_pruefen(ordner: Path, grafikkarte: bool) -> None:
+    """`DirectML.dll` liegt neben der Laufzeit, und nur im Testpaket."""
+    gefunden = [p for p in ordner.rglob("*.dll") if p.name.lower() == DIRECTML.lower()]
+    if not grafikkarte and gefunden:
+        raise SystemExit(f"{DIRECTML} liegt in {ordner.name}: das ist das Testpaket "
+                         "mit Grafikkarte, nicht das normale.")
+    if grafikkarte and not any(p.parent.name == "capi" and p.parent.parent.name == "onnxruntime"
+                               for p in gefunden):
+        raise SystemExit(f"{DIRECTML} fehlt neben onnxruntime im Paket")
+
+
+def onnx_quelle(grafikkarte: bool = False) -> Path:
     """Den Bau ohne torch vorbereiten und den ONNX-Ordner nennen.
 
     Ist torch oder transformers installiert, findet die Importliste es, und
@@ -122,6 +166,7 @@ def onnx_quelle() -> Path:
     for fremd in ("torch", "transformers"):
         if importlib.util.find_spec(fremd) is not None:
             raise SystemExit(TORCH_FREMD.format(fremd))
+    laufzeit_pruefen(grafikkarte)
     import onnxruntime
     print(f"   onnxruntime {onnxruntime.__version__}")
     quelle = Path(os.environ.get("MASCHERA_ONNX", ""))
@@ -256,10 +301,17 @@ def pruefen(datei: Path) -> None:
                     str(datei)], check=True)
 
 
-def installer_bauen(zahl: str, signieren: bool) -> Path:
+def installer_name(zahl: str, grafikkarte: bool = False) -> str:
+    """Wie `OutputBaseFilename` in `maschera.iss`."""
+    return f"MASCHERA-{zahl}-x64-{'grafikkarte-test-' if grafikkarte else ''}setup.exe"
+
+
+def installer_bauen(zahl: str, signieren: bool, grafikkarte: bool = False) -> Path:
     ziel = WURZEL / "dist"
     befehl = [str(iscc()), f"/DFassung={zahl}",
               f"/DQuelle={BAU / 'dist' / 'MASCHERA'}", f"/O{ziel}"]
+    if grafikkarte:
+        befehl.append("/DGrafikkarte")
     if signieren:
         # `$q` setzt Inno als Anfuehrungszeichen, `$f` als Datei (schon in
         # Anfuehrungszeichen).
@@ -269,7 +321,7 @@ def installer_bauen(zahl: str, signieren: bool) -> Path:
         befehl += ["/DSignieren", f"/Smaschera={werkzeug}"]
     befehl.append(str(Path(__file__).with_name("maschera.iss")))
     subprocess.run(befehl, check=True)
-    installer = ziel / f"MASCHERA-{zahl}-x64-setup.exe"
+    installer = ziel / installer_name(zahl, grafikkarte)
     if not installer.is_file():
         raise SystemExit(f"{installer.name} ist nicht entstanden")
     return installer
@@ -281,6 +333,7 @@ def signieren() -> int:
     exe = BAU / "dist" / "MASCHERA" / "MASCHERA.exe"
     if not exe.is_file():
         raise SystemExit(f"{exe} fehlt: zuerst bauen")
+    directml_pruefen(exe.parent, grafikkarte=False)
     subprocess.run([*signtool_befehl(), str(exe)], check=True)
     pruefen(exe)
     installer = installer_bauen(zahl, signieren=True)
@@ -292,11 +345,14 @@ def signieren() -> int:
 def main() -> int:
     if os.name != "nt":
         raise SystemExit("Dieses Skript baut unter Windows.")
+    grafikkarte = "--grafikkarte" in sys.argv[1:]
     if "--signieren" in sys.argv[1:]:
+        if grafikkarte:
+            raise SystemExit("Das Testpaket mit Grafikkarte wird nicht signiert.")
         return signieren()
     zahl = fassung()
-    print(f"MASCHERA {zahl}")
-    quelle = onnx_quelle()
+    print(f"MASCHERA {zahl}" + (" (Testpaket mit Grafikkarte)" if grafikkarte else ""))
+    quelle = onnx_quelle(grafikkarte)
     windows_pakete_pruefen()
 
     if BAU.exists():
@@ -339,8 +395,9 @@ def main() -> int:
                   f"{modell}{trenner}maschera/onnx/{MODELL}"]
     import PyInstaller.__main__
     PyInstaller.__main__.run(argumente)
+    directml_pruefen(BAU / "dist" / "MASCHERA", grafikkarte)
 
-    installer = installer_bauen(zahl, signieren=False)
+    installer = installer_bauen(zahl, signieren=False, grafikkarte=grafikkarte)
     print(f"FERTIG: {installer}  "
           f"({installer.stat().st_size / 1e9:.2f} GB)")
     return 0

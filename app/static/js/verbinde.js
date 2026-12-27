@@ -1,4 +1,4 @@
-/* MASCHERA, Oberflaeche: Die Horcher (`verbinde()`), grosse Kachel, Einpflegen, Leeren und Neu.
+/* MASCHERA, Oberflaeche: Die Horcher (`verbinde()`), ein Abschnitt je Thema.
  *
  * Teil von `app/static/js/`; Begruendung in
  * `grund.js`.
@@ -6,31 +6,31 @@
 
 "use strict";
 
-import { $, BEISPIEL, DIENSTE, el, fehlerText, frage, frageSchliessen, laufBeenden, meldungsZeile,
-  neuladenErlauben, neuladenErlaubt, setzeRegeln, t, themaAnwenden, warnungText, z, zurueckwandeln } from "./grund.js";
-import { KNOPFBILDER, zeichenSinnbild } from "./sinnbilder.js";
-import { protokoll } from "./meldung.js";
-import { ausgehend, auswahlOderWort, finalText, kontextSchliessen, pruefePlatzhalter, rolltUm,
-  schreibfeld, tippWeg, zeichneFeldKontext, zeichneHinweise, zeichneKontext, zeichneMaskiert,
-  zeichneVokabular, ZULETZT_SPEICHER } from "./kontext.js";
-import { adresseGeaendert, antwortEinfuegen, antwortUebernehmen, befundeLeeren, befundFuer,
-  dienstJetzt, einstellungenAbbrechen, einstellungenOeffnen, einstellungenSchliessen,
-  einstFiltern, einstMomentaufnahme, feldMarkieren, gesendeteDienste, GROESSEN, kannNeuStarten,
-  merkeFenster, regelnSchalterZeigen, schluesselKopieren, schnittstelleSetzen, schriftAnwenden,
-  SCHRIFTEN, sichereEinstellungen, THEMEN, vorlagenAuf, vorlageNehmen, vorlagenMenuSetzen,
-  vorlageSpeichern, zeichneDienstliste, zeichnePruefknopf } from "./einstellungen.js";
-import { ablageFernMass, ablageGrossAuf, ablageGrossZu, ablageOben, burgerAuf,
-  dienstOeffnenAlsVerweis, dienstUeberVerweis, hintergrundSchliesst, imEigenenFenster,
-  seiteSchliessen, zeichneDienstmenu, ZIEH_NETZ_MS } from "./menue.js";
-import { ansichtWaehlen, dokumentHerunter, fokusOhneSprung, kiSperreZeigen, laufen,
-  pfeilWeg, reiterWaehlen, reiterZeigen, rollBehaelter, schieneEinrichten, schrittMitteMarkieren,
-  sendeBeschriftung, spracheWaehlen, springeZu, tabWeg, verlaufGefolgt, vorschauFolgt,
-  vorschauVorgabe, warteAbbrechen, zeichne } from "./ansicht.js";
+import { $, BEISPIEL, frage, laufBeenden, neuladenErlauben, neuladenErlaubt, t, themaAnwenden,
+        z } from "./grund.js";
+import { auswahlOderWort, kontextSchliessen, pruefePlatzhalter, schreibfeld, zeichneFeldKontext,
+        zeichneKontext } from "./kontext.js";
+import { rolltUm, tippWeg, zeichneMaskiert } from "./maskentext.js";
+import { finalText, zeichneHinweise, zeichneVokabular } from "./karten.js";
+import { antwortEinfuegen, antwortUebernehmen, einstFiltern, GROESSEN, schriftAnwenden, SCHRIFTEN,
+        THEMEN, vorlagenAuf, vorlageNehmen, vorlagenMenuSetzen,
+        vorlageSpeichern } from "./einstellungen.js";
+import { imEigenenFenster, zeichneDienstmenu } from "./menue.js";
+import { ansichtWaehlen, fokusOhneSprung, kiSperreZeigen, reiterWaehlen, reiterZeigen,
+        rollBehaelter, schrittMitteMarkieren, spracheWaehlen, springeZu, verlaufGefolgt,
+        vorschauVorgabe, zeichne } from "./ansicht.js";
+import { schieneEinrichten, vorschauFolgt } from "./rollbalken.js";
+import { warteAbbrechen } from "./warten.js";
+import { dokumentHerunter, laufen } from "./lauf.js";
+import { verbindeAblage } from "./ablage.js";
+import { verbindeDialoge, verbindeEinstellungen } from "./verbinde_dialoge.js";
+import { inZwischenablage, menuStellen, verbindeMenues,
+        verbindeSenden } from "./verbinde_senden.js";
+import { BLITZ_DAUER, kachelGross, UEBERNAHME_DAUER } from "./grosskachel.js";
+import { allesLeeren, einpflegen, hatWoerterbuch, neuOk, verwerfenOk } from "./leeren.js";
 import { textHerunter, vokabularEinlesen, vokabularSichern } from "./vokabular.js";
 import { ablegenAlle, dateiZurueck } from "./dateien.js";
-import { anleitungAusrichten, anleitungBlaettern, anleitungSchliessen, anlSeiten,
-  fussEinpassenBald, markeSetzen, suchStand, tagsMerken, willkommenBlaettern, willkommenNummern,
-  willkommenSchliessen } from "./start.js";
+import { fussEinpassenBald, tagsMerken } from "./start.js";
 
 /* Bei offenem Tagmenue rollt der Finger nur seine Liste, nie die Seite
  * dahinter. Der Zuhoerer haengt NUR, solange das Menue offen ist, und nimmt
@@ -52,7 +52,8 @@ function tagmenuWischAn() {
   document.addEventListener("touchmove", tagmenuWisch, { passive: false });
 }
 
-function verbinde() {
+/* 01: Text, Beispiel, Neu, Kopieren, Datei waehlen. */
+function verbindeText() {
   // Die Knoepfe stehen im HTML, nicht hier. Uebersetzt wird ueber
   // `textContent` auf den Spannen darin — die Regel gegen `innerHTML` soll
   // absolut bleiben, auch fuer feste Zeichenketten.
@@ -123,141 +124,10 @@ function verbinde() {
     ablegenAlle(d);
     e.target.value = "";
   });
+}
 
-  const ablage = $("ablage");
-  ablage.addEventListener("dragover", (e) => {
-    e.preventDefault(); ablage.classList.add("drueber");
-  });
-  ablage.addEventListener("dragleave", () => {
-    ablage.classList.remove("drueber");
-  });
-  const ablageGross = $("ablage-gross");
-  ablageGross.addEventListener("dragover", (e) => {
-    e.preventDefault(); ablageGross.classList.add("drueber");
-  });
-  ablageGross.addEventListener("dragleave", () => {
-    ablageGross.classList.remove("drueber");
-  });
-  ablage.addEventListener("drop", abgelegt);
-  ablageGross.addEventListener("drop", abgelegt);
-  async function abgelegt(e) {
-    e.preventDefault(); ablage.classList.remove("drueber");
-    ablageGross.classList.remove("drueber");
-    schleierAus();
-    const d = [...((e.dataTransfer && e.dataTransfer.files) || [])];
-    if (d.length) {
-      if (await verwerfenOk()) ablegenAlle(d);
-      return;
-    }
-    // Apple Mail & Co. liefern ein Versprechen statt einer Datei. Kein
-    // stilles Nichts: sagen, was zu tun ist, und welche Dateien gehen. Die
-    // Typen der Quelle stehen seit 3.0.0 im Protokoll, nicht mehr in
-    // der Meldung: fuer den Anwender sagten sie nichts.
-    const typen = Array.prototype.slice.call(
-      (e.dataTransfer && e.dataTransfer.types) || []).join(", ");
-    protokoll("ablage_ohne_datei", { typen });
-    $("fehler").replaceChildren(meldungsZeile("fehler-text", () => t().drop_ohne_datei));
-  }
-
-  // ZWEI Dinge auf der ganzen Seite, nicht nur auf der Flaeche.
-  //
-  // Erstens: wer eine Datei ueber das Fenster zieht, sieht, WOHIN sie gehoert
-  // — die Seite dunkelt ab, die Ablageflaeche bleibt hell.
-  //
-  // Zweitens, und das ist kein Schmuck: ohne `preventDefault` auf dem
-  // Dokument OEFFNET der Browser die abgelegte Datei und ersetzt damit die
-  // Oberflaeche. Im eigenen Fenster gibt es dann keine Adresszeile, um
-  // zurueckzukommen — und ein ungespeichertes Woerterbuch waere weg.
-  //
-  // Kein Zaehlen von dragenter/dragleave: beim Wechsel zwischen Kindelementen
-  // feuert `dragleave` NACH dem `dragenter` des neuen Ziels, und der Schleier
-  // flackert. Stattdessen haelt ein Zeitgeber ihn, solange `dragover`
-  // nachkommt — waehrend des Ziehens etwa alle 100 ms.
-  const traegtDatei = (e) => {
-    const t = e.dataTransfer && e.dataTransfer.types;
-    if (!t) return false;
-    return Array.prototype.indexOf.call(t, "Files") !== -1;
-  };
-  function schleierAus() {
-    clearTimeout(z.ziehUhr); z.ziehUhr = null;
-    $("ziehschleier").hidden = true;
-    document.body.classList.remove("zieht", "zieht-fern");
-    ablageGrossZu();
-    $("ablage-fern").hidden = true;
-    $("ablage-fern").classList.remove("drueber");
-  }
-  // Steht 01 nicht im Bild, erscheint die Ablage in der Mitte des Fensters. Weiter unten abgelegt heisst: neu beginnen.
-  function erstesImBild() {
-    // Seit 3.0.0: gezaehlt wird, was von Zeile und Textfeld unter
-    // Kopfzeile und Schrittleiste noch zu sehen ist. Weniger als 160 px,
-    // und die ferne Ablage uebernimmt.
-    const r = $("rumpf01").getBoundingClientRect();
-    const oben = Math.max(ablageOben(), $("ablagezeile").getBoundingClientRect().top);
-    return Math.min(r.bottom, window.innerHeight) - oben >= 160;
-  }
-  const fern = $("ablage-fern");
-  fern.addEventListener("dragover", (e) => {
-    e.preventDefault(); fern.classList.add("drueber");
-  });
-  fern.addEventListener("dragleave", () => fern.classList.remove("drueber"));
-  // Eine Datei irgendwo ausserhalb der Flaeche von 01: EIN Ablauf mit
-  // «Neu», samt derselben Rueckfrage, dann oben einlesen.
-  async function neuMitDatei(d) {
-    if (!(await neuOk())) return;
-    allesLeeren();
-    zeichne();
-    handlungSprung("b01");
-    ablegenAlle(d);
-  }
-  // ⚠️ SEIT 23.10.2026: das Ende sagen die Ereignisse, nicht eine kurze Uhr.
-  // Bis dahin schloss alles nach 250 ms ohne `dragover`. Ruht die Maus,
-  // feuern Browser `dragover` aber nur noch etwa alle 350 ms (±200), und
-  // die grosse Ablage fiel unter einer still gehaltenen Datei zusammen. Jetzt schliessen `drop`, `dragend` und das
-  // Verlassen des Fensters; die Uhr ist nur noch das Netz, wenn keines
-  // davon kommt, und laeuft ueber der Ablage gar nicht.
-  document.addEventListener("dragover", (e) => {
-    if (!traegtDatei(e)) return;
-    e.preventDefault();
-    $("ziehschleier").hidden = false;
-    document.body.classList.add("zieht");
-    // Nur EINE Ablage: stand 01 halb unter der
-    // Kopfzeile, wuchs die grosse dort und die ferne erschien zusaetzlich.
-    // Ist 01 nicht im Bild, bleibt die grosse zu.
-    fern.hidden = erstesImBild();
-    document.body.classList.toggle("zieht-fern", !fern.hidden);
-    if (fern.hidden) ablageGrossAuf(); else ablageGrossZu();
-    if (!fern.hidden) {
-      $("ablage-fern-text").textContent = t().dropFern;
-      ablageFernMass(fern);
-    }
-    clearTimeout(z.ziehUhr);
-    const ueberAblage = e.target && ($("ablage-gross").contains(e.target)
-                                     || fern.contains(e.target));
-    if (!ueberAblage) z.ziehUhr = setTimeout(schleierAus, ZIEH_NETZ_MS);
-  });
-  document.addEventListener("dragleave", (e) => {
-    // Nur das Verlassen des FENSTERS: dann gibt es kein Ziel mehr, und die
-    // Maus steht am oder ausserhalb des Randes. Ein Wechsel zwischen zwei
-    // Elementen der Seite traegt ein Ziel und schliesst nichts.
-    if (e.relatedTarget) return;
-    const x = e.clientX, y = e.clientY;
-    if (x <= 0 || y <= 0 || x >= window.innerWidth || y >= window.innerHeight) {
-      schleierAus();
-    }
-  });
-  document.addEventListener("dragend", schleierAus);
-  document.addEventListener("drop", (e) => {
-    // Nie den Browser die Datei oeffnen lassen. Auf der Flaeche von 01 hat
-    // `abgelegt` schon gehandelt; ueberall sonst beginnt eine Datei neu
-    // (seit 2.10.0).
-    const ziel = e.target;
-    if (ziel && ($("ablage").contains(ziel) || $("ablage-gross").contains(ziel))) return;
-    e.preventDefault();
-    schleierAus();
-    const d = [...((e.dataTransfer && e.dataTransfer.files) || [])];
-    if (d.length) neuMitDatei(d);
-  });
-
+/* Sprache und Rechtsklick. */
+function verbindeKontextmenue() {
   for (const knopf of document.querySelectorAll("[data-sprache]")) {
     knopf.addEventListener("click", () => spracheWaehlen(knopf.dataset.sprache));
   }
@@ -313,7 +183,10 @@ function verbinde() {
     e.preventDefault();
     zeichneFeldKontext(e.clientX, e.clientY, feld);
   });
+}
 
+/* Kopfzeile, Schrittleiste, Rollbalken. */
+function verbindeRahmen() {
   // Der Schatten unter der Kopfzeile, sobald gerollt ist: gestapelt schiebt
   // sich der Inhalt darunter, und ohne Schatten wirkte die Kante wie ein
   // Seitenanfang.
@@ -362,7 +235,10 @@ function verbinde() {
   window.addEventListener("popstate", verlaufGefolgt);
   kopfMessen();
   schieneEinrichten();
+}
 
+/* Kacheln, Vorschau und Menues, die beim Rollen mitgehen. */
+function verbindeKacheln() {
   document.addEventListener("click", (e) => {
     const menu = $("kontext");
     if (menu && !menu.hidden && !menu.contains(e.target)) {
@@ -455,239 +331,10 @@ function verbinde() {
   });
   // Der Tooltip haengt an einer festen Stelle; beim Rollen gehoert er weg.
   document.addEventListener("scroll", tippWeg, true);
+}
 
-  // --- Einstellungen ---
-  $("knopf-einstellungen").addEventListener("click", einstellungenOeffnen);
-  $("knopf-einst-zu").addEventListener("click", einstellungenSchliessen);
-  $("knopf-einst-abbrechen").addEventListener("click", einstellungenAbbrechen);
-  // Escape bricht ab — aber nicht, wenn die Rueckfrage darueber offen ist:
-  // deren eigener Horcher nimmt das Escape (und ruft `preventDefault`).
-  document.addEventListener("keydown", (e) => {
-    if (e.key !== "Escape" || e.defaultPrevented) return;
-    if ($("einst").hidden || !$("frage").hidden) return;
-    einstellungenAbbrechen();
-  });
-  $("frage-ja").addEventListener("click", () => frageSchliessen(true));
-  $("frage-nein").addEventListener("click", () => frageSchliessen(false));
-  // Ein Klick neben den Kasten ist ein Nein — nie ein Ja.
-  hintergrundSchliesst($("frage"), () => frageSchliessen(false));
-  $("frage").addEventListener("keydown", (e) => {
-    if (e.key === "Escape") { e.preventDefault(); frageSchliessen(false); }
-    else if (e.key === "Enter" && e.target === $("frage-eingabe")) {
-      e.preventDefault(); frageSchliessen(true);
-    }
-  });
-  $("knopf-seite-zu").addEventListener("click", seiteSchliessen);
-  // Der Klick auf den Hintergrund schliesst ebenfalls. Nur der Hintergrund
-  // selbst, nicht ein Kind — sonst schloesse jeder Klick im Text die Seite.
-  hintergrundSchliesst($("seite"), seiteSchliessen);
-  document.addEventListener("keydown", (e) => {
-    if (e.key !== "Escape" || e.defaultPrevented) return;
-    if ($("seite").hidden || !$("frage").hidden) return;
-    e.preventDefault();
-    seiteSchliessen();
-  });
-
-  // Der Willkommensschirm: Kreuz, Escape und der Hintergrund schliessen,
-  // die Pfeiltasten blaettern, das Kreuzchen merkt sich sofort.
-  const willkommenZu = $("knopf-willkommen-zu");
-  willkommenZu.append(zeichenSinnbild("schliessen", KNOPFBILDER));
-  willkommenZu.addEventListener("click", () => willkommenSchliessen(false));
-  hintergrundSchliesst($("willkommen"), () => willkommenSchliessen(false));
-  $("knopf-willkommen-zurueck").addEventListener("click",
-    () => willkommenBlaettern(-1));
-  $("knopf-willkommen-weiter").addEventListener("click", () => {
-    if (z.willkommenSeite >= willkommenNummern().length - 1) {
-      willkommenSchliessen(false);
-    } else {
-      willkommenBlaettern(1);
-    }
-  });
-  $("willkommen-nie").addEventListener("change",
-    (e) => markeSetzen("willkommen", e.target.checked));
-  const anleitungZu = $("knopf-anleitung-zu");
-  anleitungZu.append(zeichenSinnbild("schliessen", KNOPFBILDER));
-  anleitungZu.addEventListener("click", anleitungSchliessen);
-  hintergrundSchliesst($("anleitung"), anleitungSchliessen);
-  $("knopf-anleitung-zurueck").addEventListener("click",
-    () => anleitungBlaettern(-1));
-  $("knopf-anleitung-weiter").addEventListener("click", () => {
-    if (z.anleitungSeite >= anlSeiten().length - 1) anleitungSchliessen();
-    else anleitungBlaettern(1);
-  });
-  window.addEventListener("resize", () => {
-    if (!$("anleitung").hidden) anleitungAusrichten();
-  });
-  $("anleitung-nie").addEventListener("change",
-    (e) => markeSetzen("anleitung", e.target.checked));
-  $("anleitung").addEventListener("keydown", (e) => {
-    if (e.key === "Escape") { e.preventDefault(); anleitungSchliessen(); }
-    else if (e.key === "ArrowRight") { e.preventDefault(); anleitungBlaettern(1); }
-    else if (e.key === "ArrowLeft") { e.preventDefault(); anleitungBlaettern(-1); }
-  });
-  $("willkommen").addEventListener("keydown", (e) => {
-    if (e.key === "Escape") { e.preventDefault(); willkommenSchliessen(false); }
-    else if (e.key === "ArrowRight") { e.preventDefault(); willkommenBlaettern(1); }
-    else if (e.key === "ArrowLeft") { e.preventDefault(); willkommenBlaettern(-1); }
-  });
-  // Seit 17.10.2026 ein ABBRECHEN, kein Speichern (Issue #11) — wie bei der
-  // Rueckfrage: ein Klick neben den Kasten ist ein Nein, nie ein Ja.
-  hintergrundSchliesst($("einst"), einstellungenAbbrechen);
-
-  // Die Portpruefung fragt wirklich nach und liest `dienst`. Wer auf 4141
-  // antwortet, ist noch lange nicht MASCHERA.
-  for (const feld of ["einst-adresse", "einst-port"]) {
-    $(feld).addEventListener("input", () => zeichnePruefknopf());
-  }
-  $("knopf-pruefen").addEventListener("click", async () => {
-    const befund = $("einst-befund");
-    // Neue Adresse: speichern und — im eigenen Fenster — neu starten. Im
-    // Browser kann sich die Seite nicht selbst neu starten; dann sagt sie,
-    // ab wann es gilt.
-    if (adresseGeaendert()) {
-      befundeLeeren();
-      try {
-        await sichereEinstellungen();
-      } catch (e) {
-        const wo = befundFuer(e);
-        feldMarkieren(e, gesendeteDienste());
-        wo.className = "einst-befund schlecht";
-        wo.textContent = fehlerText(e);
-        zeichneDienstliste();
-        wo.scrollIntoView({ block: "center" });
-        return;
-      }
-      // Jetzt gespeichert: ein spaeteres Abbrechen nimmt das nicht zurueck.
-      z.einstVorher = einstMomentaufnahme();
-      if (kannNeuStarten()) {
-        befund.className = "einst-befund";
-        befund.textContent = t().startetNeu;
-        await window.pywebview.api.neustart();
-      } else {
-        befund.className = "einst-befund gut";
-        befund.textContent = t().giltNachNeustart;
-      }
-      return;
-    }
-    const adr = $("einst-adresse").value.trim() || "127.0.0.1";
-    // Kein Rueckfall auf eine Zahl. Ist das Feld leer, gibt es nichts zu
-    // pruefen, und das gehoert gesagt statt geraten: eine Pruefung gegen einen
-    // erratenen Port meldete etwas ueber einen anderen Dienst, als der Anwender
-    // vor sich sieht.
-    const port = $("einst-port").value.trim();
-    if (!port) {
-      befund.className = "einst-befund schlecht";
-      befund.textContent = t().portFehlt;
-      return;
-    }
-    befund.className = "einst-befund";
-    befund.textContent = t().pruefeLaeuft;
-    try {
-      /* nach-aussen-erlaubt: Portpruefung
-       * Die EINZIGE Stelle, die eine fremde Adresse anspricht — und sie muss es,
-       * sonst prueft sie nichts. Was hinausgeht, ist ein GET auf `/api/zustand`
-       * an eine Adresse, die der Anwender selbst getippt hat. Kein
-       * Dokumentinhalt, kein Woerterbuch, kein Platzhalter. `tests/test_app.py`
-       * zaehlt die so markierten Stellen und schlaegt an, sobald es mehr als diese
-       * eine wird.
-       */
-      // IPv6 (`::1`) in Klammern, sonst ist die Adresse ungueltig.
-      const wirt = adr.includes(":") && !adr.startsWith("[") ? "[" + adr + "]" : adr;
-      const a = await fetch("http://" + wirt + ":" + port + "/api/zustand");
-      const d = await a.json();
-      if (d.dienst !== "maschera") {
-        befund.className = "einst-befund schlecht";
-        befund.textContent = t().falscherDienst.replace("{}", String(d.dienst));
-        return;
-      }
-      befund.className = "einst-befund gut";
-      befund.textContent = t().dienstDa
-        .replace("{v}", d.version || "?")
-        .replace("{m}", d.modell || "—");
-    } catch (e) {
-      befund.className = "einst-befund schlecht";
-      // Kommt die Anfrage nicht an, ist das die ganze Auskunft: dort horcht
-      // niemand. «Keine Antwort: Keine Verbindung …» sagte dasselbe zweimal.
-      befund.textContent = e instanceof TypeError
-        ? t().keinDienstDa.replace("{}", adr + ":" + port)
-        : t().keinDienst.replace("{}", fehlerText(e));
-    }
-  });
-
-  // Vorgabedienste zurueckholen (seit 2.1, Feedback 21.10.2026): wer sie
-  // beim Aufraeumen entfernt und gespeichert hat, hatte keinen Weg zurueck.
-  // Fehlende werden angefuegt, eigene Dienste bleiben, nichts wird ersetzt.
-  // Gespeichert wird erst mit «Speichern & schliessen», wie bei allem hier.
-  $("knopf-dienste-vorgabe").addEventListener("click", () => {
-    const da = new Set(z.dienste.map((d) => d.id));
-    for (const d of DIENSTE) if (!da.has(d.id)) z.dienste.push({ ...d });
-    zeichneDienstliste(); zeichneDienstmenu(); zeichne();
-  });
-  $("knopf-dienst-neu").addEventListener("click", () => {
-    z.dienste.push({ id: "eigen" + Date.now(), name: "", url: "" });
-    zeichneDienstliste();
-    zeichne();
-  });
-
-  $("schalter-fenster").addEventListener("click", () => {
-    z.eigenesFenster = !z.eigenesFenster;
-    $("schalter-fenster").setAttribute("aria-checked",
-                                       String(z.eigenesFenster));
-  });
-
-  // Diese beiden werden SOFORT gesichert. `app/fenster.py` liest sie beim
-  // Start, nicht ueber die Oberflaeche — was hier nur in `z` stuende, waere
-  // beim naechsten Oeffnen wieder fort.
-  $("schalter-tray").addEventListener("click", () => {
-    z.tray = !z.tray;
-    $("schalter-tray").setAttribute("aria-checked", String(z.tray));
-    merkeFenster();
-  });
-  // Sofort beim Dienst, nicht erst beim Speichern: der Schluessel entsteht
-  // dort, und er soll sofort zum Kopieren dastehen.
-  $("schalter-schnittstelle").addEventListener("click", () => {
-    schnittstelleSetzen(!z.schnittstelleAn);
-  });
-  $("knopf-schluessel-neu").addEventListener("click", () => {
-    schnittstelleSetzen(true);
-  });
-  $("knopf-schluessel-kopieren").addEventListener("click", schluesselKopieren);
-  $("schalter-widget").addEventListener("click", () => {
-    z.fenstermodus = z.fenstermodus === "widget" ? "voll" : "widget";
-    $("schalter-widget").setAttribute("aria-checked",
-                                      String(z.fenstermodus === "widget"));
-    merkeFenster();
-  });
-
-  // Der Schalter speichert sofort, samt dem Text im Feld: «aus» soll nicht
-  // erst mit einem zweiten Knopf gelten (seit 2.10.0).
-  $("schalter-regeln").addEventListener("click", async () => {
-    const befund = $("einst-regeln-befund");
-    const neu = !z.regelnAn;
-    try {
-      const d = await setzeRegeln($("einst-regeln").value, neu);
-      regelnSchalterZeigen(neu);
-      befund.className = "einst-befund gut";
-      befund.textContent = warnungText(d);
-    } catch (e) {
-      befund.className = "einst-befund schlecht";
-      befund.textContent = fehlerText(e);
-    }
-  });
-  $("knopf-regeln-speichern").addEventListener("click", async () => {
-    const befund = $("einst-regeln-befund");
-    try {
-      const d = await setzeRegeln($("einst-regeln").value, true);
-      befund.className = "einst-befund gut";
-      befund.textContent = warnungText(d);
-    } catch (e) {
-      // ⚠️ Abgelehnte Regeln lassen die bestehende Datei unberuehrt — das
-      // macht der Server. Hier zaehlt nur, dass der Grund sichtbar wird.
-      befund.className = "einst-befund schlecht";
-      befund.textContent = fehlerText(e);
-    }
-  });
-
+/* 02, 04 und 05 von Hand aendern, uebernehmen, einpflegen. */
+function verbindeKorrektur() {
   // Bereich 02 von Hand korrigieren: falsch markierte Bereiche oder
   // einzelne Woerter lassen sich im Text selbst berichtigen.
   //
@@ -788,173 +435,10 @@ function verbinde() {
     z.finalBearbeitet = $("final").value;
     $("zahl-05").textContent = t().zeichenN($("final").value.length);
   });
+}
 
-  $("prompt").addEventListener("input", (e) => {
-    z.prompt = e.target.value;
-    zeichne();
-  });
-
-  async function inZwischenablage(text, spanne) {
-    try {
-      await navigator.clipboard.writeText(text);
-      const alt = $(spanne).textContent;
-      $(spanne).textContent = t().kopiert;
-      // Zurueck auf das, was vorher dastand: nicht jeder Kopierknopf heisst
-      // «Kopieren» (in 03 «Prompt kopieren»).
-      setTimeout(() => { $(spanne).textContent = alt; }, 1400);
-      return true;
-    } catch (e) { return false; }
-  }
-
-  $("knopf-kopieren-prompt").addEventListener("click", () => {
-    if (z.prompt.trim()) inZwischenablage(z.prompt, "kopieren-prompt-text");
-  });
-  // Kein eigener Kopierknopf fuer «Das geht hinaus» mehr (seit 2.1): der
-  // Sendeknopf kopiert genau diesen Text.
-
-  /* Das Dienstmenue unter den Knopf stellen.
-   * NACH UNTEN, weil der Pfeil nach unten zeigt. Nach oben weicht es nur aus,
-   * wenn unten wirklich kein Platz ist; ein Menue, das halb unter dem
-   * Fensterrand steht, waere schlechter als eines, das die Richtung wechselt.
-   * Rechtsbuendig zum Knopf.
-   */
-  function dienstmenuStellen() {
-    const knopf = $("knopf-dienstmenu");
-    menuStellen($("dienstmenu"), knopf.closest(".sendegruppe") || knopf);
-  }
-  // Dasselbe fuer jedes Menue an einem Splitknopf (seit 3.0.0 auch
-  // das Dokumentmenue in 02).
-  function menuStellen(menu, gruppe) {
-    const k = gruppe.getBoundingClientRect();
-    const luft = 4;
-    // Erst messen, dann stellen: vorher steht die Breite noch nicht fest.
-    menu.style.left = "0px";
-    menu.style.top = "0px";
-    const m = menu.getBoundingClientRect();
-    const unten = k.bottom + luft;
-    const passt = unten + m.height <= window.innerHeight - luft;
-    menu.style.top = (passt ? unten : Math.max(luft, k.top - luft - m.height))
-                     + "px";
-    menu.style.left = Math.max(luft,
-      Math.min(k.right - m.width, window.innerWidth - luft - m.width)) + "px";
-  }
-
-  $("knopf-dienstmenu").addEventListener("click", (e) => {
-    e.stopPropagation();
-    const menu = $("dienstmenu");
-    menu.hidden = !menu.hidden;
-    if (!menu.hidden) dienstmenuStellen();
-    $("knopf-dienstmenu").setAttribute("aria-expanded", String(!menu.hidden));
-  });
-  // ⚠️ Ein `fixed` Menue haengt nicht mehr am Knopf. Rollt die Spalte oder
-  // aendert sich das Fenster, stuende es sonst irgendwo im Raum. Beide
-  // Ereignisse in der Erfassungsphase, damit auch das Rollen INNERHALB
-  // eines Kastens ankommt — es steigt nicht auf.
-  const menueNachfuehren = () => {
-    if (!$("dienstmenu").hidden) dienstmenuStellen();
-    if (!$("dokumentmenu").hidden) menuStellen($("dokumentmenu"), $("dokgruppe"));
-  };
-  window.addEventListener("resize", menueNachfuehren);
-  window.addEventListener("scroll", menueNachfuehren, true);
-  document.addEventListener("click", () => {
-    const menu = $("dienstmenu");
-    if (menu && !menu.hidden) {
-      menu.hidden = true;
-      $("knopf-dienstmenu").setAttribute("aria-expanded", "false");
-    }
-    if (!$("dokumentmenu").hidden) {
-      $("dokumentmenu").hidden = true;
-      $("knopf-dokumentmenu").setAttribute("aria-expanded", "false");
-    }
-  });
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !$("dokumentmenu").hidden) {
-      $("dokumentmenu").hidden = true;
-      $("knopf-dokumentmenu").setAttribute("aria-expanded", "false");
-    }
-  });
-
-  // Das Burgermenue — dasselbe Muster wie das Dienstmenue darueber.
-  $("knopf-burger").addEventListener("click", (e) => {
-    e.stopPropagation();
-    burgerAuf(!z.burgerOffen);
-  });
-  $("burgermenu").addEventListener("click", (e) => e.stopPropagation());
-  document.addEventListener("click", () => {
-    if (z.burgerOffen) burgerAuf(false);
-  });
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && z.burgerOffen) burgerAuf(false);
-  });
-  // Tab auf dem Arbeitsweg, Pfeile durch die Nebenknoepfe (siehe ARBEITSWEG).
-  document.addEventListener("keydown", tabWeg);
-  document.addEventListener("mousedown", () => {
-    document.documentElement.removeAttribute("data-tastatur");
-  });
-  document.addEventListener("keydown", pfeilWeg);
-  // Die Ablage ist ein <label> um ein verstecktes Dateifeld und war darum
-  // mit der Tastatur nicht erreichbar. Jetzt in der Pfeilgruppe von 01.
-  $("ablage").addEventListener("keydown", (e) => {
-    if (e.key !== "Enter" && e.key !== " ") return;
-    e.preventDefault();
-    $("datei").click();
-  });
-
-  // **Es wird nichts gesendet.** `/api/senden` gibt es nicht und wird es
-  // nicht geben. Was hier passiert, ist genau zweierlei: Text in die
-  // Zwischenablage, Dienst im Browser oeffnen. Der Anwender fuegt selbst ein.
-  // Damit sieht er, was hinausgeht, und keine Zeile verlaesst das Geraet ohne
-  // seinen Griff zur Tastatur.
-  $("knopf-senden").addEventListener("click", async () => {
-    const text = ausgehend();
-    if (!text.trim()) return;
-    const d = dienstJetzt();
-    // ⚠️ UNTER macOS UND WINDOWS IM EIGENEN FENSTER GENAU WIE IM BURGERMENUE:
-    // ein echter Verweis, den die Anwendung selbst im Standardbrowser oeffnet.
-    // Die Menue-Links gingen dort von Anfang an; `window.open` nach dem `await`
-    // des Kopierens tat nichts, weil die Nutzergeste dann verbraucht ist
-    // (WKWebView). Deshalb: das Kopieren STARTEN (ohne zu warten), den Verweis
-    // SOFORT anklicken — beides noch in der Geste —, und erst danach warten.
-    // Das Kopieren beginnt vor dem Oeffnen, damit das Fenster beim Schreiben
-    // noch den Fokus hat.
-    const ueberVerweis = dienstUeberVerweis();
-    let kopiert = Promise.resolve();
-    try {
-      kopiert = Promise.resolve(navigator.clipboard.writeText(text))
-        .catch(() => {});
-    } catch (e) { /* keine Zwischenablage: weiter, der Dienst oeffnet trotzdem */ }
-    if (ueberVerweis) dienstOeffnenAlsVerweis(d.url);
-    await kopiert;
-    // Nicht `inZwischenablage` — die setzt nach 1400 ms auf «Kopieren» zurueck,
-    // waehrend dieser Ablauf die volle Beschriftung wiederherstellt. Beide
-    // zusammen ergaeben ein Flackern zwischen drei Texten.
-    $("senden-text").textContent = t().kopiertK;
-    clearTimeout(z.sendeUhr);
-    z.sendeUhr = setTimeout(() => {
-      z.sendeUhr = null;
-      sendeBeschriftung();
-    }, 3000);
-    // Unter Linux (Qt) und im Browser geht `window.open`: Text zuerst, dann der
-    // Dienst. EIN Aufruf, kein Rueckfall. `noopener` im Merkmalsstring laesst
-    // `window.open` laut Spezifikation `null` zurueckgeben — auch wenn das
-    // Fenster aufgeht. Ein `if (!fenster)`-Rueckfall hielte das fuer ein
-    // Scheitern und oeffnete ein zweites Mal.
-    //
-    // Eigenes Fenster statt Reiter: MASCHERA bleibt sichtbar und wird nicht
-    // mitgeschlossen, wenn jemand nur den Reiter schliessen wollte — und beim
-    // Schliessen ist das Woerterbuch weg. Die GROESSENANGABEN machen aus dem
-    // Reiter ein Fenster, nicht der Fenstername; `noopener` verhindert, dass
-    // die geoeffnete Seite auf dieses Fenster zugreift.
-    if (!ueberVerweis) {
-      window.open(d.url, "_blank", z.eigenesFenster
-        ? "noopener,noreferrer,width=1100,height=900"
-        : "noopener,noreferrer");
-    }
-    // Untereinander steht 04 als Naechstes: dort wird die Antwort
-    // eingefuegt, wenn der Anwender aus dem Dienst zurueckkommt.
-    handlungSprung("b04");
-  });
-
+/* Darstellung, Leeren, Herunterladen, Vorlagen, Vokabular. */
+function verbindeLeisten() {
   // ⚠️ Steht der Schalter auf aus, entsteht gar kein Woerterbuch — die
   // Anfrage traegt `"woerterbuch": false`. Dann ist die Maskierung
   // endgueltig, weil die Daten, aus denen sich die Zuordnung
@@ -1068,8 +552,10 @@ function verbinde() {
     z.vokMeldung = null;
     if (datei) vokabularEinlesen(datei);
   });
+}
 
-
+/* Neu laden und die Seite verlassen. */
+function verbindeVerlassen() {
   // Nichts wird auf die Festplatte geschrieben. Damit ist das Woerterbuch
   // nach dem Schliessen unwiederbringlich weg, und ein maskierter Text ohne
   // Woerterbuch laesst sich NIE mehr zurueckwandeln. Man haette dann eine
@@ -1103,6 +589,23 @@ function verbinde() {
     e.preventDefault();
     e.returnValue = "";
   });
+}
+
+/* Alle Horcher anmelden. Die Folge zaehlt: haengen zwei am selben Ziel (Escape
+ * am Dokument), kommt der frueher angemeldete zuerst dran. */
+function verbinde() {
+  verbindeText();
+  verbindeAblage();
+  verbindeKontextmenue();
+  verbindeRahmen();
+  verbindeKacheln();
+  verbindeDialoge();
+  verbindeEinstellungen();
+  verbindeKorrektur();
+  verbindeMenues();
+  verbindeSenden();
+  verbindeLeisten();
+  verbindeVerlassen();
 }
 
 /* Den Zustand aus dem Feld nachziehen. Gibt zurueck, ob sich etwas
@@ -1143,290 +646,4 @@ function zeichneEinpflegenZeile() {
     : fertig ? t().eingepflegtZeile : "";
 }
 
-/* Eine Kachel vergroessern (seit 2.1, Feedback 21.10.2026): sie legt sich
- * als schwebende Tafel ueber die ganze Seite, um darin besser zu arbeiten.
- * Es bleibt DIESELBE Kachel, nur anders gesetzt (Klasse `.gross`): Text,
- * Einfuegemarke, Rollstand und Horcher bleiben erhalten. Zurueck ueber den
- * Knopf, Escape oder einen Klick auf den Grund.
- */
-const GROSS_AUF = ["M15 3h6v6", "M9 21H3v-6", "m21 3-7 7", "m3 21 7-7"];
-const GROSS_ZU = ["M4 14h6v6", "M20 10h-6V4", "m14 10 7-7", "m3 21 7-7"];
-/* Die Bewegung ist die der Webseite beim Bildschirmfoto: 320 ms, schnell los und stark abbremsend
- * (`cubic-bezier(.2,.7,.2,1)`, wie `site/zoom.js`). Lage vorher und
- * nachher messen und den Rahmen der festen Tafel vom alten Rechteck ins neue
- * laufen lassen. Beim Schliessen umgekehrt, und erst am Ende kehrt sie ins
- * Raster zurueck.
- */
-const GROSS_DAUER = 320, GROSS_KURVE = "cubic-bezier(.2,.7,.2,1)";
-const UEBERNAHME_DAUER = 650;
-const ANLEITUNG_VERZUG = 1000;  // ms nach dem ersten Maskieren
-const BLITZ_DAUER = 1600;       // ms, zweimal Aufleuchten des Balkens in 03   // ms, wie die Vokabular-Phase beim Einpflegen
-let grossVon = null;
-let grossPlatz = null;
-function grossBewegung(kachel, von, nach, zurueck) {
-  if (typeof kachel.animate !== "function" || !von || !nach) return null;
-  // Nur der RAHMEN bewegt sich: Lage, Breite und Hoehe der festen Tafel.
-  // Mit `transform: scale` schrumpften Kopf, Knoepfe und Schrift mit, und
-  // das ruckelte. So ordnet sich der Inhalt in jedem
-  // Bild neu an und behaelt seine Groesse.
-  const rahmen = (r) => ({
-    left: r.left + "px", top: r.top + "px",
-    width: r.width + "px", height: r.height + "px",
-    right: "auto", bottom: "auto",
-    // Die gemessenen Rechtecke tragen eine Verschiebung aus dem CSS schon
-    // in sich (das grosse Vokabular steht mit `translateX(-50%)` mittig).
-    // Liefe sie in der Bewegung mit, stuende die Tafel um eine halbe Breite
-    // daneben, bis zum letzten Bild.
-    transform: "none",
-  });
-  return kachel.animate(
-    zurueck ? [rahmen(nach), rahmen(von)] : [rahmen(von), rahmen(nach)],
-    { duration: GROSS_DAUER, easing: GROSS_KURVE, fill: zurueck ? "forwards" : "none" });
-}
-function kachelGross(kennung) {
-  const vorher = z.gross;
-  const neu = kennung || null;
-  if (vorher === neu) return;
-  const grund = $("kachel-grund");
-  const fertigSetzen = () => {
-    z.gross = neu;
-    for (const k of document.querySelectorAll(".bereich.gross")) k.classList.remove("gross");
-    if (z.gross && $(z.gross)) $(z.gross).classList.add("gross");
-    grund.classList.toggle("an", !!z.gross);
-    grossKnoepfeZeichnen();
-    fussEinpassenBald();
-  };
-  // Zuerst eine offene schliessen, mit Bewegung zurueck an ihren Platz.
-  if (vorher && $(vorher)) {
-    const kachel = $(vorher);
-    // `von` ist das Ziel der Bewegung (der Platz im Raster), `nach` die Lage,
-    // in der die Kachel gerade steht: die Verschiebung rechnet vom
-    // jetzigen Rechteck aus. Vertauscht wuchs die Kachel beim Schliessen
-    // noch weiter.
-    const a = grossBewegung(kachel, grossVon, kachel.getBoundingClientRect(), true);
-    if (typeof grund.animate === "function" && !neu) {
-      grund.animate([{ opacity: 1 }, { opacity: 0 }],
-                    { duration: GROSS_DAUER, easing: "ease-in", fill: "forwards" });
-    }
-    let erledigt = false;
-    const weiter = () => {
-      if (erledigt) return;
-      erledigt = true;
-      if (a) a.cancel();
-      z.gross = null;
-      kachel.classList.remove("gross");
-      if (grossPlatz) { grossPlatz.remove(); grossPlatz = null; }
-      grund.classList.remove("an");
-      grund.getAnimations && grund.getAnimations().forEach((x) => x.cancel());
-      if (neu) kachelGross(neu); else fertigSetzen();
-    };
-    if (a) {
-      a.onfinish = weiter;
-      // Absicherung wie bei `springeZu`: liefert die Ansicht keine Bilder,
-      // laeuft keine Animation zu Ende. Dann eben ohne Bewegung zurueck.
-      setTimeout(weiter, GROSS_DAUER + 120);
-    } else {
-      weiter();
-    }
-    return;
-  }
-  // Oeffnen: Lage im Raster merken, gross setzen, vom alten Rechteck her.
-  const kachel = $(neu);
-  if (!kachel) return;
-  grossVon = kachel.getBoundingClientRect();
-  // Ein Platzhalter haelt ihren Platz im Raster frei:
-  // ohne ihn rueckte die Nachbarkachel derselben Spalte nach oben, lag
-  // hinter der Tafel, und beim Zurueckgehen fehlte sie.
-  const stil = getComputedStyle(kachel);
-  grossPlatz = el("div", "kachel-platz");
-  grossPlatz.style.height = grossVon.height + "px";
-  grossPlatz.style.flex = stil.flex;
-  grossPlatz.style.order = stil.order;
-  grossPlatz.style.margin = stil.margin;
-  kachel.parentNode.insertBefore(grossPlatz, kachel);
-  fertigSetzen();
-  const auf = grossBewegung(kachel, grossVon, kachel.getBoundingClientRect(), false);
-  if (auf) setTimeout(() => auf.cancel(), GROSS_DAUER + 120);
-  if (typeof grund.animate === "function") {
-    grund.animate([{ opacity: 0 }, { opacity: 1 }], { duration: GROSS_DAUER, easing: "ease-out" });
-  }
-}
-function grossKnoepfeZeichnen() {
-  const s = t();
-  for (const b of document.querySelectorAll(".gross-knopf")) {
-    const an = z.gross === b.dataset.kachel;
-    b.setAttribute("aria-pressed", String(an));
-    b.title = an ? s.verkleinern : s.vergroessern;
-    b.setAttribute("aria-label", b.title);
-    const bild = zeichenSinnbild("x", { x: an ? GROSS_ZU : GROSS_AUF });
-    bild.setAttribute("width", "15");
-    bild.setAttribute("height", "15");
-    b.replaceChildren(bild);
-  }
-}
-
-/* Eine Kachel kurz mit dem Ring zeigen. */
-function blitzen(kennung, ms) {
-  const k = $(kennung);
-  if (!k) return;
-  k.classList.add("blitz");
-  setTimeout(() => k.classList.remove("blitz"), ms);
-}
-
-/* Die Aufloesung der Antwort aus Bereich 04.
- *
- * Seit 2.1 sieht man, was geschieht: eine Sekunde
- * lang leuchtet zuerst das Vokabular, das angewendet wird, daneben «wird
- * angewendet» mit Ladezeichen; danach leuchtet 05, wo das Ergebnis steht.
- * Das Ergebnis selbst wartet nicht auf die Bewegung — nur Ring, Wort und
- * Sprung folgen dem Takt.
- */
-/* Takt:
- * Ring am Vokabular bis 450 ms, dann 0.2 s Ausblenden (`transition` an
- * `.bereich::after`), erst danach der Ring an 05. Waehrenddessen haelt
- * `z.einpflegenLaeuft` den Dauerring `.amzug` von 05 zurueck — er kaeme
- * sonst mit dem Ergebnis sofort, gleichzeitig mit dem Vokabular.
- */
-const EINPFLEGEN_VOK = 450;
-const EINPFLEGEN_05 = 650;
-async function einpflegen(text) {
-  if (!text || !text.trim()) return;
-  const w = (z.antwort && z.antwort.woerterbuch) || {};
-  const beginn = Date.now();
-  const wort = $("vok-anwenden");
-  $("vok-anwenden-text").textContent = t().anwenden;
-  wort.classList.add("an");
-  // Untereinander steht das Vokabular weit oben. Damit man den Schritt
-  // trotzdem sieht, leuchtet zwischen 04 und 05 eine eigene Zeile auf. Nebeneinander blendet das CSS sie aus.
-  z.einpflegenLaeuft = true;
-  z.schrittMitte = null;
-  zeichneEinpflegenZeile();
-  schrittMitteMarkieren();
-  // Gleich ans Ende: dort sieht man
-  // die Zeile mit dem Ladezeichen, 05 sich fuellen und danach «eingepflegt».
-  springeZu("version");
-  blitzen("bvok", EINPFLEGEN_VOK);
-  try {
-    z.final = await zurueckwandeln(text, w);
-    zeichne();
-    setTimeout(() => {
-      wort.classList.remove("an");
-      z.einpflegenLaeuft = false;
-      zeichneEinpflegenZeile();
-      // Das Ende des Weges. Untereinander GANZ nach unten, nicht nur an den
-      // Anfang von 05: sonst blieben Knoepfe, «+ Neu» und Fusszeile unter
-      // dem Rand.
-      // Ziel ist die Fassungsnummer in der Fusszeile; der Rollstand wird am
-      // Seitenende von selbst begrenzt. Nebeneinander tut `springeZu` nichts.
-      springeZu("version");
-      schrittMitteMarkieren();
-    }, Math.max(0, EINPFLEGEN_05 - (Date.now() - beginn)));
-  } catch (e) {
-    wort.classList.remove("an");
-    z.einpflegenLaeuft = false;
-    zeichneEinpflegenZeile();
-    schrittMitteMarkieren();
-    $("fehler").replaceChildren(
-      meldungsZeile("fehler-text", () => fehlerText(e)));
-  }
-}
-
-function hatWoerterbuch() {
-  return !!(z.antwort && z.antwort.woerterbuch &&
-            Object.keys(z.antwort.woerterbuch).length);
-}
-
-/* Dasselbe vor «Neu», «Beispiel» und einer neuen Datei: das Woerterbuch per
- * Knopf wegzuwerfen ist genauso endgueltig wie per Schliessen. */
-/* «Neu» leert das GANZE Formular, nicht nur Spalte 1. Wer ein zweites
- * Dokument beginnt, arbeitete sonst mit dem Prompt und der Antwort des
- * vorigen weiter — bei einem Werkzeug, dessen Zweck das Trennen von
- * Dokumenten ist, die falsche Vorgabe.
- *
- * Gespeicherte Vorlagen bleiben. Geleert wird das FELD, nicht der Vorrat.
- */
-function allesLeeren() {
-  z.orig = "";
-  z.datei = null;
-  z.dateien = [];
-  z.dateiText = "";
-  z.antwort = null;
-  z.bearbeiten = false;
-  z.uebernommen = false;
-  z.vokMeldung = null;
-  z.prompt = "";
-  z.vorlage = null;
-  z.antwort04 = "";
-  z.final = null;
-  // Auch die Anzeige zurueck: aufgeklappte Tafeln zeigten sonst nur noch
-  // den Platzhaltersatz.
-  z.hinausAuf = vorschauVorgabe();
-  z.hinweiseAuf = false;
-  z.uebernahmeLaeuft = false;
-  // Seit 2.2 auch das Uebrige, was eine Sitzung hinterlaesst (Musterfrage
-  // zu 12.49): offene Rubriken im Rechtsklickmenue, Suchwoerter und Filter,
-  // die vergroesserte Kachel. Nach «Neu» sieht MASCHERA aus wie beim Start.
-  z.kontextOffen = new Set(["zuletzt", "haeufig"]);
-  z.kontextSuche = "";
-  z.vokSuche = "";
-  z.vokFilter = "alle";
-  z.vorlagenFilter = "";
-  for (const id of ["vok-suche", "vorlagen-filter"]) {
-    const e = $(id);
-    if (e) { e.value = ""; suchStand(e); }
-  }
-  if (z.gross) kachelGross(null);
-  // Auch das Bearbeitungsfeld von 02: dort blieb von Hand geaenderter Text
-  // der vorigen Sitzung stehen (Gegenpruefung 28.11.2026).
-  for (const feld of ["orig", "prompt", "antwort04", "maskiert-feld", "final"]) {
-    const e = $(feld);
-    if (e) e.value = "";
-  }
-  // Auch, was ausserhalb der Felder liegt: der letzte Tipp mit Klartext, der
-  // von Hand bearbeitete Endtext und die zuletzt gesetzten Tags, unter denen
-  // besonders schuetzenswerte sein koennen (Gegenpruefung 28.11.2026).
-  z.finalBearbeitet = null;
-  tippWeg();
-  try { window.sessionStorage.removeItem(ZULETZT_SPEICHER); }
-  catch (e) { /* kein Speicher, nichts zu leeren */ }
-  $("fehler").replaceChildren();
-}
-
-async function verwerfenOk() {
-  // Zwei Verluste, nicht einer: das Woerterbuch UND getippter Text, der noch
-  // nie maskiert wurde. Wer eine Seite Text tippt und dann eine Datei ablegt,
-  // verloere sonst den Text wortlos — `laufen` ueberschreibt `z.orig` mit dem
-  // Inhalt der Datei.
-  if (hatWoerterbuch()) {
-    return frage(t().verwerfenVok.replace(
-      "{}", String(Object.keys(z.antwort.woerterbuch).length)));
-  }
-  // Getippter Text ohne Lauf. Der Vergleich geht gegen das Feld und nicht
-  // gegen `z.orig`, weil das Feld den letzten Tastendruck sicher hat.
-  if (($("orig").value || "").trim()) {
-    return frage(t().verwerfenText);
-  }
-  return true;
-}
-
-/* Eigene Wache fuer «Neu», weil es das ganze Formular leert.
- *
- * `verwerfenOk` fragt nach dem Woerterbuch und nach Spalte 1 — zu wenig,
- * sobald auch Prompt, Antwort und finaler Text weggeraeumt werden. Wer eine
- * leere Spalte 1 hat, aber eine eingefuegte Antwort, kaeme sonst wortlos
- * um sie.
- */
-async function neuOk() {
-  // EINE Frage, nicht zwei hintereinander: «Neu» wirft alles weg, und genau
-  // das sagt der Satz.
-  const weiteres = hatWoerterbuch()
-    || ($("orig").value || "").trim()
-    || (z.prompt || "").trim()
-    || (z.antwort04 || "").trim()
-    || (z.final && z.final.text);
-  if (weiteres) return frage(t().neuAlles);
-  return true;
-}
-
-export { abgleichOrig, ANLEITUNG_VERZUG, grossKnoepfeZeichnen, handlungSprung, hatWoerterbuch,
-  kachelGross, tagmenuWischAn, verbinde, verwerfenOk, zeichneEinpflegenZeile };
+export { abgleichOrig, handlungSprung, tagmenuWischAn, verbinde, zeichneEinpflegenZeile };

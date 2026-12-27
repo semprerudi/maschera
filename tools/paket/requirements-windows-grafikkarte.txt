@@ -1,0 +1,13 @@
+# Testpaket fuer Windows mit Grafikkarte (pakete.yml, Job `windows-grafikkarte`).
+#
+# Dasselbe wie `requirements-windows.txt`, nur mit `onnxruntime-directml`
+# STATT `onnxruntime`: beide fuellen denselben Ordner, zusammen geht nicht.
+# `sperren.fish` laesst `onnxruntime` deshalb aus der Sperrliste weg. Das Rad
+# bringt `DirectML.dll` mit und rechnet auch auf dem Prozessor.
+#
+# Fest auf 1.24.4 (17.3.2026), am 27.12.2026 die letzte Fassung: eine zu
+# 1.23.2 passende gibt es nicht (nur 1.23.0), und erst ab 1.24.1 ist die Luecke
+# beim Laden fremder Modelle geschlossen (`specs/13_sicherheit.md`).
+
+-r requirements-windows.txt
+onnxruntime-directml==1.24.4

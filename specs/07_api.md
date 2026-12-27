@@ -282,7 +282,7 @@ stdin und steht nie in einer Befehlszeile, einem Protokoll oder einer Antwort (T
 | `text` | die deutsche Fassung, fertig gesetzt |
 
 Ein Klient, der die Schlüssel kennt, setzt den Satz in seiner Sprache; die
-Oberfläche tut das über `TEXTE[sprache].hinweise` in `app/static/js/texte.js`. Ein
+Oberfläche tut das über `TEXTE[sprache].hinweise` in `app/static/js/texte_*.js`. Ein
 Klient, der sie nicht kennt, die Kommandozeile, zeigt `text`. Der Server
 kennt die Sprache des Betrachters nicht und soll sie nicht kennen müssen.
 `tests/test_api.py` Punkt 18 weist zurück, wer einen Schlüssel im Server
@@ -745,6 +745,8 @@ Läuft der Server, mit welchem Modell, unter welchem Labelvertrag.
   "formate": [".bmp", "…"], "formate_alt": [".doc", "…"],
   "hinweise": [], "lokal": true,
   "paket": "AppImage", "system": "Linux x86_64", "python": "3.13.9",
+  "rechnet": { "grafikkarte": false, "anbieter": null, "grund": "keine_im_paket",
+               "fehlerart": null },
   "ereignisse": [{ "zeit": "14:02:11", "schluessel": "datei_unlesbar",
                    "art": "ValueError" }],
   "vorgaben": { "aktiv": false, "update_suche": true, "pflicht_tags": [],
@@ -775,6 +777,13 @@ Oberfläche den Abschnitt «Schnittstelle für andere Programme» in den Einstel
 (seit 2.7.0, vorher ein eigener Menüeintrag): die Paketart (AppImage, Flatpak, Windows, macOS, Docker, Quellcode),
 Betriebssystem und Prozessorart ohne Fassung des Kerns, die Python-Fassung. Kein Pfad,
 kein Rechnername.
+
+`rechnet` (seit 4.0.0) sagt, ob die Grafikkarte oder der Prozessor rechnet und warum
+([04](04_architektur.md)), ohne ONNX-Modell `null`: `grafikkarte` (ja oder nein), `anbieter`
+(`DirectML`, `CUDA`, `Core ML` oder `null`), `grund` (`keine_im_paket`, `abgeschaltet`,
+`kein_treiber`, `rechnet_anders`, `nicht_schneller`, `uebernommen`, `ausgefallen`), `fehlerart` (nur
+die Art der Ausnahme) und, soweit gemessen, `ms_grafikkarte`, `ms_prozessor` und `abweichung` aus der
+Probe beim Start.
 
 `ereignisse` (seit 2.8.0) sind die letzten fünf technischen Fehler des Dienstes: Uhrzeit,
 eigener Schlüssel und Art der Ausnahme, **nie** ihr Text, der einen Pfad oder Dateinamen

@@ -482,7 +482,7 @@ import re as _re16
 from pathlib import Path as _P16
 _w16 = _P16(__file__).resolve().parent.parent
 _fest16 = _re16.compile(r"^\s*(from|import)\s+packs\.[a-z]+\b|[\"']packs[\"']\s*/\s*[\"'][a-z]+[\"']", _re16.M)
-for _d16 in sorted([*(_w16 / "core").glob("*.py"), *(_w16 / "app").glob("*.py")]):
+for _d16 in sorted([*(_w16 / "core").rglob("*.py"), *(_w16 / "app").glob("*.py")]):
     _t16 = _d16.read_text(encoding="utf-8")
     for _m16 in _fest16.finditer(_t16):
         check(False, f"{_d16.relative_to(_w16)}: fester Pack-Bezug {_m16.group(0).strip()!r}")
@@ -493,7 +493,7 @@ _ch16 = ("AHVN13", "UID", "GLN", "EGID", "EWID", "ZSR_RCC", "CANTON",
          "QR_REFERENCE", "INSURANCE_CARD", "SOCIAL_INSURANCE", "PATIENT_ID",
          "CASE_ID", "IDDOC")
 _lit16 = _re16.compile(r"[\"'](" + "|".join(_ch16) + r")[\"']")
-for _d16 in sorted([*(_w16 / "core").glob("*.py"), *(_w16 / "app").glob("*.py")]):
+for _d16 in sorted([*(_w16 / "core").rglob("*.py"), *(_w16 / "app").glob("*.py")]):
     for _m16 in _lit16.finditer(_d16.read_text(encoding="utf-8")):
         check(False, f"{_d16.relative_to(_w16)}: Schweizer Tag {_m16.group(1)} im Code statt im Pack")
 import packs as _packs16

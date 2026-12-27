@@ -27,6 +27,18 @@ damit ab Ubuntu 22.04 und Debian 12. Die glibc des Bau-Rechners reist nicht mit;
 Release-Lauf prüft die Grenze nach dem Bau. Die Paketlisten stehen in
 [abhaengigkeiten.md](erzeugt/abhaengigkeiten.md).
 
+**Testpaket für Windows mit Grafikkarte** (in Arbeit für 4.0.0, noch auf keiner Karte gemessen):
+`windows_bauen.py --grafikkarte` nimmt `onnxruntime-directml` 1.24.4 statt `onnxruntime` und bringt
+`DirectML.dll` mit; jede andere Fassung ist die des normalen Pakets. Das Rad ist 25 MB gross statt 13 MB.
+Es hat eigenen Namen, Ordner und eigene Kennung, steht also neben einem normalen MASCHERA, und ist nicht
+signiert. Auf GitHub baut es nur der Schalter `grafikkarte` in `pakete.yml`, nie ein Release. Der Bau
+bricht ab, wenn zwei Fassungen von onnxruntime in der Umgebung liegen oder `DirectML.dll` fehlt
+(T-GRAFIKPAKET-1, T-GRAFIKPAKET-2, T-GRAFIKPAKET-3, T-GRAFIKPAKET-4,
+T-GRAFIKPAKET-5, T-GRAFIKPAKET-6). Anleitung für den Test: `tools/paket/GRAFIKKARTE-TESTLISTE.md`.
+Vor einer Auslieferung offen: `DirectML.dll` steht unter Lizenzbedingungen von Microsoft und ist nicht
+quelloffen, das Paket sonst unter AGPL-3.0; und die Bedingungen erlauben der Datei, Nutzungsdaten zu
+senden, das ist am Testgerät nachzumessen.
+
 | Bauweg | Anleitung |
 |---|---|
 | Linux und Docker | `tools/paket/LIESMICH.md`, `appimage_bauen.fish`, `Dockerfile` |
@@ -55,9 +67,9 @@ Signatur danach mit `signtool verify`. Das geschieht in einem eigenen Job
 lässt seit 3.0.0 nur Tags `v*` zu, nicht `main` (Einstellung auf GitHub).
 `tools/paket/certum_anmelden.ps1` installiert SimplySign Desktop nur mit stimmender
 Prüfsumme und gültiger Signatur von Asseco/Certum und gibt weder Geheimnis noch Code aus.
-Ein Lauf von Hand von `pakete.yml` ohne `signieren` bleibt unsigniert. Ein Probelauf von `release.yml`
-(`workflow_dispatch` auf einem Probezweig) signiert, wenn die Umgebung den Zweig für die Dauer
-der Probe zulässt; er legt kein Release an. Prüfung: T-RELEASE-48.
+Ein Lauf von Hand von `pakete.yml` ohne `signieren` bleibt unsigniert. Eine Probe von `release.yml`
+(`workflow_dispatch`) signiert nicht und legt kein Release an. Vor dem Tippen in das Anmeldefenster
+prüft das Skript, ob es vorne ist, und schliesst einen von selbst gestarteten Browser. Prüfung: T-RELEASE-48.
 
 Was `release.yml` nach dem Bau liest, bleibt liegen: `MASCHERA_APPDIR_BEHALTEN` lässt
 `dist/AppDir` für die glibc-Prüfung und die SBOM stehen, lokal räumt der Bau es weg. Inno Setup
@@ -84,7 +96,8 @@ und SCCM verteilen die signierte EXE. Prüfung: T-RELEASE-51.
    sucht Widersprüche. `tools/mess_nfa.py` misst die Sollwerte erneut, `tools/mess_dateien.py`
    schickt grosse gemischte Dateien durch den Testdienst ([NFA-007](03_nichtfunktional.md)).
 3. Prüfen: Fassung ist keine Testfassung, Baum sauber, Tag frei, alle Prüfungen grün.
-4. Öffentlichen Stand als normalen Commit nach GitHub schieben, dann den Tag. Seit 2.9.0
+4. Öffentlichen Stand als normalen Commit nach GitHub schieben. Dort läuft `release.yml` zuerst
+   als Probe ohne Nummer; erst wenn sie grün ist, folgt der Tag. Seit 2.9.0
    listet der Commit jede Baunummer seit dem letzten Release mit ihrem Titel
    (`tools/commitliste.py`), geprüft mit denselben Sperrmustern wie die Dateien
    (`tools/verboten.py`); ein Titel mit Interna steht nur als Nummer da.

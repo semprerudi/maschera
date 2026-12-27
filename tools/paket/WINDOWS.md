@@ -208,6 +208,19 @@ Das Skript:
 
 Dauer auf einer schnellen Maschine: rund sechs Minuten.
 
+### Das Testpaket mit Grafikkarte
+
+Eine eigene, frische Umgebung, darin `sperre\windows-grafikkarte.txt` statt
+`sperre\windows.txt` (dazu wie oben `sperre\pdf.txt`), dann:
+
+```powershell
+.\.venv-grafik\Scripts\python.exe tools\paket\windows_bauen.py --grafikkarte
+```
+
+Es entsteht `dist\MASCHERA-<fassung>-x64-grafikkarte-test-setup.exe`, unsigniert, und
+installiert sich neben einem normalen MASCHERA. Auf GitHub: «Pakete bauen» mit dem Schalter
+`grafikkarte`. Was der Tester tut, steht in `GRAFIKKARTE-TESTLISTE.md`.
+
 ⚠️ **Das Modell liegt unkomprimiert im Installer.** Gewichte lassen sich
 kaum komprimieren; sie zu packen kostete beim Bauen und beim Installieren
 Minuten für fast nichts.

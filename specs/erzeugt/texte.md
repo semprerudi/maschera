@@ -2,7 +2,7 @@
 
 # Beschriftungen
 
-Quelle: `I18N` in `app/static/js/texte.js`. Hilfe und Impressum stehen in `app/static/seiten.js`.
+Quelle: `I18N` in `app/static/js/texte_*.js`. Hilfe und Impressum stehen in `app/static/seiten.js`.
 
 659 Schlüssel in 4 Sprachen.
 

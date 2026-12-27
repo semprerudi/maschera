@@ -221,7 +221,7 @@ const DIENSTE = [
  * taxonomy.yaml, ueber `/api/tags`). Vorher stand hier die Tabelle mit
  * Schweizer Tagnamen; ein zweiter Pack haette die Oberflaeche aendern
  * muessen. Gestaltung bleibt hier: die Farben je Gruppe (`farbe()`) und die
- * Gruppennamen in `texte.js`.
+ * Gruppennamen in `texte_*.js`.
  *
  * `ladeTags()` fuellt beide Tabellen; die Reihenfolge der Schluessel ist die
  * des Packs und damit die von Kontextmenue, Filter und Einstellungen.

@@ -15,18 +15,32 @@
   #error "Quelle fehlt — ueber windows_bauen.py bauen"
 #endif
 
+; Das Testpaket mit Grafikkarte (`windows_bauen.py --grafikkarte`) steht neben
+; einem normalen MASCHERA: eigener Name, eigener Ordner, eigene Kennung.
+#ifdef Grafikkarte
+  #define Name "MASCHERA Grafikkarte-Test"
+  #define Datei "x64-grafikkarte-test-setup"
+#else
+  #define Name "MASCHERA"
+  #define Datei "x64-setup"
+#endif
+
 [Setup]
 ; Die Kennung bleibt ueber alle Fassungen gleich — daran erkennt Windows
 ; ein Update statt einer zweiten Installation.
+#ifdef Grafikkarte
+AppId={{B30A6F0E-3C1D-4E1B-9C57-7F0E5D2A4C68}
+#else
 AppId={{525570EC-5046-4E6B-B22F-10BCDF2732AE}
-AppName=MASCHERA
+#endif
+AppName={#Name}
 AppVersion={#Fassung}
-AppVerName=MASCHERA {#Fassung}
+AppVerName={#Name} {#Fassung}
 AppPublisher=MASCHERA
 AppPublisherURL=https://www.maschera.ch
 AppSupportURL=https://github.com/semprerudi/maschera/issues
-DefaultDirName={autopf}\MASCHERA
-DefaultGroupName=MASCHERA
+DefaultDirName={autopf}\{#Name}
+DefaultGroupName={#Name}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ; Fuer Organisationen (seit 3.1.0): `setup.exe /ALLUSERS /VERYSILENT` aus einer
@@ -36,7 +50,7 @@ PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=commandline
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-OutputBaseFilename=MASCHERA-{#Fassung}-x64-setup
+OutputBaseFilename=MASCHERA-{#Fassung}-{#Datei}
 SetupIconFile=..\..\app\static\favicon.ico
 UninstallDisplayIcon={app}\MASCHERA.exe
 ; Das Modell (1,2 GB) laesst sich kaum komprimieren — Gewichte sind fast
@@ -80,11 +94,11 @@ Source: "..\..\LIZENZ.md"; DestDir: "{app}\lizenzen"; Flags: ignoreversion
 Source: "..\..\dist\windows-bau\lizenzen-dritter.txt"; DestDir: "{app}\lizenzen"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\MASCHERA"; Filename: "{app}\MASCHERA.exe"
-Name: "{autodesktop}\MASCHERA"; Filename: "{app}\MASCHERA.exe"; Tasks: desktopicon
+Name: "{autoprograms}\{#Name}"; Filename: "{app}\MASCHERA.exe"
+Name: "{autodesktop}\{#Name}"; Filename: "{app}\MASCHERA.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\MASCHERA.exe"; Description: "{cm:LaunchProgram,MASCHERA}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\MASCHERA.exe"; Description: "{cm:LaunchProgram,{#Name}}"; Flags: nowait postinstall skipifsilent
 
 [Code]
 // ⚠️ Bei hoher Skalierung (gemessen bei 250 %) schneidet Inno Setup das

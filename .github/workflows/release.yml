@@ -88,7 +88,9 @@ jobs:
       # in PowerShell war falsch, und Certum lehnte die Anmeldung ab. Seit
       # totp.ps1 mit Selbsttest gruen (Probelauf 20.12.2026). Kapitel 12 sagt
       # dasselbe, T-RELEASE-48 haelt beide gleich.
-      signieren: true
+      # Die Probe (`workflow_dispatch`) signiert nicht: die Umgebung `signatur`
+      # gibt die Zugangsdaten nur fuer Tags `v*` heraus, der Job waere immer rot.
+      signieren: ${{ github.event_name == 'push' }}
     # Ohne `inherit` kamen CERTUM_EMAIL und CERTUM_OTPAUTH im aufgerufenen
     # Workflow leer an, obwohl der Job in der Umgebung `signatur` steht
     # (Probelauf 3.0.0). Auf Ebene des Repositorys liegt kein Geheimnis; in

@@ -57,7 +57,7 @@ def begruendet(e: BaseException, vorsatz: str, *, schluessel: str) -> ResponseRe
 
     Traegt die Ausnahme einen eigenen Schluessel (`core.hinweise.Abbruch`),
     geht DER an die Oberflaeche, samt Werten — der Satz dazu steht in vier
-    Sprachen in `app/static/js/texte.js`. Sonst der allgemeine `schluessel` OHNE den
+    Sprachen in `app/static/js/texte_*.js`. Sonst der allgemeine `schluessel` OHNE den
     Text der Ausnahme: der stammt aus einer Bibliothek oder vom
     Betriebssystem, ist englisch oder in der Sprache des Systems und traegt
     mitunter einen temporaeren Pfad.

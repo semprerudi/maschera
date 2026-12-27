@@ -7,13 +7,16 @@
 "use strict";
 
 import { I18N } from "./texte.js";
-import { $, el, farbe, fehlerText, gruppenSetzen, holeEinstellungen, holeTags, holeZustand,
-  meldungsZeile, oberflaecheSetzen, setzeEinstellungen, t, typOf, z, fokusZurueck } from "./grund.js";
+import { $, el, farbe, fehlerText, fokusZurueck, gruppenSetzen, holeEinstellungen, holeTags,
+        holeZustand, meldungsZeile, oberflaecheSetzen, setzeEinstellungen, t, typOf,
+        z } from "./grund.js";
 import { KNOPFBILDER, MENUEBILDER, zeichenSinnbild } from "./sinnbilder.js";
-import { knopftippEinrichten, platzhalter, zeichneBeschriftung } from "./kontext.js";
+import { knopftippEinrichten, platzhalter } from "./maskentext.js";
+import { zeichneBeschriftung } from "./karten.js";
 import { dialogVonOben, ladeEinstellungen, ladeVorlagen, ladeVorlieben } from "./einstellungen.js";
 import { auchLokal, imEigenenFenster, ladeAdressen, SEITEN } from "./menue.js";
-import { gestapelt, knopfTitelSetzen, messeRollbalken, zeichne } from "./ansicht.js";
+import { gestapelt, knopfTitelSetzen, zeichne } from "./ansicht.js";
+import { messeRollbalken } from "./rollbalken.js";
 import { abgleichOrig, verbinde } from "./verbinde.js";
 import { feldSchienenEinrichten } from "./feldschiene.js";
 

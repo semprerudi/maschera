@@ -1,4 +1,4 @@
-# MASCHERA 3.5.1
+# MASCHERA 3.5.0
 
 **Scanned tables, forms and slanted photos are now read, large files are ready several times faster, and a gap with links in PDF files is closed.**
 
@@ -46,7 +46,7 @@ All changes: [CHANGELOG.md](https://github.com/semprerudi/maschera/blob/main/CHA
 
 ---
 
-# MASCHERA 3.5.1
+# MASCHERA 3.5.0
 
 **Gescannte Tabellen, Formulare und schiefe Fotos werden jetzt gelesen, grosse Dateien sind um ein Mehrfaches schneller fertig, und eine Lücke bei Links in PDF ist geschlossen.**
 

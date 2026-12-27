@@ -2,7 +2,7 @@
 
 This guide sets MASCHERA up as a Docker service for several people: behind the
 organisation's login, with settings of their own for each person and with policies
-set by IT. As of release 3.5.1. German: [SERVERBETRIEB.md](SERVERBETRIEB.md),
+set by IT. As of release 3.5.0. German: [SERVERBETRIEB.md](SERVERBETRIEB.md),
 French: [GUIDE_SERVEUR.md](GUIDE_SERVEUR.md), Italian: [GUIDA_SERVER.md](GUIDA_SERVER.md).
 What the service stores and where it connects to is in the
 [IT security datasheet](DATASHEET.md).
@@ -22,14 +22,14 @@ The server needs no internet connection, except to fetch the image.
 ## 2. Fetch and verify the image
 
 ```sh
-docker pull ghcr.io/semprerudi/maschera:3.5.1
+docker pull ghcr.io/semprerudi/maschera:3.5.0
 ```
 
 The signature shows that the image comes from the repository's release workflow:
 
 ```sh
-cosign verify ghcr.io/semprerudi/maschera:3.5.1 \
-    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v3.5.1 \
+cosign verify ghcr.io/semprerudi/maschera:3.5.0 \
+    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v3.5.0 \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
@@ -57,7 +57,7 @@ forwarding `https://maschera.company.ch` to `127.0.0.1:4180`.
 ```yaml
 services:
   maschera:
-    image: ghcr.io/semprerudi/maschera:3.5.1
+    image: ghcr.io/semprerudi/maschera:3.5.0
     restart: unless-stopped
     environment:
       MASCHERA_WIRT: maschera.company.ch
@@ -269,7 +269,7 @@ To look at MASCHERA on your own machine first, you need neither proxy nor polici
 
 ```sh
 docker run -d --name maschera -p 127.0.0.1:4141:4141 \
-    ghcr.io/semprerudi/maschera:3.5.1
+    ghcr.io/semprerudi/maschera:3.5.0
 ```
 
 Then open `http://127.0.0.1:4141` in the browser. The service can only be reached

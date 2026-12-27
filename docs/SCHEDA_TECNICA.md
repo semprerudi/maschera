@@ -1,7 +1,7 @@
 # MASCHERA: scheda tecnica sicurezza informatica
 
 Per la sicurezza informatica e la protezione dei dati di un'organizzazione che
-intende gestire MASCHERA come server. Stato: versione 3.5.1. Tedesco:
+intende gestire MASCHERA come server. Stato: versione 3.5.0. Tedesco:
 [DATENBLATT.md](DATENBLATT.md), inglese: [DATASHEET.md](DATASHEET.md), francese:
 [FICHE_TECHNIQUE.md](FICHE_TECHNIQUE.md). L'installazione è descritta in
 [GUIDA_SERVER.md](GUIDA_SERVER.md).

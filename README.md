@@ -61,7 +61,7 @@ finish the redaction if needed.
 
 If the AI service edits such a file, MASCHERA also takes the edited Word,
 PowerPoint, Excel, OpenDocument or text file back and puts the real values
-in again (since 3.5.0).
+in again (since 3.5.1).
 
 <p align="center">
   <img src="docs/bilder/demo-en.gif" width="840" alt="An invented letter in Word is masked, opened as Word with placeholders and pasted into an AI service, and the answer comes back with the real values restored">
@@ -128,7 +128,7 @@ to the "Rizzo AI Academy" name are claimed.
 | PDF, scanned ones too | as a redacted PDF | no |
 | Images: JPG, PNG, TIFF, GIF, BMP, WebP, AVIF, HEIC | as a redacted image, multi-page TIFF as a PDF | no |
 
-**Several files at once (since 3.5.0)**
+**Several files at once (since 3.5.1)**
 
 - Drop up to 30 files together, different types too, and mask once. The same
   person gets the same placeholder in every file.
@@ -183,7 +183,7 @@ therefore shift the numbers slightly. Each measurement prints a short
 fingerprint of the lists it used; compare numbers only between runs with
 the same fingerprint.
 
-The numbers in the table were measured this way with MASCHERA 3.5.0. The
+The numbers in the table were measured this way with MASCHERA 3.5.1. The
 texts depend on the templates and the generator: if those change, the
 numbers change with them, and the table has to be measured again.
 
@@ -195,7 +195,7 @@ organisation. Since 2.7.0 the whole title stays masked, and together with
 adjusted thresholds for ages and places the leaks in the practice texts
 fell from 343 to 35. Since 3.0.0 a name found once is masked wherever
 it appears in the document, and a few rules after the model mask places
-and second first names that the model only half finds; with 3.5.0, 13 are left.
+and second first names that the model only half finds; with 3.5.1, 13 are left.
 Of these, 8 are job titles and one is a family role; all other personal
 details together leak 4 times in 27,322, each time an organisation. Since 2.7.0, punctuation next to a
 placeholder no longer counts as a leak, only letters and digits. The
@@ -216,7 +216,7 @@ though. How to build your own test documents: `specs/09_evaluation.md`
 
 ⚠️ **Nine documents are not many.** If two models differ by less than
 about 0.06 in the overall score, that is chance with so few documents, not
-an improvement. That includes the step from 3.1.0 (0.718) to 3.5.0
+an improvement. That includes the step from 3.1.0 (0.718) to 3.5.1
 (0.769). MASCHERA 2.7.0 left 6 of the 280 visible (1.27 %), since 3.0.0
 it is none.
 
@@ -262,7 +262,7 @@ fixed before marking. The Wikipedia texts themselves come from other
 authors. Some rules in MASCHERA 3.0.0 were written after errors found
 on the Wikipedia texts (a month after "since" taken for a first name, a
 second first name left visible); before them, MASCHERA left 1.5 % readable
-there. For the model of 3.5.0, both sets also helped to choose between
+there. For the model of 3.5.1, both sets also helped to choose between
 several candidates. For MASCHERA, they are therefore no longer independent
 tests.
 
@@ -282,7 +282,7 @@ in [`tools/vergleich/README.md`](tools/vergleich/README.md).
 
 `ch-v83`, a fine-tuned **ModernBERT** (`jhu-clsp/mmBERT-base`), 22
 layers, 308 M parameters. Trained on **synthetic** data generated from the
-templates and nomenclatures in this repository and, since 3.5.0, on
+templates and nomenclatures in this repository and, since 3.5.1, on
 published news from [Wikinews](https://www.wikinews.org/) in which names,
 companies, places and dates were replaced by invented ones. It has never
 seen a confidential document.
@@ -444,7 +444,7 @@ A ready-made image, about 2.3 GB, the model included:
 
 ```sh
 docker run -d --name maschera -p 127.0.0.1:4141:4141 \
-    ghcr.io/semprerudi/maschera:3.5.0
+    ghcr.io/semprerudi/maschera:3.5.1
 ```
 
 Then open `http://127.0.0.1:4141` in the browser. The server keeps
@@ -518,8 +518,8 @@ signs the image when a version is tagged, `:latest` included. Verify those with
 the tag in the identity:
 
 ```sh
-cosign verify ghcr.io/semprerudi/maschera:3.5.0 \
-    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v3.5.0 \
+cosign verify ghcr.io/semprerudi/maschera:3.5.1 \
+    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v3.5.1 \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
@@ -527,8 +527,8 @@ From 2.8.0 on, the image also carries a signed provenance statement (SLSA):
 which workflow built it from which commit. Check it with:
 
 ```sh
-cosign verify-attestation --type slsaprovenance1 ghcr.io/semprerudi/maschera:3.5.0 \
-    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v3.5.0 \
+cosign verify-attestation --type slsaprovenance1 ghcr.io/semprerudi/maschera:3.5.1 \
+    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v3.5.1 \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 

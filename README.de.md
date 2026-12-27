@@ -63,7 +63,7 @@ nötig fertig.
 
 Bearbeitet der KI-Dienst eine solche Datei, nimmt MASCHERA auch die
 bearbeitete Word-, PowerPoint-, Excel-, OpenDocument- oder Textdatei zurück
-und setzt die echten Werte wieder ein (seit 3.5.0).
+und setzt die echten Werte wieder ein (seit 3.5.1).
 
 <p align="center">
   <img src="docs/bilder/demo-de.gif" width="840" alt="Ein erfundener Brief als Word-Datei wird maskiert, als Word mit Platzhaltern geöffnet und in einen KI-Dienst eingefügt, und die Antwort kommt mit den echten Werten zurück">
@@ -131,7 +131,7 @@ Markenrechte an "Rizzo AI Academy" beansprucht.
 | PDF, auch gescannt | als geschwärztes PDF | nein |
 | Bilder: JPG, PNG, TIFF, GIF, BMP, WebP, AVIF, HEIC | als geschwärztes Bild, mehrseitige TIFF als PDF | nein |
 
-**Mehrere Dateien auf einmal (seit 3.5.0)**
+**Mehrere Dateien auf einmal (seit 3.5.1)**
 
 - Legen Sie bis zu 30 Dateien zusammen ab, auch verschiedene Arten, und
   maskieren Sie einmal. Dieselbe Person bekommt in allen Dateien denselben
@@ -188,7 +188,7 @@ Download kann die Zahlen deshalb leicht verschieben. Jede Messung nennt
 einen kurzen Fingerabdruck der verwendeten Listen; Zahlen sind nur zwischen
 Läufen mit demselben Fingerabdruck vergleichbar.
 
-Die Zahlen in der Tabelle sind so mit MASCHERA 3.5.0 gemessen. Die Texte
+Die Zahlen in der Tabelle sind so mit MASCHERA 3.5.1 gemessen. Die Texte
 hängen von den Vorlagen und vom Erzeuger ab: ändern sich diese, ändern sich
 die Zahlen mit, und die Tabelle muss neu gemessen werden.
 
@@ -200,7 +200,7 @@ Seit 2.7.0 bleibt der ganze Beruf maskiert, und zusammen mit
 angepassten Schwellen für Alter und Orte sanken die Lecks in den
 Übungstexten von 343 auf 35. Seit 3.0.0 wird ein einmal gefundener Name
 überall im Dokument verdeckt, und einige Regeln nach dem Modell verdecken
-Orte und zweite Vornamen, die das Modell nur halb trifft; mit 3.5.0 bleiben 13.
+Orte und zweite Vornamen, die das Modell nur halb trifft; mit 3.5.1 bleiben 13.
 Davon sind 8 Berufe und eine ist eine Familienrolle; alle übrigen
 Personenangaben zusammen lecken 4-mal bei 27 322, jedes Mal eine
 Organisation. Seit 2.7.0 zählen Satzzeichen
@@ -223,7 +223,7 @@ anlegen: `specs/09_evaluation.md`.
 ⚠️ **Neun Dokumente sind wenig.** Unterscheiden sich zwei Modelle in der
 Gesamtnote um weniger als etwa 0,06, ist das bei so wenigen Dokumenten
 Zufall und keine Verbesserung. Das gilt auch für den Schritt von 3.1.0
-(0,718) auf 3.5.0 (0,769). Mit MASCHERA 2.7.0 blieben 6 der 280 sichtbar
+(0,718) auf 3.5.1 (0,769). Mit MASCHERA 2.7.0 blieben 6 der 280 sichtbar
 (1,27 %), seit 3.0.0 keine.
 
 **Was das für Sie heisst:** Keine übersehen in neun Dokumenten heisst
@@ -271,7 +271,7 @@ Wikipedia-Texte selbst stammen von anderen Autorinnen und Autoren. Einige
 Regeln in MASCHERA 3.0.0 sind nach Fehlern auf den Wikipedia-Texten
 entstanden (ein Monat nach «seit» als Vorname, ein zweiter Vorname blieb
 lesbar); vorher blieben dort 1,5 % lesbar. Beim Modell von
-3.5.0 halfen beide Sätze zudem, zwischen mehreren Kandidaten zu wählen.
+3.5.1 halfen beide Sätze zudem, zwischen mehreren Kandidaten zu wählen.
 Für MASCHERA sind sie deshalb keine unabhängigen Tests mehr.
 
 Die Tabelle lässt sich nachrechnen. Texte, Markierungen und Skripte
@@ -291,7 +291,7 @@ stehen in [`tools/vergleich/README.md`](tools/vergleich/README.md).
 `ch-v83`, ein feinjustiertes **ModernBERT** (`jhu-clsp/mmBERT-base`),
 22 Schichten, 308 Mio Parameter. Trainiert auf **synthetischen** Daten,
 die aus den Vorlagen und Nomenklaturen dieses Repositoriums erzeugt
-werden, und seit 3.5.0 auch auf veröffentlichten Nachrichten von
+werden, und seit 3.5.1 auch auf veröffentlichten Nachrichten von
 [Wikinews](https://www.wikinews.org/), in denen Namen, Firmen, Orte und
 Daten durch erfundene ersetzt sind. Es hat nie ein vertrauliches
 Dokument gesehen.
@@ -454,7 +454,7 @@ Ein fertiges Abbild, rund 2,3 GB, das Modell fährt mit:
 
 ```sh
 docker run -d --name maschera -p 127.0.0.1:4141:4141 \
-    ghcr.io/semprerudi/maschera:3.5.0
+    ghcr.io/semprerudi/maschera:3.5.1
 ```
 
 Danach im Browser `http://127.0.0.1:4141` öffnen. Der Server speichert
@@ -529,8 +529,8 @@ das Abbild, sobald eine Fassung getaggt wird, `:latest` eingeschlossen. Diese pr
 Sie mit dem Tag in der Identität:
 
 ```sh
-cosign verify ghcr.io/semprerudi/maschera:3.5.0 \
-    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v3.5.0 \
+cosign verify ghcr.io/semprerudi/maschera:3.5.1 \
+    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v3.5.1 \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
@@ -538,8 +538,8 @@ Ab 2.8.0 trägt das Abbild zusätzlich einen signierten Herkunftsnachweis (SLSA)
 welcher Workflow es aus welchem Commit gebaut hat. So prüfen Sie ihn:
 
 ```sh
-cosign verify-attestation --type slsaprovenance1 ghcr.io/semprerudi/maschera:3.5.0 \
-    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v3.5.0 \
+cosign verify-attestation --type slsaprovenance1 ghcr.io/semprerudi/maschera:3.5.1 \
+    --certificate-identity https://github.com/semprerudi/maschera/.github/workflows/release.yml@refs/tags/v3.5.1 \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 

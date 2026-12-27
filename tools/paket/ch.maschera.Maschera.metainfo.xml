@@ -116,7 +116,7 @@
     <!-- Die erste Angabe muss zur Fassung in app/serve.py passen
          (test_verpackung 12). Testbauten tragen `X.Y.Z-test.N` mit
          type="development"; Software-Stores zeigen das nicht als Release. -->
-    <release version="3.5.0" date="2026-12-27">
+    <release version="3.5.1" date="2026-12-27">
       <description>
         <p>Words split across two lines in a PDF are read as one,
         masked PDF files with many images are ready sooner, unsupported files

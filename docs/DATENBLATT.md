@@ -1,7 +1,7 @@
 # MASCHERA: Datenblatt IT-Sicherheit
 
 Für die IT-Sicherheit und den Datenschutz einer Organisation, die MASCHERA als
-Server betreiben will. Stand: Fassung 3.5.0. Englisch: [DATASHEET.md](DATASHEET.md),
+Server betreiben will. Stand: Fassung 3.5.1. Englisch: [DATASHEET.md](DATASHEET.md),
 französisch: [FICHE_TECHNIQUE.md](FICHE_TECHNIQUE.md), italienisch: [SCHEDA_TECNICA.md](SCHEDA_TECNICA.md).
 Die Einrichtung beschreibt [SERVERBETRIEB.md](SERVERBETRIEB.md).
 

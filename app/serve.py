@@ -113,7 +113,7 @@ if TYPE_CHECKING:
 # hier heraus. `tests/test_verpackung.py` Punkt 7 prueft, dass es bei dieser
 # einen Stelle bleibt. In einem Fehlerbericht sagt sie, welcher Stand
 # gemeint ist.
-VERSION = "3.5.0"
+VERSION = "3.5.1"
 
 
 class Zustand:

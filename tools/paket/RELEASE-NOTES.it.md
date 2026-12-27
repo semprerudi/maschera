@@ -1,4 +1,4 @@
-# MASCHERA 3.5.0
+# MASCHERA 3.5.1
 
 **Le tabelle e i moduli scansionati e le foto storte vengono ora letti, i file grandi sono pronti molto più in fretta, e una lacuna legata ai link nei PDF è chiusa.**
 

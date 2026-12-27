@@ -164,6 +164,18 @@ def _schild(p: Person) -> tuple[bytes, pymupdf.Rect]:
         return s.get_pixmap(dpi=200).tobytes("png"), s.search_for(p.nach)[0]
 
 
+def _bildnamen(doc: pymupdf.Document) -> None:
+    """Bilder fortlaufend benennen: PyMuPDF gibt ihnen ab 2.3 zufaellige Namen, und jede Datei waere eine andere."""
+    for s in doc:
+        art, wo = doc.xref_get_key(s.xref, "Resources")
+        halter = int(wo.split()[0]) if art == "xref" else s.xref
+        for nr, bild in enumerate(s.get_images()):
+            alt, neu = bild[7], f"Bild{nr}"
+            doc.update_object(halter, doc.xref_object(halter).replace(alt, neu))
+            for x in s.get_contents():
+                doc.update_stream(x, doc.xref_stream(x).replace(alt.encode(), neu.encode()))
+
+
 def pdf(seiten: int, name: str = "mischung.pdf") -> Datei:
     """Reihum Text, Foto, Tabelle, Schild; jede achte Seite ist gescannt."""
     aus = Datei(name, b"", set(), seiten)
@@ -186,6 +198,7 @@ def pdf(seiten: int, name: str = "mischung.pdf") -> Datei:
                     aus.schwarz.append((i, tuple(ort + (60, 460, 60, 460))))
                     geheim |= {p.vor, p.nach}
             aus.geheim |= geheim
+        _bildnamen(doc)
         aus.daten = doc.tobytes(garbage=3, deflate=True, no_new_id=True)
     return aus
 

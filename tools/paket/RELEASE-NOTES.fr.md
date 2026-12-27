@@ -1,4 +1,4 @@
-# MASCHERA 3.5.0
+# MASCHERA 3.5.1
 
 **Les tableaux et formulaires scannés et les photos de travers sont désormais lus, les grands fichiers sont prêts plusieurs fois plus vite, et une faille liée aux liens dans les PDF est corrigée.**
 

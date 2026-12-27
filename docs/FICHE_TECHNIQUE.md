@@ -1,7 +1,7 @@
 # MASCHERA : fiche technique sécurité informatique
 
 Pour la sécurité informatique et la protection des données d'une organisation qui
-souhaite exploiter MASCHERA comme serveur. État : version 3.5.0. Allemand :
+souhaite exploiter MASCHERA comme serveur. État : version 3.5.1. Allemand :
 [DATENBLATT.md](DATENBLATT.md), anglais : [DATASHEET.md](DATASHEET.md), italien :
 [SCHEDA_TECNICA.md](SCHEDA_TECNICA.md). L'installation est décrite dans
 [GUIDE_SERVEUR.md](GUIDE_SERVEUR.md).

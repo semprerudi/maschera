@@ -1,6 +1,6 @@
 # Änderungen
 
-## 3.5.0 (27.12.2026; enthält alles aus 3.1.1, das nicht separat erschien)
+## 3.5.1 (27.12.2026; enthält alles aus 3.1.1 und 3.5.0, die nicht separat erschienen)
 
 - **Neues Sprachmodell `ch-v83`:** In Tabellen und knappen Notizen bleiben viel weniger Angaben offen,
   und Nachnamen wie «Winter» oder «Koch» werden besser von den gewöhnlichen Wörtern unterschieden.

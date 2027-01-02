@@ -12,7 +12,7 @@
 # Begruendung im Kopf von `tools/paket/requirements-paket.txt`.
 
 # Fest auf den Digest (seit 2.6.0, Gesamtanalyse G15), wie unten.
-FROM python:3.13-slim@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534 AS onnx
+FROM python:3.13-slim@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f AS onnx
 
 # Dieselben Schritte wie `tools/paket/onnx_bauen.fish` und der Job
 # `onnx-export` in pakete.yml: torch EINZELN vom CPU-Index, ohne
@@ -52,7 +52,7 @@ print(s or 'Gewichte wie im Manifest'); sys.exit(1 if s else 0)" \
 # morgen ein anderes Abbild sein. Dependabot (`docker` in dependabot.yml)
 # schlaegt neue Digests vor; der Bau holt mit `apt-get upgrade` trotzdem die
 # Sicherheitsupdates von Debian.
-FROM python:3.13-slim@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534 AS bau
+FROM python:3.13-slim@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f AS bau
 
 # Die Laufzeit des Pakets aus `requirements-paket.txt`, nicht
 # `requirements.txt`. Warum es zwei Listen gibt, sagt ihr eigener Kopf.
@@ -85,7 +85,7 @@ print('onnxruntime', onnxruntime.__version__, 'fremd:', fremd); sys.exit(1 if fr
  && /opt/venv/bin/python /bau/drittlizenzen.py --aus /bau/lizenzen-dritter.txt
 
 
-FROM python:3.13-slim@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534
+FROM python:3.13-slim@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f
 
 COPY --from=bau /opt/venv /opt/venv
 # pip wird im Betrieb nie aufgerufen. Es bringt eigene Kopien von urllib3,
